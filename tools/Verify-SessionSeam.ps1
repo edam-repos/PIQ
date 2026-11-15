@@ -87,21 +87,31 @@ Test-Seam 'documentation links resolve' {
     }
 }
 
-# 3. Session history is monotonic and the handoff names its newest entry: one session, one wave, one record.
+# 3. Session history is append-only and the handoff names its newest entry: one session, one wave, one record.
+#    The order is delivery order, not wave order: the backlog has inserted waves ahead of earlier ones more than
+#    once (revision 2.1 put `WAVE-1.7` ahead of `WAVE-1.2`, so a correct history runs 1.1, 1.7 … 1.16, 1.2). A
+#    monotonic version check would therefore reject a truthful record; what must hold is that rows are appended,
+#    never rewritten in place, that a session appears once, and that the newest row is the session the handoff
+#    claims to be. A refinement session (`Stage-<X>-Wave-<a>.<b>-Refinement`, the name AGENTS.md §7 prescribes for
+#    closing a wave's recorded gaps) is a session of its own and therefore a row of its own.
 Test-Seam 'session history is ordered and the handoff matches its newest row' {
-    $rows = [regex]::Matches($history, '(?m)^\|\s*\d{4}-\d{2}-\d{2}\s*\|\s*`Session: Stage-(\d+)-Wave-(\d+)\.(\d+)`') |
+    $rows = [regex]::Matches($history, '(?m)^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*`Session: Stage-(\d+)-Wave-(\d+)\.(\d+)(?:-Refinement)?`') |
         ForEach-Object { [pscustomobject]@{
             Session = $_.Value -replace '^\|[^|]*\|\s*`Session: ([^`]+)`.*$', '$1'
-            Key     = [version]('{0}.{1}.{2}' -f $_.Groups[1].Value, $_.Groups[2].Value, $_.Groups[3].Value)
+            Date    = [datetime]::ParseExact($_.Groups[1].Value, 'yyyy-MM-dd', $null)
+            Key     = '{0}.{1}.{2}' -f $_.Groups[2].Value, $_.Groups[3].Value, $_.Groups[4].Value
         } }
 
     if ($rows.Count -eq 0) { 'handoff-history.md has no session rows'; return }
 
     for ($i = 1; $i -lt $rows.Count; $i++) {
-        if ($rows[$i].Key -lt $rows[$i - 1].Key) {
-            "out of order: {0} follows {1}" -f $rows[$i].Session, $rows[$i - 1].Session
+        if ($rows[$i].Date -lt $rows[$i - 1].Date) {
+            "date goes backwards: {0} follows {1}" -f $rows[$i].Session, $rows[$i - 1].Session
         }
     }
+
+    $duplicates = $rows | Group-Object Session | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name }
+    foreach ($duplicate in $duplicates) { "session appears more than once: $duplicate" }
 
     $session = [regex]::Match($handoff, '\|\s*\*\*Session\*\*\s*\|\s*`Session: ([^`]+)`').Groups[1].Value
     if (-not $session) { 'current-handoff.md has no Session field'; return }

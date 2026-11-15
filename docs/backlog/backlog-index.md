@@ -35,6 +35,22 @@ defaults. `DefaultSecurityOptions` no longer compiles in an application token or
 `DEC-016` records the fail-fast contract. `DEC-017` records that Entra ID runs against a **mocked issuer** in
 development and testing and that a real tenant is deferred — it is no longer listed as an environment task anywhere.
 
+*Revision 2.12 (2026-11-15)* — the `WAVE-1.3` refinement session closed the four follow-ups it had logged (`WI-0075`
+scheduled thesis-health recalculation, `WI-0076` review queue, `WI-0077` end-to-end SEC financial ingestion
+coverage, `WI-0078` authorship of thesis content revisions), so `WAVE-1.3` closes with no `PROPOSED` residual of its
+own.
+*Revision 2.11 (2026-11-15)* — `WAVE-1.3` closed (`WI-0019`–`WI-0023`, all `DONE`): the canonical opportunity
+repository read path replaces the empty-collection placeholder, reported financial history and segment performance
+compute year-over-year growth, the living thesis is submitted and adopted rather than duplicated, its lifecycle is a
+guarded sequence with an append-only audit trail, and assumption validation degrades a persisted, fingerprinted
+health score that flag theses for human review. Four discoveries are logged `PROPOSED` (`WI-0075`–`WI-0078`):
+scheduled health recalculation, a review-queue query, end-to-end SEC financial ingestion coverage, and authorship
+of thesis content revisions.
+*Revision 2.10 (2026-11-15)* — `WAVE-1.2` closed (`WI-0010`–`WI-0018`, all `DONE`): provider-agnostic connector
+contracts, five free-tier connectors, one canonical ingestion path writing to all three sinks under deterministic
+fingerprints, Hangfire on the system of record with a dashboard guarded by `Administration.Manage`, and five
+recurring jobs. Four discoveries are logged `PROPOSED` (`WI-0071`–`WI-0074`): the missing current-price field,
+cross-store ingestion consistency, a VSTest-free suite runner, and artifact categories for provider payloads.
 *Revision 2.9 (2026-11-14)* — `WAVE-1.16` added (**Session Seam Contract**, `WI-0070`) and closed: the one-wave-per-session
 rule becomes a verified boundary — `AGENTS.md` §7 close/open contract, templates for the kickoff brief and the seam
 checklist, and `tools/Verify-SessionSeam.ps1`, whose first run caught three real seam defects.
@@ -91,9 +107,9 @@ Every Work-Item transitions through the following auditable states:
 | Stage | Wave ID | Wave Name | Target Epics | Total Work-Items | Current Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Stage 1** | `WAVE-1.1` | Core Infrastructure, Security & Hybrid Persistence | `EPIC-101`, `EPIC-102` | 9 (+3 discovered) | `DONE` |
-| **Stage 1** | `WAVE-1.2` | Data Ingestion Gateway & Free-Tier Connectors | `EPIC-103`, `EPIC-104` | 9 | `ANALYZED` |
-| **Stage 1** | `WAVE-1.3` | Canonical Opportunity Repository & Thesis Engine | `EPIC-105`, `EPIC-106` | 5 | `PROPOSED` |
-| **Stage 1** | `WAVE-1.4` | Multi-Factor Analytics & Expectation Governance | `EPIC-107`, `EPIC-108` | 6 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.2` | Data Ingestion Gateway & Free-Tier Connectors | `EPIC-103`, `EPIC-104` | 9 (+4 discovered) | `DONE` |
+| **Stage 1** | `WAVE-1.3` | Canonical Opportunity Repository & Thesis Engine | `EPIC-105`, `EPIC-106` | 5 | `DONE` |
+| **Stage 1** | `WAVE-1.4` | Multi-Factor Analytics & Expectation Governance | `EPIC-107`, `EPIC-108` | 6 (+9 discovered) | `DONE` |
 | **Stage 1** | `WAVE-1.5` | Microsoft Agent Framework & Digital Memory | `EPIC-109`, `EPIC-110` | 5 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.6` | Blazor WASM Presentation Layer & Workbenches | `EPIC-111`, `EPIC-112`, `EPIC-113` | 9 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.7` | Containerized Solution Environment & Relational Catalog | `EPIC-114` | 3 | `DONE` |
@@ -199,46 +215,76 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0010` | `P1` | **Define Provider-Agnostic C# Connector Interfaces**
     * *Description*: Define interfaces `IMarketDataProvider`, `IFinancialDataProvider`, `INewsProvider`, and `IMacroDataProvider` in `PIQ.Domain.Interfaces`. Enforce capability profiles (`ProviderCapabilityProfile`) declaring supported datasets, rate limits, and push/pull modes.
     * *Acceptance Criteria*: Core application services depend exclusively on connector interfaces, eliminating vendor lock-in.
-    * *Note*: `READY` — the wave entry point. `PIQ-07` §2–§3 is the design input; the canonical entities the connectors must produce (`TradeBar`, `MarketStatistics`, `FinancialPeriod`, `SegmentPerformance`, `NewsItem`, `IndustryProfile.IndustryEvents`) already exist in `PIQ.Domain.Models`, so this item adds contracts only. The capability profile must express the mode and freshness distinctions `PIQ-07` §3 requires (delayed vs real-time, indicative vs consolidated), not just a dataset list.
-    * *Status*: `READY`
+    * *Note*: Was the wave entry point (`READY` on open), now delivered. `PIQ-07` §2–§3 is the design input; the canonical entities the connectors must produce (`TradeBar`, `MarketStatistics`, `FinancialPeriod`, `SegmentPerformance`, `NewsItem`, `IndustryProfile.IndustryEvents`) already exist in `PIQ.Domain.Models`, so this item adds contracts only. The capability profile must express the mode and freshness distinctions `PIQ-07` §3 requires (delayed vs real-time, indicative vs consolidated), not just a dataset list.
+    * *Evidence*: `src/PIQ.Domain/Connectors` — vocabulary (6 categories, 4 modes, 6 freshness grades, 8 `[Flags]` capabilities, entitlement, quota with `Unlimited`), `ProviderCapabilityProfile` (`Supports`/`Serves`/`ProvidesDataset`/`CreateProvenance`), `ProviderExchange` (6 request/response contracts) — plus the five connector contracts and the capability-router contract in `src/PIQ.Domain/Interfaces/ConnectorProviderInterfaces.cs`; `ProviderRegistryTests` (6) prove resolution by category + capability, a `null` answer when the capability is not declared, and that an unconfigured connector is hidden from `Resolve` yet listed in `Availability`.
+    * *Status*: `DONE`
   * `WI-0011` | `P1` | **Build Canonical Data Normalization Pipeline**
     * *Description*: Implement `CanonicalDataNormalizer` service in `PIQ.Infrastructure.Connectors` to map raw JSON vendor payloads into `OpportunityItem` canonical entities before persistence.
     * *Acceptance Criteria*: Raw vendor structures from any connector transform seamlessly into standardized `OpportunityItem` instances.
-    * *Status*: `ANALYZED`
+    * *Evidence*: `CanonicalDataNormalizer` over five `IProviderPayloadReader` implementations (Yahoo, Finnhub, FRED, RSS, SEC EDGAR) and `CanonicalIngestionService` as the only writer to the three sinks; `CanonicalFingerprintTests` (6) cover the deterministic key and its content-hash folding; integration `ConnectorIngestionTests` (4) prove that first delivery writes rows + catalogue artifact + PostgreSQL document, a re-delivery writes nothing, and a corrected value updates exactly one row while recording a second fact.
+    * *Status*: `DONE`
 
 * **FEAT-1032: Free-Tier Connector Implementations**
   * `WI-0012` | `P1` | **Implement Yahoo Finance Connector (`YahooConnector`)**
     * *Description*: Build `YahooConnector` implementing `IMarketDataProvider`. Ingest historical end-of-day price series, intraday quotes, and fundamental ticker profiles via public feeds.
     * *Acceptance Criteria*: Fetches daily `TradeBar` series and populates `SecurityIdentity` fields without error.
-    * *Status*: `ANALYZED`
+    * *Evidence*: `YahooConnector` + `YahooPayloadReader` (chart v8, quote v7, search v1); `YahooConnectorTests` (6) cover the adjusted-bar series, the quote to `MarketStatistics` mapping, the profile to `SecurityIdentity` mapping, a vendor error envelope and an empty result; the raw payload is archived as a catalogue artifact so a mapping can be re-derived.
+    * *Status*: `DONE`
   * `WI-0013` | `P1` | **Implement Finnhub Connector (`FinnhubConnector`)**
     * *Description*: Build `FinnhubConnector` using free API tier (capped at 60 req/min). Ingest real-time quotes, company profiles, and general market news streams.
     * *Acceptance Criteria*: Rate-limiter prevents HTTP 429 throttling; maps quotes into canonical `MarketStatistics`.
-    * *Status*: `ANALYZED`
+    * *Evidence*: `FinnhubConnector` (quotes, profiles, company news; `X-Finnhub-Token`) behind `ProviderRequestGate`, a sliding-window limiter sized from the profile quota; `FinnhubConnectorTests` (5) + `ConnectorTransportTests` (6) prove no request is made once the 60 req/min budget is spent, the token header is injected, news is trimmed to `MaxItems`, bars are refused explicitly, and transport failures surface as `ProviderTransportException`.
+    * *Status*: `DONE`
   * `WI-0014` | `P1` | **Implement SEC EDGAR Filing Connector (`SecEdgarConnector`)**
     * *Description*: Build `SecEdgarConnector` implementing `IFinancialDataProvider` using public SEC EDGAR API (10 req/sec cap; header user-agent compliance). Ingest 10-K/10-Q financial statement datasets and corporate action notices.
     * *Acceptance Criteria*: Parses SEC XBRL/JSON datasets into `FinancialPeriod` and `SegmentPerformance` canonical entities.
-    * *Status*: `ANALYZED`
+    * *Evidence*: `SecEdgarConnector` + `SecEdgarPayloadReader` — companyfacts to `FinancialPeriod`, companyconcept to `SegmentPerformance`, submissions to corporate actions; the CIK index is cached per process and a contact `User-Agent` is mandatory; `SecEdgarConnectorTests` (4) prove CIK resolution, statement and segment mapping (including derived COGS), the deliberate `_cal`/`_def`/`_lab`/`_pre`/`_htm.xml` skip, and the explicit refusal when `PIQ:Connectors:Sec:UserAgent` is unset.
+    * *Status*: `DONE`
   * `WI-0015` | `P2` | **Implement FRED Macroeconomic Connector (`FredConnector`)**
     * *Description*: Build `FredConnector` implementing `IMacroDataProvider` (free API key; 1200 req/min). Ingest macroeconomic series: interest rates (Federal Funds rate), CPI, GDP growth, and unemployment metrics.
     * *Acceptance Criteria*: Macro indicators map into `IndustryProfile.IndustryEvents` and market context tables.
-    * *Status*: `ANALYZED`
+    * *Evidence*: `FredConnector` + `FredPayloadReader`; `Macro:Series` (DFF, CPIAUCSL, GDPC1, UNRATE by default) drives the request with a legacy `Fred:Series` fallback; `FredAndRssConnectorTests` prove series mapping to macro observations and industry events, `api_key` redaction in diagnostics, and an unconfigured key reported as an unconfigured connector rather than a failed call.
+    * *Status*: `DONE`
   * `WI-0016` | `P2` | **Implement Financial News RSS Connector (`NewsRssConnector`)**
     * *Description*: Build `NewsRssConnector` implementing `INewsProvider` to ingest public financial press releases and market news RSS feeds.
     * *Acceptance Criteria*: Parses RSS/Atom XML feeds into `NewsItem` objects and indexes text in PostgreSQL `tsvector`.
-    * *Status*: `ANALYZED`
+    * *Evidence*: `NewsRssConnector` + `RssPayloadReader` parse RSS 2.0 **and** Atom with `System.Xml.Linq` under `DtdProcessing.Prohibit`; one connector exposes every configured feed through `INewsProvider.Feeds`, which the hourly job iterates; `FredAndRssConnectorTests` prove the item mapping for both dialects and the rejection of a payload carrying a DTD.
+    * *Status*: `DONE`
 
+* **FEAT-1033: Ingestion Follow-ups Logged by `WAVE-1.2`**
+  * `WI-0071` | `P1` | **Carry the current price and quote instant into `MarketStatistics`**
+    * *Description*: Both quote connectors receive a last price and the instant it was observed (Yahoo `regularMarketPrice`/`regularMarketTime`, Finnhub `c`/`t`) and both normalisers drop them, because PIQ 05 models the snapshot as previous close, open, bid/ask, year range, market cap, beta, P/E, EPS, dividend yield and target price. The value exists in the payload and in the catalogue artifact but never reaches the system of record.
+    * *Acceptance Criteria*: A quote snapshot can be read back with its last price and observation instant; `CanonicalModelAlignmentTests` covers the property against PIQ 05; a migration adds the column; both quote readers map it and the fingerprint includes it.
+    * *Note*: `PROPOSED` — this changes the canonical model, which is a Level-1 scope question, not a connector decision.
+    * *Status*: `PROPOSED`
+  * `WI-0072` | `P1` | **Make ingestion consistent across the two stores**
+    * *Description*: Canonical rows commit to SQL Server first and the PostgreSQL projection is indexed afterwards. A projection failure marks the run `Failed` and leaves the rows in place, so search can lag the system of record until the monthly maintenance job rebuilds it. There is no outbox and no retry.
+    * *Acceptance Criteria*: A projection failure is retried or queued rather than dropped; a re-index of an opportunity is idempotent; the drift between `ConnectorIngestionRuns` and the projection is measurable from one query.
+    * *Note*: `PROPOSED` — a durability design (outbox versus reconciliation job) belongs to the wave that owns the repository services (`WAVE-1.3`).
+    * *Status*: `PROPOSED`
+  * `WI-0073` | `P2` | **Run both suites without the VSTest host**
+    * *Description*: In a restricted session `dotnet test` cannot start the test host (`Win32Exception (5)` at `DefaultEngineInvoker.SetParentProcessExitCallback`), so the gate numbers are produced by an in-process reflection runner kept outside the repository. Verified evidence therefore depends on an artifact nobody else can reproduce.
+    * *Acceptance Criteria*: `tools/Run-PiqTests.ps1` publishes a suite, runs it in-process, prints `passed=`, `failed=` and `skipped=` counts and propagates the exit code; `README.md` documents both entry points; `dotnet test` remains the default where the host can start.
+    * *Note*: `PROPOSED` — the runner is delivery tooling, not platform code, so it needs its own item instead of riding inside a connector wave.
+    * *Status*: `PROPOSED`
+  * `WI-0074` | `P2` | **Give provider payloads their own artifact category**
+    * *Description*: `ContentArtifactCategory` offers `Filing`, `Transcript`, `ResearchReport` and `Other`, so every raw connector payload (market-data JSON, news JSON, filings index XML) is archived as `Other`. Provenance payloads cannot be listed or purged apart from research material, which weakens both retention and audit.
+    * *Acceptance Criteria*: A dedicated category exists for provider payloads; ingestion, purge and the catalogue tests use it; existing `Other` artifacts are re-labelled or explicitly grandfathered.
+    * *Note*: `PROPOSED` — it touches a Domain enum shared with the catalogue adapter and needs a purge-compatibility check (`WI-0052`).
+    * *Status*: `PROPOSED`
 #### EPIC-104: Background Scheduling & Execution Engine (Hangfire)
 * **FEAT-1041: Hangfire Pipeline & Recurring Job Execution**
   * `WI-0017` | `P1` | **Configure Hangfire Job Server & Control Dashboard**
     * *Description*: Configure Hangfire in `PIQ.Application` and `PIQ.WebAPI` using SQL Server persistent job storage. Secure the Hangfire administrative dashboard (`/hangfire`) with the **`Administration.Manage` capability**, not with a provider-specific rule: the dashboard authorizes through the same capability pipeline as every other endpoint (`DEC-001`, `DEC-017`), so it works identically under the mocked Entra issuer, the local development scheme and a future tenant.
     * *Acceptance Criteria*: Hangfire server initializes cleanly against `PIQ_SystemOfRecord`; `/hangfire` returns 401 without a bearer token, 403 for a principal lacking `Administration.Manage` (the `analyst` and `pm` fixtures), and 200 for one holding it; no anonymous dashboard access is possible in any environment.
     * *Note*: Hangfire is baseline technology (`AGENTS.md` §8), so adding the packages is in scope; `Hangfire.Dashboard` authorization must be wired against the existing capability policy, not a second identity system.
-    * *Status*: `ANALYZED`
+    * *Evidence*: `AddPiqScheduling` (Hangfire 1.8.25 + `Hangfire.SqlServer`, storage on `PIQ_SystemOfRecord`) and `MapPiqSchedulerDashboard` guarded by `.RequireAuthorization(PiqCapabilities.AdministrationManage)`; integration `SchedulingDashboardTests` (5) prove `/hangfire` returns 401 without the application token, 401 with the token but no bearer, 403 for `analyst`, and 200 for a principal holding `Administration.Manage`; the dashboard-side filter is a pass-through, so the ASP.NET policy is the single gate.
+    * *Status*: `DONE`
   * `WI-0018` | `P1` | **Implement Recurring Data Ingestion & Indexing Jobs**
     * *Description*: Implement Hangfire recurring jobs: Hourly market/news polling, Daily EOD price indexing, Weekly thesis audits, and Monthly memory index maintenance.
     * *Acceptance Criteria*: Background jobs trigger on schedule, execute connector pulls, and update databases asynchronously.
-    * *Status*: `ANALYZED`
+    * *Evidence*: five recurring jobs in `src/PIQ.Application/Scheduling` (`MarketDataIngestionJob`, `NewsIngestionJob`, `EndOfDayIndexingJob`, `ConnectorAuditJob`, `MemoryMaintenanceJob`) registered with UTC cron schedules in `RegisterPiqRecurringJobs`; `RecurringJobTests` (5) prove capability resolution, fan-out over the tracked symbols with the job id carried into provenance, survival when one provider call fails, an unconfigured provider recorded as a failure rather than thrown, and stable job identifiers; `SchedulingDashboardTests` reads all five back out of Hangfire storage.
+    * *Status*: `DONE`
 
 ---
 
@@ -251,26 +297,53 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0019` | `P1` | **Implement `OpportunityRepository` Data Services**
     * *Description*: Build `OpportunityRepository` service in `PIQ.Application` managing root `OpportunityItem` read/write operations across SQL Server (structured data) and PostgreSQL (search text/event metadata).
     * *Acceptance Criteria*: Supports full CRUD operations and multi-domain queries by ticker, sector, and industry.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `IOpportunityRepository` (find by id, find by symbol, filtered query, count, market-statistics snapshot) implemented by `OpportunityRepository` over `SqlServerDbContext` with untracked reads, plus `OpportunityQueryService` projecting `OpportunitySummaryModel`/`OpportunityDetailModel`/`OpportunityPageModel` in `PIQ.Application`; `AddPiqApplication` registers the services scoped; the placeholder `GET /api/opportunities` is replaced by real endpoints (`?symbol|sector|industry|skip|take`, `/{id}`, `/by-symbol/{symbol}`) that serve read models and never an EF entity (`DEC-025`, `DEC-029`). Writes keep `CanonicalIngestionService` as the single path, so C/R/U are delivered through ingestion and no delete endpoint was invented. Proven by `OpportunityDataServicesTests` (5): filter + total count, detail assembly, null-for-unknown, and the HTTP surface (200/200/200/404); `SqlServerModelTests` still pins the mapping.
+    * *Status*: `DONE`
   * `WI-0020` | `P2` | **Implement Financial & Segment Performance Tracking Services**
     * *Description*: Build services to manage historical `FinancialPeriod` statements (Revenue, Gross Margin, EPS, FCF) and `SegmentPerformance` breakdowns (e.g., Cloud, AI, Devices).
     * *Acceptance Criteria*: Financial history links to `OpportunityItem` and calculates YoY growth metrics cleanly.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `FinancialPerformanceRepository` (read-only) + `FinancialPerformanceService` returning `FinancialHistoryModel` (periods oldest first, segments largest first, latest growth); `FinancialGrowthCalculator` in `PIQ.Domain.Analytics` defines YoY as the prior-year period within 45 days, yielding revenue %, gross-margin points, EPS % and FCF %, and `null` against a non-positive base (`DEC-028`); `GET /api/opportunities/{id}/financials` and `/financials/year-over-year`. `FinancialGrowthCalculatorTests` (6) prove calendar and 53-week comparability, the undefined-base case and ordering; `OpportunityDataServicesTests.FinancialHistory_ReportsSegmentsAndYearOverYearGrowth` proves the round trip through SQL Server (30 % revenue growth, +5 points margin, 25 % EPS).
+    * *Status*: `DONE`
 
 #### EPIC-106: Investment Thesis Management Framework
 * **FEAT-1061: Living Thesis Lifecycle & Assumption Monitoring**
   * `WI-0021` | `P1` | **Implement `InvestmentThesis` Domain Framework**
     * *Description*: Implement domain entity `InvestmentThesis` in `PIQ.Domain` comprising `ThesisStatement`, `Assumptions`, `Risks`, `Catalysts`, `ConfidenceScore`, `PredictabilityScore`, and `ThesisHealthScore`.
     * *Acceptance Criteria*: Represents living investment rationale and explicit assumptions per opportunity.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `InvestmentThesis` extended with `LifecycleState`, `RequiresHumanReview` and `LastHealthAssessmentAt`; `ThesisVocabulary` carries the controlled vocabularies (`AssumptionValidationStatus`, `RiskSeverity`, `CatalystImpact`) with `IsKnown`; `ThesisInvariants` rejects an unnamed or over-long statement, an unknown status/severity/impact, an evaluated assumption without an evaluation date, an out-of-range probability and a catalyst without a date. `IThesisService`/`ThesisService` submit a full thesis and **adopt the ingestion-created row** instead of inserting a second one, reconciling assumptions by identity (`DEC-031`). `ThesisInvariantsTests` (9) cover every refusal; `ThesisFrameworkTests.SubmittingAThesis_AdoptsTheIngestionRowAndStoresItsEvidence` and `ResubmittingAThesis_ReconcilesItsAssumptionsByIdentity` prove the aggregate and its identity rules against SQL Server.
+    * *Status*: `DONE`
   * `WI-0022` | `P1` | **Implement Thesis Lifecycle State Machine**
     * *Description*: Build thesis state transition service enforcing the lifecycle sequence: *Created → Validated → Monitored → Challenged → Adjusted → Retired*.
     * *Acceptance Criteria*: State transitions trigger audit log entries and update `current-handoff` records.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `ThesisLifecycleTransitions` (pure, `PIQ.Domain.Analytics`) publishes the legal edges, `AllowedFrom` and `NextForwardState`; `ThesisLifecycleService.TransitionAsync` checks the edge, re-checks the invariants on the way into `Validated`, and writes the state change together with a `ThesisLifecycleTransitions` row (who/when/from/to/why) in one `SaveChanges` (`DEC-027`); `POST /api/thesis/{id}/transitions` maps an illegal move to `409`, an unexplained move to `400` and a missing thesis to `404`, and `GET /api/thesis/{id}/history` reads the trail. `ThesisLifecycleTransitionsTests` (8) pin the sequence, the terminal state and self-transition; `ThesisFrameworkTests` prove the audit row, the refusal of a skipped state, the refusal to validate an assumption-free thesis, and all four HTTP mappings. "Update `current-handoff` records" is satisfied by the wave closure record: a runtime endpoint does not rewrite session state.
+    * *Status*: `DONE`
   * `WI-0023` | `P2` | **Implement Assumption Validation & Health Scoring Engine**
     * *Description*: Implement engine to evaluate incoming company, industry, and macro evidence against explicit thesis assumptions, calculating dynamic `ThesisHealthScore` (0–100%).
     * *Acceptance Criteria*: Contradictory fundamentals degrade `ThesisHealthScore` and flag thesis for human review.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `ThesisHealthCalculator` (pure) weights Validated 1.0 / Unverified 0.5 / Challenged 0.3 / Contradicted 0, scores the mean of clamped confidence, and raises `RequiresHumanReview` on any contradiction or a score under 50; `IThesisHealthService`/`ThesisHealthService` persist the score, the flag and a `ThesisHealthAssessments` row carrying counts, rationale and an evidence fingerprint, append-only (`DEC-026`); `POST /api/thesis/{id}/assessments` and `GET …/assessments` expose it. `ThesisHealthCalculatorTests` (7) prove degradation, weighting, the threshold, clamping and fingerprint stability; `ThesisFrameworkTests.Contradiction_DegradesTheHealthScore_AndRaisesTheReviewFlag` records contradicting evidence and observes 90 → 45 with the review flag raised and two assessment rows.
+    * *Status*: `DONE`
+
+* **FEAT-1062: Thesis Management Follow-ups Logged and Closed by the `WAVE-1.3` Refinement**
+  * `WI-0075` | `P2` | **Recalculate thesis health on a schedule**
+    * *Description*: `ThesisHealthService.AssessAsync` recomputes the score on demand only. Nothing recomputes it after evidence changes, so `ThesisHealthScore` and `RequiresHumanReview` go stale until someone calls `POST /api/thesis/{id}/assessments`, and the weekly Hangfire audit job does not touch theses.
+    * *Acceptance Criteria*: A recurring job assesses every thesis whose evidence changed since its last assessment, is idempotent (an unchanged thesis writes no row), and reports the count assessed and flagged through the run record the other jobs already use.
+    * *Evidence*: `PiqRecurringJobIds.ThesisHealthWeekly` (`piq-thesis-health-weekly`, Sunday 04:00 UTC) + `ThesisHealthRecalculationJob` registered scoped and in storage; `IThesisHealthService.RecalculateAsync` compares the evidence fingerprint with the latest assessment and writes nothing when they match (`DEC-033`), `IThesisRepository.ListAssessableThesisIdsAsync` enumerates every non-retired thesis, and the run reports considered/assessed/unchanged/flagged counts while isolating per-thesis failures. `ThesisHealthRecalculationJobTests` (4) prove the counts, the deduplication, the failure isolation and the empty run; `SchedulingDashboardTests` observes the job in storage; `ThesisRefinementTests.RecalculatingAThesis_WithoutNewEvidence_WritesNoAssessment` proves against SQL Server that a second run writes no row and that new evidence produces exactly one more assessment.
+    * *Status*: `DONE`
+  * `WI-0076` | `P2` | **Expose the theses that need human review**
+    * *Description*: `RequiresHumanReview` and `ThesisHealthScore` are stored and indexed, but no endpoint answers "which theses need a decision". A portfolio manager has to read every thesis to find the ones a contradiction has flagged.
+    * *Acceptance Criteria*: One query returns the flagged theses with their score, the last assessment instant and the contradicting assumption count, ordered worst first, and is capability-guarded like the rest of the thesis surface.
+    * *Evidence*: `IThesisRepository.ListRequiringReviewAsync` projects the queue in one query (flagged, non-retired, worst score first, with ticker and the latest contradiction count), `ThesisReviewService` maps it to `ThesisReviewItemModel`, and `GET /api/thesis/review?take=` serves it under `Thesis.Read` (`DEC-034`). `ThesisRefinementTests.TheReviewQueue_ListsTheFlaggedThesis_WithItsContradiction` proves a healthy thesis is absent, then records contradicting evidence, reassesses, and reads the entry back over HTTP with `RequiresHumanReview`, `ContradictedCount = 2`, score `0` and the ticker.
+    * *Status*: `DONE`
+  * `WI-0077` | `P2` | **Cover SEC company-facts ingestion end to end**
+    * *Description*: `SecEdgarPayloadReader` maps companyfacts to `FinancialPeriod` and companyconcept to `SegmentPerformance`, and `SecEdgarConnectorTests` prove the mapping, but no integration test asserts that those rows reach SQL Server through `ICanonicalIngestionService`. `WAVE-1.3` read the period tables through a repository and had to seed rows directly to do it.
+    * *Acceptance Criteria*: An integration test ingests a minimal companyfacts payload through `ICanonicalIngestionService` and reads the resulting `FinancialPeriod` and `SegmentPerformance` rows back through `IFinancialPerformanceRepository`, including the derived COGS and the year-over-year comparison the read path now computes.
+    * *Evidence*: `CanonicalSeed.IngestCompanyFactsAsync` delivers an XBRL company-facts payload through `ICanonicalIngestionService` against an ingested opportunity, and `SecFinancialIngestionTests` (3) read the result back: two periods with derived gross profit, COGS (`revenue - gross profit`), 50 % margin and free cash flow (`operating cash flow - capex`); year-over-year growth of 30 % revenue, +5 margin points and 25 % EPS through `IFinancialPerformanceService`; and an idempotent replay that records no new fact and leaves the history at two periods.
+    * *Status*: `DONE`
+  * `WI-0078` | `P2` | **Record authorship of thesis content revisions**
+    * *Description*: Lifecycle transitions carry who, when, from, to and why, but a submission that rewrites the thesis statement, its assumptions, risks and catalysts records no author. Content authorship was deliberately left out of `WAVE-1.3` (the audit obligation in `WI-0022` is on state changes), which means two different edits are indistinguishable in the trail.
+    * *Acceptance Criteria*: A content revision records the acting principal, the instant and a digest of what changed; the revision appears in the thesis history next to the transitions; a caller cannot submit without an authenticated principal.
+    * *Evidence*: `ThesisContentRevision` + `ThesisContentRevisions` (pure: per-section SHA-256, ordered canonically, `created`/`unchanged`/changed sections) and a `ThesisContentRevisions` table with a cascade and both indexes; `ThesisService.SubmitAsync(draft, actor)` writes the revision in the same `SaveChanges` as the body (`DEC-032`), `IThesisService.GetRevisionsAsync` + `GET /api/thesis/{id}/revisions` read it back, and the actor comes from the authenticated principal on `POST /api/thesis`. `ThesisContentRevisionsTests` (7) cover the first revision, the unchanged resubmission, section naming and order, reordering, evidence movement and the counts; `ThesisRefinementTests.SubmittingAThesis_RecordsWhoChangedWhat_AndAnIdenticalSubmissionRecordsNothing` proves the row, its author, the no-op resubmission and the `statement` summary after an edit.
+    * *Status*: `DONE`
 
 ---
 
@@ -283,31 +356,75 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0024` | `P1` | **Implement MOIF 7-Dimension Scoring Algorithms**
     * *Description*: Implement quantitative scoring services across the 7 MOIF dimensions: *Market Structure, Security Strength, Technical Confirmation, Contract Quality, Risk/Reward Analysis, Historical Analogue Analysis,* and *Thesis Integrity*.
     * *Acceptance Criteria*: Scoring algorithms calculate normalized sub-scores (0–100) from underlying fundamental and technical inputs.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `MarketStructureScorer`, `SecurityStrengthScorer`, `TechnicalConfirmationScorer`, `ContractQualityScorer`, `RiskRewardScorer`, `HistoricalAnalogueScorer` and `ThesisIntegrityScorer` are pure `static` functions over `MoifScoringContext`, assembled by `MoifScoringEngine`, sharing the arithmetic in `MoifScoring` (`DEC-035`). Every sub-score is either available with a score, rationale and evidence lines, or unavailable **with a reason** — never a silent zero. Thesis Integrity delegates to `ThesisHealthCalculator` so the platform has one health number (`DEC-037`); "current price" is the latest recorded close, falling back to `PreviousClose` (`DEC-038`). `MoifDimensionScorersTests` (14) pin each dimension's available path, each unavailable path, the band boundaries and the delegate-to-health equality (62.5 for 100/validated + 50/unverified).
+    * *Status*: `DONE`
   * `WI-0025` | `P1` | **Implement Composite Intelligence Score Calculator**
     * *Description*: Implement `OpportunityMetrics` calculator aggregating sub-scores into core platform metrics: `OpportunityScore`, `RiskScore`, `ConfidenceScore`, `PredictabilityScore`, and `EventSensitivityScore`.
     * *Acceptance Criteria*: Composite metrics populate `OpportunityItem.Metrics` and persist to SQL Server.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `MoifCompositeCalculator` aggregates the dimensions by weighted mean over those the evidence could score (`DEC-036`), with `EvidenceDepthCalculator` (confidence), `PredictabilityCalculator` (stability, `DEC-040`), `RiskProfileScorer` (higher = riskier, `DEC-041`) and `EventSensitivityCalculator` as the four companion scores; the fingerprint hashes the evidence and never the clock (`DEC-039`). `IOpportunityMetricsService` + `OpportunityMetricsRepository` write the scores on `OpportunityMetrics` and one `OpportunityMetricAssessments` row (scores, dimension count, rationale, fingerprint, sub-scores as JSON) in one unit of work; endpoints `GET …/metrics`, `GET …/metrics/dimensions`, `POST …/metrics/assessments`, `GET …/metrics/assessments`. `MoifCompositeCalculatorTests` (7) pin the renormalisation, the four companion scores, the not-assessable case and fingerprint stability; `OpportunityMetricsTests` (6) prove the persisted scores against SQL Server, the idempotent recomputation, the fingerprint moving when evidence moves, the live score recording nothing, the capability refusal and `404`.
+    * *Status*: `DONE`
 
 * **FEAT-1072: Expectation Governance & Performance Attribution Engine**
   * `WI-0026` | `P1` | **Implement Expectation Governance & Scenario Analysis Engine**
     * *Description*: Build Expectation Governance Engine explicitly differentiating **Confidence** (evidence depth) vs **Predictability** (environment stability) across Bull, Base, and Bear scenarios.
     * *Acceptance Criteria*: Evaluates `ExpectationRecord` instances and computes forecast variance upon outcome realization.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `ExpectationGovernanceCalculator` (pure, fingerprinted) analyses the latest recorded measure: anchor = mean of the recorded expectations, dispersion = population σ floored at 5 % of the anchor, Bull/Base/Bear = the anchor ±2σ with half-σ bands, realised variance over the resolved expectations and the resolved share beside them (`DEC-042`). Confidence and Predictability are **read off the stored `OpportunityMetrics`**, never recomputed (`DEC-040`). `IExpectationGovernanceRepository` + `ExpectationGovernanceService` + `ExpectationEndpoints` (`GET …/expectations`, `GET …/expectations/scenarios`, `POST …/expectations/assessments`). `ExpectationGovernanceCalculatorTests` (9) hand-compute the bands, the floor, the resolved share, the zero-base variance and determinism; `ExpectationGovernanceTests` (4) prove the not-assessable record, the stored row, the unchanged stored metrics and the `404`s.
+    * *Status*: `DONE`
   * `WI-0027` | `P2` | **Implement Total Return Performance Attribution Engine**
     * *Description*: Implement `PerformanceAttributionEngine` decomposing investment returns into capital appreciation, option premium income, dividend yield, and risk-adjusted efficiency (Sharpe ratio).
     * *Acceptance Criteria*: Accurately attributes return sources across covered calls, cash-secured puts, and equity positions.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `PerformanceAttributionCalculator` (pure) resolves the strategy from the recorded contracts, computes capital gain on the recorded `Close` (never `AdjustedClose`, so a dividend is counted once), premium from the recorded mid quotes, dividends from the recorded bars, Sharpe (null when undefined) and maximum drawdown, and the parts always add to the total (`DEC-044`). `IPerformanceAttributionService` + `PerformanceAttributionRepository` record one row per measurement date (re-attribution replaces, never appends) with the resolved strategy, and `AttributionEndpoints` serves `POST/GET …/attribution`. `PerformanceAttributionCalculatorTests` (13) cover the covered-call decomposition, the cash-secured put, dividends-only, a below-entry exit, permuted input order, a too-short window, zero-premium contracts and the deliberate non-use of `AdjustedClose`; `PerformanceAttributionTests` (4) prove the recorded window, the premium component, the replace-not-append rule and the `404`s against SQL Server.
+    * *Status*: `DONE`
 
 #### EPIC-108: Event Intelligence Architecture
 * **FEAT-1081: Event Ingestion & Event-to-Expectation Mapping Pipeline**
   * `WI-0028` | `P1` | **Implement Corporate, Industry & Macro Event Ingestion Pipeline**
     * *Description*: Build event processing pipeline to ingest earnings releases, leadership changes, M&A announcements, regulatory shifts, and Federal Reserve interest rate actions.
     * *Acceptance Criteria*: Events map to affected `OpportunityItem` records and persist in PostgreSQL `JSONB` metadata.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `CanonicalIngestionService` writes one `EventMetadataEntry` per ingested corporate (`SEC EDGAR` submissions → `Filing`) and industry (`FRED` observations → `Macroeconomic`) event, after the canonical rows and the search documents, in the same ingestion run. `EventMetadataFactory` projects the event onto a camelCase `jsonb` payload (class, classification, title, summary, the three impacts — `null` for an industry event that records none — event date, symbol, opportunity id, natural key, fingerprint, provider and dataset). Identity is `DeterministicGuid("event-metadata|" + ingestion fingerprint)`, so a replay updates the row it wrote instead of duplicating it (`DEC-043`). `EventMetadataIngestionTests` (3) prove the projection and reader round-trip, the idempotent replay and that two event classes both land.
+    * *Status*: `DONE`
   * `WI-0029` | `P1` | **Implement Event Impact Scoring & Recalibration Engine**
     * *Description*: Build 4-step Event-to-Expectation pipeline: (1) Identify impacted opportunities, (2) Identify impacted assumptions, (3) Score significance (*Strong Positive* to *Strong Negative*), (4) Recalculate Opportunity, Risk, Confidence, and Thesis Health Scores.
     * *Acceptance Criteria*: High-impact negative events trigger automatic score recalibration and alert notification.
+    * *Evidence*: `EventImpactCalculator` (pure) classifies the event (the recorded classification wins over a derived one), measures magnitude as the largest recorded movement over the 25-point material band, decides notification at the 40-point threshold and implicates assumptions by significant shared tokens; `EventScoreAdjustmentCalculator` derives the point deltas (negative: opportunity −magnitude/4, risk +magnitude/4, confidence −magnitude/4; positive: the mirror at /8) and `EventImpactService` runs the four steps end to end: resolve the opportunity, assess against the thesis assumptions, decide significance, then ask `IOpportunityMetricsService` to recompute and persist with the adjustments recorded *beside* the composite (`DEC-041`), writing an `EventRecalibrations` row and — for a material negative event — a `UserNotifications` row. Endpoints `POST /api/events/{id}/recalibrate`, `GET …/recalibrations`, `GET /api/notifications`, `POST /api/notifications/{id}/read`. `EventImpactCalculatorTests` (19) pin the vocabulary, magnitude, classification precedence, notification threshold, strong upgrade and assumption matching; `EventScoreAdjustmentCalculatorTests` (10) pin the arithmetic; `EventRecalibrationTests` prove the recalibration, the notification and the marking-read against SQL Server.
+    * *Status*: `DONE`
+
+#### Discoveries logged by this wave (`PROPOSED`)
+  * `WI-0079` | `P1` | **Scope macro/industry ingestion fingerprints to the opportunity**
+    * *Description*: `LoadRecordedFingerprintsAsync` filters on the fingerprint alone while the canonical industry row is per-opportunity, so a second opportunity ingesting the same FRED observation records nothing at all. Observed live during the `WAVE-1.4` suite: `DFF|2025-09-01` was ingested for one opportunity and the next opportunity's ingest wrote zero canonical rows.
+    * *Acceptance Criteria*: A second opportunity ingesting the same macro observation either records its own row or explicitly references a shared series row; an integration test proves both opportunities see the observation.
+    * *Status*: `PROPOSED`
+  * `WI-0080` | `P2` | **Expose ingested event metadata over HTTP**
+    * *Description*: Nothing in `src/PIQ.WebAPI` reads `IEventMetadataRepository`, so the `jsonb` rows written by ingestion are reachable only in-process. A reader needs `GET /api/events/metadata` filtered by opportunity, event type and payload containment.
+    * *Acceptance Criteria*: A capability-guarded endpoint returns the recorded metadata with the filters the repository already supports, and an integration test reads back a row the ingestion wrote.
+    * *Status*: `PROPOSED`
+  * `WI-0081` | `P2` | **Record expectations through a service instead of direct inserts**
+    * *Description*: No route, service or ingestion path creates an `ExpectationRecord`; the governance engine therefore reads a record the platform cannot yet produce, and the integration fixtures insert the rows directly.
+    * *Acceptance Criteria*: One capability-guarded submission path records an expectation with its type, expected value, horizon and author; the governance suite seeds through it and the direct inserts are retired.
+    * *Status*: `PROPOSED`
+  * `WI-0082` | `P2` | **Ingest option chains and dividends so attribution and contract quality read recorded quotes**
+    * *Description*: No connector payload reader produces `OptionContract` rows, and the chart reader never sets `TradeBar.Dividend`; both the contract-quality dimension and the premium/dividend components of the return attribution are therefore structurally zero against live ingestion and can only be exercised with rows inserted by a fixture.
+    * *Acceptance Criteria*: A provider reader maps an option chain and a dividend history into the canonical model, and an integration test attributes premium and dividend income from ingested rows alone.
+    * *Status*: `PROPOSED`
+  * `WI-0083` | `P3` | **Persist the analysed expectation measure on the scenario assessment**
+    * *Description*: `ExpectationScenarioAssessments` has no `ExpectationType` column, so a stored assessment cannot name the measure it analysed without parsing its rationale; `ResolvedSharePercent` is likewise derived from the stored counts.
+    * *Acceptance Criteria*: The row records the analysed type (and the decision on the derived share), the read model exposes it, and a migration carries the existing rows.
+    * *Status*: `PROPOSED`
+  * `WI-0085` | `P1` | **Record a measured impact when an event is ingested**
+    * *Description*: No connector produces an event with a measured movement — the SEC filings reader writes every filing as `Unclassified` with zero impacts, and the FRED reader records none at all. The notification half of event intelligence is therefore unreachable from live ingestion: nothing the platform fetches can reach the 40-point threshold, and the integration suite records impacts directly to exercise it.
+    * *Acceptance Criteria*: A connector records a measured confidence/risk/expectation impact (or an explicit "not measured" marker distinct from zero), ingestion persists it, and one integration test drives a notification from ingested rows alone.
+    * *Status*: `PROPOSED`
+  * `WI-0086` | `P2` | **Give `IndustryEvent` a `Guid` key so both event tables are addressable the same way**
+    * *Description*: `IndustryEvents` declares no key, so EF assigns `int IDENTITY`; the recalibration surface is `Guid`-shaped, which is why `POST /api/events/{guid}/recalibrate?isIndustryEvent=true` can only answer `404` today and an `int` overload had to be added beside it.
+    * *Acceptance Criteria*: The owned collection declares `(OpportunityId, Id)` with a `Guid` id, a migration carries the existing rows, the repository reads it with `EF.Property<Guid>`, and the `int` overload is retired with its test updated.
+    * *Status*: `PROPOSED`
+  * `WI-0087` | `P2` | **Scope notifications to their recipient, or record that Phase 1 is single-tenant**
+    * *Description*: `UserNotifications` has no recipient column, so `GET /api/notifications` returns every notification in the system and any holder of `Opportunity.Update` can acknowledge anyone's. Acceptable only if single-tenancy is a recorded decision rather than an omission.
+    * *Acceptance Criteria*: Either the row carries a principal and the two routes filter on the caller, or a decision records the single-tenant scope and the routes say so.
+    * *Status*: `PROPOSED`
+  * `WI-0084` | `P3` | **Decide the dispersion floor when the anchor is zero**
+    * *Description*: The scenario dispersion floor is `|anchor| × 5 %`, which is itself zero when every recorded expectation is zero, collapsing the range to a zero-width band — the one case the non-zero floor cannot cover. Implemented literally and documented; the convention needs a decision either way.
+    * *Acceptance Criteria*: A recorded decision states what a zero anchor means, and the calculator's tests pin it.
     * *Status*: `PROPOSED`
 
 ---
@@ -783,3 +900,5 @@ Edam providers for the buffering).
     * *Acceptance Criteria*: The runbook states the position, the cost of switching, and the steps; no code or DSN changes are made.
     * *Status*: `DONE`
     * *Evidence*: `docs/architecture/PIQ-04-Container-Environment.md` §7 (position + switch procedure); `DEC-012` unchanged.
+
+

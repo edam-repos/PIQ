@@ -56,6 +56,16 @@ public class PiqWebApplicationFactory : WebApplicationFactory<Program>
                 ["Authentication:LocalDevelopment:TokenLifetimeMinutes"] = "30",
                 ["PIQ:Content:Root"] = Path.Combine(Path.GetTempPath(), "piq-catalog-integration-tests"),
 
+                // A test host must not write to the Windows Event Log: that write needs a privilege the test
+                // runner does not hold, and the resulting logging failure aborts startup with a misleading
+                // error. Silencing the provider keeps the suite honest about what actually failed.
+                ["Logging:EventLog:LogLevel:Default"] = "None",
+
+                // The scheduler is a host concern (Hangfire on the system of record). A test host must not
+                // start a job server, or every suite would inherit its polling and its storage locks; the
+                // dashboard suite below turns it back on deliberately (WI-0017).
+                ["PIQ:Scheduling:Enabled"] = "false",
+
                 // Local identities are configuration, not code (DEC-016): the test host supplies its own two
                 // users so the suite never depends on the developer's .env.
                 ["PIQ:Security:Default:Users:0:UserName"] = AnalystUserName,

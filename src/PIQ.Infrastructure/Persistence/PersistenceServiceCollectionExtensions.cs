@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PIQ.Domain.Interfaces;
+using PIQ.Infrastructure.Persistence.Repositories;
 
 namespace PIQ.Infrastructure.Persistence;
 
@@ -44,6 +47,16 @@ public static class PersistenceServiceCollectionExtensions
             options.UseSqlServer(connectionString, sqlServer =>
                 sqlServer.MigrationsAssembly(typeof(SqlServerDbContext).Assembly.GetName().Name));
         });
+
+        // Repository services over the system of record (WAVE-1.3). Scoped, because each one holds the
+        // request's unit of work: a singleton over a DbContext breaks host validation only at resolution time.
+        services.TryAddScoped<IOpportunityRepository, OpportunityRepository>();
+        services.TryAddScoped<IThesisRepository, ThesisRepository>();
+        services.TryAddScoped<IFinancialPerformanceRepository, FinancialPerformanceRepository>();
+        services.TryAddScoped<IOpportunityMetricsRepository, OpportunityMetricsRepository>();
+        services.TryAddScoped<IExpectationGovernanceRepository, ExpectationGovernanceRepository>();
+        services.TryAddScoped<IPerformanceAttributionRepository, PerformanceAttributionRepository>();
+        services.TryAddScoped<IEventRecalibrationRepository, EventRecalibrationRepository>();
 
         return services;
     }

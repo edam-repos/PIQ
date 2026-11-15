@@ -4,13 +4,13 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-1-Wave-1.16` |
-| **Wave range covered** | `WAVE-1.1` … `WAVE-1.16` — sixteen waves, one session (pre-contract; the reason `WAVE-1.16` exists). From `Session: Stage-1-Wave-1.2` onward a session declares its range **before** it starts. |
-| **Work-item range** | `WI-0001` … `WI-0070` |
-| **Wave status** | `DONE` — `WI-0070` complete; `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.16` closed, `WAVE-1.2`…`WAVE-1.6` still ahead |
-| **Last updated** | 2026-11-14 |
-| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`), `WAVE-1.13` (`WI-0063`, `WI-0064`), `WAVE-1.14` (`WI-0065`, `WI-0066`), `WAVE-1.15` (`WI-0069`), `WAVE-1.16` (`WI-0070`) |
-| **Next work item** | `WI-0010` (`READY`) — in a **new** session (`Session: Stage-1-Wave-1.2`); open with `docs/handoff/Wave-1-2-Kickoff.md` |
+| **Session** | `Session: Stage-1-Wave-1.4` |
+| **Wave range covered** | `WAVE-1.4` — one wave, six work items (`WI-0024` … `WI-0029`) |
+| **Work-item range** | `WI-0024` … `WI-0029` |
+| **Wave status** | `DONE` — `WAVE-1.4` closed 2026-11-16; `WAVE-1.5`, `WAVE-1.6` still ahead |
+| **Last updated** | 2026-11-16 |
+| **Completed in this session** | `WI-0024` MOIF 7-dimension scoring · `WI-0025` composite intelligence persisted · `WI-0026` expectation governance & scenarios · `WI-0027` total return attribution · `WI-0028` event ingestion with `jsonb` metadata · `WI-0029` event impact scoring & recalibration |
+| **Next work item** | `WI-0030` (`PROPOSED` → set `READY`) — in a **new** session (`Session: Stage-1-Wave-1.5`); open with `docs/handoff/Wave-1-5-Kickoff.md` |
 
 ---
 
@@ -18,58 +18,39 @@
 
 | WI | Title | Status | Evidence |
 | :--- | :--- | :--- | :--- |
-| `WI-0001` | .NET 10 solution & project libraries | `DONE` | `PIQ.slnx` with 8 projects; `dotnet build PIQ.slnx -c Release -warnaserror` → 0 warnings / 0 errors |
-| `WI-0002` | Core canonical data model contracts | `DONE` | 30 contracts under `src/PIQ.Domain/Models`; `CanonicalModelAlignmentTests` verifies every PIQ 05 property |
-| `WI-0003` | `ISecurityProvider` & `DefaultSecurityProvider` | `DONE` | 4 security abstractions + provider; 8 agent identities with least privilege |
-| `WI-0004` | Entra ID & JWT middleware, capability policies | `DONE` | Application token gateway + dual JWT bearer + one policy per capability; 401/403 proven by integration tests |
-| `WI-0005` | `SqlServerDbContext` & entity mappings | `DONE` | 26 tables, 25 required FKs, 9 unique indexes, explicit precision; `SqlServerModelTests` (9 tests) |
-| `WI-0006` | `InitialCreate` migration applied | `DONE` | `20261114210157_InitialCreate` applied to `PIQ_SystemOfRecord`; FK/unique/round-trip probes recorded in the validation index |
-| `WI-0007` | PostgreSQL `tsvector`/`JSONB` DDL + GIN indexes | `DONE` | `init_postgres_tsvector.sql` applied (idempotent); GIN plans at 200k/100k rows |
-| `WI-0008` | `PostgreSqlDbContext` + search repositories | `DONE` | Ranked search with `<mark>` highlighting proven end to end through `GET /api/search`; JSONB containment isolated |
-| `WI-0009` | `Edam.Data.Catalog` integration | `DONE` | `IContentCatalog` over Edam contracts; binary round-trip, addressing isolation, traversal rejection |
-| `WI-0046` | PIQ solution container group | `DONE` | `compose.yaml` (`postgres` + `catalog-mssql` + one-shot init); volumes adopted; `.env` gitignored; runbook `PIQ-04-Container-Environment.md` |
-| `WI-0047` | Relational catalog provider | `DONE` | `Edam.Data.Catalog.MsSql` as shipped; `PIQ_Catalog` holds the five `dbo.edam_*` tables; `RelationalContentCatalogTests` (2) |
-| `WI-0048` | Target switch + revalidation | `DONE` | Development resolves `Target=mssql`; `WI-0009` criteria re-proven on relational storage (branch count 16 → 20, file-system root untouched); file-system arm still covered |
-| `WI-0049` | Streaming artifact hash | `DONE` | `HashingReadStream` + rewritten `StoreAsync`; 1 MB forward-only stream hashes in one pass |
-| `WI-0050` | Write-order proof | `DONE` | bytes → metadata; a throwing content seam leaves no metadata leaf |
-| `WI-0051` | Docker-free unit path | `DONE` | `Category=Integration` trait on 4 classes; `--filter "Category!=Integration"` → 76 passed |
-| `WI-0052` | Opportunity purge | `DONE` | `IContentCatalog.PurgeAsync` + `ContentArtifactPurgeResult`; relational purge complete, file-system reports retained branches |
-| `WI-0053` | System-of-record position | `DONE` | `PIQ-04-Container-Environment.md` §7: rationale, cost, trigger, switch procedure |
-| `WI-0054` | Symmetric purge | `DONE` | `DeleteItem` is on the contract after all — probe removed; both targets report `IsComplete` |
-| `WI-0055` | Streaming content seam | `DONE` | Both Edam providers stream (`DEC-014`); 8 MB artifact round-trips through `PIQ_Catalog` |
-| `WI-0056` | Streaming reads | `DONE` | `MsSqlContentStream` over `SequentialAccess`; forward-only read proven, connection released on dispose |
-| `WI-0057` | Edam catalog suite runnable | `DONE` | MSTest 4 in-process MTP runner; `dotnet test` needs `global.json` opt-in (`WI-0065`) and this sandbox denies the CLI's named pipe, so `dotnet run` stays the local entry point |
-| `WI-0058` | Edam suite defect fixes | `DONE` | Scratch-dir fallback, two `MemoryStream` casts removed, `ParseTarget` default restored — suite **12/12** |
-| `WI-0060` | Development secrets out of committed JSON | `DONE` | `${NAME}` placeholders + `.env` (git-ignored) + `DotEnvFile`; `DEC-015` |
-| `WI-0061` | No compiled credentials | `DONE` | Token and the three identities come from configuration; startup fails when either is missing — `DEC-016` |
-| `WI-0062` | Mocked Entra ID issuer | `DONE` | `PIQ.EntraId` proven without a tenant: 200 / 403 / 401; real tenant deferred — `DEC-017` |
-| `WI-0063` | Repository entry point | `DONE` | Root `README.md`: prerequisites, `.env`, compose, gate; drift corrected in `PIQ-02` and this handoff |
-| `WI-0064` | Artifact templates, honest document tree | `DONE` | `docs/framework/templates.md` (7 shapes); `AGENTS.md` §10 now shows what exists and where the roadmap lives |
-| `WI-0065` | `dotnet test` on the Edam catalog project | `DONE` | Edam `global.json` MTP opt-in; residual is the sandbox pipe denial, proven — `dotnet run` runs the same 12/12 |
-| `WI-0066` | PIQ 07 architecture document | `DONE` | `docs/architecture/PIQ-07-Data-Gathering-Framework.md`; §8 escalates the prediction-model conflict as `WI-0068` |
-| `WI-0069` | `WAVE-1.2` session seed | `DONE` | `docs/handoff/Wave-1-2-Kickoff.md`; `WI-0010` → `READY`; `WI-0017` criteria corrected to `Administration.Manage` |
-| `WI-0070` | Session seam contract + mechanical check | `DONE` | `AGENTS.md` §7 close/open contract, §9 DoD, §10 tree; `templates.md` §8–§9; `tools/Verify-SessionSeam.ps1` (7 checks, 3 real defects found on first run) |
+| `WI-0024` | MOIF 7-dimension scoring | `DONE` | Seven pure scorers (`MarketStructure`, `SecurityStrength`, `TechnicalConfirmation`, `ContractQuality`, `RiskReward`, `HistoricalAnalogue`, `ThesisIntegrity`) over `MoifScoringContext`, assembled by `MoifScoringEngine` on the shared arithmetic in `MoifScoring` (`DEC-035`); a dimension that cannot be scored reports `Unavailable(reason)` and drops out of the mean instead of scoring zero. `MoifDimensionScorersTests` (14) pin every path with hand-computed values (56 / 79.58 / 86.59 / 89.81 / 17.19 and thesis 62.5) |
+| `WI-0025` | Composite intelligence score, persisted | `DONE` | `MoifCompositeCalculator` weighted mean renormalised over the available dimensions, with `RiskProfileScorer` (upward, `DEC-041`), `EvidenceDepthCalculator` (confidence), `PredictabilityCalculator` (stability, `DEC-040`), `EventSensitivityCalculator` and thesis health; fingerprint over the evidence only (`DEC-039`). `IOpportunityMetricsService` + `OpportunityMetricsRepository` persist `OpportunityMetrics` **and** an `OpportunityMetricAssessments` row (scores, dimension count, rationale, fingerprint, JSON detail, event deltas). `MoifCompositeCalculatorTests` (7) + `OpportunityMetricsTests` (6) |
+| `WI-0026` | Expectation governance & scenario analysis | `DONE` | `ExpectationGovernanceCalculator` analyses the latest recorded measure — anchor (mean), dispersion (population σ floored at 5 % of the anchor), Bull/Base/Bear at ±2σ with half-σ bands, realised variance and resolved share (`DEC-042`); confidence and predictability are read off the stored metrics, never recomputed. `ExpectationGovernanceRepository` + `ExpectationGovernanceService` + `/api/opportunities/{id}/expectations` (`GET /`, `GET /scenarios`, `POST /assessments`). `ExpectationGovernanceCalculatorTests` (9) + `ExpectationGovernanceTests` (4) |
+| `WI-0027` | Total return attribution | `DONE` | `PerformanceAttributionCalculator` resolves the strategy from the recorded contracts, measures capital gain on `Close` (never `AdjustedClose`), prices premium from recorded mids, sums recorded dividends and returns parts that reconcile by construction; `SharpeRatio` is `null` when undefined (`DEC-044`). `PerformanceAttributionRepository`/service record one row per measurement date, so re-attribution replaces the session. `PerformanceAttributionCalculatorTests` (13) + `PerformanceAttributionTests` (4) |
+| `WI-0028` | Event ingestion + `jsonb` metadata | `DONE` | `EventMetadataFactory` + `CanonicalIngestionService` write one PostgreSQL `EventMetadataEntry` per corporate (`Filing`) and industry (`Macroeconomic`) event, identity `DeterministicGuid("event-metadata|" + ingestion fingerprint)` so a replay updates instead of duplicating (`DEC-043`). `EventMetadataIngestionTests` (3) |
+| `WI-0029` | Event impact scoring & recalibration | `DONE` | `EventImpactCalculator` (classification precedence, 25-point material band, 40-point notification threshold, assumption matching) + `EventScoreAdjustmentCalculator` (opportunity −magnitude/4 / risk +magnitude/4 / confidence −magnitude/4; positive mirrored at /8) + `EventImpactService` running resolve → assess → classify → recompute through `IOpportunityMetricsService`, recording the deltas beside the composite (`DEC-041`). Routes `POST /api/events/{id}/recalibrate`, `GET /api/opportunities/{id}/recalibrations`, `GET /api/notifications`, `POST /api/notifications/{id}/read`. `EventImpactCalculatorTests` (19) + `EventScoreAdjustmentCalculatorTests` (10) + `EventIntelligenceEndpointTests` (1) + `EventRecalibrationTests` (6) + `NotificationEndpointTests` (2) |
 
-Full evidence record: `docs/validation/validation-index.md`. Wave closures: `docs/handoff/Wave-1-1.md`,
-`docs/handoff/Wave-1-7.md`, `docs/handoff/Wave-1-10.md`, `docs/handoff/Wave-1-11.md`, `docs/handoff/Wave-1-12.md`.
-Relational mapping: `docs/architecture/PIQ-05-Canonical-Data-Model.md`. Search
-engine: `docs/architecture/PIQ-02-Search-Metadata-Engine.md`. Content catalog:
-`docs/architecture/PIQ-02-Content-Catalog.md`. Environment: `docs/architecture/PIQ-04-Container-Environment.md`.
+Full evidence record: `docs/validation/validation-index.md` (`WAVE-1.4` section). Wave closure:
+`docs/handoff/Wave-1-4.md`. Decisions taken: `DEC-035` … `DEC-046` in `docs/handoff/decisions-log.md`.
 
 ## 2. Verification Commands
 
-```bash
-dotnet build PIQ.slnx -c Release -warnaserror    # must report 0 warnings, 0 errors
-dotnet test  PIQ.slnx -c Debug                   # 90 unit + 29 integration tests, all passing
-dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj   # Development: local dev tokens enabled
+```powershell
+dotnet build PIQ.slnx -c Release                 # 0 warnings, 0 errors                    → verified 2026-11-16
+
+# `dotnet test` CANNOT start the VSTest host in this session (Win32Exception (5), WI-0073). The supported gate is
+# the out-of-repo in-process runner; it executes tests/<Suite>/bin/Debug/net10.0, so BUILD DEBUG FIRST or it
+# silently reports a stale assembly's totals.
+dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
+dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
+pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Unit          # 255 passed / 0 failed → verified
+pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Integration   # 82 passed / 0 failed → verified
+
+dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj   # Development: scheduler on, local dev tokens enabled
+pwsh -File tools/Verify-SessionSeam.ps1                 # 7 checks passed, exit 0
 ```
 
-Database (SQL Server 2025, integrated security, `PIQ_SystemOfRecord`):
+Database (SQL Server, integrated security, `PIQ_SystemOfRecord` — **47 tables, 7 migrations**):
 
-```bash
-dotnet ef migrations list  --project src/PIQ.Infrastructure --startup-project src/PIQ.WebAPI --context SqlServerDbContext
-dotnet ef database update  --project src/PIQ.Infrastructure --startup-project src/PIQ.WebAPI --context SqlServerDbContext
-sqlcmd -S localhost,1433 -E -C -d PIQ_SystemOfRecord -Q "SELECT COUNT(*) FROM sys.tables"
+```powershell
+dotnet ef migrations list   --project src/PIQ.Infrastructure --startup-project src/PIQ.WebAPI --context SqlServerDbContext
+dotnet ef database update   --project src/PIQ.Infrastructure --startup-project src/PIQ.WebAPI --context SqlServerDbContext
+# Do NOT pass a `sa` password: the local system of record accepts no SQL login ("Login failed for user 'sa'").
 ```
 
 Search engine (PostgreSQL 17 container, `piq_digital_memory`) — **required by the integration tests**:
@@ -78,96 +59,135 @@ Search engine (PostgreSQL 17 container, `piq_digital_memory`) — **required by 
 docker compose up -d                     # postgres + catalog-mssql + one-shot PIQ_Catalog init
 Get-Content src/PIQ.Infrastructure/Persistence/Scripts/init_postgres_tsvector.sql -Raw |
   docker exec -i piq-postgres psql -U postgres -d piq_digital_memory -v ON_ERROR_STOP=1
-docker exec piq-postgres psql -U postgres -d piq_digital_memory \
-  -c "SELECT * FROM piq_search_documents('data center demand', 5, NULL, NULL);"
 ```
 
-Manual smoke test (Development environment):
+The intelligence surfaces, end to end (Development, `analyst` for reads, `pm` for writes):
 
 ```bash
-# 1. Platform credential is required before anything else → 401
-curl -i http://localhost:5100/api/opportunities
-
-# 2. Obtain a development token (analyst cannot modify theses)
-curl -X POST http://localhost:5100/api/security/development-token \
-  -H "X-PIQ-Application-Token: $PIQ_LOCAL_DEV_APPLICATION_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"userName":"analyst","password":"$PIQ_DEV_ANALYST_PASSWORD"}'
-
-# 3. Call a secured endpoint with the issued bearer token → 200
-curl -i http://localhost:5100/api/opportunities \
-  -H "X-PIQ-Application-Token: $PIQ_LOCAL_DEV_APPLICATION_TOKEN" \
-  -H "Authorization: Bearer <accessToken>"
+curl -s ... /api/opportunities/{id}/metrics                          # live score, nothing persisted
+curl -s ... /api/opportunities/{id}/metrics/dimensions               # the seven sub-scores with reasons
+curl -s -X POST ... /api/opportunities/{id}/metrics/assessments      # Analytics.Execute: persist scores + evidence
+curl -s ... /api/opportunities/{id}/metrics/assessments?take=20      # the recorded history
+curl -s ... /api/opportunities/{id}/expectations                     # governance state
+curl -s ... /api/opportunities/{id}/expectations/scenarios           # Bull/Base/Bear preview, nothing persisted
+curl -s -X POST ... /api/opportunities/{id}/expectations/assessments # Analytics.Execute
+curl -s -X POST ... /api/opportunities/{id}/attribution              # decompose the current window
+curl -s ... /api/opportunities/{id}/attribution                      # latest + history
+curl -s -X POST ".../api/events/{eventId}/recalibrate"               # Analytics.Execute: four-step pipeline
+curl -s ... /api/notifications?unreadOnly=true&take=50               # Opportunity.Read
+curl -s -X POST ... /api/notifications/{notificationId}/read         # Opportunity.Update
 ```
 
 ## 3. What Exists Now
 
 ```
 PIQ.slnx · Directory.Build.props (C# 13, nullable, warnings-as-errors) · compose.yaml · .env.example
-src/PIQ.Domain/          Models (30 canonical contracts) · Security (vocabulary, principals, agents) · Interfaces (security + catalog contracts)
-src/PIQ.Infrastructure/  Security/ (DefaultSecurityProvider, options, DI)
-                         Persistence/ (SqlServerDbContext, 7 configuration classes, conventions, DI, design-time factory)
-                         Persistence/Migrations/ (20261114210157_InitialCreate + snapshot)
-                         Persistence/Scripts/init_postgres_tsvector.sql
-                         Search/ (PostgreSqlDbContext, 2 repositories, DI)
-                         Catalog/ (EdamContentCatalog, options, DI — filesystem + mssql targets)
-src/PIQ.Application/     (empty — WAVE-1.3)
+src/PIQ.Domain/          Models (25 canonical files, incl. OpportunityMetricAssessment, ExpectationScenarioAssessment,
+                         EventRecalibration, UserNotification) · Security · Connectors
+                         Interfaces (… I/OpportunityMetrics, ExpectationGovernance, PerformanceAttribution,
+                                     EventRecalibration)
+                         Analytics/ ThesisHealthCalculator, ThesisLifecycleTransitions, FinancialGrowthCalculator,
+                                    ThesisContentRevisions, ThesisInvariants, MoifScoring(+Contracts, Engine,
+                                    DimensionScorers), MoifCompositeCalculator, EvidenceDepthCalculator,
+                                    PredictabilityCalculator, RiskProfileScorer, EventSensitivityCalculator,
+                                    OpportunityScoringSnapshot, ExpectationGovernanceCalculator(+Snapshot),
+                                    PerformanceAttributionCalculator(+Inputs), EventImpactCalculator,
+                                    EventScoreAdjustmentCalculator
+src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, 23 entity configurations, 7 migrations,
+                                     Repositories/ Opportunity, Thesis, FinancialPerformance, OpportunityMetrics,
+                                     ExpectationGovernance, PerformanceAttribution, EventRecalibration)
+                         Persistence/Scripts/init_postgres_tsvector.sql · Search/ · Catalog/
+                         Configuration/ (DotEnvFile, EnvironmentPlaceholders)
+                         Connectors/ (ConnectorOptions, ProviderRequestGate, ProviderHttpClient, 5 connectors,
+                                     ConnectorProviderRegistry, CanonicalIngestionService, EventMetadataFactory,
+                                     Normalization/ 5 readers)
+src/PIQ.Application/     ApplicationServiceCollectionExtensions (AddPiqApplication)
+                         Opportunities/ · Financials/ · Thesis/ · Scheduling/
+                         Analytics/ (OpportunityMetrics*, ExpectationGovernance*, PerformanceAttribution*,
+                                     EventImpact*/EventImpactService, EventScoreAdjustmentCalculator consumers)
 src/PIQ.AgentEngine/     (empty — WAVE-1.5)
-src/PIQ.WebAPI/          Program.cs (pipeline + secured endpoints) · Security/ (gateway, JWT, policies, dev tokens)
-                         Contracts/ (opportunity + knowledge search responses)
+src/PIQ.WebAPI/          Program.cs · Security/ · Contracts/ · Scheduling/
+                         Endpoints/ (Opportunity, Thesis, Analytics, Attribution, Expectation, EventIntelligence)
 src/PIQ.Client.Wasm/     Blazor WASM template shell (unmodified — WAVE-1.6)
-tests/PIQ.UnitTests/     Security, canonical model, EF Core (SQL Server + PostgreSQL) model, catalog contract tests
-tests/PIQ.IntegrationTests/ Web API host, security pipeline, search engine, content catalog (both targets)
-docs/architecture/PIQ-06-Security-Connector.md · PIQ-05-Canonical-Data-Model.md · PIQ-04-Container-Environment.md
-                    PIQ-02-Search-Metadata-Engine.md · PIQ-02-Content-Catalog.md
-docs/handoff/Wave-1-1.md (wave closure record)
+tests/PIQ.UnitTests/     255 tests
+tests/PIQ.IntegrationTests/ 82 tests
+docs/architecture/       PIQ-02 (×2), PIQ-04, PIQ-05, PIQ-06, PIQ-07
+docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1-12.md, Wave-1-2 … Wave-1-5 Kickoffs,
+                         decisions-log.md (DEC-001 … DEC-046)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
 
-- `POST /api/thesis` returns **501** and `POST /api/agents/execute` returns **501** *after* authorization
-  succeeds — the thesis engine (`WAVE-1.3`) and agent engine (`WAVE-1.5`) are not built yet.
-- `GET /api/opportunities` returns **200** with an empty collection; no data is fabricated and no repository
-  reads the new tables yet (`WAVE-1.3`).
-- Local development credentials (`analyst` / `pm` / `admin`) exist only when
-  `PIQ:Security:Default:DevelopmentMode` is `true`; `appsettings.json` keeps it `false`.
-- `appsettings.json` carries a documented `sa` template connection string; `appsettings.Development.json`
-  overrides it with Windows integrated security. No secret is committed.
+- `GET /api/opportunities` answers **real rows**; an empty collection means nothing was ingested yet.
+- `GET /api/opportunities/{id}/metrics` is a **live calculation** and writes nothing. Only
+  `POST …/metrics/assessments` records scores; until it runs, a stored score is whatever ingestion wrote.
+- A dimension that cannot be scored is **absent from the composite**, and the assessment records how many dimensions
+  were available. A low score with 2 available dimensions is a thin score, not a bad company — read
+  `AvailableDimensionCount` and the rationale before the number.
+- `GET …/expectations` returns `IsAssessable = false` with empty scenarios when no `ExpectationRecord` exists. The
+  platform still has **no route that records an expectation** (`WI-0081`); the governance engine reads rows only
+  ingestion or a fixture can create.
+- `POST …/attribution` answers **409 `NotAttributable`** when the recorded window is shorter than two usable bars, and
+  a second POST for the same measurement date **replaces** the row instead of appending.
+- `SharpeRatio: null` means the window never dispersed enough to define one; it is not zero, and a client must not
+  render it as `0.00`.
+- `POST /api/events/{id}/recalibrate` with `isIndustryEvent=true` answers **404** — an `IndustryEvent` is keyed by
+  `int` today (`WI-0086`), so a `Guid` cannot name one. Use the service path
+  (`IEventImpactService.RecalibrateIndustryEventAsync`) until that item lands.
+- An **immaterial** event (magnitude 0, or a neutral classification) still records a recalibration with all three
+  adjustments zero and no notification. Absence of a notification is the design, not a missed alert.
+- `GET /api/notifications` returns **every** notification in the system: there is no recipient column yet
+  (`WI-0087`). Acknowledging needs `Opportunity.Update`, so an `analyst` can read the list and is refused the ack.
+- `POST /api/agents/execute` still answers **501** — the agent engine is `WAVE-1.5`.
+- The scheduler is **off** in `appsettings.json` and on in `appsettings.Development.json`; test hosts keep it off
+  (`PIQ:Scheduling:Enabled = false`), so no suite starts a job server.
+- An unconfigured connector is hidden from `IConnectorProviderRegistry.Resolve` but listed in `Availability`, and the
+  startup log names it (`DEC-024`).
 
 ## 5. Next Steps
 
-`WAVE-1.1` and `WAVE-1.7` are closed; their records are `docs/handoff/Wave-1-1.md` and
-`docs/handoff/Wave-1-7.md`. **Do not extend this session** — per `AGENTS.md` §7, open a new session and seed it
-with `AGENTS.md`, `project-specifications.md`, `backlog-index.md`, `PIQ-07-Data-Gathering-Framework.md` and `Wave-1-2-Kickoff.md`.
+`WAVE-1.4` is closed. **Do not extend this session** — per `AGENTS.md` §7, open a new session and seed it with
+`AGENTS.md`, `project-specifications.md`, the backlog's `Wave 1.5` section, `Wave-1-4.md`, `decisions-log.md`
+(`DEC-035`–`DEC-046`) and `Wave-1-5-Kickoff.md`.
 
-1. **`WAVE-1.2`** (`Session: Stage-1-Wave-1.2`) — start at `WI-0010` (`READY`; provider-agnostic connector interfaces),
-   then `WI-0011`+ free-tier connectors and the canonical normalisation pipeline. All three storage sinks exist
-   and are proven: canonical rows (host, 1433), searchable text (container, 5432), artifacts (container, 1434).
-   Ingest through `IContentCatalog.StoreAsync` — it hashes and stores in one pass; use
-   `--filter "Category!=Integration"` for a container-free inner loop. The seeded brief is `Wave-1-2-Kickoff.md`.
-2. **Carry-over candidates** — `WI-0041`, `WI-0042` and `WI-0043` (FEAT-1013) are logged `PROPOSED`. Entra ID
-   runs against a mocked issuer in development and testing (`DEC-017`); a real tenant is deferred, not scheduled.
-
-> **PIN (2026-11-14) — CLOSED the same day.** `PIN-001` (purge asymmetry) turned out to be a PIQ adapter defect,
-> not a provider gap, and was fixed in `WI-0054`. `PIN-002` (payload buffering) was fixed in `WI-0055` by patching
-> both Edam providers to stream (`DEC-014`), and `WI-0056` removed the last residual — MS-SQL **reads** no longer
-> materialise a `byte[]` (`SequentialAccess` + `MsSqlContentStream`). History in `docs/handoff/catalog-residuals-pin.md`.
+1. **`WAVE-1.5`** (`Session: Stage-1-Wave-1.5`) — start at `WI-0030` (in-process Channels + the `IAgentModelClient`
+   seam and a deterministic stub), then `WI-0032` (**guardrail first**: an agent surface that cannot express a score
+   write), `WI-0031` (the eight roles over that surface), `WI-0033` (DIM indexing, not copying — `DEC-045`) and
+   `WI-0034` (forecast variance). `DEC-046` gates the runtime: no package until a human records the decision.
+2. **Carry-over candidates** — `WI-0071`–`WI-0074` (`WAVE-1.2`), `WI-0079`–`WI-0087` (this wave; `WI-0079` and
+   `WI-0085` are the two that block production behaviour, not comfort) and the older `WI-0041`–`WI-0043`.
+3. **Deferred, not scheduled** — a real Entra ID tenant (`DEC-017`) and the PIQ 07 §6 stock-price prediction request
+   (`WI-0068`), which contradicts the platform's non-goal and needs a Level-1 decision.
 
 ## 6. Open Risks & Dependencies
 
 | Risk | Impact | Mitigation |
 | :--- | :--- | :--- |
-| Only one PostgreSQL container can bind port 5432 | `piq-postgres`, `edam-postgres` and `aletheia-postgres` conflict | `DEC-012`: `docker compose up -d` owns PostgreSQL; the other two stacks stay stopped |
-| Integration tests require the compose group | `dotnet test` fails without Docker | `docker compose up -d`; search tests fail with an actionable message, relational catalog tests likewise |
-| SQL Server container needs ~2 GB RAM and ~40 s to become healthy | first `compose up` looks stalled | healthcheck `start_period: 40s`; see `PIQ-04-Container-Environment.md` §5 |
-| `dotnet-ef` 10.0.11 vs EF Core runtime 10.0.15 | Benign tooling warning today; future scaffold drift | Developer runs `dotnet tool update --global dotnet-ef` (machine-level change, deliberately not automated) |
-| No real Entra ID tenant (authority, audience, app roles) | Production SSO unverified | The mocked Entra issuer exercises routing, validation and capability authorization (DEC-017); tenant onboarding is deferred with an explicit trigger, not an open task |
-| `TradeBars.[Open]`/`[High]`/`[Close]` are T-SQL keywords | Hand-written SQL fails without brackets | EF Core quotes them automatically; bracketed access documented in `PIQ-05-Canonical-Data-Model.md` §5 |
-| Development credentials are configuration, not secrets in code | An unset variable stops startup | `` placeholders resolved from the git-ignored `.env` (DEC-015); no credential in any tracked file |
-| Edam catalog DI root cannot be referenced | Provider selection is PIQ-owned code (~20 lines) | `DEC-010`; adding a back-end is one project reference plus one registration arm |
-| Edam is patched in place (`DEC-014`) | An upstream Edam upgrade silently drops streaming and the test-runner fixes | Re-apply the recorded edits or upstream them; the catalog suite is the check |
+| `dotnet test` cannot start the VSTest host (`Win32Exception (5)` at `SetParentProcessExitCallback`) | Gate numbers come from an out-of-repo in-process runner | `WI-0073` promotes it to `tools/Run-PiqTests.ps1`. It runs **Debug** output — build Debug or get stale totals — and its `-Filter` is a no-op |
+| A score can be recomputed over thin evidence and look authoritative | A 2-dimension composite reads like a 7-dimension one | `AvailableDimensionCount` and the rationale are stored with every assessment; the scorecard marks unavailable dimensions with their reason |
+| Nothing ingested can reach the notification threshold | The visible-alert half of event intelligence is unreachable in production | `WI-0085` (record a measured impact at ingestion); integration tests record impacts directly and say so |
+| Macro ingestion fingerprints are not opportunity-scoped | A second opportunity silently records nothing | `WI-0079`, priority `P1`; observed live during this wave |
+| Notifications have no recipient | Every user sees every notification | `WI-0087`; single-tenant scope would need a recorded decision instead |
+| Expectations cannot be recorded through the API | Governance reads a record only a fixture creates | `WI-0081`; the engine is complete and awaits one submission path |
+| Re-attribution replaces the measurement for a date | An edited or late-arriving bar silently changes a recorded return | The row carries `MeasurementDate` as its key and one strategy; a correction is a new attribution, recorded as an assessment would be |
+| A provider key is absent or expired | A category silently narrows | Startup availability log + `piq-connector-audit-weekly`; `DEC-024` keeps the host starting |
+| Ingestion commits SQL before the PostgreSQL projection | Search/metadata can lag the system of record | `WI-0072` (outbox or reconciliation); `piq-memory-maintenance-monthly` rebuilds the projection |
+| Only one PostgreSQL container can bind 5432 | `piq-postgres`, `edam-postgres`, `aletheia-postgres` conflict | `DEC-012`: `docker compose up -d` owns PostgreSQL |
+| `dotnet-ef` 10.0.11 vs runtime 10.0.15 | Benign tooling warning; future scaffold drift | `dotnet tool update --global dotnet-ef` (machine-level, deliberately manual) |
+| A scaffolded non-nullable string defaults to `""` | An enum-backed column would be unreadable | Check every scaffolded default by hand (`WAVE-1.3` set `LifecycleState`; this wave bounded `Strategy`) |
+| An owned collection's `<type>Id` is its key (`DEC-031`) | An owned row added with a pre-set key fails to save | Reconcile by identity; let the model mint new ids |
+| `IndustryEvents` has no declared key, so EF made it `int IDENTITY` | The `Guid`-shaped event route cannot address an industry event | `WI-0086`; the service exposes an `int` path until then |
+| No real Entra ID tenant | Production SSO unverified | The mocked Entra issuer exercises routing, validation and capability authorization (`DEC-017`) |
+| `TradeBars.[Open]`/`[High]`/`[Close]` are T-SQL keywords | Hand-written SQL fails without brackets | EF Core quotes them; documented in `PIQ-05-Canonical-Data-Model.md` §5 |
+| Edam is patched in place (`DEC-014`) | An upstream upgrade drops streaming and the runner fixes | Re-apply the recorded edits or upstream them; the catalog suite is the check |
+| Hangfire's serializer is Newtonsoft, pinned at 13.0.4 (`DEC-019`) | Dropping the pin reintroduces `NU1903` | The pin carries a comment naming the decision |
 
 ## 7. Discovered Items Logged, Not Executed
 
-`WI-0041` (ILicenseProvider/IAuditProvider + durable Security Event Repository), `WI-0042` (connector and
-service managed identities), `WI-0043` (resource-scope ACLs). See `docs/backlog/backlog-index.md` FEAT-1013.
+`WAVE-1.4` logged nine `PROPOSED` items and executed none of them: `WI-0079` (macro fingerprints are not
+opportunity-scoped — `P1`), `WI-0080` (no HTTP reader for the `jsonb` event metadata), `WI-0081` (no write path for
+`ExpectationRecord`), `WI-0082` (no option-chain or dividend ingestion, so premium and dividend attribution is
+fixture-only), `WI-0083` (a stored scenario assessment cannot name its measure), `WI-0084` (a zero anchor collapses the
+dispersion floor), `WI-0085` (no connector records a measured event impact — `P1`), `WI-0086` (`IndustryEvent` needs a
+`Guid` key) and `WI-0087` (notifications have no recipient). Still open from earlier waves: `WI-0071`–`WI-0074`,
+`WI-0041`–`WI-0043`. See `docs/backlog/backlog-index.md`.

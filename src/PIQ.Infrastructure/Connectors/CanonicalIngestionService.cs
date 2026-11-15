@@ -1,0 +1,761 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using PIQ.Domain.Connectors;
+using PIQ.Domain.Content;
+using PIQ.Domain.Interfaces;
+using PIQ.Domain.Models;
+using PIQ.Domain.Normalization;
+using PIQ.Domain.Search;
+using PIQ.Domain.Security;
+using PIQ.Infrastructure.Persistence;
+
+namespace PIQ.Infrastructure.Connectors;
+
+/// <summary>
+/// The single write path from a provider payload to the three sinks (PIQ 07 §5): canonical rows in SQL
+/// Server, searchable text in PostgreSQL and the raw artifact in the content catalog — each write carrying
+/// provenance, each fact fingerprinted so re-delivery is harmless. Connectors and jobs never write
+/// directly; they call this.
+/// </summary>
+public sealed class CanonicalIngestionService : ICanonicalIngestionService
+{
+    private readonly SqlServerDbContext _db;
+    private readonly ICanonicalDataNormalizer _normalizer;
+    private readonly IKnowledgeSearchRepository _search;
+    private readonly IEventMetadataRepository _eventMetadata;
+    private readonly IContentCatalog _catalog;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<CanonicalIngestionService> _logger;
+
+    /// <summary>Creates the service.</summary>
+    /// <param name="db">Relational system of record.</param>
+    /// <param name="normalizer">Vendor-aware payload reader.</param>
+    /// <param name="search">PostgreSQL knowledge projection.</param>
+    /// <param name="eventMetadata">PostgreSQL <c>jsonb</c> event metadata store.</param>
+    /// <param name="catalog">Unstructured content catalog.</param>
+    /// <param name="timeProvider">Clock for run timestamps.</param>
+    /// <param name="logger">Logger for ingestion diagnostics.</param>
+    public CanonicalIngestionService(
+        SqlServerDbContext db,
+        ICanonicalDataNormalizer normalizer,
+        IKnowledgeSearchRepository search,
+        IEventMetadataRepository eventMetadata,
+        IContentCatalog catalog,
+        TimeProvider timeProvider,
+        ILogger<CanonicalIngestionService> logger)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(normalizer);
+        ArgumentNullException.ThrowIfNull(search);
+        ArgumentNullException.ThrowIfNull(eventMetadata);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        _db = db;
+        _normalizer = normalizer;
+        _search = search;
+        _eventMetadata = eventMetadata;
+        _catalog = catalog;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public async Task<IngestionResult> IngestAsync(
+        IngestionRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var startedAt = _timeProvider.GetUtcNow();
+        var response = request.Response;
+        var outcome = _normalizer.Normalize(response);
+        var provenance = request.JobId is null ? outcome.Provenance : outcome.Provenance with { JobId = request.JobId };
+        var symbol = FirstNonEmpty(outcome.Symbol, response.Symbol, "unknown");
+        var opportunity = await ResolveOpportunityAsync(request.OpportunityId, symbol, outcome.Identity, cancellationToken)
+            .ConfigureAwait(false);
+
+        var drafts = BuildDrafts(outcome, provenance, opportunity.OpportunityId);
+        var eventMetadata = BuildEventMetadata(drafts, opportunity.OpportunityId, provenance, outcome);
+        var alreadyRecorded = await LoadRecordedFingerprintsAsync(drafts, cancellationToken).ConfigureAwait(false);
+
+        var inserted = 0;
+        var updated = 0;
+        var records = new List<ConnectorIngestionRecord>();
+        string? catalogPath = null;
+
+        // The run row is created up front so every fact it accounts for can reference it: a record written
+        // without its run would violate the provenance foreign key, and a run written without its records
+        // would claim work it cannot show. One unit of work, one identity (PIQ 07 §5).
+        var run = new ConnectorIngestionRun
+        {
+            RunId = Guid.NewGuid(),
+            ProviderId = provenance.ProviderId,
+            Dataset = outcome.Dataset,
+            Category = outcome.Category,
+            JobId = provenance.JobId,
+            OpportunityId = opportunity.OpportunityId,
+            StartedAt = startedAt,
+            ItemCount = outcome.CanonicalEntityCount,
+            Outcome = outcome.Warnings.Count > 0 ? IngestionOutcome.PartiallySucceeded : IngestionOutcome.Succeeded,
+        };
+
+        try
+        {
+            if (outcome.RawPayload is { } raw)
+            {
+                var stored = await StoreRawPayloadAsync(opportunity.OpportunityId, raw, cancellationToken)
+                    .ConfigureAwait(false);
+                catalogPath = stored.CatalogPath;
+            }
+
+            foreach (var draft in drafts)
+            {
+                if (alreadyRecorded.Contains(draft.Fingerprint))
+                {
+                    continue;
+                }
+
+                var write = await ApplyAsync(opportunity, draft, catalogPath, cancellationToken).ConfigureAwait(false);
+
+                if (write == WriteOutcome.Updated)
+                {
+                    updated++;
+                }
+                else if (write == WriteOutcome.Inserted)
+                {
+                    inserted++;
+                }
+
+                records.Add(new ConnectorIngestionRecord
+                {
+                    RecordId = Guid.NewGuid(),
+                    RunId = run.RunId,
+                    ProviderId = provenance.ProviderId,
+                    Feed = provenance.Feed,
+                    TermsVersion = provenance.TermsVersion,
+                    Category = outcome.Category,
+                    EntityType = draft.EntityType,
+                    Fingerprint = draft.Fingerprint,
+                    NaturalKey = draft.NaturalKey,
+                    EffectiveDate = draft.EffectiveDate,
+                    RetrievedAt = provenance.RetrievedAt,
+                    OpportunityId = opportunity.OpportunityId,
+                    CatalogPath = catalogPath,
+                });
+            }
+
+            var documents = outcome.SearchDocuments
+                .Select(document => PrepareDocument(document, opportunity.OpportunityId))
+                .ToArray();
+
+            run.CompletedAt = _timeProvider.GetUtcNow();
+            run.CanonicalRowsWritten = inserted + updated;
+            run.SearchDocumentsWritten = documents.Length;
+            run.Detail = outcome.Warnings.Count == 0 ? null : string.Join(" | ", outcome.Warnings);
+
+            _db.ConnectorIngestionRecords.AddRange(records);
+            _db.ConnectorIngestionRuns.Add(run);
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+            var indexed = await _search.IndexAsync(documents, cancellationToken).ConfigureAwait(false);
+
+            // Events are also semi-structured, so the same evidence is projected into PostgreSQL as jsonb (PIQ 02,
+            // §4.2). The entry identity is the fact's own fingerprint, which is why this write follows the canonical
+            // one and why re-delivering the payload updates a row instead of appending a second (DEC-026, DEC-033).
+            if (eventMetadata.Count > 0)
+            {
+                var metadataWritten = await _eventMetadata
+                    .UpsertAsync(eventMetadata, cancellationToken)
+                    .ConfigureAwait(false);
+
+                _logger.LogInformation(
+                    "Projected {EventMetadataCount} event(s) into the PostgreSQL metadata store for opportunity " +
+                    "{OpportunityId} from provider '{ProviderId}'",
+                    metadataWritten,
+                    opportunity.OpportunityId,
+                    provenance.ProviderId);
+            }
+
+            return new IngestionResult(
+                run.RunId,
+                opportunity.OpportunityId,
+                inserted,
+                updated,
+                records.Count,
+                indexed,
+                catalogPath,
+                outcome.Warnings);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            await RecordFailureAsync(startedAt, provenance, outcome, opportunity.OpportunityId, exception, cancellationToken)
+                .ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>Builds the fact drafts a canonical outcome would write, without touching a sink.</summary>
+    private static List<FactDraft> BuildDrafts(
+        NormalizationOutcome outcome,
+        ProviderProvenance provenance,
+        Guid opportunityId)
+    {
+        var drafts = new List<FactDraft>();
+        var provider = provenance.ProviderId;
+        var symbol = outcome.Symbol ?? "unknown";
+
+        void Add(string entityType, string naturalKey, DateOnly effectiveDate, object payload, string content)
+        {
+            drafts.Add(new FactDraft(
+                entityType,
+                naturalKey,
+                effectiveDate,
+                CanonicalFingerprint.Create(provider, entityType, naturalKey, effectiveDate, Hash(content)),
+                payload));
+        }
+
+        if (outcome.Identity is { } identity)
+        {
+            Add(
+                nameof(SecurityIdentity),
+                symbol.ToUpperInvariant(),
+                DateOnly.FromDateTime(provenance.RetrievedAt.UtcDateTime),
+                identity,
+                string.Join('|', identity.Symbol, identity.CompanyName, identity.Exchange, identity.AssetType,
+                    identity.Sector, identity.Industry, identity.Country, identity.Currency, identity.IPODate));
+        }
+
+        if (outcome.MarketStatistics is { } statistics)
+        {
+            Add(
+                nameof(MarketStatistics),
+                string.Create(CultureInfo.InvariantCulture, $"{symbol}|{provenance.RetrievedAt.UtcDateTime:yyyy-MM-dd}"),
+                DateOnly.FromDateTime(provenance.RetrievedAt.UtcDateTime),
+                statistics,
+                string.Join('|', statistics.PreviousClose, statistics.Open, statistics.Bid, statistics.Ask,
+                    statistics.YearHigh, statistics.YearLow, statistics.MarketCap, statistics.Beta,
+                    statistics.PERatio, statistics.EPS, statistics.DividendYield, statistics.TargetPrice));
+        }
+
+        foreach (var bar in outcome.TradeBars)
+        {
+            var date = DateOnly.FromDateTime(bar.TradingDate);
+
+            Add(
+                nameof(TradeBar),
+                string.Create(CultureInfo.InvariantCulture, $"{symbol}|{date:yyyy-MM-dd}"),
+                date,
+                bar,
+                string.Join('|', bar.Open, bar.High, bar.Low, bar.Close, bar.AdjustedClose, bar.Volume,
+                    bar.Dividend, bar.SplitRatio));
+        }
+
+        foreach (var period in outcome.FinancialPeriods)
+        {
+            var date = DateOnly.FromDateTime(period.PeriodEndDate);
+
+            Add(
+                nameof(FinancialPeriod),
+                string.Create(CultureInfo.InvariantCulture, $"{symbol}|{date:yyyy-MM-dd}"),
+                date,
+                period,
+                string.Join('|', period.Revenue, period.GrossProfit, period.OperatingIncome, period.NetIncome,
+                    period.EPS, period.RDExpense, period.CapEx, period.FreeCashFlow, period.COGS,
+                    period.FiscalQuarter, period.FiscalYear));
+        }
+
+        foreach (var segment in outcome.SegmentPerformances)
+        {
+            var date = DateOnly.FromDateTime(provenance.RetrievedAt.UtcDateTime);
+
+            Add(
+                nameof(SegmentPerformance),
+                string.Create(CultureInfo.InvariantCulture, $"{symbol}|{segment.SegmentName}"),
+                date,
+                segment,
+                string.Join('|', segment.SegmentName, segment.Revenue, segment.GrowthPercent));
+        }
+
+        foreach (var news in outcome.News)
+        {
+            var date = DateOnly.FromDateTime(news.PublishedDate);
+
+            Add(
+                nameof(NewsItem),
+                string.Create(CultureInfo.InvariantCulture, $"{symbol}|{date:yyyy-MM-dd}|{news.Headline}"),
+                date,
+                news,
+                string.Join('|', news.Headline, news.Summary, news.Sentiment, news.Category, news.Source));
+        }
+
+        foreach (var corporateEvent in outcome.CorporateEvents)
+        {
+            var date = DateOnly.FromDateTime(corporateEvent.EventDate);
+
+            Add(
+                nameof(CorporateEvent),
+                string.Create(CultureInfo.InvariantCulture, $"{symbol}|{date:yyyy-MM-dd}|{corporateEvent.Title}"),
+                date,
+                corporateEvent,
+                string.Join('|', corporateEvent.EventType, corporateEvent.Title, corporateEvent.Summary,
+                    corporateEvent.ImpactClassification));
+        }
+
+        foreach (var industryEvent in outcome.IndustryEvents)
+        {
+            var date = DateOnly.FromDateTime(industryEvent.EventDate);
+
+            Add(
+                nameof(IndustryEvent),
+                string.Create(CultureInfo.InvariantCulture, $"{symbol}|{date:yyyy-MM-dd}|{industryEvent.Title}"),
+                date,
+                industryEvent,
+                string.Join('|', industryEvent.EventType, industryEvent.Title, industryEvent.Summary,
+                    industryEvent.ImpactClassification));
+        }
+
+        return drafts;
+    }
+
+    /// <summary>
+    /// Projects the event drafts of one ingestion onto the PostgreSQL <c>jsonb</c> metadata store. Only events are
+    /// projected: a trade bar or a statement period has a fixed shape that the relational model already carries,
+    /// while an event's recorded facts are the semi-structured payload <c>jsonb</c> exists for (PIQ 02).
+    /// </summary>
+    /// <param name="drafts">Facts this ingestion would write, each already carrying its fingerprint.</param>
+    /// <param name="opportunityId">Canonical opportunity the payload was attached to.</param>
+    /// <param name="provenance">Provenance carried by every fact of the payload.</param>
+    /// <param name="outcome">Normalized outcome, for the dataset and symbol the events were read from.</param>
+    /// <returns>One metadata entry per event draft; empty when the payload carried no events.</returns>
+    private static List<EventMetadataEntry> BuildEventMetadata(
+        List<FactDraft> drafts,
+        Guid opportunityId,
+        ProviderProvenance provenance,
+        NormalizationOutcome outcome)
+    {
+        var entries = new List<EventMetadataEntry>();
+
+        foreach (var draft in drafts)
+        {
+            var context = new EventMetadataFactory.EventMetadataContext(
+                opportunityId,
+                provenance.ProviderId,
+                outcome.Dataset,
+                outcome.Symbol,
+                draft.NaturalKey,
+                draft.Fingerprint);
+
+            switch (draft.Payload)
+            {
+                case CorporateEvent corporateEvent:
+                    entries.Add(EventMetadataFactory.FromCorporateEvent(corporateEvent, context));
+                    break;
+
+                case IndustryEvent industryEvent:
+                    entries.Add(EventMetadataFactory.FromIndustryEvent(industryEvent, context));
+                    break;
+            }
+        }
+
+        return entries;
+    }
+
+    private async Task<HashSet<string>> LoadRecordedFingerprintsAsync(
+        List<FactDraft> drafts,
+        CancellationToken cancellationToken)
+    {
+        if (drafts.Count == 0)
+        {
+            return [];
+        }
+
+        var fingerprints = drafts.Select(draft => draft.Fingerprint).Distinct(StringComparer.Ordinal).ToArray();
+
+        var recorded = await _db.ConnectorIngestionRecords
+            .Where(record => fingerprints.Contains(record.Fingerprint))
+            .Select(record => record.Fingerprint)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new HashSet<string>(recorded, StringComparer.Ordinal);
+    }
+
+    private async Task<WriteOutcome> ApplyAsync(
+        OpportunityItem opportunity,
+        FactDraft draft,
+        string? catalogPath,
+        CancellationToken cancellationToken)
+    {
+        var opportunityId = opportunity.OpportunityId;
+
+        switch (draft.Payload)
+        {
+            case SecurityIdentity identity:
+                MergeIdentity(opportunity, identity);
+                return WriteOutcome.Updated;
+
+            case MarketStatistics statistics:
+            {
+                var existing = await _db.MarketStatistics
+                    .FirstOrDefaultAsync(
+                        candidate => EF.Property<Guid>(candidate, "OpportunityId") == opportunityId,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (existing is null)
+                {
+                    _db.MarketStatistics.Add(statistics);
+                    _db.Entry(statistics).Property<Guid>("OpportunityId").CurrentValue = opportunityId;
+                    return WriteOutcome.Inserted;
+                }
+
+                CopyStatistics(statistics, existing);
+                return WriteOutcome.Updated;
+            }
+
+            case TradeBar bar:
+            {
+                var date = bar.TradingDate;
+                var existing = await _db.TradeBars
+                    .FirstOrDefaultAsync(
+                        candidate => EF.Property<Guid>(candidate, "OpportunityId") == opportunityId &&
+                                     candidate.TradingDate == date,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (existing is null)
+                {
+                    opportunity.MarketHistory.Add(bar);
+                    return WriteOutcome.Inserted;
+                }
+
+                existing.Open = bar.Open;
+                existing.High = bar.High;
+                existing.Low = bar.Low;
+                existing.Close = bar.Close;
+                existing.AdjustedClose = bar.AdjustedClose;
+                existing.Volume = bar.Volume;
+                existing.Dividend = bar.Dividend;
+                existing.SplitRatio = bar.SplitRatio;
+                return WriteOutcome.Updated;
+            }
+
+            case FinancialPeriod period:
+            {
+                var periodEnd = period.PeriodEndDate;
+                var existing = await _db.FinancialPeriods
+                    .FirstOrDefaultAsync(
+                        candidate => EF.Property<Guid>(candidate, "OpportunityId") == opportunityId &&
+                                     candidate.PeriodEndDate == periodEnd,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (existing is null)
+                {
+                    period.FinancialPeriodId = DeterministicGuid.Create(
+                        string.Create(CultureInfo.InvariantCulture, $"financial-period|{opportunityId}|{periodEnd:yyyy-MM-dd}"));
+                    opportunity.FinancialHistory.Add(period);
+                    return WriteOutcome.Inserted;
+                }
+
+                existing.PeriodEndDate = period.PeriodEndDate;
+                existing.FiscalQuarter = period.FiscalQuarter;
+                existing.FiscalYear = period.FiscalYear;
+                existing.Revenue = period.Revenue;
+                existing.GrossProfit = period.GrossProfit;
+                existing.GrossMarginPercent = period.GrossMarginPercent;
+                existing.OperatingIncome = period.OperatingIncome;
+                existing.NetIncome = period.NetIncome;
+                existing.NetIncomeMarginPercent = period.NetIncomeMarginPercent;
+                existing.EPS = period.EPS;
+                existing.RDExpense = period.RDExpense;
+                existing.CapEx = period.CapEx;
+                existing.FreeCashFlow = period.FreeCashFlow;
+                existing.GuidanceGrowthPercent = period.GuidanceGrowthPercent;
+                existing.COGS = period.COGS;
+                return WriteOutcome.Updated;
+            }
+
+            case SegmentPerformance segment:
+            {
+                var name = segment.SegmentName;
+                var existing = await _db.SegmentPerformances
+                    .FirstOrDefaultAsync(
+                        candidate => EF.Property<Guid>(candidate, "OpportunityId") == opportunityId &&
+                                     candidate.SegmentName == name,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (existing is null)
+                {
+                    _db.SegmentPerformances.Add(segment);
+                    _db.Entry(segment).Property<Guid>("OpportunityId").CurrentValue = opportunityId;
+                    return WriteOutcome.Inserted;
+                }
+
+                existing.Revenue = segment.Revenue;
+                existing.GrowthPercent = segment.GrowthPercent;
+                existing.KeyDrivers = segment.KeyDrivers;
+                existing.NarrativeSummary = segment.NarrativeSummary;
+                return WriteOutcome.Updated;
+            }
+
+            case NewsItem news:
+            {
+                var headline = news.Headline;
+                var published = news.PublishedDate;
+                var exists = await _db.NewsItems
+                    .AnyAsync(
+                        candidate => EF.Property<Guid>(candidate, "OpportunityId") == opportunityId &&
+                                     candidate.Headline == headline &&
+                                     candidate.PublishedDate == published,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (exists)
+                {
+                    return WriteOutcome.Skipped;
+                }
+
+                opportunity.News.Add(news);
+                return WriteOutcome.Inserted;
+            }
+
+            case CorporateEvent corporateEvent:
+            {
+                var title = corporateEvent.Title;
+                var occurred = corporateEvent.EventDate;
+                var exists = await _db.CorporateEvents
+                    .AnyAsync(
+                        candidate => EF.Property<Guid>(candidate, "OpportunityId") == opportunityId &&
+                                     candidate.Title == title &&
+                                     candidate.EventDate == occurred,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (exists)
+                {
+                    return WriteOutcome.Skipped;
+                }
+
+                opportunity.Events.Add(corporateEvent);
+                return WriteOutcome.Inserted;
+            }
+
+            case IndustryEvent industryEvent:
+            {
+                var loaded = await _db.Opportunities
+                    .Include(candidate => candidate.IndustryProfile.IndustryEvents)
+                    .FirstAsync(candidate => candidate.OpportunityId == opportunityId, cancellationToken)
+                    .ConfigureAwait(false);
+
+                var exists = loaded.IndustryProfile.IndustryEvents.Any(candidate =>
+                    candidate.EventDate == industryEvent.EventDate &&
+                    string.Equals(candidate.Title, industryEvent.Title, StringComparison.Ordinal));
+
+                if (exists)
+                {
+                    return WriteOutcome.Skipped;
+                }
+
+                loaded.IndustryProfile.IndustryEvents.Add(industryEvent);
+                return WriteOutcome.Inserted;
+            }
+
+            default:
+                throw new NotSupportedException(
+                    $"Ingestion has no writer for payload type '{draft.Payload.GetType().Name}' " +
+                    $"(entity '{draft.EntityType}').");
+        }
+    }
+
+    private static void MergeIdentity(OpportunityItem opportunity, SecurityIdentity identity)
+    {
+        var target = opportunity.Identity;
+
+        target.Symbol = string.IsNullOrWhiteSpace(identity.Symbol) ? target.Symbol : identity.Symbol;
+        target.CompanyName = KeepWhenEmpty(target.CompanyName, identity.CompanyName);
+        target.Exchange = KeepWhenEmpty(target.Exchange, identity.Exchange);
+        target.AssetType = KeepWhenEmpty(target.AssetType, identity.AssetType);
+        target.Sector = KeepWhenEmpty(target.Sector, identity.Sector);
+        target.Industry = KeepWhenEmpty(target.Industry, identity.Industry);
+        target.SubIndustry = KeepWhenEmpty(target.SubIndustry, identity.SubIndustry);
+        target.Country = KeepWhenEmpty(target.Country, identity.Country);
+        target.Currency = KeepWhenEmpty(target.Currency, identity.Currency);
+        target.IPODate = identity.IPODate == default ? target.IPODate : identity.IPODate;
+        target.IsActive = identity.IsActive || target.IsActive;
+    }
+
+    private static void CopyStatistics(MarketStatistics source, MarketStatistics target)
+    {
+        target.PreviousClose = source.PreviousClose;
+        target.Open = source.Open;
+        target.Bid = source.Bid;
+        target.Ask = source.Ask;
+        target.YearHigh = source.YearHigh;
+        target.YearLow = source.YearLow;
+        target.MarketCap = source.MarketCap;
+        target.Beta = source.Beta;
+        target.PERatio = source.PERatio;
+        target.EPS = source.EPS;
+        target.DividendYield = source.DividendYield;
+        target.TargetPrice = source.TargetPrice;
+    }
+
+    private static KnowledgeSearchDocument PrepareDocument(KnowledgeSearchDocument document, Guid opportunityId)
+    {
+        document.OpportunityId = opportunityId;
+
+        if (document.Id == Guid.Empty)
+        {
+            document.Id = DeterministicGuid.Create(
+                $"{document.Provider}|{document.SourceType}|{document.Title}|{document.PublishedAt:O}");
+        }
+
+        return document;
+    }
+
+    private async Task<ContentArtifactInfo> StoreRawPayloadAsync(
+        Guid opportunityId,
+        RawPayloadArtifact raw,
+        CancellationToken cancellationToken)
+    {
+        // The catalog reads from the stream's current position and never disposes it; the caller owns the
+        // payload, so a fresh memory stream per artifact is correct.
+        await using var content = new MemoryStream(Encoding.UTF8.GetBytes(raw.Content), writable: false);
+
+        return await _catalog.StoreAsync(
+                new ContentArtifactUpload
+                {
+                    OpportunityId = opportunityId,
+                    Category = raw.Category,
+                    FileName = raw.FileName,
+                    ContentType = raw.ContentType,
+                    Content = content,
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<OpportunityItem> ResolveOpportunityAsync(
+        Guid requestedOpportunityId,
+        string symbol,
+        SecurityIdentity? identity,
+        CancellationToken cancellationToken)
+    {
+        var normalizedSymbol = symbol.Trim().ToUpperInvariant();
+
+        OpportunityItem? opportunity = requestedOpportunityId == Guid.Empty
+            ? await _db.Opportunities
+                .FirstOrDefaultAsync(candidate => candidate.Identity.Symbol == normalizedSymbol, cancellationToken)
+                .ConfigureAwait(false)
+            : await _db.Opportunities
+                .FirstOrDefaultAsync(candidate => candidate.OpportunityId == requestedOpportunityId, cancellationToken)
+                .ConfigureAwait(false);
+
+        if (opportunity is not null)
+        {
+            return opportunity;
+        }
+
+        opportunity = new OpportunityItem
+        {
+            OpportunityId = requestedOpportunityId == Guid.Empty ? Guid.NewGuid() : requestedOpportunityId,
+            Thesis = new InvestmentThesis { ThesisId = Guid.NewGuid() },
+            Identity = new SecurityIdentity
+            {
+                Symbol = normalizedSymbol,
+                CompanyName = identity?.CompanyName ?? normalizedSymbol,
+                Exchange = identity?.Exchange ?? string.Empty,
+                AssetType = identity?.AssetType ?? "Stock",
+                Sector = identity?.Sector ?? string.Empty,
+                Industry = identity?.Industry ?? string.Empty,
+                Country = identity?.Country ?? string.Empty,
+                Currency = identity?.Currency ?? string.Empty,
+                IPODate = identity?.IPODate ?? default,
+                IsActive = true,
+            },
+        };
+
+        _db.Opportunities.Add(opportunity);
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        _logger.LogInformation(
+            "Created canonical opportunity {OpportunityId} for symbol '{Symbol}' from a connector payload",
+            opportunity.OpportunityId,
+            normalizedSymbol);
+
+        return opportunity;
+    }
+
+    private async Task RecordFailureAsync(
+        DateTimeOffset startedAt,
+        ProviderProvenance provenance,
+        NormalizationOutcome outcome,
+        Guid opportunityId,
+        Exception exception,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            // The aborted attempt is still in the change tracker; saving it again would re-trigger the very
+            // failure being recorded. Drop it, then write the failure row on its own.
+            _db.ChangeTracker.Clear();
+
+            _db.ConnectorIngestionRuns.Add(new ConnectorIngestionRun
+            {
+                RunId = Guid.NewGuid(),
+                ProviderId = provenance.ProviderId,
+                Dataset = outcome.Dataset,
+                Category = outcome.Category,
+                JobId = provenance.JobId,
+                OpportunityId = opportunityId == Guid.Empty ? null : opportunityId,
+                StartedAt = startedAt,
+                CompletedAt = _timeProvider.GetUtcNow(),
+                ItemCount = 0,
+                CanonicalRowsWritten = 0,
+                SearchDocumentsWritten = 0,
+                Outcome = IngestionOutcome.Failed,
+                Detail = exception.Message,
+            });
+
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failureRecording)
+        {
+            _logger.LogError(
+                failureRecording,
+                "Could not record the failed ingestion run for provider '{ProviderId}' dataset '{Dataset}'",
+                provenance.ProviderId,
+                outcome.Dataset);
+        }
+    }
+
+    private static string FirstNonEmpty(params string?[] candidates) =>
+        candidates.FirstOrDefault(candidate => !string.IsNullOrWhiteSpace(candidate)) ?? string.Empty;
+
+    private static string KeepWhenEmpty(string current, string candidate) =>
+        string.IsNullOrWhiteSpace(candidate) ? current : candidate;
+
+    private static string Hash(string content) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
+
+    private enum WriteOutcome
+    {
+        Skipped = 0,
+        Inserted = 1,
+        Updated = 2,
+    }
+
+    private sealed record FactDraft(
+        string EntityType,
+        string NaturalKey,
+        DateOnly EffectiveDate,
+        string Fingerprint,
+        object Payload);
+}

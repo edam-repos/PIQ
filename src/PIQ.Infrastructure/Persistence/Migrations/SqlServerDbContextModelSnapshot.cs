@@ -22,6 +22,137 @@ namespace PIQ.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("PIQ.Domain.Connectors.ConnectorIngestionRecord", b =>
+                {
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CatalogPath")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Feed")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("NaturalKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProviderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("RetrievedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TermsVersion")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("RecordId");
+
+                    b.HasIndex("Fingerprint")
+                        .IsUnique();
+
+                    b.HasIndex("RunId");
+
+                    b.HasIndex("OpportunityId", "EffectiveDate");
+
+                    b.HasIndex("ProviderId", "EntityType");
+
+                    b.ToTable("ConnectorIngestionRecords", (string)null);
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Connectors.ConnectorIngestionRun", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CanonicalRowsWritten")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Dataset")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ItemCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("JobId")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("ProviderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("SearchDocumentsWritten")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("RunId");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.HasIndex("Category", "StartedAt");
+
+                    b.HasIndex("ProviderId", "StartedAt");
+
+                    b.ToTable("ConnectorIngestionRuns", (string)null);
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.ConsensusPeriod", b =>
                 {
                     b.Property<Guid>("Id")
@@ -179,6 +310,77 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.ToTable("EarningsIntelligence", (string)null);
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.EventRecalibration", b =>
+                {
+                    b.Property<Guid>("RecalibrationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AssessmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Classification")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<decimal>("ConfidenceAdjustment")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("EventTitle")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("ImpactedAssumptionCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ImpactedAssumptionIdsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("Magnitude")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("OpportunityAdjustment")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Rationale")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("RequiresNotification")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("RiskAdjustment")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid?>("TriggerEventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("RecalibrationId");
+
+                    b.HasIndex("TriggerEventId");
+
+                    b.HasIndex("OpportunityId", "OccurredAt");
+
+                    b.ToTable("EventRecalibrations", (string)null);
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.ExpectationRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -220,6 +422,62 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.HasIndex("OpportunityId", "CreatedDate");
 
                     b.ToTable("ExpectationRecords", (string)null);
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ExpectationScenarioAssessment", b =>
+                {
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Anchor")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("Base")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("Bear")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("Bull")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CalculatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Dispersion")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("EvidenceFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("ExpectationCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsAssessable")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Rationale")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("RealisedVariancePercent")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ResolvedCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("AssessmentId");
+
+                    b.HasIndex("OpportunityId", "CalculatedAt");
+
+                    b.ToTable("ExpectationScenarioAssessments", (string)null);
                 });
 
             modelBuilder.Entity("PIQ.Domain.Models.FinancialPeriod", b =>
@@ -308,12 +566,23 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<DateTime?>("LastHealthAssessmentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LifecycleState")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
                     b.Property<Guid>("OpportunityId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("PredictabilityScore")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<bool>("RequiresHumanReview")
+                        .HasColumnType("bit");
 
                     b.Property<decimal>("ThesisHealthScore")
                         .HasPrecision(18, 4)
@@ -324,6 +593,8 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("ThesisId");
+
+                    b.HasIndex("LifecycleState");
 
                     b.HasIndex("OpportunityId")
                         .IsUnique();
@@ -497,6 +768,83 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.ToTable("Opportunities", (string)null);
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.OpportunityMetricAssessment", b =>
+                {
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AvailableDimensionCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CalculatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("ConfidenceAdjustment")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("ConfidenceScore")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("DimensionDetailJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("EventSensitivityScore")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("EvidenceFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<bool>("IsAssessable")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("OpportunityAdjustment")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("OpportunityScore")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("PredictabilityScore")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Rationale")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("RiskAdjustment")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("RiskScore")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("ThesisHealthScore")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("TriggerEventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("AssessmentId");
+
+                    b.HasIndex("TriggerEventId");
+
+                    b.HasIndex("OpportunityId", "CalculatedAt");
+
+                    b.ToTable("OpportunityMetricAssessments", (string)null);
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.OptionContract", b =>
                 {
                     b.Property<Guid>("Id")
@@ -603,9 +951,14 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
-                    b.Property<decimal>("SharpeRatio")
+                    b.Property<decimal?>("SharpeRatio")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("Strategy")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<decimal>("TotalReturn")
                         .HasPrecision(18, 4)
@@ -654,6 +1007,173 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.HasIndex("OpportunityId", "SegmentName");
 
                     b.ToTable("SegmentPerformances", (string)null);
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ThesisContentRevision", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("ActorPrincipalId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AssumptionCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AssumptionsFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("CatalystCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CatalystsFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ChangeSummary")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RiskCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RisksFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("StatementFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<Guid>("ThesisId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("RevisionId");
+
+                    b.HasIndex("OpportunityId", "OccurredAt");
+
+                    b.HasIndex("ThesisId", "OccurredAt");
+
+                    b.ToTable("ThesisContentRevisions", (string)null);
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ThesisHealthAssessment", b =>
+                {
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AssessedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("AssumptionCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChallengedCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ContradictedCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EvidenceFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<bool>("IsAssessable")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Rationale")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("RequiresHumanReview")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("ThesisHealthScore")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("ThesisId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("UnverifiedCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ValidatedCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("AssessmentId");
+
+                    b.HasIndex("OpportunityId", "AssessedAt");
+
+                    b.HasIndex("ThesisId", "AssessedAt");
+
+                    b.ToTable("ThesisHealthAssessments", (string)null);
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ThesisLifecycleTransition", b =>
+                {
+                    b.Property<Guid>("TransitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("ActorPrincipalId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FromState")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ThesisId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ToState")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("TransitionId");
+
+                    b.HasIndex("OpportunityId", "OccurredAt");
+
+                    b.HasIndex("ThesisId", "OccurredAt");
+
+                    b.ToTable("ThesisLifecycleTransitions", (string)null);
                 });
 
             modelBuilder.Entity("PIQ.Domain.Models.TradeBar", b =>
@@ -709,6 +1229,66 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.ToTable("TradeBars", (string)null);
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.UserNotification", b =>
+                {
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RecalibrationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("NotificationId");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.HasIndex("IsRead", "CreatedAt");
+
+                    b.ToTable("UserNotifications", (string)null);
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Connectors.ConnectorIngestionRecord", b =>
+                {
+                    b.HasOne("PIQ.Domain.Connectors.ConnectorIngestionRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Connectors.ConnectorIngestionRun", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.ConsensusPeriod", b =>
                 {
                     b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
@@ -736,10 +1316,28 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.EventRecalibration", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.ExpectationRecord", b =>
                 {
                     b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
                         .WithMany("Expectations")
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ExpectationScenarioAssessment", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
+                        .WithMany()
                         .HasForeignKey("OpportunityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1314,6 +1912,15 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.OpportunityMetricAssessment", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.OptionContract", b =>
                 {
                     b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
@@ -1341,10 +1948,46 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.ThesisContentRevision", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.InvestmentThesis", null)
+                        .WithMany()
+                        .HasForeignKey("ThesisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ThesisHealthAssessment", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.InvestmentThesis", null)
+                        .WithMany()
+                        .HasForeignKey("ThesisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ThesisLifecycleTransition", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.InvestmentThesis", null)
+                        .WithMany()
+                        .HasForeignKey("ThesisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.TradeBar", b =>
                 {
                     b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
                         .WithMany("MarketHistory")
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.UserNotification", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
+                        .WithMany()
                         .HasForeignKey("OpportunityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PIQ.Domain.Connectors;
 using PIQ.Domain.Models;
 
 namespace PIQ.Infrastructure.Persistence;
@@ -22,6 +23,15 @@ public class SqlServerDbContext : DbContext
 
     /// <summary>Living investment theses (one per opportunity).</summary>
     public DbSet<InvestmentThesis> Theses => Set<InvestmentThesis>();
+
+    /// <summary>Thesis lifecycle audit trail: one row per recorded transition (WI-0022).</summary>
+    public DbSet<ThesisLifecycleTransition> ThesisLifecycleTransitions => Set<ThesisLifecycleTransition>();
+
+    /// <summary>Thesis health assessment history (WI-0023).</summary>
+    public DbSet<ThesisHealthAssessment> ThesisHealthAssessments => Set<ThesisHealthAssessment>();
+
+    /// <summary>Thesis content revision trail: one row per authoring change (WI-0078).</summary>
+    public DbSet<ThesisContentRevision> ThesisContentRevisions => Set<ThesisContentRevision>();
 
     /// <summary>Historical financial statement periods.</summary>
     public DbSet<FinancialPeriod> FinancialPeriods => Set<FinancialPeriod>();
@@ -59,6 +69,26 @@ public class SqlServerDbContext : DbContext
     /// <summary>Knowledge artifacts and digital investment memory records.</summary>
     public DbSet<KnowledgeArtifact> KnowledgeArtifacts => Set<KnowledgeArtifact>();
 
+    /// <summary>Heartbeat rows for provider collection runs (PIQ 07 §2).</summary>
+    public DbSet<ConnectorIngestionRun> ConnectorIngestionRuns => Set<ConnectorIngestionRun>();
+
+    /// <summary>Fact-level provenance and idempotency rows (PIQ 07 §5.2).</summary>
+    public DbSet<ConnectorIngestionRecord> ConnectorIngestionRecords => Set<ConnectorIngestionRecord>();
+
+    /// <summary>Recorded composite intelligence assessments (WI-0025).</summary>
+    public DbSet<OpportunityMetricAssessment> OpportunityMetricAssessments =>
+        Set<OpportunityMetricAssessment>();
+
+    /// <summary>Recorded expectation-governance and scenario assessments (WI-0026).</summary>
+    public DbSet<ExpectationScenarioAssessment> ExpectationScenarioAssessments =>
+        Set<ExpectationScenarioAssessment>();
+
+    /// <summary>Recorded event recalibrations (WI-0029).</summary>
+    public DbSet<EventRecalibration> EventRecalibrations => Set<EventRecalibration>();
+
+    /// <summary>Visible notifications raised by recalibrations (WI-0029).</summary>
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -68,3 +98,4 @@ public class SqlServerDbContext : DbContext
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SqlServerDbContext).Assembly);
     }
 }
+

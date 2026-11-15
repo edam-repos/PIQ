@@ -5,9 +5,13 @@ memory across the opportunity lifecycle. It is **not** a trading bot, prediction
 standing guardrail is *"analytics determine facts; AI explains meaning"*, and the platform never fabricates a price
 target or a data point.
 
-**Delivery state.** Stage 1 (Knowledge Foundation). Waves `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.13` are closed — solution
-skeleton, security pipeline, hybrid persistence, search engine, content catalog, container environment, hardening and
-credential hygiene. Next: `WAVE-1.2` (data ingestion gateway and free-tier connectors), starting at `WI-0010`.
+**Delivery state.** Stage 1 (Knowledge Foundation). Waves `WAVE-1.1`, `WAVE-1.2`, `WAVE-1.3` and
+`WAVE-1.7`…`WAVE-1.16` are closed — solution skeleton, security pipeline, hybrid persistence, search engine, content
+catalog, container environment, hardening, credential hygiene, the provider-agnostic ingestion gateway with five
+free-tier connectors, and the canonical opportunity repository with the living thesis engine — including its
+refinement (scheduled health recalculation, the review queue, content-revision authorship and end-to-end SEC
+financial ingestion coverage). Next: `WAVE-1.4` (multi-factor analytics, expectation governance and event
+intelligence), starting at `WI-0024`; resume from `docs/handoff/current-handoff.md`.
 
 ## Prerequisites
 

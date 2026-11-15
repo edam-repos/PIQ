@@ -1,0 +1,236 @@
+using PIQ.Domain.Connectors;
+using PIQ.Infrastructure.Connectors;
+using PIQ.Infrastructure.Connectors.Normalization;
+
+namespace PIQ.UnitTests.Connectors;
+
+/// <summary>
+/// Yahoo Finance is the only place its field names exist: these tests pin the mapping from chart v8, quote
+/// v7 and search v1 payloads to canonical market data, so a schema change surfaces as a failing test rather
+/// than as silently empty charts (PIQ 07 §5.1).
+/// </summary>
+public sealed class YahooConnectorTests
+{
+    private const string ChartPayload = """
+        {
+          "chart": {
+            "result": [
+              {
+                "meta": { "symbol": "AAPL", "regularMarketPrice": 191.5 },
+                "timestamp": [ 1700006400, 1700092800 ],
+                "events": {
+                  "dividends": { "1700092800": { "amount": 0.24, "date": 1700092800 } },
+                  "splits": { "1700092800": { "numerator": 4, "denominator": 1, "date": 1700092800 } }
+                },
+                "indicators": {
+                  "quote": [
+                    {
+                      "open": [ 189.0, 190.0 ],
+                      "high": [ 191.0, 192.0 ],
+                      "low": [ 188.0, 189.5 ],
+                      "close": [ 190.0, 191.5 ],
+                      "volume": [ 1000000, 2000000 ]
+                    }
+                  ],
+                  "adjclose": [ { "adjclose": [ 189.5, 191.0 ] } ]
+                }
+              }
+            ],
+            "error": null
+          }
+        }
+        """;
+
+    private const string QuotePayload = """
+        {
+          "quoteResponse": {
+            "result": [
+              {
+                "symbol": "AAPL",
+                "regularMarketPreviousClose": 189.0,
+                "regularMarketOpen": 190.0,
+                "bid": 191.0,
+                "ask": 191.1,
+                "fiftyTwoWeekHigh": 200.0,
+                "fiftyTwoWeekLow": 150.0,
+                "marketCap": 3000000000000,
+                "beta": 1.3,
+                "trailingPE": 29.5,
+                "epsTrailingTwelveMonths": 6.4,
+                "dividendYield": 0.5,
+                "targetMeanPrice": 205.0
+              }
+            ],
+            "error": null
+          }
+        }
+        """;
+
+    private const string SearchPayload = """
+        {
+          "quotes": [
+            {
+              "symbol": "AAPL",
+              "longname": "Apple Inc.",
+              "exchDisp": "NASDAQ",
+              "quoteType": "EQUITY",
+              "sector": "Technology",
+              "industry": "Consumer Electronics"
+            }
+          ]
+        }
+        """;
+
+    [Fact]
+    public async Task GetDailyBars_MapsChartPayloadToTradeBars()
+    {
+        var http = new StubProviderHttpClient().Enqueue(ChartPayload);
+        var connector = CreateConnector(http);
+
+        var response = await connector.GetDailyBarsAsync(
+            new TradeBarRequest(new SecurityLookup("aapl"), new DateOnly(2023, 11, 15), new DateOnly(2023, 11, 16)),
+            CancellationToken.None);
+
+        Assert.Equal("yahoo", response.ProviderId);
+        Assert.Equal(DataCategory.MarketData, response.Category);
+        Assert.Equal(ProviderDatasets.YahooDailyBars, response.Dataset);
+        Assert.Equal("AAPL", response.Symbol);
+        Assert.StartsWith("chart-v8", response.Provenance.Feed, StringComparison.Ordinal);
+        Assert.StartsWith("https://yahoo.test/v8/finance/chart/AAPL", http.RequestedUris[0], StringComparison.Ordinal);
+
+        var outcome = new YahooPayloadReader().Read(response);
+
+        Assert.Equal(2, outcome.TradeBars.Count);
+        Assert.Empty(outcome.Warnings);
+
+        var first = outcome.TradeBars[0];
+        Assert.Equal(new DateTime(2023, 11, 15, 0, 0, 0, DateTimeKind.Utc), first.TradingDate);
+        Assert.Equal(190.0m, first.Close);
+        Assert.Equal(189.5m, first.AdjustedClose);
+        Assert.Equal(1000000L, first.Volume);
+        Assert.Equal(0m, first.Dividend);
+
+        var second = outcome.TradeBars[1];
+        Assert.Equal(new DateTime(2023, 11, 16, 0, 0, 0, DateTimeKind.Utc), second.TradingDate);
+        Assert.Equal(0.24m, second.Dividend);
+        Assert.Equal(4m, second.SplitRatio);
+    }
+
+    [Fact]
+    public async Task GetDailyBars_QuotesSymbolIntoTheYahooUri()
+    {
+        var http = new StubProviderHttpClient().Enqueue(ChartPayload);
+        var connector = CreateConnector(http);
+
+        await connector.GetDailyBarsAsync(
+            new TradeBarRequest(new SecurityLookup("msft"), new DateOnly(2024, 1, 2), new DateOnly(2024, 1, 3)),
+            CancellationToken.None);
+
+        Assert.Contains("/v8/finance/chart/MSFT", http.RequestedUris[0], StringComparison.Ordinal);
+        Assert.Contains("interval=1d", http.RequestedUris[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Read_ReportsMissingCloseAsAWarningRatherThanAZeroPrice()
+    {
+        const string payload = """
+            {
+              "chart": {
+                "result": [
+                  {
+                    "meta": { "symbol": "AAPL" },
+                    "timestamp": [ 1700006400, 1700092800 ],
+                    "indicators": { "quote": [ { "close": [ 190.0 ] } ] }
+                  }
+                ],
+                "error": null
+              }
+            }
+            """;
+
+        var response = new ProviderResponse
+        {
+            ProviderId = "yahoo",
+            Category = DataCategory.MarketData,
+            Format = ProviderPayloadFormat.Json,
+            Dataset = ProviderDatasets.YahooDailyBars,
+            Payload = payload,
+            Symbol = "AAPL",
+            Provenance = TestProvenance.Create("yahoo"),
+        };
+
+        var outcome = new YahooPayloadReader().Read(response);
+
+        var bar = Assert.Single(outcome.TradeBars);
+        Assert.Equal(190.0m, bar.Close);
+        Assert.Contains(outcome.Warnings, warning => warning.Contains("no close price", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GetMarketStatistics_MapsQuotePayloadToTheCanonicalSnapshot()
+    {
+        var http = new StubProviderHttpClient().Enqueue(QuotePayload);
+        var connector = CreateConnector(http);
+
+        var response = await connector.GetMarketStatisticsAsync(
+            new SecurityLookup("AAPL"),
+            CancellationToken.None);
+        var outcome = new YahooPayloadReader().Read(response);
+
+        Assert.Equal(ProviderDatasets.YahooQuote, response.Dataset);
+        var statistics = Assert.IsType<PIQ.Domain.Models.MarketStatistics>(outcome.MarketStatistics);
+        Assert.Equal(189.0m, statistics.PreviousClose);
+        Assert.Equal(190.0m, statistics.Open);
+        Assert.Equal(191.0m, statistics.Bid);
+        Assert.Equal(191.1m, statistics.Ask);
+        Assert.Equal(200.0m, statistics.YearHigh);
+        Assert.Equal(150.0m, statistics.YearLow);
+        Assert.Equal(3000000000000m, statistics.MarketCap);
+        Assert.Equal(1.3m, statistics.Beta);
+        Assert.Equal(29.5m, statistics.PERatio);
+        Assert.Equal(6.4m, statistics.EPS);
+        Assert.Equal(0.5m, statistics.DividendYield);
+        Assert.Equal(205.0m, statistics.TargetPrice);
+    }
+
+    [Fact]
+    public async Task GetSecurityIdentity_MapsSearchPayloadToTheCanonicalIdentity()
+    {
+        var http = new StubProviderHttpClient().Enqueue(SearchPayload);
+        var connector = CreateConnector(http);
+
+        var response = await connector.GetSecurityIdentityAsync(
+            new SecurityLookup("AAPL"),
+            CancellationToken.None);
+        var outcome = new YahooPayloadReader().Read(response);
+
+        Assert.Equal(ProviderDatasets.YahooTickerProfile, response.Dataset);
+        var identity = Assert.IsType<PIQ.Domain.Models.SecurityIdentity>(outcome.Identity);
+        Assert.Equal("AAPL", identity.Symbol);
+        Assert.Equal("Apple Inc.", identity.CompanyName);
+        Assert.Equal("NASDAQ", identity.Exchange);
+        Assert.Equal("Technology", identity.Sector);
+        Assert.False(string.IsNullOrWhiteSpace(identity.AssetType));
+    }
+
+    [Fact]
+    public void Read_RejectsUnknownDatasetsByName()
+    {
+        var response = new ProviderResponse
+        {
+            ProviderId = "yahoo",
+            Category = DataCategory.MarketData,
+            Format = ProviderPayloadFormat.Json,
+            Dataset = "not-a-dataset",
+            Payload = "{}",
+            Provenance = TestProvenance.Create("yahoo"),
+        };
+
+        var exception = Assert.Throws<ProviderPayloadException>(() => new YahooPayloadReader().Read(response));
+
+        Assert.Contains("no reader", exception.Message, StringComparison.Ordinal);
+    }
+
+    private static YahooConnector CreateConnector(StubProviderHttpClient http) =>
+        new(TestConnectorOptions.Create(), http, new FixedTimeProvider());
+}

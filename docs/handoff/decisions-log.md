@@ -479,3 +479,609 @@ entry, not a forgotten intention.
 **Consequences.** `AGENTS.md` §10 now lists only documents that exist, with `[*]` markers and a note that the backlog
 wave table is the roadmap. Writing `PIQ-01`, `PIQ-03` or `PIQ-08` without moving its work item means the trigger was
 ignored; either write it with the wave or record why the trigger moved.
+
+### DEC-019 — Hangfire runs on the system of record, with the serializer it needs pinned
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** `Hangfire.AspNetCore` and `Hangfire.SqlServer` 1.8.25 are the baseline scheduler (`AGENTS.md` §8). Adding
+them pulled `Newtonsoft.Json` 12.x transitively, which raised `NU1903` against GHSA-5crp-9r3c-p9vr — a known
+high-severity advisories failure in an otherwise clean restore. Hangfire 1.8 has no `System.Text.Json` serializer
+of its own; its storage contract expects the Newtonsoft types.
+
+**Decision.** Pin `Newtonsoft.Json` **13.0.4** explicitly in `PIQ.WebAPI.csproj`, next to the Hangfire packages, with
+a comment naming this decision. Job storage lives on `PIQ_SystemOfRecord` — the same SQL Server that holds the
+canonical model — so a job row and the facts it produced can be read in one connection. The server is registered
+only when `PIQ:Scheduling:Enabled` is true (`appsettings.json` false, `appsettings.Development.json` true).
+
+**Rationale.** One database for jobs and canonical data means one backup, one restore point and one set of
+`sqlcmd` probes; a separate job database would be a second thing to lose. Pinning is cheaper than a serializer
+adapter, and a transitive advisory is not negotiable.
+
+**Consequences.** Newtonsoft stays in the dependency graph for as long as Hangfire does — a future move to a
+different scheduler can retire it. `dotnet restore` must stay clean; `NU1903` reappearing means the pin was
+dropped.
+
+### DEC-020 — Quotas are enforced by a sliding-window gate, not by a retry policy
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** The free tiers are the binding financial constraint: Finnhub 60 req/min, SEC EDGAR ~10 req/s, FRED
+1200 req/min, Yahoo and RSS unkeyed. A `429` is a failed ingestion, not a slow one, and a retry storm is worse.
+Polly would be the reflex answer.
+
+**Decision.** `ProviderRequestGate` implements a per-provider sliding window sized from `ProviderQuota` on the
+capability profile and is applied inside `ConnectorProviderBase` before any HTTP call. No Polly, no retry policy,
+no circuit breaker: `ConnectorOptions.RetryAttempts` exists but is used for idempotent transport retries only, and
+the window is checked first. The quota is *declared by the profile*, so the limiter cannot drift from the
+documented entitlement.
+
+**Rationale.** A retry policy hides a budget error behind latency; a gate makes the budget explicit and testable
+(`ConnectorTransportTests` proves no call is made once the window is spent). It is ~60 lines with no dependency,
+and its behaviour is visible in a unit test instead of a policy DSL.
+
+**Consequences.** A connector whose quota is mis-declared will either under-collect or hit `429`; the profile is
+therefore part of the review. Batch sizing (`RowsPerCall`) is honoured through `ProviderQuota.AllowsRows` rather
+than by trial.
+
+### DEC-021 — RSS and Atom are parsed with `System.Xml.Linq` under a DTD prohibition
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** Public financial feeds come in two dialects (RSS 2.0 and Atom) and are the one ingestion source with
+no vendor schema to lean on. `SyndicationFeed` would pull `System.ServiceModel.Syndication`; `AngleSharp` or
+`HtmlAgilityPack` would pull a parser with an HTML error model.
+
+**Decision.** `RssPayloadReader` parses both dialects with `System.Xml.Linq`, configured with
+`DtdProcessing.Prohibit` and no resolver, and maps to `NewsItem`. A payload carrying a DOCTYPE is rejected as a
+matter of policy, not as a parse failure.
+
+**Rationale.** External XML is untrusted input; DTD processing is the classic XXE surface and RSS needs no DTD. The
+BOM framework already ships `System.Xml.Linq`, so the cost is zero dependencies and the security posture is a
+one-line configuration that a test can pin.
+
+**Consequences.** A feed that embeds a DOCTYPE will be skipped with a recorded warning; that is deliberate. Any
+future HTML-in-XML trick will be handled at the mapping layer, not by loosening the parser.
+
+### DEC-022 — Provenance is two tables and one deterministic fingerprint per fact
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** "Idempotent ingestion" has to mean something checkable. Three candidate designs were on the table: a
+`LastSeen` timestamp per row, a hash column on every canonical table, or a separate fact ledger.
+
+**Decision.** `ConnectorIngestionRuns` records one row per ingestion attempt (provider, dataset, category, job id,
+opportunity, counts, outcome, detail) and `ConnectorIngestionRecords` records one row per fact, keyed by
+`CanonicalFingerprint.Create(providerId, entityType, naturalKey, effectiveDate, contentHash)` — a SHA-256 over
+those five components, with a unique index on `Fingerprint`. Re-delivery is a fingerprint hit and writes nothing; a
+correction changes the content hash, so it writes a **new** fact row and updates the canonical row. Run rows carry
+`ON DELETE SET NULL` to the opportunity, so purging an opportunity keeps its ingestion history; fact rows cascade
+from their run.
+
+**Rationale.** Canonical tables stay clean (no bookkeeping columns), the ledger answers "what did this provider
+tell us, when, and which schedule asked for it", and the fingerprint makes a duplicate physically impossible
+rather than merely unlikely. Corrections stay visible instead of overwriting history.
+
+**Consequences.** The ledger grows with every delivery; `MemoryMaintenanceJob` owns retention. A change to a
+natural-key format invalidates the fingerprints of that entity type — a deliberate, visible migration rather than
+a silent duplicate row. Cross-store consistency is not solved by this table (`WI-0072`).
+
+### DEC-023 — Scheduler wiring lives in `PIQ.WebAPI`; jobs live in `PIQ.Application` and know no Hangfire type
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** `WI-0017`'s description said "configure Hangfire in `PIQ.Application` and `PIQ.WebAPI`". Hangfire's
+storage, dashboard and server are hosting concerns; the ingestion jobs are application logic. Putting
+`[AutomaticRetry]`/`[DisableConcurrentExecution]` attributes on the jobs would tie `PIQ.Application` to the
+scheduler package.
+
+**Decision.** `AddPiqScheduling`, `MapPiqSchedulerDashboard` and `RegisterPiqRecurringJobs` live in
+`src/PIQ.WebAPI/Scheduling`. The five job classes live in `src/PIQ.Application/Scheduling`, take interfaces
+(`IConnectorProviderRegistry`, `ICanonicalIngestionService`, `ITrackedOpportunityReader`, `TimeProvider`,
+`ILogger<T>`), expose a plain `RunAsync`, and register only when the scheduler is enabled. Dashboard authorization
+is the ASP.NET policy (`Administration.Manage`); Hangfire's own filter is a deliberate pass-through so the two
+cannot disagree.
+
+**Rationale.** The Application layer stays runnable and testable without a scheduler (`RecurringJobTests` construct
+a job by hand), and a future scheduler swap touches one folder. Enabling the dashboard through the capability
+pipeline keeps one identity system (DEC-001, DEC-017).
+
+**Consequences.** A Hangfire-specific attribute (retry, concurrency, queue) must be applied at registration instead
+of on the job; if one is ever needed, it is a change in the WebAPI layer. The dashboard requires
+`Administration.Manage` even in Development.
+
+### DEC-024 — Required secrets fail startup; provider credentials do not
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** `${NAME}` placeholders (`DEC-015`) were fail-fast by construction: a missing variable stopped the host
+with a named error. That is correct for a connection string and wrong for a free-tier API key — a developer without
+a Finnhub account could no longer start the platform, and `WAVE-1.2`'s own integration suite failed exactly that
+way the first time it ran.
+
+**Decision.** `EnvironmentPlaceholders` offers two strengths. `ApplyTo` stays fail-fast for the connection strings,
+the signing key, the application token and the three local-development passwords. `ApplyOptionalTo` resolves
+`ApiKeys:Finnhub`, `ApiKeys:Fred` and `PIQ:Connectors:Sec:UserAgent` to **empty** when the variable is unset, so the
+connector reports itself unconfigured instead of the host refusing to start. `TryExpand` is the non-throwing
+primitive both share. All three variables are declared, empty, in `.env.example`.
+
+**Rationale.** A missing capability is a state the platform already models (`ConnectorAvailability`,
+`ProviderCapabilityProfile`), so inventing a startup failure for it contradicts the design. A missing password or
+connection string is not a state — there is nothing meaningful the platform can do.
+
+**Consequences.** Startup no longer proves that a provider key is present; the availability log line and
+`ConnectorAuditJob` do. `.env.example` is the contract for variable names: adding an optional provider means adding
+a line there and a key in `ApplyOptionalTo`.
+
+### DEC-025 — Read models live in `PIQ.Application`; repositories live in `PIQ.Infrastructure`
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** `WI-0019` asked for an "`OpportunityRepository` service in `PIQ.Application`". A repository is a
+persistence concern and `PIQ.Application` has no EF dependency; a *service* that returns EF-tracked aggregates to
+the endpoint layer would leak navigations, shadow keys and change-tracking into the wire contract.
+
+**Decision.** Three repositories (`IOpportunityRepository`, `IThesisRepository`, `IFinancialPerformanceRepository`)
+live in `src/PIQ.Domain/Interfaces` and are implemented in `src/PIQ.Infrastructure/Persistence/Repositories`, on
+`SqlServerDbContext`. Read models (`OpportunitySummaryModel`, `OpportunityDetailModel`, `FinancialPeriodModel`,
+`ThesisModel`, `ThesisHealthModel`, …) live in `src/PIQ.Application` and are what the API serializes; no EF entity
+and no `Domain.Models` navigation reaches a response. `AddPiqApplication` registers the five services scoped.
+
+**Rationale.** The projection is the boundary: a canonical model change must not silently change the API contract,
+and a query change must not require a contract review. It also keeps `PIQ.Application` testable without a database
+and `PIQ.Infrastructure` replaceable without touching a handler.
+
+**Consequences.** Every new field the UI needs is a read-model change plus a mapping, never a navigation left on
+the entity. `CanonicalModelAlignmentTests` keeps guarding the entity side; the read models are covered by the
+integration suites.
+
+### DEC-026 — Thesis health is a pure function; a service persists it and names the evidence it used
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** `WI-0023` asks for a "dynamic" `ThesisHealthScore` computed from incoming evidence. Scoring inside an
+entity or a handler makes the number unverifiable: two callers would compute it two ways, and nothing would say
+*which* evidence produced it.
+
+**Decision.** `ThesisHealthCalculator` (in `PIQ.Domain.Analytics`) is a pure function from recorded assumptions to a
+`ThesisHealthResult`: weights Validated 1.0, Unverified 0.5, Challenged 0.3, Contradicted 0; the score is the mean of
+`clamp(ConfidenceScore) × weight`; `RequiresHumanReview` is true when any assumption is contradicted or the score is
+below 50. `ThesisHealthService` applies it, writes the score and the review flag to the thesis, and inserts a
+`ThesisHealthAssessment` row carrying the counts, the rationale and a SHA-256 fingerprint of the evidence, in one
+`SaveChanges`. Assessment history is append-only — a score is never overwritten without a row that says what it was.
+
+**Rationale.** Determinism is what makes the score auditable: the same evidence produces the same number, and the
+stored fingerprint proves the number was not hand-set. A model may explain a score (`AGENTS.md` §2, §4); nothing in
+the platform may assign one.
+
+**Consequences.** The weights and the 50-point review threshold are domain constants and change through a decision,
+not a query. A degraded score does **not** move the lifecycle state — analytics determines the fact, the transition
+records the decision (`DEC-027`).
+
+### DEC-027 — Lifecycle state is a column; the audit trail is its own table; both commit together
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** `WI-0022` requires *Created → Validated → Monitored → Challenged → Adjusted → Retired* with an audit
+entry per transition. `InvestmentThesis`'s assumptions, risks and catalysts are EF owned collections, which are
+rewritten on save, so they cannot hold a trail; and a state machine on the entity itself would make the audit
+optional for any caller that sets the property.
+
+**Decision.** The current state is `InvestmentThesis.LifecycleState` (stored as its name, indexed). Every move goes
+through `ThesisLifecycleService.TransitionAsync`, which checks `ThesisLifecycleTransitions.IsAllowed`, re-checks the
+invariants on the way into `Validated`, writes `ThesisLifecycleTransitions` (who, when, from, to, why) and calls
+`SaveChanges` once. A transition without a reason is a validation failure. `Retired` is terminal; skipping a state
+is a conflict (`409`), not a silent correction.
+
+**Rationale.** One `SaveChanges` is the only way a state the trail cannot explain is never persisted. Putting the
+rule in a service rather than on the entity keeps the entity a data contract (PIQ 05) and keeps the check impossible
+to bypass.
+
+**Consequences.** A second writer of `LifecycleState` would be a defect with no compile-time guard; the seam check and
+the repository shape are the guard. The audit tables cascade from the thesis, so purging an opportunity purges its
+trail — deliberate, and the reason `OpportunityId` is also stored on the row.
+
+### DEC-028 — Year-over-year compares the same fiscal quarter a year earlier, within a 45-day tolerance
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** `WI-0020` requires "YoY growth metrics". Reported periods do not fall on calendar quarter ends (52/53-week
+fiscal calendars), and trailing-twelve-month arithmetic over quarterly rows silently mixes periods.
+
+**Decision.** For each period, `FinancialGrowthCalculator` picks the period whose end date is closest to
+`PeriodEndDate.AddYears(-1)` and within `ToleranceDays = 45`; that pair yields revenue growth, gross-margin change in
+percentage points, EPS growth and free-cash-flow growth. Growth against a non-positive base is `null`
+("not computable"), never a fabricated percentage. No TTM, no annualisation, no interpolation.
+
+**Rationale.** A stated tolerance keeps a 53-week calendar comparable without pretending dates are exact, and the
+"compare like with like" rule is what a reader of the number assumes it means. Returning `null` for an undefined
+ratio is honest; returning `0` or `100%` would be a fact the data does not support.
+
+**Consequences.** Growth is available only where twelve months of history exists; the API says so with
+`HasComparison = false` rather than an empty object. A different definition would be a new calculator, not a flag.
+
+### DEC-029 — `WI-0019` reads SQL Server only; PostgreSQL stays a projection
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** The work item's description names both stores ("SQL Server (structured data) and PostgreSQL (search
+text/event metadata)"). Reading both from one query service would give the API two sources of truth and a
+cross-store consistency problem it cannot solve (see `WI-0072`).
+
+**Decision.** `OpportunityRepository` reads SQL Server exclusively. Searchable text stays reachable through
+`IKnowledgeSearchRepository` and `GET /api/search`, which is where a text query belongs. No read model joins the two
+stores.
+
+**Rationale.** The system of record answers "what is true"; the projection answers "what mentions it". Merging them
+in a read model would make a projection lag look like a data loss, and the search index already has its own contract.
+
+**Consequences.** A UI that wants "opportunity plus its documents" composes two calls. If a future requirement needs
+a single joined view, it is a new read model with a stated staleness budget, not a change of repository.
+
+### DEC-030 — `WI-0020` is read-only: ingestion remains the single write path
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** `WI-0020` says "build services to manage historical `FinancialPeriod` statements and
+`SegmentPerformance` breakdowns". "Manage" invites a second writer for reported facts, which is exactly what
+`WAVE-1.2` established there must not be: `CanonicalIngestionService` computes a fingerprint per fact, records
+provenance and archives the raw payload.
+
+**Decision.** `FinancialPerformanceRepository` is read-only (`AsNoTracking`, no `Add`/`Update`/`Remove`), and
+`FinancialPerformanceService` derives growth from what was ingested. A reported fact enters the platform through
+`ICanonicalIngestionService` or not at all.
+
+**Rationale.** Two writers for the same filing is how a platform ends up with two revenues for one quarter and no
+way to say which is right. Provenance only means something if it is complete.
+
+**Consequences.** There is no `POST /api/opportunities/{id}/financials`. If a manual correction is ever required, it
+enters as a *new ingestion record with provenance* — a work item in its own right.
+
+### DEC-031 — Assumptions are reconciled by identity, not cleared and re-added
+
+*Date*: 2026-11-15 · *Status*: Accepted
+
+**Context.** EF's `<type>Id` convention makes `Assumption.AssumptionId` the key of the owned collection, so a new
+owned row added through the navigation **with an already-set key** is read as an *existing* row: EF issues an
+`UPDATE` that affects no rows and the save fails with `DbUpdateConcurrencyException`. Discovered the hard way in this
+wave, on the first submit of a thesis with two assumptions.
+
+**Decision.** A submission *reconciles* the assumption set: an assumption whose id is already recorded is updated in
+place (its identity is what evidence is recorded against), an assumption without a recorded id enters with an
+**unset** key so the model mints one, and a recorded assumption absent from the submission is removed. Risks and
+catalysts (shadow integer keys, no identity in the contract) keep replace semantics. The service reads the generated
+ids back from the saved aggregate, so the response is usable immediately.
+
+**Rationale.** Identity is what makes `WI-0023` possible: "record evidence against assumption X" needs X to survive
+an edit. Replacing the whole set would rewrite every assumption on every submit and orphan its evidence history.
+
+**Consequences.** A caller may omit ids for new assumptions and must reuse ids to edit; sending an unknown id is an
+add, not an error. An integration test (`ResubmittingAThesis_ReconcilesItsAssumptionsByIdentity`) pins the behaviour
+because the failure mode is a save-time exception, not a wrong value.
+
+### DEC-032 — Content revisions are their own trail, keyed by digest rather than by copied text
+
+*Date*: 2026-11-15 (refinement of `WAVE-1.3`) · *Status*: Accepted
+
+**Context.** `WAVE-1.3` audited lifecycle transitions (who, when, from, to, why) and deliberately left content edits
+unaudited: the first draft of `IThesisService` said a second table "would duplicate the trail without a requirement
+behind it". The gap was real — two different edits of the statement were indistinguishable, and a thesis could be
+rewritten without the platform recording who did it. `WI-0078` closes it.
+
+**Decision.** A submission writes a `ThesisContentRevisions` row carrying the actor, the instant, and a SHA-256 digest
+of each of the four body sections (statement, assumptions, risks, catalysts) plus their counts. The text itself is not
+copied: the thesis remains the single record of what it says, and the trail proves *that* something changed, *which*
+sections moved, and *who* moved them. A submission whose four digests match the latest revision writes nothing. The
+actor is required — `POST /api/thesis` takes it from the authenticated principal, so an unauthenticated caller cannot
+produce an unattributable edit.
+
+**Rationale.** Duplicating the statement into an audit table would create a second version of the truth that could
+drift, and comparing full copies to detect change is a poor way to answer "did anything move". Digests make
+`created` / `statement, assumptions` / `unchanged` a fact of the data rather than a judgement, and the identity rule
+from `DEC-031` means an edited assumption is still the same assumption with a changed digest.
+
+**Consequences.** A resubmission that reproduces the recorded body is a non-event: no row, no history noise.
+The trail cannot reconstruct a past version's wording (it never stored it), so "show me what the thesis said on
+Tuesday" is out of scope by design; if retention ever requires that, it is a new decision with a retention policy,
+not a column added quietly.
+
+### DEC-033 — Health recalculation is idempotent by evidence fingerprint
+
+*Date*: 2026-11-15 (refinement of `WAVE-1.3`) · *Status*: Accepted
+
+**Context.** `WI-0023` scored a thesis only when someone asked. `WI-0075` adds a weekly job, and a job that appends an
+assessment every run turns the assessment history into a heartbeat — thirty identical rows per thesis per year, with
+the contradiction that mattered buried among them.
+
+**Decision.** `ThesisHealthService.RecalculateAsync` computes the score, compares the resulting evidence fingerprint
+with the fingerprint recorded on the latest assessment, and writes **nothing** when they match, returning
+`Unchanged`. A new assessment is written only when the evidence moved, and the on-demand `AssessAsync` keeps its
+always-record behaviour so a caller asking for an assessment gets one. The job reports assessed / unchanged / flagged
+counts, isolates per-thesis failures, and skips `Retired` theses.
+
+**Rationale.** An assessment history is valuable exactly because each row marks a change. Making the schedule
+idempotent is what lets it run weekly without an operator needing to prune it, and the fingerprint is already the
+thing that proves a score was computed from specific evidence (`DEC-026`).
+
+**Consequences.** The job is safe to run as often as the platform likes. `LastHealthAssessmentAt` moves only when an
+assessment was actually recorded, so it means "when we last learned something", not "when the job last woke up".
+
+### DEC-034 — The review queue reads the recorded flag, never a re-derived threshold
+
+*Date*: 2026-11-15 (refinement of `WAVE-1.3`) · *Status*: Accepted
+
+**Context.** `RequiresHumanReview` is stored on the thesis and indexed. A queue could instead be defined by
+`ThesisHealthScore < 50`, which would also return every never-assessed thesis — all of them have a default score of
+zero — and would bypass the assessment that produced the number.
+
+**Decision.** `GET /api/thesis/review` selects theses whose recorded `RequiresHumanReview` is true and whose lifecycle
+state is not `Retired`, worst score first, joining the opportunity for its ticker and the latest assessment for the
+contradiction count. `POST /api/thesis/{id}/assessments` and the weekly job are what set the flag.
+
+**Rationale.** The flag is the recorded decision of an assessment; the score is an input to it. Selection by the
+decision keeps "unassessed" distinguishable from "assessed and found wanting", which is the difference a reviewer
+cares about.
+
+**Consequences.** A thesis that has never been assessed never appears in the queue — it appears once an assessment
+runs, which the schedule now guarantees. Changing what counts as "needs review" is a change to
+`ThesisHealthCalculator`, not to the query.
+
+
+### DEC-035 — The seven MOIF dimensions are pure domain functions that name their evidence
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** `WI-0024` scores an opportunity on seven dimensions — market structure, security strength, technical
+confirmation, contract quality, risk/reward, historical analogue and thesis integrity. They could have been LINQ over
+`IQueryable` inside a service, or a scoring view over `OpportunityMetrics`.
+
+**Decision.** Each dimension is a `static` scorer in `PIQ.Domain.Analytics` taking a `MoifScoringContext` record and
+returning `MoifSubScore` — a value that is either unavailable *with a reason* or available *with a score, a rationale
+and the evidence lines it read*. The engine (`MoifScoringEngine`) only assembles the seven; `MoifScoring` holds the
+shared arithmetic (clamp, scale, weighted mean over available components, annualised volatility, maximum drawdown).
+No scorer takes a repository, a clock or a logger: the caller supplies `AsOf` and the recorded facts.
+
+**Rationale.** The guardrail is that analytics determine facts and AI explains meaning (`AGENTS.md` §2, §4). A pure
+function is the only shape that makes that checkable: the same facts always produce the same number, a test can
+pin the arithmetic without a database, and a scoring failure is a typed "unavailable + reason" rather than a silent
+zero that a model might later narrate as a judgement. Returning the evidence lines with the score is what lets a
+reader answer "why 56?" without re-running the calculation.
+
+**Consequences.** The scorers cannot query, cache or page; a new dimension is a new pure function plus a context field.
+`MoifSubScore.Unavailable` is the difference between "we looked and it is zero" and "there was nothing to look at",
+and callers are expected to keep that distinction in what they display.
+
+### DEC-036 — The sub-scores are derived: only the composite and its assessment row are stored
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** `OpportunityMetrics` has eight decimal columns and could easily have grown seven more for the MOIF
+dimensions. A column is a standing invitation for other code to read it as a fact of its own.
+
+**Decision.** The seven sub-scores are **not** persisted. `OpportunityMetrics` keeps the five composite scores the
+platform already defines; each calculation writes one `OpportunityMetricAssessments` row carrying the five scores in
+force, the number of dimensions the evidence could score, the composite rationale, the evidence fingerprint, the
+three recalibration adjustments, and the seven sub-scores **as JSON detail with their explanations**.
+
+**Rationale.** The composite is the platform's answer; the sub-scores are how it got there. Storing them as columns
+would freeze today's decomposition into the schema and make a later, better decomposition a migration. Keeping them
+as JSON inside the assessment keeps the explanation of a stored number exactly as long as the number's audit trail
+— no longer, no shorter — and mirrors `DEC-026`'s rule that derived values travel with their evidence.
+
+**Consequences.** Reading a dimension means reading the latest assessment (or scoring live through
+`GET …/metrics/dimensions`), not a column. A query cannot filter by a sub-score; a report that needs that asks for a
+recorded assessment field instead, which is a decision about what the platform exposes, not a schema shortcut.
+
+### DEC-037 — Thesis integrity is the thesis health score — there is no second health number
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** The MOIF dimension "thesis integrity" and the thesis health score introduced in `WAVE-1.3` both answer
+"how well does the thesis hold up". Two implementations would drift, and a thesis showing two different health
+numbers is worse than showing none.
+
+**Decision.** `ThesisIntegrityScorer` does **not** implement its own arithmetic: it calls
+`ThesisHealthCalculator.Compute(thesis.Assumptions)` and reports the same score, availability and evidence lines the
+health service records. The dimension is unavailable exactly when the thesis is unassessable (no recorded
+assumption), never zero.
+
+**Rationale.** One definition, one number, wherever it is asked for. Delegation also means the dimension inherits
+every later refinement of the health formula for free, and the composite cannot disagree with the health assessment
+about the same thesis.
+
+**Consequences.** Changing the health formula changes the composite — deliberately, and visibly, because both are
+recorded with fingerprints. A caller that wants thesis health does not have to know which of two calculators the
+number came from.
+
+### DEC-038 — "Current price" is the latest recorded close, not a live quote
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** Five dimensions need a price. `MarketStatistics` has `PreviousClose`, `Bid`, `Ask` and the 52-week range
+but no quote instant, so nothing in the record says *when* `PreviousClose` was true (`WI-0071` tracks that gap).
+
+**Decision.** The current price is the `Close` of the latest recorded `TradeBar`; when no bar exists it falls back to
+`MarketStatistics.PreviousClose`; when neither exists the dimensions that need a price report themselves
+unavailable. No dimension invents a price, and `Bid`/`Ask` are never averaged into a mark.
+
+**Rationale.** The bar series carries its own dates, so a score can say which session it read; `PreviousClose` cannot.
+Choosing the recorded fact with a timestamp over the recorded fact without one is the only option that keeps a score
+reproducible. `WI-0071` stays open as the fix for the missing quote instant.
+
+**Consequences.** On a day when ingestion has not run, the scores are computed against a stale close — visibly, since
+the technical dimension states the session it ended on. Any future live quote must arrive as a recorded bar, not as a
+new provider call inside a calculator.
+
+### DEC-039 — The composite fingerprint hashes the evidence, never the clock
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** `WI-0025` has to answer "did this change, or did we just look again?" — the same question `DEC-033`
+answered for thesis health.
+
+**Decision.** `MoifCompositeCalculator` builds a canonical string from the seven sub-scores, the four companion scores,
+every bar's date/close/volume, every period's end date/revenue/margin/cash flow, every contract's identity and quotes,
+every event's date/type/title, the thesis identity and assumptions, and the counts of news, expectations, performance
+rows and knowledge artifacts — and hashes it with SHA-256. `AsOf` is deliberately **excluded**: the calculation
+instant is metadata, not evidence.
+
+**Rationale.** A fingerprint that included the clock would make every recalculation look like a change and would
+destroy the property the assessment history exists for. Evidence-based fingerprints let a caller distinguish "the
+scores were recomputed from what we already had" from "the facts moved", without comparing decimals.
+
+**Consequences.** Two assessments with the same fingerprint and different scores indicate a defect, not a change in
+the world. Adding a fact to the canonical string changes every future fingerprint; that is a reviewed change, exactly
+like changing the arithmetic.
+
+### DEC-040 — Confidence measures evidence depth; predictability measures environment stability
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** The platform reports `ConfidenceScore` and `PredictabilityScore` and both can sound like "how sure are
+we". If each surface defined them for itself, the composite and the expectation engine (`WI-0026`) would disagree
+about the same opportunity.
+
+**Decision.** `EvidenceDepthCalculator` defines confidence as *how much was recorded and how widely* — dimension
+coverage, reported periods, bar depth, assumption depth, expectation depth and knowledge items — and reads zero when
+nothing is recorded, because that is an honest statement about the evidence. `PredictabilityCalculator` defines
+predictability as *how stable the environment has been* — annualised volatility, margin dispersion, growth dispersion
+and event quietness — and is **not measurable** when nothing has been observed, because quietness alone would score an
+empty opportunity 100. Both are computed once, stored on `OpportunityMetrics`, and reused by every consumer; neither
+is recomputed by a reader.
+
+**Rationale.** Conflating the two is how "we know little" becomes "the business is unpredictable". Splitting them also
+makes the asymmetry defensible: zero evidence is a measurable fact (confidence 0), while zero observations cannot
+support a stability judgement (predictability unmeasurable).
+
+**Consequences.** `PredictabilityScore` of an opportunity with no recorded price or financial history reads zero and
+its rationale says the stability could not be measured — callers must show the rationale, not just the number.
+
+### DEC-041 — Risk runs upward, and recalibration points are recorded beside the composite
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** Composite scores are aggregates of several partial readings, and `WI-0029` moves them when a material
+event lands. If the adjustment were folded into the arithmetic, the stored score could no longer be reproduced from
+the evidence fingerprint — the one property the assessment row exists to guarantee.
+
+**Decision.** `RiskScore` is oriented so that **higher means riskier**, and that orientation is stated wherever the
+number is used. An event recalibration does not alter the calculation: it passes an `OpportunityScoreAdjustment`
+(opportunity, risk and confidence points plus the triggering event id), the service clamps the sum into 0–100, and the
+assessment row stores the composite *and* the three adjustments *and* the trigger. Stored score = composite +
+adjustment, with both parts on the record.
+
+**Rationale.** Reproducibility is worth more than a single tidy number. A reader can recompute the composite from the
+fingerprint, see the adjustment that was applied, and read why in the recalibration row; a folded adjustment would
+leave a score that matches no evidence at all.
+
+**Consequences.** Score history is explainable as "the evidence moved" plus "an event moved it" — two different
+causes that stay distinguishable. Any future automatic adjustment must go through the same three columns.
+
+### DEC-042 — Scenarios are bands the record supports, not forecasts
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** `WI-0026` asks for scenario analysis. PIQ is explicitly not a prediction engine (`AGENTS.md` §1), so a
+bull/base/bear that pretends to forecast a price would corrupt the platform's single non-goal.
+
+**Decision.** The scenario engine reads the recorded expectations for the measure with the latest recorded vintage,
+takes their mean as the anchor and their dispersion — floored at five percent of the anchor — as the range, and
+reports base at the anchor, bull at +2σ and bear at −2σ, each with a half-sigma band. Realised variance (how the
+recorded expectations actually resolved) is reported beside them, as is the share of expectations that have resolved.
+An opportunity whose expectations cannot support a range reports not assessable with nulls, and the rationale says so.
+
+**Rationale.** This is what the record says the expectation was and how far apart the recorded expectations stood —
+a fact about our expectations, not a claim about the future. The floor is deliberate: an expectation set that agrees
+perfectly still carries a range, and a zero-width band would claim certainty nobody has. Reporting realised variance
+next to the scenarios keeps the platform honest about its own track record.
+
+**Consequences.** The engine cannot be asked for a target price; that would require a documented target-price source,
+which the platform does not have (`WI-0071` and the MOIF `MarketStructure` dimension read only recorded values).
+A scenario whose anchor is negative (an expected loss) inverts the labels' *values* but not their order — bear stays
+the lower number, and the rationale names the anchor so the reading is unambiguous.
+
+### DEC-043 — An ingested event owns exactly one metadata row, keyed by its ingestion fingerprint
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** `WI-0028` writes semi-structured event metadata into PostgreSQL `jsonb`. The same filing can be fetched
+again by the next poll, and a poller that appends every time turns the metadata store into a log of our own polling.
+
+**Decision.** Every ingested corporate or industry event writes one `EventMetadataEntry` whose `Id` is derived
+deterministically from the same `CanonicalFingerprint` digest the ingestion already records on
+`ConnectorIngestionRecord`. The event class (`CorporateEvent`, `IndustryEvent`, with the finer classification —
+`Filing`, `Macroeconomic`, … — inside the payload) names the row's `EventType`; the payload carries title, summary,
+impact classification, the three recorded impacts, the canonical opportunity id, the natural key and the fingerprint.
+A replay addresses the same primary key, so it updates the row it wrote before instead of adding a second one.
+
+**Rationale.** `DEC-026`/`DEC-033` established that identity follows evidence, not arrival order. The fingerprint
+already exists, already names the fact, and is already what idempotency is defined against — deriving a second identity
+scheme for the metadata store would be two answers to one question.
+
+**Consequences.** Deleting the SQL Server event row does not delete its metadata; the payload keeps the natural key so
+a reader can tell an orphaned metadata row from a live one. Changing what the ingestion hashes changes the identity of
+every future event — a reviewed change, exactly like `DEC-039`.
+
+### DEC-044 — An attribution records the strategy it resolved, and Sharpe is null when it is undefined
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** `WI-0027` decomposes a return into capital, premium and dividends. Which source can exist depends on how
+the position is built (equity, covered call, cash-secured put) — a fact the calculation resolves from the recorded
+contracts. `PerformanceRecord` had no place to keep it, so a stored decomposition could not say where its premium came
+from. Its `SharpeRatio` was also non-nullable, so a window that cannot define one had to be written as zero.
+
+**Decision.** `PerformanceRecords` gains a bounded `Strategy` column (`ShortCodeLength`) holding the
+`PositionStrategy` name, and `SharpeRatio` becomes nullable. A window whose returns never dispersed has no Sharpe
+ratio; the row records `null` and the API reports it as absent, rather than recording `0`, which is a measured value
+meaning "exactly the risk-free return".
+
+**Rationale.** Both changes follow the same rule the wave applies everywhere: a stored number must be explainable, and
+"we could not measure it" is not the same fact as "it measured zero" (`DEC-036`, `DEC-042`). The strategy is part of
+the explanation of the numbers next to it, so it belongs on the row that carries them.
+
+**Consequences.** Consumers of `SharpeRatio` must handle `null`; a flat series no longer produces a fabricated zero.
+The measurement date remains the key of the window, so re-attributing a session replaces the row — one attribution per
+session, never two opinions.
+
+### DEC-045 — Digital investment memory indexes facts; it does not become a second copy of them
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** `WI-0033` asks for a memory repository that accumulates historical opportunities, assumptions, events,
+outcomes, post-mortems and lessons. Every one of those except the last two already lives in the relational system of
+record, already carries provenance, and is already reachable by identity.
+
+**Decision.** The memory layer indexes what exists (opportunity, thesis, assumption, event, performance and assessment
+rows projected into PostgreSQL for `tsvector` search) and *stores* only what has no home elsewhere: post-mortems,
+lessons learned and outcome narratives. It never re-hosts a thesis statement, a score or a recorded event as an
+independent copy that could drift.
+
+**Rationale.** `AGENTS.md` §2.5 — documentation minimalism, single source of truth. A memory store that duplicates
+facts creates a second answer to "what did we believe", and the duplicate is always the one that goes stale. Indexing
+answers the question memory exists to answer — "have we seen something like this before" — without owning the facts.
+
+**Consequences.** A search result returns an identifier and a projection, and the reader loads the live fact. Deleting
+an opportunity removes its projections and leaves any post-mortem attached to the identifier, which is deliberate: a
+lesson learned outlives the position that taught it.
+
+### DEC-046 — The agent runtime is a package and procurement decision, not a default
+
+*Date*: 2026-11-16 (WAVE-1.4) · *Status*: Accepted
+
+**Context.** `WAVE-1.5`'s first item names the Microsoft Agent Framework. Adding it (and any model client) is a new
+external dependency with licensing, security and platform impact, which `AGENTS.md` §4 makes a mandatory human
+sign-off — not something a coder agent adopts because an item's title mentions it.
+
+**Decision.** The agent layer is built behind a provider-agnostic seam — `IAgentModelClient` plus a deterministic stub —
+and a bounded-channel router that owns role isolation. No package is added, and no test requires a live model, until a
+recorded human decision names the runtime and the provider. `DEC-046` is that gate; it is closed by a decision entry,
+not by a build succeeding.
+
+**Rationale.** The guardrail work (`WI-0032`) and the role contracts (`WI-0031`) do not depend on which model answers:
+they depend on the *shape* of what an agent may do. Building that shape first keeps the dependency decision reversible
+and keeps the test suite honest, because a suite that needs a network call is a suite nobody runs.
+
+**Consequences.** `WI-0030` is delivered against the seam and is proven with the stub; swapping in a real runtime later
+is an adapter plus a configuration key. Any future agent feature that cannot be expressed through the seam is a signal
+that the seam is wrong, not that the package is needed.

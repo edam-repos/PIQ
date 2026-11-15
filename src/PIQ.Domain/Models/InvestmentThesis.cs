@@ -22,6 +22,19 @@ public class InvestmentThesis
     /// <summary>Thesis health: whether the underlying assumptions are holding (0-100).</summary>
     public decimal ThesisHealthScore { get; set; }
 
+    /// <summary>Where the thesis sits in its lifecycle (WI-0022). Written only by the lifecycle service, which records
+    /// the transition alongside it; the entity deliberately exposes no method that jumps states (DEC-027).</summary>
+    public ThesisLifecycleState LifecycleState { get; set; } = ThesisLifecycleState.Created;
+
+    /// <summary>
+    /// Whether the last health assessment demands a human decision — contradiction was recorded, or the score
+    /// fell below the review threshold (WI-0023). A degraded score is never silent.
+    /// </summary>
+    public bool RequiresHumanReview { get; set; }
+
+    /// <summary>Instant of the last recorded health assessment (UTC), or <c>null</c> when never assessed.</summary>
+    public DateTime? LastHealthAssessmentAt { get; set; }
+
     /// <summary>Explicit, individually evaluable assumptions behind the thesis.</summary>
     public ICollection<Assumption> Assumptions { get; set; } = new List<Assumption>();
 

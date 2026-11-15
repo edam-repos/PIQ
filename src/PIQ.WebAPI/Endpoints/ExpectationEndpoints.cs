@@ -1,0 +1,79 @@
+using PIQ.Application.Analytics;
+using PIQ.Domain.Security;
+
+namespace PIQ.WebAPI.Endpoints;
+
+/// <summary>
+/// The expectation-governance surface (WI-0026): read what an opportunity's recorded expectations say, preview the
+/// scenarios they imply without persisting anything, and record an assessment. Handlers project the application
+/// models and translate a missing opportunity into <c>404</c>; the arithmetic lives in the domain and is never
+/// repeated here.
+/// </summary>
+public static class ExpectationEndpoints
+{
+    /// <summary>Maps <c>/api/opportunities/{opportunityId}/expectations</c>.</summary>
+    /// <param name="app">Application to extend.</param>
+    /// <returns>The same application for chaining.</returns>
+    public static WebApplication MapPiqExpectationEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var expectations = app.MapGroup("/api/opportunities/{opportunityId:guid}/expectations")
+            .WithTags("Expectations");
+
+        expectations.MapGet("/", async (
+                Guid opportunityId,
+                IExpectationGovernanceService service,
+                CancellationToken cancellationToken) =>
+            {
+                var state = await service.GetStateAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+                return state is null ? OpportunityNotFound(opportunityId) : Results.Ok(state);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("GetExpectationGovernanceState")
+            .WithSummary(
+                "Reads the expectations recorded for an opportunity, the stored confidence and predictability " +
+                "scores, and the latest recorded scenario assessment. Requires the Opportunity.Read capability.");
+
+        expectations.MapGet("/scenarios", async (
+                Guid opportunityId,
+                IExpectationGovernanceService service,
+                CancellationToken cancellationToken) =>
+            {
+                var preview = await service.PreviewAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+                return preview is null ? OpportunityNotFound(opportunityId) : Results.Ok(preview);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("PreviewExpectationScenarios")
+            .WithSummary(
+                "Derives the bear, base and bull scenarios the recorded expectations imply as they stand now, " +
+                "without persisting anything. Requires the Opportunity.Read capability.");
+
+        expectations.MapPost("/assessments", async (
+                Guid opportunityId,
+                IExpectationGovernanceService service,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service.AssessAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+                return result.Outcome == ExpectationAssessmentOutcome.NotFound
+                    ? OpportunityNotFound(opportunityId)
+                    : Results.Ok(result.Assessment);
+            })
+            .RequireAuthorization(PiqCapabilities.AnalyticsExecute)
+            .WithName("AssessExpectationScenarios")
+            .WithSummary(
+                "Derives the scenarios from the recorded expectations, records the assessment with its evidence " +
+                "fingerprint and leaves the composite scores untouched. Requires the Analytics.Execute capability.");
+
+        return app;
+    }
+
+    private static IResult OpportunityNotFound(Guid opportunityId) =>
+        Results.Problem(
+            title: "Opportunity not found",
+            detail: $"No opportunity is recorded with identifier '{opportunityId}'.",
+            statusCode: StatusCodes.Status404NotFound);
+}

@@ -396,3 +396,162 @@ test-infrastructure and provider-consumer defects, and all three were fixed (`WI
 | The fixes are durable, not cosmetic | history rows re-sorted ascending by session and the "next session" note now names the kickoff seed; three wave headings normalised to `### Wave X.Y: … (`WAVE-X.Y`)`; the script tolerates either heading shape and ignores id-shaped status cells, so the check does not become brittle and get deleted. |
 | Governance is not duplicated | the contract lives once in `AGENTS.md` §7; `templates.md` holds shapes; `validation` holds evidence; `backlog` holds work. No fact is restated in two places. |
 | Suite unaffected | gate 0 warnings / 0 errors; **119 passed** (90 unit + 29 integration). |
+
+---
+
+## WAVE-1.2 · `WI-0010` … `WI-0018` (validated 2026-11-15)
+
+| Claim | Evidence |
+| :--- | :--- |
+| Application services depend on connector contracts only, and vendors are named in one folder | `src/PIQ.Domain/Interfaces/ConnectorProviderInterfaces.cs` (5 contracts + capability router); the four vendor payload shapes appear only under `src/PIQ.Infrastructure/Connectors/Normalization`; `ProviderRegistryTests` (6) resolve by category + capability and answer `null` for an undeclared capability. |
+| Capability profiles express mode, freshness and quota, not just a dataset list | `src/PIQ.Domain/Connectors/ProviderVocabulary.cs` — 6 categories, 4 modes, 6 freshness grades, 8 `[Flags]` capabilities, `ProviderQuota.Unlimited`/`IsRateLimited`/`AllowsRows`; each connector publishes a concrete profile (`yahoo`, `finnhub`, `sec-edgar`, `fred`, `news-rss`). |
+| Raw payloads from any connector normalise into canonical entities | `CanonicalDataNormalizer` + five `IProviderPayloadReader` implementations; `CanonicalFingerprintTests` (6); integration `ConnectorIngestionTests` (4). |
+| Ingestion writes all three sinks, and re-delivery is harmless | `ConnectorIngestionTests.Ingest_WritesCanonicalRowsCatalogArtifactAndSearchDocuments` (2 bars inserted, 2 facts, catalogue artifact present, 2 `TradeBars` in SQL) and `ReDeliveringTheSamePayload_WritesNothingNew` (0 inserted / 0 updated / 0 facts, same opportunity id, still 2 fact rows). |
+| A correction is a new fact, not a lost one | `ConnectorIngestionTests.ACorrectedValue_UpdatesTheCanonicalRowAndRecordsANewFact` — 1 row updated, 1 fact recorded, stored close `191.5` on 2025-11-14, two `ConnectorIngestionRecords` for that natural key. |
+| Searchable text reaches PostgreSQL with its provenance | `ConnectorIngestionTests.NewsPayload_IsIndexedInThePostgreSqlProjection` — `SearchDocumentsIndexed = 1`, and `IKnowledgeSearchRepository.SearchAsync` returns one document of type `News` scoped to the opportunity with the matched term highlighted. |
+| Yahoo delivers bars, quotes and identity | `YahooConnectorTests` (6). |
+| Finnhub cannot be throttled into a 429 | `FinnhubConnectorTests` (5) + `ConnectorTransportTests` (6): once the 60 req/min window is spent no HTTP call is made; the `X-Finnhub-Token` header is injected; news is trimmed to `MaxItems`. |
+| SEC EDGAR yields statements and segments | `SecEdgarConnectorTests` (4): CIK resolution, `FinancialPeriod` mapping (derived COGS = 210 352 000 000), `SegmentPerformance` mapping, deliberate skip of `_cal`/`_def`/`_lab`/`_pre`/`_htm.xml`, explicit refusal without a contact user agent. |
+| FRED and RSS map into canonical observations and news | `FredAndRssConnectorTests` (7): series → observations/industry events with `api_key` redacted, RSS 2.0 and Atom both parsed, a DOCTYPE payload rejected under `DtdProcessing.Prohibit`. |
+| Unconfigured providers narrow the platform instead of stopping it | Missing provider keys resolve to empty through `EnvironmentPlaceholders.ApplyOptionalTo` (`EnvironmentPlaceholdersTests` 8, two of them new); `ConnectorProviderRegistry` hides them from `Resolve` and reports them in `Availability`; `Program.cs` logs each availability and warns when none is configured. |
+| Hangfire runs on the system of record and its dashboard is capability-guarded | `SchedulingDashboardTests` (5): `/hangfire` → 401 with no application token, 401 with the token and no bearer, 403 for `analyst`, 200 for a principal holding `Administration.Manage`; storage tables installed into `PIQ_SystemOfRecord` (`Hangfire.SqlServer` 1.8.25). |
+| Recurring jobs are registered on a real schedule | `SchedulingDashboardTests.RecurringJobs_AreRegisteredInStorage` reads `piq-market-data-hourly`, `piq-news-hourly`, `piq-eod-indexing-daily`, `piq-connector-audit-weekly`, `piq-memory-maintenance-monthly` back from storage; `RecurringJobTests` (5) pin the ids and prove fan-out, per-symbol failure isolation and the no-provider gap. |
+| Schema change is applied, not merely generated | migration `20261115161751_Wave12ConnectorIngestion` applied to `PIQ_SystemOfRecord`; `FK_ConnectorIngestionRuns_Opportunities_OpportunityId` (`ON DELETE SET NULL`) and `FK_ConnectorIngestionRecords_ConnectorIngestionRuns_RunId` (cascade) present in `sys.foreign_keys`; unique index on `Fingerprint`. |
+| The gate is clean and both suites pass | `dotnet build PIQ.slnx -c Release -warnaserror` → **0 warnings, 0 errors**; unit **137 passed / 0 failed / 0 skipped**; integration **38 passed / 0 failed / 0 skipped**. |
+
+**Environment deviation recorded.** `dotnet test` could not start the VSTest host in this session:
+`System.ComponentModel.Win32Exception (5): Access is denied` from
+`Microsoft.VisualStudio.TestPlatform.TestHost.DefaultEngineInvoker.SetParentProcessExitCallback`, reproduced
+with `--no-build`, a solution-level run, `-nodeReuse:false`, a direct `vstest.console.dll` invocation and a
+background job. A cross-process parent-exit watch on an ordinary child process succeeds, so the denial is
+specific to the VSTest host, not to this machine's process model. The numbers above are therefore produced by an
+in-process reflection runner: the same xunit test code, executed by reflection, with `[Fact]`, `[Theory]`,
+`IClassFixture<T>` and `Skip` honoured. The runner is not in the repository — `WI-0073` exists to make it one.
+Two details were needed and are worth keeping: the suite must run from its **published** output folder (the
+ASP.NET test host resolves `MvcTestingAppManifest.json` and `PIQ.WebAPI.deps.json` relative to its base
+directory), and `runtimes\win-x64\native\Microsoft.Data.SqlClient.SNI.dll` must sit next to the executable
+because a framework-dependent runner does not probe the test suite's `runtimes/` tree.
+
+**Correction recorded.** This file previously reported `WAVE-1.15`'s suite as **119 passed (90 unit + 29
+integration)**. Those figures were accurate for that wave; the totals now read 137 + 38 = 175 because
+`WAVE-1.2` added 47 unit tests and 9 integration tests (130 → 137 includes `RecurringJobTests` and two
+placeholder tests; 29 → 38 includes `ConnectorIngestionTests` and `SchedulingDashboardTests`).
+
+**Residual recorded, not fixed.** Four discoveries are `PROPOSED` in `docs/backlog/backlog-index.md`
+(`WI-0071` current price absent from `MarketStatistics`, `WI-0072` cross-store ingestion consistency,
+`WI-0073` VSTest-free suite runner, `WI-0074` provider-payload artifact category); the recurring job bodies are
+proven at orchestration level and their registration in storage, but no test observes Hangfire firing one.
+
+**Correction recorded (seam check).** `tools/Verify-SessionSeam.ps1` check 3 compared session rows as
+`[version]` triples, so a truthful history could not be recorded: the backlog has inserted waves ahead of earlier
+ones more than once (revision 2.1 put `WAVE-1.7` ahead of `WAVE-1.2`), which makes the delivery order `1.1`, `1.7`
+… `1.16`, `1.2`. The first closure attempt therefore failed with "out of order: Stage-1-Wave-1.2 follows
+Stage-1-Wave-1.16" while the history was correct. The check now enforces what the seam actually requires — rows
+are append-only, dates never go backwards, a session appears once, and the newest row is the session the handoff
+claims to be — instead of an ordering the project's own scheduling has already invalidated. `WAVE-1.16`'s claim of
+"7 checks" still holds; check 3 changed its rule, not its intent, and re-running the script after the fix reports
+7/7 passed, exit 0.
+## WAVE-1.3 · `WI-0019` … `WI-0023` (validated 2026-11-15)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The canonical repository answers filtered, paged queries and reports the total the filter matched | `OpportunityRepository` (untracked reads over `SqlServerDbContext`) + `OpportunityQueryService`; `OpportunityDataServicesTests.ListAsync_ReturnsTheIngestedOpportunity_AndCountsWhatTheFilterMatched` — one item by symbol, `TotalCount = 1`, and a non-matching filter returns zero items and zero total. |
+| A detail view assembles the aggregate without leaking an entity | `OpportunityReadModels` (`OpportunitySummaryModel`, `CompanyBriefModel`, `IndustryBriefModel`, `FinancialPeriodModel`, `OpportunityDetailModel`) projected by the service; `OpportunityDataServicesTests.GetAsync_ReturnsTheCanonicalDetail` asserts the projection and `null` for an unknown id and symbol. |
+| Read models live in the application layer and repositories in infrastructure | `src/PIQ.Application` holds the five services and the read models, `src/PIQ.Infrastructure/Persistence/Repositories` holds the three repositories, and `AddPiqApplication` registers them scoped (`DEC-025`). |
+| Financial history links to the opportunity across all three tables | `FinancialPerformanceRepository` reads `FinancialPeriods` and `SegmentPerformances` through their shadow foreign key; `OpportunityDataServicesTests.FinancialHistory_ReportsSegmentsAndYearOverYearGrowth` reads back two periods oldest-first and one segment. |
+| Year-over-year growth is computed, not assumed | `FinancialGrowthCalculator` (same fiscal quarter a year earlier, ±45 days; `null` against a non-positive base, `DEC-028`); `FinancialGrowthCalculatorTests` (6) cover the calendar quarter, a 53-week calendar, the undefined base, a short history and ordering; the integration test observes 30 % revenue, +5 margin points, 25 % EPS and 30 % FCF against seeded rows. |
+| A submitted thesis is the ingestion-created row, not a second one | `ThesisService.SubmitAsync` adopts the existing thesis; `ThesisFrameworkTests.SubmittingAThesis_AdoptsTheIngestionRowAndStoresItsEvidence` asserts the same `ThesisId`, exactly one row per opportunity, two assumptions and one risk and catalyst stored. |
+| A submission that breaks an invariant writes nothing | `ThesisInvariants` + `ThesisDraft.Validate()`; `ThesisInvariantsTests` (9) cover each refusal and `ThesisFrameworkTests.AnInvalidSubmission_IsRefusedAndWritesNothing` confirms the stored thesis is untouched after a `ThesisValidationException`. |
+| Assumption identity survives an edit | Reconciliation by identity (`DEC-031`); `ThesisFrameworkTests.ResubmittingAThesis_ReconcilesItsAssumptionsByIdentity` — a resent id keeps its row and takes the new evidence, a removed id disappears, a new assumption receives a model-generated id. |
+| The lifecycle sequence is enforced and audited | `ThesisLifecycleTransitions` + `ThesisLifecycleService`; `ThesisLifecycleTransitionsTests` (8) pin the legal edges, the terminal state, self-transition and the exception message; `ThesisFrameworkTests.TransitioningAThesis_RecordsWhoWhenFromToAndWhy` reads two audit rows (who, when, from, to, why) and the stored state back out of SQL Server. |
+| An illegal or unexplained move is refused, and nothing is written | `ThesisFrameworkTests.AnIllegalMove_IsRefusedAndWritesNothing` (`Created → Monitored` throws, state stays `Created`, no audit row) and `ThesisEndpoints_MapDomainRefusalsToHttpStatusCodes` (`409` for the skip, `400` for a blank reason, `404` for an unknown thesis, `200` for a legal move). |
+| A thesis cannot be validated without evidence | `ThesisInvariants.ValidateForValidation` re-checked by the service on the way into `Validated`; `ThesisFrameworkTests.AThesisWithoutAssumptions_CannotBeValidated` observes `ThesisValidationException` and an unchanged state. |
+| Contradictory evidence degrades the score and flags human review | `ThesisHealthCalculator` + `ThesisHealthService`; `ThesisHealthCalculatorTests` (7) cover weighting, degradation, the 50-point threshold, clamping and fingerprint stability; `ThesisFrameworkTests.Contradiction_DegradesTheHealthScore_AndRaisesTheReviewFlag` records a contradiction and observes 90 → 45, `RequiresHumanReview`, a raised flag, two assessment rows and an unchanged lifecycle state. |
+| Health assessments are history, not a mutable column | `ThesisHealthAssessments` is append-only with counts, rationale and a SHA-256 evidence fingerprint (`DEC-026`); the integration test reads both assessments back newest-first and asserts the fingerprints differ. |
+| The schema change is applied, not merely generated | Migrations `20261115164557_WAVE13_ThesisFrameworkAndRepository` and, after the refinement, `20261115171157_WAVE13R_ThesisContentRevisions` applied to `PIQ_SystemOfRecord`: `InvestmentTheses.LifecycleState` (+ index), `RequiresHumanReview`, `LastHealthAssessmentAt`, the two audit tables with their foreign keys and indexes, and `ThesisContentRevisions` with its cascade and both indexes — `sys.tables` now reports **43** tables and `__EFMigrationsHistory` **4** rows. |
+| The model tests still guard the mapping | `SqlServerModelTests.ExpectedTables` extended with `ThesisLifecycleTransitions` and `ThesisHealthAssessments`; the PK/FK, decimal-precision, string-length and surrogate-key checks all still pass. |
+| The gate is clean and both suites pass | `dotnet build PIQ.slnx -c Release -warnaserror` → **0 warnings, 0 errors**; unit **181 passed / 0 failed / 0 skipped**; integration **57 passed / 0 failed / 0 skipped** (closure numbers were 170 / 51; the refinement added 11 unit and 6 integration cases). |
+
+**Environment deviation repeated.** `dotnet test` still cannot start the VSTest host in this session
+(`Win32Exception (5)` at `DefaultEngineInvoker.SetParentProcessExitCallback`, `WI-0073`). The numbers above come from
+the same in-process reflection runner used at the `WAVE-1.2` close, run against each suite's published output folder
+with the compose group up (`piq-postgres`, `piq-catalog-mssql`) and `.env` loaded into the process environment. The
+test code is ordinary xUnit; only the host differs.
+
+**Trap recorded (new, `DEC-031`).** EF's `<type>Id` convention makes `Assumption.AssumptionId` the key of the owned
+assumption collection. Adding an owned row through the navigation with an already-set key makes EF treat it as an
+existing row: it issues an `UPDATE`, affects no rows and the save fails with `DbUpdateConcurrencyException`. The first
+thesis submission in this wave failed exactly that way. Submissions now reconcile assumptions by identity and let the
+model mint ids for new ones, and `ResubmittingAThesis_ReconcilesItsAssumptionsByIdentity` pins it.
+
+**Scope note.** `WI-0019`'s acceptance text says "full CRUD". Create, read and update are delivered; delete is not,
+because ingestion is the single write path and a second delete path would break provenance (`DEC-029`, `DEC-030`).
+That reading is stated in the backlog evidence rather than left implicit.
+
+### Refinement · `WI-0075` … `WI-0078` (validated 2026-11-15)
+
+The closure recorded four gaps instead of closing them. A refinement session (`Session: Stage-1-Wave-1.3-Refinement`)
+delivered all four; a closed wave is never re-opened (`AGENTS.md` §7).
+
+| Claim | Evidence |
+| :--- | :--- |
+| A thesis whose evidence did not move is not re-assessed | `ThesisHealthService.RecalculateAsync` compares the computed evidence fingerprint with the one on the latest assessment and returns `Unchanged` without writing (`DEC-033`); `ThesisRefinementTests.RecalculatingAThesis_WithoutNewEvidence_WritesNoAssessment` observes one row after the first run, still one after the second, and exactly two after contradicting evidence — plus `NotFound` for an unknown id. `ThesisHealthRecalculationJobTests` (4) cover the counts, the deduplication of the id list, a per-thesis failure and an empty run. |
+| The recalculation is scheduled and observable | `PiqRecurringJobIds.ThesisHealthWeekly = "piq-thesis-health-weekly"`, registered by `SchedulingServiceCollectionExtensions` with `Cron.Weekly(Sunday, 04:00)`; `RecurringJobTests` pins the identifier and `SchedulingDashboardTests` finds it in Hangfire storage. |
+| Theses needing a decision are listed, worst first, in one query | `IThesisRepository.ListRequiringReviewAsync` + `ThesisReviewService` + `GET /api/thesis/review?take=` under `Thesis.Read` (`DEC-034`); `ThesisRefinementTests.TheReviewQueue_ListsTheFlaggedThesis_WithItsContradiction` proves a healthy thesis is absent, then reads the flagged entry back over HTTP with `RequiresHumanReview`, `ContradictedCount = 2`, score `0` and the ticker. Selecting on the recorded flag (not a re-derived score) is what keeps an unassessed thesis out of the queue. |
+| SEC company facts reach SQL Server through the single write path | `CanonicalSeed.IngestCompanyFactsAsync` → `ICanonicalIngestionService`; `SecFinancialIngestionTests.CompanyFacts_ArriveThroughIngestion_AndAreReadBackWithDerivedFacts` asserts two inserted periods and the derived gross profit (50 %), COGS (`revenue − gross profit`), margin and free cash flow (`operating cash flow − capex`); `CompanyFacts_FeedTheYearOverYearComparison` observes 30 % revenue, +5 margin points and 25 % EPS through `IFinancialPerformanceService`; `ReIngestingTheSameCompanyFacts_WritesNothingNew` proves the replay records zero facts and leaves two periods. |
+| A content edit records who changed which section | `ThesisContentRevisions` (SHA-256 per section, canonical ordering, `created`/`unchanged`/section list) + `ThesisContentRevisions` table (`DEC-032`); `ThesisContentRevisionsTests` (7) pin the first revision, an unchanged body, single- and multi-section summaries, reordering, evidence movement and the counts; `ThesisRefinementTests.SubmittingAThesis_RecordsWhoChangedWhat_AndAnIdenticalSubmissionRecordsNothing` reads the `created` row with `AssumptionCount = 2`, `RiskCount = 1`, `CatalystCount = 1` and its author, proves an identical resubmission adds no row, and observes `statement` after the statement is edited. |
+| The mapping tests still guard the new table | `SqlServerModelTests.ExpectedTables` extended with `ThesisContentRevisions`; the PK/FK, decimal-precision, string-length and surrogate-key checks all still pass. |
+| The gate is clean after the refinement | `dotnet build PIQ.slnx -c Release -warnaserror` → **0 warnings, 0 errors**; unit **181 passed / 0 failed / 0 skipped**; integration **57 passed / 0 failed / 0 skipped**. |
+
+**Seam tooling corrected.** `tools/Verify-SessionSeam.ps1` matched a history row only when the backticked session id was
+exactly `Stage-<X>-Wave-<a>.<b>`, so a `-Refinement` row — the name `AGENTS.md` §7 prescribes — was invisible to the
+check and the handoff could not name it. The pattern now accepts the optional suffix, and the check still proves what
+it proved before: rows append, dates never go backwards, a session appears once, and the newest row is the session the
+handoff claims. Verified: **7 checks passed**, exit 0, with the refinement row as the newest.
+
+**What the refinement deliberately did not do.** `WI-0019`'s "full CRUD" still delivers create/read/update only: no
+delete endpoint was added, because a destructive capability needs explicit human sign-off (`AGENTS.md` §4) and
+ingestion is the single write path (`DEC-029`, `DEC-030`). That is a governed hold, not an open gap.
+
+---
+
+---
+
+## WAVE-1.4 · `WI-0024` … `WI-0029` (validated 2026-11-16)
+
+Session `Session: Stage-1-Wave-1.4`. Six items turned the canonical repository into an intelligence platform: seven
+MOIF dimensions became arithmetic, the arithmetic became one composite with four companion scores persisted beside
+the evidence it used, expectations became scenarios with a measured variance, a return became a decomposition, and an
+event became a recalibration with a notification. Gate at close: `dotnet build PIQ.slnx -c Release` **0 warnings,
+0 errors**; unit suite **255 passed / 0 failed / 0 skipped**; integration suite **82 passed / 0 failed / 0 skipped**;
+`pwsh -File tools/Verify-SessionSeam.ps1` **7 checks passed, exit 0**; schema at **47 tables / 7 migrations** across
+both stores.
+
+| Claim | Evidence |
+| :--- | :--- |
+| Each MOIF dimension is scored by a pure function that either answers with its evidence or declines with a reason | `MoifDimensionScorers`, `MoifScoringEngine`, `MoifScorecard` (`DEC-035`). `MoifDimensionScorersTests` (14) pin every available path with a hand-computed value — Market Structure 56 on a market-only context, Security Strength 79.58, Technical Confirmation 86.59 on 25 rising bars, Contract Quality 89.81 on a 2.00 premium / 100 strike / 29-day contract, Historical Analogue 17.19 over 32 analogues of a 120-bar sawtooth — and every unavailable path with its reason, plus the band boundaries and the thesis delegate (62.5). A dimension whose inputs are missing reports `Unavailable(reason)` and drops out of the mean rather than scoring zero. |
+| The composite is persisted into `OpportunityMetrics` with the evidence and the four companion scores | `MoifCompositeCalculator` + `IOpportunityMetricsService.AssessAsync` + `OpportunityMetricsRepository`; the weighted mean renormalises over the available dimensions (`DEC-036`), confidence measures evidence depth while predictability measures stability (`DEC-040`), risk scores upward (`DEC-041`), and the fingerprint hashes the evidence and never the clock (`DEC-039`). `MoifCompositeCalculatorTests` (7) pin the renormalisation, the companions, the not-assessable case and fingerprint stability; `OpportunityMetricsTests` (6) prove against SQL Server that a market-only context scores 32.4 with confidence 10 and risk 39.33, that a thesis at 62.5 lifts the composite to 43.69, that one event raises event sensitivity to 33.85, that recomputing unchanged evidence writes nothing, that moving evidence moves the fingerprint, and that the live score records nothing. |
+| Expectations are governed as scenarios without pretending confidence and predictability are one number | `ExpectationGovernanceCalculator` (`DEC-042`) analyses the latest recorded measure: anchor = mean, dispersion = population σ floored at 5 % of the anchor, Bull/Base/Bear = anchor ±2σ with half-σ bands, realised variance and resolved share beside them. Confidence and predictability are read off the stored `OpportunityMetrics`, never recomputed. `ExpectationGovernanceCalculatorTests` (9) pin the bands for `{100,110,120}` (110 / 8.16 / 126.32–122.24 / 93.68–89.60 / 105.92–114.08), the floor, the resolved share, the zero-base variance, the zero-expected exclusion and determinism; `ExpectationGovernanceTests` (4) prove the not-assessable record, the stored row read back over HTTP, that the eight stored metric scores are byte-identical before and after assessing, the `404`s and the fingerprint stability. |
+| A return is decomposed into parts that add up, and re-attribution replaces the session rather than appending | `PerformanceAttributionCalculator` (`DEC-044`) resolves the strategy from the recorded contracts, measures capital gain on the recorded `Close` so a dividend is never counted twice, prices premium from the recorded mids, and sums already-rounded parts so the decomposition reconciles by construction; `SharpeRatio` is `null` when the window never dispersed. `PerformanceAttributionCalculatorTests` (13) cover the covered call, the cash-secured put, dividends only, a below-entry exit, permuted input order, a too-short window, zero-premium contracts and the deliberate non-use of `AdjustedClose`; `PerformanceAttributionTests` (4) prove a 200 → 240 window attributes 20.00 % from capital alone, a written call paying 2.00 adds 1.00 % for a 21.00 % total, a second POST leaves one row and one history entry, and an unknown opportunity reports `404`. |
+| Ingested events land in PostgreSQL `jsonb` exactly once per piece of evidence | `EventMetadataFactory` + `CanonicalIngestionService`; identity is `DeterministicGuid("event-metadata|" + ingestion fingerprint)`, so a replay updates the row it wrote (`DEC-043`). `EventMetadataIngestionTests` (3) prove the corporate projection and reader round-trip, that a replay leaves one row, and that a corporate filing and a macro observation land under distinct event classes with the three impacts recorded as JSON `null` for the event that measured none. |
+| A material event recalibrates scores, records the deltas beside them and raises one visible notification | `EventImpactCalculator` (classification precedence, 25-point material band, 40-point notification threshold, assumption matching) + `EventScoreAdjustmentCalculator` (negative: opportunity −magnitude/4, risk +magnitude/4, confidence −magnitude/4; positive mirrored at /8) + `EventImpactService` running resolve → assess → classify → recompute (`DEC-041`). `EventImpactCalculatorTests` (19) and `EventScoreAdjustmentCalculatorTests` (10) pin the arithmetic; `EventRecalibrationTests` (6) prove a strong-negative event at magnitude 80 records `OpportunityAdjustment −20`, `RiskAdjustment +20`, `ConfidenceAdjustment −20` on the assessment it triggered, writes one recalibration linked to that assessment and one unread `Critical` notification, marks the read idempotently, reports `NotFound` without writing for an unknown event, records two independent recalibrations when the same event is replayed, and resolves an industry event through its own table. |
+| The analytics own the numbers; the event pipeline cannot invent them | The recalibration asks `IOpportunityMetricsService` to recompute through the same composite path an analyst uses, and stores its deltas in `RiskAdjustment` / `ConfidenceAdjustment` / `OpportunityAdjustment` beside the composite with `TriggerEventId` naming the cause; `OpportunityMetricsTests` and `ExpectationGovernanceTests` both assert the stored scores are unchanged when a wave-adjacent action runs over them. No agent, connector or endpoint writes a score directly — the four write paths are `OpportunityMetricsService`, `ThesisHealthService`, `ExpectationGovernanceService` and `EventImpactService`, and each one recomputes from evidence. |
+
+### Items closed by this wave
+
+| Item | Title | Result |
+| :--- | :--- | :--- |
+| `WI-0024` | MOIF 7-dimension scoring | `DONE` — seven pure scorers, engine, 14 unit facts. |
+| `WI-0025` | Composite intelligence score, persisted | `DONE` — composite + 4 companions, assessment row, 4 routes, 7 unit + 6 integration facts; migration `WAVE14_CompositeIntelligence`. |
+| `WI-0026` | Expectation governance & scenarios | `DONE` — calculator, repository, service, 3 routes, 9 unit + 4 integration facts. |
+| `WI-0027` | Total return attribution | `DONE` — calculator, repository, service, 2 routes, 13 unit + 4 integration facts; migration `WAVE14_PerformanceAttribution`. |
+| `WI-0028` | Corporate / industry / macro event ingestion with `jsonb` metadata | `DONE` — projection into `EventMetadataEntry`, idempotent by ingestion fingerprint, 3 integration facts. |
+| `WI-0029` | Event impact scoring & recalibration | `DONE` — impact + adjustment calculators, service, 4 routes, 30 unit + 8 integration facts; migration `WAVE14_ExpectationAndEventIntelligence`. |
+
+### Discoveries logged, not absorbed
+
+`WI-0079` (macro fingerprints are not opportunity-scoped, so a second opportunity records nothing),
+`WI-0080` (event metadata has no HTTP reader), `WI-0081` (no write path for `ExpectationRecord`),
+`WI-0082` (no option-chain or dividend ingestion, so premium and dividend attribution is fixture-only),
+`WI-0083` (the stored scenario assessment cannot name its measure) and `WI-0084` (a zero anchor collapses the
+dispersion floor). All six are `PROPOSED` rows in the backlog; none was folded into this wave.

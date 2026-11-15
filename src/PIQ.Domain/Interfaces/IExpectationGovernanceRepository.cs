@@ -1,0 +1,34 @@
+using PIQ.Domain.Analytics;
+using PIQ.Domain.Models;
+
+namespace PIQ.Domain.Interfaces;
+
+/// <summary>
+/// Read and write contract over expectation-governance scenario assessments (WI-0026). The read returns one
+/// opportunity's recorded expectation rows, the metrics already stored on it and its latest assessment; the write
+/// stages a new assessment and commits it as one unit of work, so a scenario range can always be traced back to the
+/// facts it was derived from.
+/// </summary>
+public interface IExpectationGovernanceRepository
+{
+    /// <summary>Loads the facts one expectation-governance analysis reads for an opportunity.</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The snapshot, or <c>null</c> when the opportunity does not exist.</returns>
+    Task<ExpectationGovernanceSnapshot?> ReadAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Stages a new expectation-governance assessment row.</summary>
+    /// <param name="assessment">Assessment to record.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The staged assessment.</returns>
+    Task<ExpectationScenarioAssessment> AddAssessmentAsync(
+        ExpectationScenarioAssessment assessment,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Commits the staged assessment as one unit of work.</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of rows written.</returns>
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}

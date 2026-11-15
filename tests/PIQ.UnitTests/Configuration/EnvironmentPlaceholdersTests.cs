@@ -80,4 +80,40 @@ public sealed class EnvironmentPlaceholdersTests
         Assert.Equal(0, applied);
         Assert.Null(configuration.Build()["ConnectionStrings:Absent"]);
     }
+
+    [Fact]
+    public void TryExpand_ReportsAnUnsetVariableWithoutThrowing()
+    {
+        var resolved = EnvironmentPlaceholders.TryExpand("${FINNHUB_API_KEY}", out var expanded, _ => null);
+
+        Assert.False(resolved);
+        Assert.Equal("${FINNHUB_API_KEY}", expanded);
+    }
+
+    [Fact]
+    public void ApplyOptionalTo_ClearsAnUnsetProviderKeySoTheConnectorStaysUnconfigured()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ApiKeys:Finnhub"] = "${FINNHUB_API_KEY}",
+                ["ApiKeys:Fred"] = "${FRED_API_KEY}",
+                ["PIQ:Connectors:Sec:UserAgent"] = "PIQ research ops@example.test",
+            });
+
+        var applied = EnvironmentPlaceholders.ApplyOptionalTo(
+            configuration,
+            ["ApiKeys:Finnhub", "ApiKeys:Fred", "PIQ:Connectors:Sec:UserAgent"],
+            name => name == "FINNHUB_API_KEY" ? "resolved-key" : null);
+
+        var built = configuration.Build();
+
+        Assert.Equal(2, applied);
+        Assert.Equal("resolved-key", built["ApiKeys:Finnhub"]);
+
+        // Empty, not the literal placeholder: the connector tests IsNullOrWhiteSpace and reports itself as
+        // unconfigured, rather than attempting a call with a token that is actually a variable name.
+        Assert.Equal(string.Empty, built["ApiKeys:Fred"]);
+        Assert.Equal("PIQ research ops@example.test", built["PIQ:Connectors:Sec:UserAgent"]);
+    }
 }

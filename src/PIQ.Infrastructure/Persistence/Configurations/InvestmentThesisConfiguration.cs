@@ -22,6 +22,12 @@ public sealed class InvestmentThesisConfiguration : IEntityTypeConfiguration<Inv
         builder.Property(thesis => thesis.ThesisStatement)
             .HasColumnType(PersistenceConventions.LongTextColumnType);
 
+        // The lifecycle state is stored as its name, not its ordinal: a database reader must not need the enum
+        // to know that 3 means Challenged (WI-0022).
+        builder.Property(thesis => thesis.LifecycleState)
+            .HasConversion<string>()
+            .HasMaxLength(PersistenceConventions.ClassificationLength);
+
         // One thesis per opportunity, enforced by a unique foreign key.
         builder.HasOne<OpportunityItem>()
             .WithOne(opportunity => opportunity.Thesis)
@@ -31,6 +37,7 @@ public sealed class InvestmentThesisConfiguration : IEntityTypeConfiguration<Inv
 
         builder.HasIndex("OpportunityId").IsUnique();
         builder.HasIndex(thesis => thesis.ThesisHealthScore);
+        builder.HasIndex(thesis => thesis.LifecycleState);
 
         builder.OwnsMany(thesis => thesis.Assumptions, assumptions =>
         {

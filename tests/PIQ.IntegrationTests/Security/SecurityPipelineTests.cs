@@ -107,11 +107,16 @@ public sealed class SecurityPipelineTests : IClassFixture<PiqWebApplicationFacto
         {
             opportunityId = Guid.NewGuid(),
             thesisStatement = "Enterprise AI adoption sustains accelerated computing demand.",
+            confidenceScore = 70,
+            predictabilityScore = 60,
+            assumptions = Array.Empty<object>(),
+            risks = Array.Empty<object>(),
+            catalysts = Array.Empty<object>(),
         });
 
-        // 501 proves the request cleared application token validation and the Thesis.Modify policy; the
-        // thesis engine itself is delivered in WAVE-1.3.
-        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+        // 404 proves the request cleared application token validation and the Thesis.Modify policy: the engine
+        // is reachable and refused the submission only because the opportunity does not exist (WAVE-1.3).
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

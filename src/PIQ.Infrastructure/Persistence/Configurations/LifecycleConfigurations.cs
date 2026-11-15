@@ -26,6 +26,11 @@ public sealed class PerformanceRecordConfiguration : IEntityTypeConfiguration<Pe
 
         builder.HasIndex("OpportunityId", nameof(PerformanceRecord.MeasurementDate)).IsUnique();
 
+        // The strategy is a name from a closed set (DEC-044), so it is bounded like the other classifications
+        // rather than left as an unbounded string the schema cannot police.
+        builder.Property(nameof(PerformanceRecord.Strategy))
+            .HasMaxLength(PersistenceConventions.ShortCodeLength);
+
         builder.Metadata.ApplyDefaultDecimalPrecision();
 
         foreach (var property in builder.Metadata.GetProperties())

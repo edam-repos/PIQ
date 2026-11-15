@@ -75,6 +75,10 @@ public sealed class CanonicalModelAlignmentTests
             [
                 "ThesisId", "ThesisStatement", "ConfidenceScore", "PredictabilityScore",
                 "ThesisHealthScore", "Assumptions", "Risks", "Catalysts",
+
+                // WAVE-1.3 extensions: the lifecycle state and the human-review flag the framework needed to
+                // exist somewhere (DEC-026, DEC-027). PIQ 05 defines the sequence; it does not name the column.
+                "LifecycleState", "RequiresHumanReview", "LastHealthAssessmentAt",
             ],
             [typeof(CorporateEvent)] =
             [

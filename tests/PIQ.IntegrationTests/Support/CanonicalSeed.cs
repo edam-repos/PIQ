@@ -1,0 +1,406 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PIQ.Domain.Connectors;
+using PIQ.Domain.Interfaces;
+using PIQ.Domain.Models;
+using PIQ.Infrastructure.Connectors.Normalization;
+using PIQ.Infrastructure.Persistence;
+using PIQ.IntegrationTests.Security;
+using PIQ.WebAPI.Security;
+
+namespace PIQ.IntegrationTests.Support;
+
+/// <summary>
+/// Seeds and removes canonical opportunities for the WAVE-1.3 suites. Opportunities are created through the
+/// ingestion service — never by inserting rows — so the fixtures exercise the same aggregate ingestion produces
+/// (AGENTS.md §2.3: ingestion is the single write path). Reported financial rows are appended directly because
+/// the SEC payload reader that would produce them is a WAVE-1.2 surface these work items only read; that gap is
+/// recorded as a <c>PROPOSED</c> backlog item rather than papered over here.
+/// </summary>
+internal static class CanonicalSeed
+{
+    /// <summary>Creates a unique ticker so parallel suites never collide on the symbol index.</summary>
+    /// <returns>A ticker unique to this run.</returns>
+    public static string NewSymbol() => "P13" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+
+    /// <summary>Ingests a two-bar daily chart for a new symbol, which materialises the canonical aggregate.</summary>
+    /// <param name="factory">Host owning the persistence and ingestion services.</param>
+    /// <param name="symbol">Ticker to create.</param>
+    /// <param name="close">Latest close price.</param>
+    /// <returns>The canonical opportunity identifier and the symbol.</returns>
+    public static async Task<Guid> CreateOpportunityAsync(
+        PiqWebApplicationFactory factory,
+        string symbol,
+        decimal close = 190.0m)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+
+        using var scope = factory.Services.CreateScope();
+        var ingestion = scope.ServiceProvider.GetRequiredService<ICanonicalIngestionService>();
+
+        var result = await ingestion
+            .IngestAsync(new IngestionRequest(ChartPayload(symbol, close)), CancellationToken.None);
+
+        return result.OpportunityId;
+    }
+
+    /// <summary>
+    /// Ingests an SEC EDGAR company-facts payload against an existing opportunity, so reported statements arrive
+    /// through the platform's single write path rather than being appended to the tables (WI-0077).
+    /// </summary>
+    /// <param name="factory">Host owning the ingestion service.</param>
+    /// <param name="opportunityId">Opportunity the statements belong to.</param>
+    /// <param name="symbol">Ticker the payload is filed under.</param>
+    /// <param name="currentRevenue">Revenue of the latest fiscal year.</param>
+    /// <param name="priorRevenue">Revenue of the year before, which is what growth compares against.</param>
+    /// <returns>What the ingestion wrote.</returns>
+    public static async Task<IngestionResult> IngestCompanyFactsAsync(
+        PiqWebApplicationFactory factory,
+        Guid opportunityId,
+        string symbol,
+        decimal currentRevenue,
+        decimal priorRevenue)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+
+        using var scope = factory.Services.CreateScope();
+        var ingestion = scope.ServiceProvider.GetRequiredService<ICanonicalIngestionService>();
+
+        return await ingestion
+            .IngestAsync(
+                new IngestionRequest(
+                    CompanyFactsPayload(symbol, currentRevenue, priorRevenue),
+                    opportunityId),
+                CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Ingests a daily chart of <paramref name="closes"/> sessions against an existing opportunity, so the technical
+    /// and historical dimensions read a series that arrived through the single write path (WI-0024, WI-0025).
+    /// </summary>
+    /// <param name="factory">Host owning the ingestion service.</param>
+    /// <param name="opportunityId">Opportunity the series belongs to.</param>
+    /// <param name="symbol">Ticker the payload is filed under.</param>
+    /// <param name="closes">Closing prices, oldest first; one bar is written per entry.</param>
+    /// <returns>What the ingestion wrote.</returns>
+    public static async Task<IngestionResult> IngestBarsAsync(
+        PiqWebApplicationFactory factory,
+        Guid opportunityId,
+        string symbol,
+        IReadOnlyList<decimal> closes)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(closes);
+
+        using var scope = factory.Services.CreateScope();
+        var ingestion = scope.ServiceProvider.GetRequiredService<ICanonicalIngestionService>();
+
+        return await ingestion
+            .IngestAsync(
+                new IngestionRequest(ChartSeriesPayload(symbol, closes), opportunityId),
+                CancellationToken.None);
+    }
+
+    private static ProviderResponse ChartSeriesPayload(string symbol, IReadOnlyList<decimal> closes)
+    {
+        // 2025-11-01 as a first session: consecutive daily timestamps, midnight UTC, which is what the chart reader
+        // turns into TradingDate values.
+        var firstSession = new DateTimeOffset(2025, 11, 1, 0, 0, 0, TimeSpan.Zero);
+        var timestamps = string.Join(", ", Enumerable.Range(0, closes.Count)
+            .Select(index => firstSession.AddDays(index).ToUnixTimeSeconds()));
+        var prices = string.Join(", ", closes.Select(close => close.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)));
+
+        return new ProviderResponse
+        {
+            ProviderId = "yahoo",
+            Category = DataCategory.MarketData,
+            Format = ProviderPayloadFormat.Json,
+            Dataset = ProviderDatasets.YahooDailyBars,
+            Symbol = symbol,
+            Payload = $$"""
+                {
+                  "chart": {
+                    "result": [
+                      {
+                        "meta": { "symbol": "{{symbol}}" },
+                        "timestamp": [ {{timestamps}} ],
+                        "indicators": {
+                          "quote": [
+                            {
+                              "open": [ {{prices}} ],
+                              "high": [ {{prices}} ],
+                              "low": [ {{prices}} ],
+                              "close": [ {{prices}} ],
+                              "volume": [ {{string.Join(", ", Enumerable.Repeat("1000000", closes.Count))}} ]
+                            }
+                          ],
+                          "adjclose": [ { "adjclose": [ {{prices}} ] } ]
+                        }
+                      }
+                    ],
+                    "error": null
+                  }
+                }
+                """,
+            Provenance = new ProviderProvenance(
+                "yahoo",
+                "chart-v8-eod",
+                "yahoo-public-terms-2026-11",
+                DateTimeOffset.UtcNow,
+                "integration-test"),
+        };
+    }
+
+    /// <summary>Appends reported financial periods and one segment breakdown for an opportunity.</summary>
+    /// <param name="factory">Host owning the persistence services.</param>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="periods">Periods to append, oldest first.</param>
+    public static async Task AddFinancialsAsync(
+        PiqWebApplicationFactory factory,
+        Guid opportunityId,
+        params FinancialPeriod[] periods)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(periods);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
+
+        foreach (var period in periods)
+        {
+            db.FinancialPeriods.Add(period);
+
+            // The financial tables carry a shadow foreign key and no navigation on the aggregate (the WAVE-1.2
+            // trap), so the link is set on the entry rather than through a property.
+            db.Entry(period).Property("OpportunityId").CurrentValue = opportunityId;
+        }
+
+        var segment = new SegmentPerformance
+        {
+            SegmentName = "Cloud",
+            Revenue = 900_000_000m,
+            GrowthPercent = 22.5m,
+            KeyDrivers = "Enterprise AI adoption",
+            NarrativeSummary = "Segment revenue grew on accelerated computing demand.",
+        };
+
+        db.SegmentPerformances.Add(segment);
+        db.Entry(segment).Property("OpportunityId").CurrentValue = opportunityId;
+
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>Builds a reported period with the facts the growth assertions read.</summary>
+    /// <param name="periodEnd">Last day of the period.</param>
+    /// <param name="revenue">Reported revenue.</param>
+    /// <param name="grossMarginPercent">Reported gross margin.</param>
+    /// <param name="eps">Reported earnings per share.</param>
+    /// <param name="freeCashFlow">Reported free cash flow.</param>
+    /// <returns>A period ready to append.</returns>
+    public static FinancialPeriod Period(
+        DateTime periodEnd,
+        decimal revenue,
+        decimal grossMarginPercent,
+        decimal eps,
+        decimal freeCashFlow) =>
+        new()
+        {
+            FinancialPeriodId = Guid.NewGuid(),
+            PeriodEndDate = periodEnd,
+            FiscalQuarter = $"Q{((periodEnd.Month - 1) / 3) + 1}",
+            FiscalYear = periodEnd.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Revenue = revenue,
+            GrossProfit = revenue * grossMarginPercent / 100m,
+            GrossMarginPercent = grossMarginPercent,
+            EPS = eps,
+            FreeCashFlow = freeCashFlow,
+        };
+
+    /// <summary>Removes an opportunity and everything that hangs off it. Best effort: symbols are unique.</summary>
+    /// <param name="factory">Host owning the persistence services.</param>
+    /// <param name="symbol">Ticker of the opportunity to remove.</param>
+    public static async Task DeleteAsync(PiqWebApplicationFactory factory, string symbol)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+
+        try
+        {
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
+            var opportunity = await db.Opportunities
+                .FirstOrDefaultAsync(candidate => candidate.Identity.Symbol == symbol, CancellationToken.None);
+
+            if (opportunity is null)
+            {
+                return;
+            }
+
+            var search = scope.ServiceProvider.GetRequiredService<IKnowledgeSearchRepository>();
+            await search.DeleteByOpportunityAsync(opportunity.OpportunityId, CancellationToken.None);
+
+            db.Opportunities.Remove(opportunity);
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Cleanup is best-effort: a failure here cannot corrupt a later assertion because every run uses new
+            // symbols. It would only leave test rows behind.
+        }
+    }
+
+    /// <summary>Creates an authenticated client for a local development identity.</summary>
+    /// <param name="factory">Host to call.</param>
+    /// <param name="userName">Local user name.</param>
+    /// <param name="password">Local user password.</param>
+    /// <returns>A client carrying both the application token and the bearer token.</returns>
+    public static async Task<HttpClient> CreateAuthenticatedClientAsync(
+        PiqWebApplicationFactory factory,
+        string userName,
+        string password)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add(
+            PiqSecurityHeaders.ApplicationToken,
+            PiqWebApplicationFactory.ApplicationToken);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/security/development-token",
+            new { userName, password }).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+
+        var payload = await response.Content
+            .ReadFromJsonAsync<SecurityEndpoints.DevelopmentTokenResponse>()
+            .ConfigureAwait(false);
+
+        ArgumentNullException.ThrowIfNull(payload);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", payload.AccessToken);
+
+        return client;
+    }
+
+    private static ProviderResponse ChartPayload(string symbol, decimal close) => new()
+    {
+        ProviderId = "yahoo",
+        Category = DataCategory.MarketData,
+        Format = ProviderPayloadFormat.Json,
+        Dataset = ProviderDatasets.YahooDailyBars,
+        Symbol = symbol,
+        Payload = $$"""
+            {
+              "chart": {
+                "result": [
+                  {
+                    "meta": { "symbol": "{{symbol}}" },
+                    "timestamp": [ 1762992000, 1763078400 ],
+                    "indicators": {
+                      "quote": [
+                        {
+                          "open": [ 188.0, 189.0 ],
+                          "high": [ 191.0, 192.0 ],
+                          "low": [ 187.5, 188.5 ],
+                          "close": [ 189.0, {{close}} ],
+                          "volume": [ 1000000, 1200000 ]
+                        }
+                      ],
+                      "adjclose": [ { "adjclose": [ 188.5, {{close}} ] } ]
+                    }
+                  }
+                ],
+                "error": null
+              }
+            }
+            """,
+        Provenance = new ProviderProvenance(
+            "yahoo",
+            "chart-v8-eod",
+            "yahoo-public-terms-2026-11",
+            DateTimeOffset.UtcNow,
+            "integration-test"),
+    };
+
+    /// <summary>
+    /// Builds a minimal XBRL company-facts payload: two fiscal years of revenue, gross profit, net income, diluted
+    /// EPS, capex and operating cash flow, filed as a 10-K. Two years are needed because the read path's whole
+    /// purpose is to compare them (WI-0020), and because a one-period payload cannot prove that.
+    /// </summary>
+    private static ProviderResponse CompanyFactsPayload(
+        string symbol,
+        decimal currentRevenue,
+        decimal priorRevenue) => new()
+    {
+        ProviderId = "sec-edgar",
+        Category = DataCategory.FinancialStatements,
+        Format = ProviderPayloadFormat.Json,
+        Dataset = ProviderDatasets.SecCompanyFacts,
+        Symbol = symbol,
+        Payload = $$"""
+            {
+              "cik": 320193,
+              "entityName": "{{symbol}} Holdings",
+              "facts": {
+                "us-gaap": {
+                  "Revenues": {
+                    "units": {
+                      "USD": [
+                        { "end": "2024-09-28", "val": {{priorRevenue}}, "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2024-11-01" },
+                        { "end": "2025-09-27", "val": {{currentRevenue}}, "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2025-10-31" }
+                      ]
+                    }
+                  },
+                  "GrossProfit": {
+                    "units": {
+                      "USD": [
+                        { "end": "2024-09-28", "val": {{priorRevenue * 0.45m}}, "fy": 2024, "fp": "FY", "form": "10-K" },
+                        { "end": "2025-09-27", "val": {{currentRevenue * 0.50m}}, "fy": 2025, "fp": "FY", "form": "10-K" }
+                      ]
+                    }
+                  },
+                  "NetIncomeLoss": {
+                    "units": {
+                      "USD": [
+                        { "end": "2024-09-28", "val": {{priorRevenue * 0.20m}}, "fy": 2024, "fp": "FY", "form": "10-K" },
+                        { "end": "2025-09-27", "val": {{currentRevenue * 0.24m}}, "fy": 2025, "fp": "FY", "form": "10-K" }
+                      ]
+                    }
+                  },
+                  "EarningsPerShareDiluted": {
+                    "units": {
+                      "USD/shares": [
+                        { "end": "2024-09-28", "val": 4.00, "fy": 2024, "fp": "FY", "form": "10-K" },
+                        { "end": "2025-09-27", "val": 5.00, "fy": 2025, "fp": "FY", "form": "10-K" }
+                      ]
+                    }
+                  },
+                  "PaymentsToAcquirePropertyPlantAndEquipment": {
+                    "units": {
+                      "USD": [
+                        { "end": "2024-09-28", "val": 10000000, "fy": 2024, "fp": "FY", "form": "10-K" },
+                        { "end": "2025-09-27", "val": 12000000, "fy": 2025, "fp": "FY", "form": "10-K" }
+                      ]
+                    }
+                  },
+                  "NetCashProvidedByUsedInOperatingActivities": {
+                    "units": {
+                      "USD": [
+                        { "end": "2024-09-28", "val": {{priorRevenue * 0.26m}}, "fy": 2024, "fp": "FY", "form": "10-K" },
+                        { "end": "2025-09-27", "val": {{currentRevenue * 0.28m}}, "fy": 2025, "fp": "FY", "form": "10-K" }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+            """,
+        Provenance = new ProviderProvenance(
+            "sec-edgar",
+            "companyfacts-v1",
+            "sec-edgar-public-terms-2026-11",
+            DateTimeOffset.UtcNow,
+            "integration-test"),
+    };
+}
+

@@ -1,12 +1,18 @@
 using System.Text.Json.Serialization;
+using PIQ.Application;
+using PIQ.Application.Scheduling;
+using PIQ.Domain.Connectors;
 using PIQ.Domain.Interfaces;
 using PIQ.Domain.Security;
 using PIQ.Domain.Search;
 using PIQ.Infrastructure.Catalog;
 using PIQ.Infrastructure.Configuration;
+using PIQ.Infrastructure.Connectors;
 using PIQ.Infrastructure.Persistence;
 using PIQ.Infrastructure.Search;
 using PIQ.WebAPI.Contracts;
+using PIQ.WebAPI.Endpoints;
+using PIQ.WebAPI.Scheduling;
 using PIQ.WebAPI.Security;
 
 // Development secrets live in the git-ignored .env (the same file the compose group reads), never in the
@@ -28,6 +34,17 @@ EnvironmentPlaceholders.ApplyTo(
         "PIQ:Security:Default:Users:2:Password",
     ]);
 
+// Free-tier provider credentials are optional by design: a host without a Finnhub, FRED or SEC key still
+// starts, and the capability router reports the narrower platform instead of pretending otherwise. Each is
+// declared in .env.example and resolved here, so no key is ever compiled into the assembly (DEC-015, DEC-016).
+EnvironmentPlaceholders.ApplyOptionalTo(
+    builder.Configuration,
+    [
+        "ApiKeys:Finnhub",
+        "ApiKeys:Fred",
+        "PIQ:Connectors:Sec:UserAgent",
+    ]);
+
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 
@@ -42,11 +59,27 @@ builder.Services.AddPiqSecurity(builder.Configuration);
 // Relational system of record: EF Core 10 with the canonical opportunity mappings.
 builder.Services.AddPiqSqlServerPersistence(builder.Configuration);
 
+// Application layer: the canonical repository read models, financial history and growth, the living thesis and
+// its lifecycle and health scoring (WAVE-1.3).
+builder.Services.AddPiqApplication();
+
 // Search & metadata engine: PostgreSQL tsvector full-text search and JSONB event payloads.
 builder.Services.AddPiqPostgreSqlSearch(builder.Configuration);
 
 // Unstructured content catalog: filings, transcripts and research reports via Edam.Data.Catalog.
 builder.Services.AddPiqContentCatalog(builder.Configuration);
+
+// Provider-agnostic data acquisition: the capability router, the connectors that serve it and the single
+// ingestion path into the three sinks (PIQ 07). Unconfigured providers stay registered but invisible to
+// capability resolution, so a missing key narrows the platform instead of breaking it.
+builder.Services.AddPiqConnectors(builder.Configuration);
+
+// Background scheduler: Hangfire on the SQL Server system of record, hosting the recurring ingestion jobs.
+// Disabled unless PIQ:Scheduling:Enabled is true, so a host without the system of record still starts.
+var schedulingOptions = builder.Configuration.GetSection(SchedulingOptions.SectionName).Get<SchedulingOptions>()
+                        ?? new SchedulingOptions();
+
+builder.Services.AddPiqScheduling(builder.Configuration);
 
 var app = builder.Build();
 
@@ -74,32 +107,15 @@ app.MapGet("/health", (IHostEnvironment environment) => Results.Ok(new
 
 app.MapPiqSecurityEndpoints();
 
-var opportunities = app.MapGroup("/api/opportunities").WithTags("Opportunities");
-
-opportunities.MapGet("/", () => Results.Ok(new OpportunityCollectionResponse(
-        Array.Empty<OpportunitySummary>(),
-        "The canonical opportunity repository is delivered in WAVE-1.3; no opportunities are provisioned yet.")))
-    .RequireAuthorization(PiqCapabilities.OpportunityRead)
-    .WithName("ListOpportunities")
-    .WithSummary("Lists canonical opportunities. Requires the Opportunity.Read capability.");
-
-var thesis = app.MapGroup("/api/thesis").WithTags("Thesis");
-
-thesis.MapGet("/{opportunityId:guid}", (Guid opportunityId) => Results.Problem(
-        title: "Thesis not found",
-        detail: $"No investment thesis is recorded for opportunity '{opportunityId}'. The thesis engine is delivered in WAVE-1.3.",
-        statusCode: StatusCodes.Status404NotFound))
-    .RequireAuthorization(PiqCapabilities.ThesisRead)
-    .WithName("GetThesis")
-    .WithSummary("Reads the living investment thesis for an opportunity. Requires the Thesis.Read capability.");
-
-thesis.MapPost("/", (ThesisUpdateRequest request) => Results.Problem(
-        title: "Thesis engine not implemented",
-        detail: "Thesis lifecycle management is delivered in WAVE-1.3. Authorization for Thesis.Modify was evaluated before this response.",
-        statusCode: StatusCodes.Status501NotImplemented))
-    .RequireAuthorization(PiqCapabilities.ThesisModify)
-    .WithName("UpdateThesis")
-    .WithSummary("Submits a thesis change. Requires the Thesis.Modify capability.");
+// Canonical opportunity repository (WI-0019, WI-0020), thesis management engine (WI-0021 … WI-0023) and the composite
+// intelligence surface (WI-0025): the endpoints that replace the WAVE-1.1 placeholders. Handlers are thin projections
+// over the application services.
+app.MapPiqOpportunityEndpoints();
+app.MapPiqThesisEndpoints();
+app.MapPiqAnalyticsEndpoints();
+app.MapPiqAttributionEndpoints();
+app.MapPiqExpectationEndpoints();
+app.MapPiqEventIntelligenceEndpoints();
 
 var search = app.MapGroup("/api/search").WithTags("Search");
 
@@ -141,12 +157,54 @@ app.MapPost("/api/agents/execute", (AgentExecutionRequest request) => Results.Pr
     .WithName("ExecuteAgent")
     .WithSummary("Invokes a PIQ agent. Requires the Agent.Execute capability.");
 
-app.Run();
+if (schedulingOptions.Enabled)
+{
+    app.MapPiqSchedulerDashboard(schedulingOptions);
+    app.Services.RegisterPiqRecurringJobs();
 
-/// <summary>Request body for thesis changes (placeholder until the thesis engine lands in WAVE-1.3).</summary>
-/// <param name="OpportunityId">Opportunity the thesis belongs to.</param>
-/// <param name="ThesisStatement">Proposed thesis statement.</param>
-public sealed record ThesisUpdateRequest(Guid OpportunityId, string ThesisStatement);
+    app.Logger.LogInformation(
+        "Ingestion scheduler enabled: dashboard at {DashboardPath}, recurring jobs {Jobs}",
+        schedulingOptions.DashboardPath,
+        string.Join(", ", new[]
+        {
+            PiqRecurringJobIds.MarketDataHourly,
+            PiqRecurringJobIds.NewsHourly,
+            PiqRecurringJobIds.EndOfDayIndexing,
+            PiqRecurringJobIds.ConnectorAuditWeekly,
+            PiqRecurringJobIds.MemoryMaintenanceMonthly,
+        }));
+}
+else
+{
+    app.Logger.LogInformation(
+        "Ingestion scheduler disabled (PIQ:Scheduling:Enabled=false); no jobs will be enqueued by this host");
+}
+
+// Which connectors this host can actually use is configuration, not a build property, so it is reported at
+// startup instead of being discovered later as an empty category (PIQ 07 §3).
+using (var scope = app.Services.CreateScope())
+{
+    var registry = scope.ServiceProvider.GetRequiredService<IConnectorProviderRegistry>();
+
+    foreach (var availability in registry.Availability)
+    {
+        app.Logger.LogInformation(
+            "Connector {ProviderId} ({DisplayName}) is {State}; categories {Categories}; provenance feed {Feed}",
+            availability.ProviderId,
+            availability.DisplayName,
+            availability.IsConfigured ? "configured" : "not configured",
+            string.Join(',', availability.Categories),
+            availability.Feed);
+    }
+
+    if (!registry.Availability.Any(availability => availability.IsConfigured))
+    {
+        app.Logger.LogWarning(
+            "No connector is configured: market, financial, news and macro collection will stay dark until a provider key is supplied");
+    }
+}
+
+app.Run();
 
 /// <summary>Request body for agent execution (placeholder until the agent engine lands in WAVE-1.5).</summary>
 /// <param name="AgentRole">Agent role to invoke.</param>

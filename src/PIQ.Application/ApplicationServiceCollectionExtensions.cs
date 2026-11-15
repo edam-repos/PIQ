@@ -1,0 +1,41 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PIQ.Application.Analytics;
+using PIQ.Application.Financials;
+using PIQ.Application.Opportunities;
+using PIQ.Application.Thesis;
+
+namespace PIQ.Application;
+
+/// <summary>
+/// Composition root for the application layer: the read, financial, thesis, lifecycle, health and composite scoring
+/// services (WAVE-1.3, WAVE-1.4). Every registration is scoped because each service shares the request's unit of
+/// work over the system of record; none of them holds state across a request.
+/// </summary>
+public static class ApplicationServiceCollectionExtensions
+{
+    /// <summary>Registers the application services.</summary>
+    /// <param name="services">Service collection to extend.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddPiqApplication(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        // The clock is a dependency of the lifecycle and health services; a host that already supplied one keeps
+        // it, so a test can control the recorded instants without changing production wiring.
+        services.TryAddSingleton(TimeProvider.System);
+
+        services.TryAddScoped<IOpportunityQueryService, OpportunityQueryService>();
+        services.TryAddScoped<IFinancialPerformanceService, FinancialPerformanceService>();
+        services.TryAddScoped<IThesisService, ThesisService>();
+        services.TryAddScoped<IThesisLifecycleService, ThesisLifecycleService>();
+        services.TryAddScoped<IThesisHealthService, ThesisHealthService>();
+        services.TryAddScoped<IThesisReviewService, ThesisReviewService>();
+        services.TryAddScoped<IOpportunityMetricsService, OpportunityMetricsService>();
+        services.TryAddScoped<IExpectationGovernanceService, ExpectationGovernanceService>();
+        services.TryAddScoped<IPerformanceAttributionService, PerformanceAttributionService>();
+        services.TryAddScoped<IEventImpactService, EventImpactService>();
+
+        return services;
+    }
+}
