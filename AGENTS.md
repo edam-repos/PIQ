@@ -187,36 +187,24 @@ A Work Item or Wave is **DONE** only when:
 │   ├── PIQ 06 Connector Specifications.docx
 │   ├── PIQ 07 Data Gathering Framework.docx
 │   └── PIQ 08 UI Taxonomy & Workbench.docx
-├── project-charter.md
-├── project-workplan.md
-├── project-specifications.md
-├── high-level-architecture.md
-├── solution-roadmap.md
-├── risks-and-dependencies.md
+├── project-specifications.md         ← [*] phase-1 technical baseline
 ├── framework/
-│   └── templates.md
-├── requirements/
-│   ├── business-requirements.md
-│   ├── functional-requirements.md
-│   └── non-functional-requirements.md
-├── architecture/                     ← Architectural Markdown Files (Created as needed)
-│   ├── PIQ-01-Lifecycle-Platform.md
-│   ├── PIQ-02-Knowledge-Architecture.md
-│   ├── PIQ-03-Solution-Architecture.md
-│   ├── PIQ-04-Technology-Stack.md
+│   └── templates.md                  ← [*] artifact shapes (work item, wave, handoff, validation, decision)
+├── architecture/                     ← [*] created as needed, one file per PIQ spec actually in play
+│   ├── PIQ-02-Content-Catalog.md
+│   ├── PIQ-02-Search-Metadata-Engine.md
+│   ├── PIQ-04-Container-Environment.md
 │   ├── PIQ-05-Canonical-Data-Model.md
-│   ├── PIQ-06-Connector-Specifications.md
-│   └── PIQ-07-Data-Gathering-Framework.md
+│   └── PIQ-06-Security-Connector.md
 ├── backlog/
-│   ├── backlog-index.md
-│   └── stage-01/ ...
+│   └── backlog-index.md              ← [*] single source of truth; its wave table is the roadmap
 ├── validation/
-│   └── validation-index.md
+│   └── validation-index.md           ← [*] evidence, one section per wave
 └── handoff/
-    ├── current-handoff.md
-    ├── handoff-history.md
-    ├── decisions-log.md
-    └── Wave-1.1-Handoff.md
+    ├── current-handoff.md            ← [*] session state and resume point
+    ├── handoff-history.md            ← [*] one row per session
+    ├── decisions-log.md              ← [*] DEC-001 onward
+    └── Wave-1-*.md                   ← [*] closure records (1.1, 1.7, 1.10, 1.11, 1.12)
 ```
 
 #### Discovery & Architecture File Provisioning Rules

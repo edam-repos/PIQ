@@ -21,13 +21,13 @@ public class PiqWebApplicationFactory : WebApplicationFactory<Program>
     public const string AnalystUserName = "analyst";
 
     /// <summary>Password of the integration test analyst.</summary>
-    public const string AnalystPassword = "piq-dev-analyst!";
+    public const string AnalystPassword = "piq-test-analyst-password";
 
     /// <summary>Local user with thesis modification and agent execution capabilities.</summary>
     public const string PortfolioManagerUserName = "pm";
 
     /// <summary>Password of the integration test portfolio manager.</summary>
-    public const string PortfolioManagerPassword = "piq-dev-pm!";
+    public const string PortfolioManagerPassword = "piq-test-pm-password";
 
     /// <summary>Display name recorded for the integration test analyst.</summary>
     public const string AnalystDisplayName = "Development Analyst";

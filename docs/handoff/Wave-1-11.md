@@ -32,7 +32,7 @@ all four into git history permanently.
 | :--- | :--- |
 | `dotnet build PIQ.slnx -c Release -warnaserror` | 0 warnings, 0 errors |
 | `dotnet test PIQ.slnx -c Debug` | **110 passed** (85 unit + 25 integration), 0 failed, 0 skipped |
-| tracked-file scan for `piq-dev-postgres` / `Piq-Dev-Catalog-2026` | no hits |
+| tracked-file scan for the retired development database passwords | no hits |
 
 The integration run is the proof the pipeline works end to end: the host boots, `DotEnvFile` supplies the values, the
 placeholders expand, and the catalogue DSN connects to the live container.

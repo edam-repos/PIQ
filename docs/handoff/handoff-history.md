@@ -12,8 +12,9 @@ in `docs/handoff/Wave-<Stage>-<Wave>.md`. No facts are duplicated here.*
 | 2026-11-14 | `Session: Stage-1-Wave-1.10` | `WAVE-1.10` (**closed**) | `WI-0056` … `WI-0058` | `docs/handoff/Wave-1-10.md` (closure) · `docs/handoff/current-handoff.md` (session state) |
 | 2026-11-14 | `Session: Stage-1-Wave-1.11` | `WAVE-1.11` (**closed**) | `WI-0060` | `docs/handoff/Wave-1-11.md` (closure) · `docs/handoff/current-handoff.md` (session state) |
 | 2026-11-14 | `Session: Stage-1-Wave-1.12` | `WAVE-1.12` (**closed**) | `WI-0061`, `WI-0062` | `docs/handoff/Wave-1-12.md` (closure) · `docs/validation/validation-index.md` (`WAVE-1.12` section) |
+| 2026-11-14 | `Session: Stage-1-Wave-1.13` | `WAVE-1.13` (**closed**) | `WI-0063` | `README.md` (repository entry point) · `docs/validation/validation-index.md` (`WAVE-1.13` section) |
 
-**Notes.** `WAVE-1.1`, `WAVE-1.7` … `WAVE-1.12` are closed: every work item reached
+**Notes.** `WAVE-1.1`, `WAVE-1.7` … `WAVE-1.13` are closed: every work item reached
 `DONE`. `WAVE-1.8` and `WAVE-1.9` were hardening/refinement waves recorded in the validation index rather than in a
 dedicated closure record; `WAVE-1.10` has `docs/handoff/Wave-1-10.md`. `WAVE-1.7` was inserted ahead of `WAVE-1.2`
 (backlog revision 2.1) because ingestion writes through `IContentCatalog`, so the catalog had to reach its final

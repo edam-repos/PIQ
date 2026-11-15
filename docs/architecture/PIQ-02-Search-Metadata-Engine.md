@@ -23,7 +23,7 @@ SQL Server (canonical facts)  ──project──▶  PostgreSQL (tsvector searc
 
 ## 2. Schema
 
-Source of truth: [`src/PIQ.Infrastructure/Persistence/Scripts/init_postgres_tsvector.sql`](../src/PIQ.Infrastructure/Persistence/Scripts/init_postgres_tsvector.sql)
+Source of truth: [`src/PIQ.Infrastructure/Persistence/Scripts/init_postgres_tsvector.sql`](../../src/PIQ.Infrastructure/Persistence/Scripts/init_postgres_tsvector.sql)
 
 ### 2.1 `knowledge_search`
 

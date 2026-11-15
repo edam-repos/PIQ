@@ -45,7 +45,7 @@ public sealed class DefaultSecurityProviderTests
         {
             Method = AuthenticationMethod.LocalCredentials,
             UserName = "analyst",
-            Password = "piq-dev-analyst!",
+            Password = "piq-test-analyst-password",
         });
 
         Assert.True(result.Succeeded);
@@ -87,7 +87,7 @@ public sealed class DefaultSecurityProviderTests
         {
             Method = AuthenticationMethod.LocalCredentials,
             UserName = "analyst",
-            Password = "piq-dev-analyst!",
+            Password = "piq-test-analyst-password",
         });
 
         Assert.False(result.Succeeded);
@@ -110,7 +110,7 @@ public sealed class DefaultSecurityProviderTests
         {
             Method = AuthenticationMethod.LocalCredentials,
             UserName = "admin",
-            Password = "piq-dev-admin!",
+            Password = "piq-test-admin-password",
         });
 
         Assert.False(result.Succeeded);
@@ -307,7 +307,7 @@ public sealed class DefaultSecurityProviderTests
                     new()
                     {
                         UserName = "analyst",
-                        Password = "piq-dev-analyst!",
+                        Password = "piq-test-analyst-password",
                         DisplayName = "Development Analyst",
                         Capabilities = new List<string>
                         {

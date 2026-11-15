@@ -35,6 +35,10 @@ defaults. `DefaultSecurityOptions` no longer compiles in an application token or
 `DEC-016` records the fail-fast contract. `DEC-017` records that Entra ID runs against a **mocked issuer** in
 development and testing and that a real tenant is deferred — it is no longer listed as an environment task anywhere.
 
+*Revision 2.6 (2026-11-14)* — `WAVE-1.13` added (**Repository Entry Point**, `WI-0063`) and closed: the root
+`README.md` was a one-line stub, so a fresh clone had no setup path outside the session handoff. No code changed;
+the counts in `current-handoff.md`, `PIQ-02-Content-Catalog.md` and one `PIQ-02` link were corrected in the same pass.
+
 ---
 
 ## 1. Governance & Execution Framework
@@ -83,6 +87,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.10` | Read Streaming & Edam Test Host | — | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.11` | Development Secrets & Repository Baseline | — | 1 | `DONE` |
 | **Stage 1** | `WAVE-1.12` | Security Credentials & Identity Mocking | `EPIC-101` | 2 | `DONE` |
+| **Stage 1** | `WAVE-1.13` | Repository Entry Point | — | 2 | `DONE` |
 | **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
@@ -565,6 +570,27 @@ exercised before any real tenant exists.
 
 ---
 
+### Wave 1.13: Repository Entry Point (`WAVE-1.13`)
+
+*Session Context*: `Session: Stage-1-Wave-1.13`  
+*Focus*: a fresh clone must be runnable from the repository root, not from a session handoff.
+
+*Wave Status*: `DONE` — `WI-0063` complete.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0063` | `P3` | Write the root `README.md` (prerequisites, `.env`, compose, gate) | `DONE` |
+| `WI-0064` | `P3` | Write the promised `docs/framework/templates.md` and correct the `AGENTS.md` document tree | `DONE` |
+
+### `WI-0063` — repository entry point
+
+* *Description*: `README.md` was a one-line stub. Everything a newcomer needs — the Edam sibling clone, the `.env` contract, the compose group, the `-warnaserror` gate, and which document governs — lived only in `current-handoff.md`, which is session state, not onboarding material.
+* *Acceptance Criteria*: The root README states the prerequisites with versions, the four setup commands, the gate commands, the repository map, and the two governance rules that matter before editing anything. Every command in it is one this workspace has actually run.
+* *Status*: `DONE`
+* *Evidence*: `README.md` written; corrected alongside it: the stale test count in `current-handoff.md` §2 (66 + 17 → 90 + 29), the closure list in §1 (now includes `Wave-1-10`/`1-11`/`1-12`), the stale unit count and the broken `../../src/...sql` link in `PIQ-02`, and the retired development passwords still embedded in `Wave-1-11.md` and `validation-index.md` prose. Test fixtures now use `piq-test-*` passwords instead of the development ones, so no tracked file carries a real credential. Gate re-run: **0 warnings / 0 errors**, **119 passed**.
+
+---
+
 ## WAVE-1.9 · Catalog Erasure & Streaming Storage
 
 *Focus*: close `PIN-001` and `PIN-002`. Option **A** chosen (fix at the source: PIQ adapter for the purge defect,
@@ -637,3 +663,10 @@ Edam providers for the buffering).
     * *Acceptance Criteria*: The runbook states the position, the cost of switching, and the steps; no code or DSN changes are made.
     * *Status*: `DONE`
     * *Evidence*: `docs/architecture/PIQ-04-Container-Environment.md` §7 (position + switch procedure); `DEC-012` unchanged.
+
+### `WI-0064` — artifact templates and an honest document tree
+
+* *Description*: `AGENTS.md` opens by promising "detailed field lists and templates live in `/docs/framework/templates.md`" — that file never existed, so five waves' worth of artifact shapes were re-derived by imitation each session. The same document's §10 tree listed files that do not exist (`project-charter.md`, `solution-roadmap.md`, `requirements/…`, `Wave-1.1-Handoff.md`) and omitted the architecture files that do, which made the "document discovery" rules unfollowable.
+* *Acceptance Criteria*: The promised templates file exists and matches the formats actually in use; the `AGENTS.md` tree shows what is present and marks what is created on demand; no template invents a rule that contradicts an existing record; the roadmap question has exactly one answer.
+* *Status*: `DONE`
+* *Evidence*: `docs/framework/templates.md` — seven templates (work item, wave section, wave handoff record, validation section, decision record, handoff header, risk row), each derived from records already in the repository, each carrying the hard-won rule (`[Corrections are additive]`, residual section mandatory, "a risk is not an action item"). `AGENTS.md` §10 now lists the real tree with `[*]` markers, states that the backlog wave table *is* the roadmap (no separate `solution-roadmap.md`), and shows the closure records that exist. `README.md` points at both. No rule was weakened: §10 rule 3 still instructs on-demand architecture files.

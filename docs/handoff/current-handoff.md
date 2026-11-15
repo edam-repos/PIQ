@@ -4,11 +4,11 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-1-Wave-1.12` |
-| **Stage / Wave** | Stage 1 · `WAVE-1.12` — Security Credentials & Identity Mocking |
-| **Wave status** | `DONE` — `WI-0061`, `WI-0062` complete; `WAVE-1.1`…`WAVE-1.12` all closed |
+| **Session** | `Session: Stage-1-Wave-1.13` |
+| **Stage / Wave** | Stage 1 · `WAVE-1.13` — Repository Entry Point |
+| **Wave status** | `DONE` — `WI-0063`, `WI-0064` complete; `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.13` closed, `WAVE-1.2`…`WAVE-1.6` still ahead |
 | **Last updated** | 2026-11-14 |
-| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`) |
+| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`), `WAVE-1.13` (`WI-0063`, `WI-0064`) |
 | **Next work item** | `WI-0010` — connector interfaces, in a **new** session (`Session: Stage-1-Wave-1.2`) |
 
 ---
@@ -42,9 +42,12 @@
 | `WI-0060` | Development secrets out of committed JSON | `DONE` | `${NAME}` placeholders + `.env` (git-ignored) + `DotEnvFile`; `DEC-015` |
 | `WI-0061` | No compiled credentials | `DONE` | Token and the three identities come from configuration; startup fails when either is missing — `DEC-016` |
 | `WI-0062` | Mocked Entra ID issuer | `DONE` | `PIQ.EntraId` proven without a tenant: 200 / 403 / 401; real tenant deferred — `DEC-017` |
+| `WI-0063` | Repository entry point | `DONE` | Root `README.md`: prerequisites, `.env`, compose, gate; drift corrected in `PIQ-02` and this handoff |
+| `WI-0064` | Artifact templates, honest document tree | `DONE` | `docs/framework/templates.md` (7 shapes); `AGENTS.md` §10 now shows what exists and where the roadmap lives |
 
 Full evidence record: `docs/validation/validation-index.md`. Wave closures: `docs/handoff/Wave-1-1.md`,
-`docs/handoff/Wave-1-7.md`. Relational mapping: `docs/architecture/PIQ-05-Canonical-Data-Model.md`. Search
+`docs/handoff/Wave-1-7.md`, `docs/handoff/Wave-1-10.md`, `docs/handoff/Wave-1-11.md`, `docs/handoff/Wave-1-12.md`.
+Relational mapping: `docs/architecture/PIQ-05-Canonical-Data-Model.md`. Search
 engine: `docs/architecture/PIQ-02-Search-Metadata-Engine.md`. Content catalog:
 `docs/architecture/PIQ-02-Content-Catalog.md`. Environment: `docs/architecture/PIQ-04-Container-Environment.md`.
 
@@ -52,7 +55,7 @@ engine: `docs/architecture/PIQ-02-Search-Metadata-Engine.md`. Content catalog:
 
 ```bash
 dotnet build PIQ.slnx -c Release -warnaserror    # must report 0 warnings, 0 errors
-dotnet test  PIQ.slnx -c Debug                   # 66 unit + 17 integration tests, all passing
+dotnet test  PIQ.slnx -c Debug                   # 90 unit + 29 integration tests, all passing
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj   # Development: local dev tokens enabled
 ```
 

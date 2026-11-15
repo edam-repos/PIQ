@@ -114,7 +114,7 @@ The file-system provider stays for offline work and tests; callers never change 
 | No dangling metadata | `StoreAsync_WhenTheContentWriteFails_LeavesNoMetadata` — throwing content seam leaves no leaf behind |
 | Opportunity purge | `PurgeAsync_RemovesTheWholeOpportunitySubtree` (2 payloads / 2 leaves / 0 retained) and `PurgeAsync_RemovesEverythingOnTheRelationalTarget` (`IsComplete`) |
 | Streaming writes | `LargeArtifact_StreamsIntoAndOutOfTheRelationalTarget` — 8 MB through `PIQ_Catalog`, byte-identical, SHA-256 verified |
-| Docker-free unit run | `dotnet test --filter "Category!=Integration"` → 76 passed |
+| Docker-free unit run | `dotnet test --filter "Category!=Integration"` → the unit subset, 90 passed at `WAVE-1.12` |
 
 ### 5.1 Write order and its limit
 
