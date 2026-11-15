@@ -146,6 +146,13 @@ context that has already moved on, and the second inherits the first one's lefto
 assumptions. When a Wave grows, add a Wave (`WAVE-1.7` … `WAVE-1.16` exist for exactly this reason); do not extend
 the session.
 
+**Right-sizing.** The boundary serves the work, not the reverse. Before a session opens, size it: a Wave with no code,
+one Work Item and no downstream dependency MAY be grouped with its neighbour into one session — decided **up front**
+and stated in the Wave section ("grouped with `WAVE-x.y` because …"). Grouping discovered at the end is not
+grouping; it is the monolith again. Split mid-session when a second Wave starts depending on the first one's output,
+or when the session's budget is spent — do not stretch. Both directions are said out loud: whoever sees the case
+names it, human or agent.
+
 ---
 
 ### 8. PIQ Technical Architecture Baseline

@@ -707,7 +707,7 @@ not parse.
 * *Acceptance Criteria*: The governance document states a close checklist and an open checklist, not a slogan; the two artifacts it mandates have templates; the structural part of the checklist is executable and part of the Definition of Done; the check finds real defects on its first run rather than passing vacuously.
 * *Status*: `DONE`
 * *Evidence*: `AGENTS.md` §7 **Session Seam Contract** (six close conditions, one open condition, plus why the boundary is hard) and §9 DoD now requires the check; `docs/framework/templates.md` §8 kickoff brief and §9 seam close checklist; `tools/Verify-SessionSeam.ps1` (7 checks: required artifacts, link resolution, session-history ordering + handoff match, wave sections ↔ master-table rows, closed waves have evidence, status vocabulary, `.env` untracked).
-* *Evidence (defects the first run caught)*: handoff-history rows were out of order (`1.15, 1.14, 1.13` appended above 1.13's anchor, so the resume pointer did not match the newest row); `WAVE-1.8`/`1.9`/`1.10` used a `##` heading shape the index could not parse; the status check matched a work-item id in a table cell. All three are fixed in this wave, and the script now passes 7/7.
+* *Evidence (defects the first run caught)*: handoff-history rows were out of order (`1.15, 1.14, 1.13` appended above 1.13's anchor, so the resume pointer did not match the newest row); `WAVE-1.8`/`1.9`/`1.10` used a `##` heading shape the index could not parse; the status check matched a work-item id in a table cell. All three are fixed in this wave, and the script now passes 7/7. *Amendment (same day)*: §7 also gains **Right-sizing** — grouping small Waves is an up-front, stated decision, never drift discovered at close, and either party names the case.
 
 ---
 
