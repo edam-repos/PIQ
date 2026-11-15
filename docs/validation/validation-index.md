@@ -383,3 +383,16 @@ test-infrastructure and provider-consumer defects, and all three were fixed (`WI
 | The two stale criteria were corrected, not carried | `WI-0017` now requires `Administration.Manage` with 401/403/200 criteria satisfiable by the mocked and local issuers (was: "Entra ID admin authorization", impossible under `DEC-017`); `WI-0010` promoted to `READY` with its design input and existing entities named. |
 | No scope change | `WAVE-1.2` still holds nine items `WI-0010`…`WI-0018`; only the entry status and one acceptance-criteria set changed. |
 | Suite unaffected | gate 0 warnings / 0 errors; **119 passed** (90 unit + 29 integration). |
+---
+
+## WAVE-1.16 · `WI-0070` (validated 2026-11-14)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The boundary is stated as conditions, not a slogan | `AGENTS.md` §7 *Session Seam Contract*: six close conditions (numbers-not-adjectives evidence, `PROPOSED` for out-of-scope findings, handoff fields, validation evidence, kickoff brief, script exits 0) and one open condition (seed = kickoff brief, start at the `READY` entry item). `AGENTS.md` §9 DoD now requires the check. |
+| Both mandated artifacts have templates | `docs/framework/templates.md` §8 (ten-section kickoff brief, with the rule that it states facts and carries no work the backlog lacks) and §9 (seam close checklist, with what the script cannot judge). |
+| The check is executable and part of the gate | `tools/Verify-SessionSeam.ps1` — 7 checks; `README.md` step 6; exits non-zero with a per-check diff list. |
+| It finds real defects rather than passing vacuously | first run: 5 problems over 3 checks. (1) `handoff-history.md` rows out of order — `1.15, 1.14, 1.13` inserted above 1.13's anchor, so the resume pointer disagreed with the newest row; (2) `WAVE-1.8`/`1.9`/`1.10` sections used `## …` headings the index parser could not see; (3) the status check matched `WI-0055` inside a table cell. Fixed in this wave; re-run 7/7 passed. |
+| The fixes are durable, not cosmetic | history rows re-sorted ascending by session and the "next session" note now names the kickoff seed; three wave headings normalised to `### Wave X.Y: … (`WAVE-X.Y`)`; the script tolerates either heading shape and ignores id-shaped status cells, so the check does not become brittle and get deleted. |
+| Governance is not duplicated | the contract lives once in `AGENTS.md` §7; `templates.md` holds shapes; `validation` holds evidence; `backlog` holds work. No fact is restated in two places. |
+| Suite unaffected | gate 0 warnings / 0 errors; **119 passed** (90 unit + 29 integration). |

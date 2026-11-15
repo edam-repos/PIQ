@@ -35,6 +35,10 @@ defaults. `DefaultSecurityOptions` no longer compiles in an application token or
 `DEC-016` records the fail-fast contract. `DEC-017` records that Entra ID runs against a **mocked issuer** in
 development and testing and that a real tenant is deferred — it is no longer listed as an environment task anywhere.
 
+*Revision 2.9 (2026-11-14)* — `WAVE-1.16` added (**Session Seam Contract**, `WI-0070`) and closed: the one-wave-per-session
+rule becomes a verified boundary — `AGENTS.md` §7 close/open contract, templates for the kickoff brief and the seam
+checklist, and `tools/Verify-SessionSeam.ps1`, whose first run caught three real seam defects.
+
 *Revision 2.8 (2026-11-14)* — `WAVE-1.15` added (**Session Readiness for `WAVE-1.2`**, `WI-0069`) and closed:
 `docs/handoff/Wave-1-2-Kickoff.md` seeds the next session; `WI-0010` promoted to `READY`; `WI-0017`'s acceptance
 criteria corrected, because they demanded "Entra ID admin authorization" for `/hangfire` — a provider that `DEC-017`
@@ -101,6 +105,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.13` | Repository Entry Point | — | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.14` | Test Entry Point & Specification Coverage | `EPIC-103` | 4 (2 `PROPOSED`) | `DONE` |
 | **Stage 1** | `WAVE-1.15` | Session Readiness for `WAVE-1.2` | — | 1 | `DONE` |
+| **Stage 1** | `WAVE-1.16` | Session Seam Contract (one wave = one session, enforced) | — | 1 | `DONE` |
 | **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
@@ -498,7 +503,7 @@ were left open on purpose and must be picked up here before `WAVE-1.2` if the ch
 
 ---
 
-## WAVE-1.10 · Read Streaming & Edam Test Host
+### Wave 1.10: Read Streaming & Edam Test Host (`WAVE-1.10`)
 
 *Focus*: close the two caveats left open by `WAVE-1.9` — MS-SQL reads that materialise a `byte[]`, and the Edam
 catalog test host that aborts before running a single test.
@@ -682,7 +687,31 @@ conversation. This wave seeds `WAVE-1.2` and fixes the two backlog items whose c
 
 ---
 
-## WAVE-1.9 · Catalog Erasure & Streaming Storage
+### Wave 1.16: Session Seam Contract (`WAVE-1.16`)
+
+*Session Context*: `Session: Stage-1-Wave-1.16`  
+*Focus*: make the one-wave-per-session rule a boundary that is verified rather than remembered. Waves 1.1–1.15 ran in
+one context; the cost appeared exactly at the seams — counts that drifted, a handoff claiming a closed residual was
+still open, a work item whose criteria contradicted a decision, three wave sections using a layout the reader could
+not parse.
+
+*Wave Status*: `DONE` — `WI-0070` complete.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0070` | `P2` | Codify the session seam and enforce it mechanically | `DONE` |
+
+### `WI-0070` — one wave, one session, verified
+
+* *Description*: `AGENTS.md` §7 said "One Wave = One AI-Coder Chat Session" and named a closure step, but nothing defined what had to be true at the boundary or who checked it. Closure was therefore declared by the worker, and the next session inherited whatever the declaration missed.
+* *Acceptance Criteria*: The governance document states a close checklist and an open checklist, not a slogan; the two artifacts it mandates have templates; the structural part of the checklist is executable and part of the Definition of Done; the check finds real defects on its first run rather than passing vacuously.
+* *Status*: `DONE`
+* *Evidence*: `AGENTS.md` §7 **Session Seam Contract** (six close conditions, one open condition, plus why the boundary is hard) and §9 DoD now requires the check; `docs/framework/templates.md` §8 kickoff brief and §9 seam close checklist; `tools/Verify-SessionSeam.ps1` (7 checks: required artifacts, link resolution, session-history ordering + handoff match, wave sections ↔ master-table rows, closed waves have evidence, status vocabulary, `.env` untracked).
+* *Evidence (defects the first run caught)*: handoff-history rows were out of order (`1.15, 1.14, 1.13` appended above 1.13's anchor, so the resume pointer did not match the newest row); `WAVE-1.8`/`1.9`/`1.10` used a `##` heading shape the index could not parse; the status check matched a work-item id in a table cell. All three are fixed in this wave, and the script now passes 7/7.
+
+---
+
+### Wave 1.9: Catalog Erasure & Streaming Storage (`WAVE-1.9`)
 
 *Focus*: close `PIN-001` and `PIN-002`. Option **A** chosen (fix at the source: PIQ adapter for the purge defect,
 Edam providers for the buffering).
@@ -710,7 +739,7 @@ Edam providers for the buffering).
 
 ---
 
-## WAVE-1.8 · Hardening & Test-Debt Closure
+### Wave 1.8: Hardening & Test-Debt Closure (`WAVE-1.8`)
 
 *Stage*: Stage 1 · *Scheduled*: before `WAVE-1.2`
 *Focus*: close the five refinements accepted from the `WAVE-1.7` code review, so ingestion in `WAVE-1.2` inherits a catalog that does not buffer whole payloads, cannot leave dangling metadata, and can be cleaned up on demand.

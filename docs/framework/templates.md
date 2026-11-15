@@ -150,3 +150,57 @@ the decisions log, and evidence in the validation index.
 
 A risk is not an action item. If nobody is going to act on it, say what makes it survivable and cite the decision that
 accepted it.
+
+---
+
+## 8. Kickoff brief (`docs/handoff/Wave-<stage>-<wave>-Kickoff.md`)
+
+Written by the wave that *precedes* the work, for a session that has none of the author's context. Ten sections,
+in this order; delete one only if it is genuinely empty, and say why.
+
+```markdown
+# WAVE-<x.y> Kickoff · <wave title>
+
+*Seed document for a **new session**: `Session: Stage-<X>-Wave-<x.y>`*
+*Prepared <date> · entry work item `WI-<id>` · nothing here is a new requirement — it is what reading the backlog,
+the architecture and the code produced, so the next session does not have to repeat it.*
+
+## 1. Open the session like this        ← load order: AGENTS.md, specs, wave section, architecture, this file
+## 2. Scope                             ← table: WI | status | intent; plus explicit "out of scope, already logged"
+## 3. What already exists — do not rebuild it   ← capability | where | state; and the code conventions to follow
+## 4. Design constraints that bind this wave    ← numbered, each traceable to a document or a decision
+## 5. Configuration & secrets this wave will add ← the pattern, never a value
+## 6. Decisions to take at the start of the session ← what cannot be defaulted, and why
+## 7. Environment & verified commands    ← only commands that have actually been run, with today's numbers
+## 8. Traps that have already bitten     ← trap | what to do
+## 9. Definition of Done for this wave   ← AGENTS.md §9 plus the wave-specific additions
+## 10. First three moves                 ← ordered, smallest first, with the riskiest integration early
+```
+
+Rules: a kickoff brief states **facts, not intentions** — every "already exists" line is verified against the code,
+every command has been run. It never carries a work item that the backlog does not already hold; if the reading
+produced new work, that work is a `PROPOSED` item and the brief points at it.
+
+---
+
+## 9. Seam close checklist (`docs/handoff/current-handoff.md` §1–§2, `tools/Verify-SessionSeam.ps1`)
+
+The mechanical floor. Run it before writing the handoff, not after:
+
+```powershell
+pwsh -File tools/Verify-SessionSeam.ps1   # must exit 0
+```
+
+| Check | What it protects |
+| :--- | :--- |
+| Required documents exist | The resume path itself |
+| Documentation links resolve | A handoff that points at a moved file is worse than none |
+| Session history is ordered and matches the handoff | One session, one row: no unrecorded work |
+| Backlog wave sections and table rows agree | The roadmap table is the index to the detail |
+| Closed waves have validation evidence | "DONE" without evidence is a claim, not a closure |
+| Work-item statuses use the documented vocabulary | Status drift hides stale work |
+| `.env` untracked, `.env.example` tracked | Secrets never enter history; the contract stays documented |
+
+The script checks structure only. Judgement items it cannot see: is the kickoff brief *true*, is the evidence
+*sufficient*, is the next entry item really `READY`. Those stay human work, and the checklist in `AGENTS.md` §7
+names them so they are not forgotten.

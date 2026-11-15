@@ -116,6 +116,36 @@ To preserve context hygiene while avoiding chat thread sprawl, development is st
   3. *Closure & Handoff*: Validate acceptance criteria, pass tests, set status to `DONE`, and output a **Wave Handoff Record** (`/docs/handoff/Wave-<Stage#>-<Wave#>.md`).
 * **Re-entry Protocol**: Never re-open old Wave threads. To refine a completed Wave, launch a new session named `Session: Stage-<X>-Wave-<Y>-Refinement`, seeded with governance docs, target source files, and the prior Wave Handoff Record.
 
+#### Session Seam Contract
+
+One Wave = one session is a **verified boundary**, not a convention. A session MUST NOT close until the next
+session can start from documents alone, and MUST NOT absorb a second Wave's work because the first ran out of
+context.
+
+**Close** — all of the following:
+
+1. Gate and suite recorded as numbers (`zero warnings`, `N passed (u unit + i integration)`). "Tests pass" is not
+   evidence.
+2. Every Work Item carries acceptance-criteria evidence in `backlog-index.md`; out-of-scope discoveries exist as
+   `PROPOSED` items, never as prose in the handoff.
+3. `current-handoff.md` states the session id, the Wave status, the next Work Item **by id and status**, and the
+   closure list.
+4. A section for the Wave in `docs/validation/validation-index.md`, or a `docs/handoff/Wave-<stage>-<wave>.md`
+   closure record.
+5. A **kickoff brief** for the next Wave (`docs/handoff/Wave-<stage>-<wave>-Kickoff.md`): scope, what already
+   exists, binding constraints, configuration/secrets pattern, decisions to take on day one, verified commands,
+   known traps, Definition of Done, first three moves — or an explicit statement that the next Wave's backlog
+   section is sufficient.
+6. `pwsh -File tools/Verify-SessionSeam.ps1` exits 0.
+
+**Open** — the seed is the kickoff brief, never memory: load `AGENTS.md`, `project-specifications.md`, the target
+Wave's backlog section, the kickoff brief, then start at the entry Work Item marked `READY`.
+
+**Why the boundary is hard.** A session that runs two Waves fails both: the first Wave's closure is written by a
+context that has already moved on, and the second inherits the first one's leftovers — including its wrong
+assumptions. When a Wave grows, add a Wave (`WAVE-1.7` … `WAVE-1.16` exist for exactly this reason); do not extend
+the session.
+
 ---
 
 ### 8. PIQ Technical Architecture Baseline
@@ -170,6 +200,7 @@ A Work Item or Wave is **DONE** only when:
 * Relational data persists correctly in SQL Server (EF Core) and text/event metadata indexes cleanly in PostgreSQL (`tsvector`/`JSONB`).
 * Traceability is maintained in `backlog-index.md`.
 * `current-handoff.md` and the **Wave Handoff Record** are updated.
+* The session seam verifies: `pwsh -File tools/Verify-SessionSeam.ps1` exits 0 (`AGENTS.md` §7).
 
 ---
 
@@ -195,7 +226,8 @@ A Work Item or Wave is **DONE** only when:
 │   ├── PIQ-02-Search-Metadata-Engine.md
 │   ├── PIQ-04-Container-Environment.md
 │   ├── PIQ-05-Canonical-Data-Model.md
-│   └── PIQ-06-Security-Connector.md
+│   ├── PIQ-06-Security-Connector.md
+│   └── PIQ-07-Data-Gathering-Framework.md
 ├── backlog/
 │   └── backlog-index.md              ← [*] single source of truth; its wave table is the roadmap
 ├── validation/
@@ -204,7 +236,11 @@ A Work Item or Wave is **DONE** only when:
     ├── current-handoff.md            ← [*] session state and resume point
     ├── handoff-history.md            ← [*] one row per session
     ├── decisions-log.md              ← [*] DEC-001 onward
-    └── Wave-1-*.md                   ← [*] closure records (1.1, 1.7, 1.10, 1.11, 1.12)
+    ├── Wave-1-*.md                   ← [*] closure records (1.1, 1.7, 1.10, 1.11, 1.12)
+    └── Wave-<stage>-<wave>-Kickoff.md ← [*] seed for the next session (Wave-1-2-Kickoff.md)
+
+/tools
+└── Verify-SessionSeam.ps1            ← [*] mechanical session-boundary check (AGENTS.md §7, DoD)
 ```
 
 #### Discovery & Architecture File Provisioning Rules

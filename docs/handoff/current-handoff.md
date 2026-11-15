@@ -4,11 +4,11 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-1-Wave-1.15` |
-| **Stage / Wave** | Stage 1 · `WAVE-1.15` — Session Readiness for `WAVE-1.2` |
-| **Wave status** | `DONE` — `WI-0069` complete; `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.15` closed, `WAVE-1.2`…`WAVE-1.6` still ahead |
+| **Session** | `Session: Stage-1-Wave-1.16` |
+| **Stage / Wave** | Stage 1 · `WAVE-1.16` — Session Seam Contract |
+| **Wave status** | `DONE` — `WI-0070` complete; `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.16` closed, `WAVE-1.2`…`WAVE-1.6` still ahead |
 | **Last updated** | 2026-11-14 |
-| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`), `WAVE-1.13` (`WI-0063`, `WI-0064`), `WAVE-1.14` (`WI-0065`, `WI-0066`), `WAVE-1.15` (`WI-0069`) |
+| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`), `WAVE-1.13` (`WI-0063`, `WI-0064`), `WAVE-1.14` (`WI-0065`, `WI-0066`), `WAVE-1.15` (`WI-0069`), `WAVE-1.16` (`WI-0070`) |
 | **Next work item** | `WI-0010` (`READY`) — in a **new** session (`Session: Stage-1-Wave-1.2`); open with `docs/handoff/Wave-1-2-Kickoff.md` |
 
 ---
@@ -47,6 +47,7 @@
 | `WI-0065` | `dotnet test` on the Edam catalog project | `DONE` | Edam `global.json` MTP opt-in; residual is the sandbox pipe denial, proven — `dotnet run` runs the same 12/12 |
 | `WI-0066` | PIQ 07 architecture document | `DONE` | `docs/architecture/PIQ-07-Data-Gathering-Framework.md`; §8 escalates the prediction-model conflict as `WI-0068` |
 | `WI-0069` | `WAVE-1.2` session seed | `DONE` | `docs/handoff/Wave-1-2-Kickoff.md`; `WI-0010` → `READY`; `WI-0017` criteria corrected to `Administration.Manage` |
+| `WI-0070` | Session seam contract + mechanical check | `DONE` | `AGENTS.md` §7 close/open contract, §9 DoD, §10 tree; `templates.md` §8–§9; `tools/Verify-SessionSeam.ps1` (7 checks, 3 real defects found on first run) |
 
 Full evidence record: `docs/validation/validation-index.md`. Wave closures: `docs/handoff/Wave-1-1.md`,
 `docs/handoff/Wave-1-7.md`, `docs/handoff/Wave-1-10.md`, `docs/handoff/Wave-1-11.md`, `docs/handoff/Wave-1-12.md`.

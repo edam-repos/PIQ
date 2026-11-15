@@ -37,6 +37,9 @@ dotnet test PIQ.slnx -c Debug --filter "Category!=Integration"   # Docker-free i
 
 # 5. Run the API (Development: local dev tokens, mocked Entra issuer).
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj
+
+# 6. Session boundary check before you write a handoff (AGENTS.md §7, DoD). Must exit 0.
+pwsh -File tools/Verify-SessionSeam.ps1
 ```
 
 `.env` holds every development secret and is git-ignored; tracked JSON carries `${NAME}` placeholders that the host
