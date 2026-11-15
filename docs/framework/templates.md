@@ -127,13 +127,19 @@ Decisions that change security, credentials, schema or the technology baseline r
 ```markdown
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-1-Wave-1.n` |
+| **Session** | `Session: Stage-1-Wave-1.n` — or the range, `Session: Stage-1-Wave-1.n..1.m` |
+| **Wave range covered** | `WAVE-1.n` (single wave) · or `WAVE-1.n` … `WAVE-1.m` (n grouped waves, grouped because …) |
+| **Work-item range** | `WI-00xx` … `WI-00yy` |
 | **Stage / Wave** | Stage 1 · `WAVE-1.n` — <Wave name> |
 | **Wave status** | `DONE` — `WI-00xx` complete; which waves are closed and which are ahead |
 | **Last updated** | YYYY-MM-DD |
 | **Completed in this session** | <waves and work items, in order> |
-| **Next work item** | `WI-00xx` — <title>, in a **new** session (`Session: Stage-1-Wave-1.m`) |
+| **Next work item** | `WI-00xx` — <title>, in a **new** session (`Session: Stage-1-Wave-1.m`), range `WAVE-1.m`, items `WI-00xx`…`WI-00yy` |
 ```
+
+The three range fields are not decoration: a reader must be able to tell whether this session covered one wave or
+five without reading the history. State the same triple — session id, wave range, work-item range — whenever you
+answer "what is next".
 
 `current-handoff.md` is session state, not onboarding: setup instructions belong in the root `README.md`, decisions in
 the decisions log, and evidence in the validation index.

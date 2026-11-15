@@ -5,7 +5,8 @@
 | Field | Value |
 | :--- | :--- |
 | **Session** | `Session: Stage-1-Wave-1.16` |
-| **Stage / Wave** | Stage 1 · `WAVE-1.16` — Session Seam Contract |
+| **Wave range covered** | `WAVE-1.1` … `WAVE-1.16` — sixteen waves, one session (pre-contract; the reason `WAVE-1.16` exists). From `Session: Stage-1-Wave-1.2` onward a session declares its range **before** it starts. |
+| **Work-item range** | `WI-0001` … `WI-0070` |
 | **Wave status** | `DONE` — `WI-0070` complete; `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.16` closed, `WAVE-1.2`…`WAVE-1.6` still ahead |
 | **Last updated** | 2026-11-14 |
 | **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`), `WAVE-1.13` (`WI-0063`, `WI-0064`), `WAVE-1.14` (`WI-0065`, `WI-0066`), `WAVE-1.15` (`WI-0069`), `WAVE-1.16` (`WI-0070`) |

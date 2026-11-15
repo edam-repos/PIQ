@@ -146,6 +146,20 @@ context that has already moved on, and the second inherits the first one's lefto
 assumptions. When a Wave grows, add a Wave (`WAVE-1.7` … `WAVE-1.16` exist for exactly this reason); do not extend
 the session.
 
+**Declare the session.** Every session states its identity and its extent, and repeats them in every answer about
+what comes next:
+
+```
+Session: Stage-<X>-Wave-<a>.<b>        single wave
+Session: Stage-<X>-Wave-<a>..<b>       grouped range, <b> - <a> + 1 waves
+wave range   WAVE-<x>.<a> … WAVE-<x>.<b>
+item range   WI-<first> … WI-<last>
+```
+
+The handoff header carries all three; the wave section names the grouping reason when the range is greater than one;
+and "what's next" is answered as *session · wave range · item range · next item*, never as a bare work-item id. A
+reader must never have to infer the extent of a session from its history rows.
+
 **Right-sizing.** The boundary serves the work, not the reverse. Before a session opens, size it: a Wave with no code,
 one Work Item and no downstream dependency MAY be grouped with its neighbour into one session — decided **up front**
 and stated in the Wave section ("grouped with `WAVE-x.y` because …"). Grouping discovered at the end is not

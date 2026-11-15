@@ -17,7 +17,9 @@ in `docs/handoff/Wave-<Stage>-<Wave>.md`. No facts are duplicated here.*
 | 2026-11-14 | `Session: Stage-1-Wave-1.15` | `WAVE-1.15` (**closed**) | `WI-0069` | `docs/handoff/Wave-1-2-Kickoff.md` (seed for the next session) · `docs/validation/validation-index.md` (`WAVE-1.15` section) |
 | 2026-11-14 | `Session: Stage-1-Wave-1.16` | `WAVE-1.16` (**closed**) | `WI-0070` | `AGENTS.md` §7–§10 · `docs/framework/templates.md` §8–§9 · `tools/Verify-SessionSeam.ps1` · `docs/validation/validation-index.md` (`WAVE-1.16` section) |
 
-**Notes.** `WAVE-1.1`, `WAVE-1.7` … `WAVE-1.16` are closed: every work item reached
+**Notes.** Every row above `WAVE-1.16` was executed in a **single** session before the Seam
+Contract existed; from `Session: Stage-1-Wave-1.2` onward one row is one session with a declared wave range.
+`WAVE-1.1`, `WAVE-1.7` … `WAVE-1.16` are closed: every work item reached
 `DONE`. `WAVE-1.8` and `WAVE-1.9` were hardening/refinement waves recorded in the validation index rather than in a
 dedicated closure record; `WAVE-1.10` has `docs/handoff/Wave-1-10.md`. `WAVE-1.7` was inserted ahead of `WAVE-1.2`
 (backlog revision 2.1) because ingestion writes through `IContentCatalog`, so the catalog had to reach its final
