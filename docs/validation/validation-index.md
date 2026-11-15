@@ -372,3 +372,14 @@ test-infrastructure and provider-consumer defects, and all three were fixed (`WI
 | The prediction recommendation is not silently adopted | §8 records the Level-3 conflict (PIQ 07 §6 vs `AGENTS.md` §1/§4 and `project-specifications.md`) and tracks it as `WI-0068` (`PROPOSED`); no code emits a directional forecast. |
 | Deferred documents have triggers | `DEC-018` + `WI-0067`: PIQ 01 before `WAVE-1.3`, PIQ 03 before `WAVE-1.5`, PIQ 08 before `WAVE-1.6`. |
 | PIQ suite unaffected | gate 0 warnings / 0 errors; **119 passed** (90 unit + 29 integration). |
+---
+
+## WAVE-1.15 · `WI-0069` (validated 2026-11-14)
+
+| Claim | Evidence |
+| :--- | :--- |
+| `WAVE-1.2` is startable from documents alone | `docs/handoff/Wave-1-2-Kickoff.md` — load order, scope table with statuses, inventory of what already exists, seven design constraints, secrets pattern, four up-front decisions, verified commands, nine known traps, DoD checklist, first three moves. |
+| The inventory matches the code | every entity named in §3 was verified present in `src/PIQ.Domain/Models` (`OpportunityItem`, `TradeBar`, `MarketStatistics`, `FinancialPeriod`, `SegmentPerformance`, `NewsItem`, `OptionContract`, `IndustryProfile.IndustryEvents`); the five connector contracts and `CanonicalDataNormalizer` were verified absent, which is what `WI-0010`/`WI-0011` exist to add. |
+| The two stale criteria were corrected, not carried | `WI-0017` now requires `Administration.Manage` with 401/403/200 criteria satisfiable by the mocked and local issuers (was: "Entra ID admin authorization", impossible under `DEC-017`); `WI-0010` promoted to `READY` with its design input and existing entities named. |
+| No scope change | `WAVE-1.2` still holds nine items `WI-0010`…`WI-0018`; only the entry status and one acceptance-criteria set changed. |
+| Suite unaffected | gate 0 warnings / 0 errors; **119 passed** (90 unit + 29 integration). |

@@ -4,12 +4,12 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-1-Wave-1.14` |
-| **Stage / Wave** | Stage 1 · `WAVE-1.14` — Test Entry Point & Specification Coverage |
-| **Wave status** | `DONE` — `WI-0065`, `WI-0066` complete; `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.14` closed, `WAVE-1.2`…`WAVE-1.6` still ahead |
+| **Session** | `Session: Stage-1-Wave-1.15` |
+| **Stage / Wave** | Stage 1 · `WAVE-1.15` — Session Readiness for `WAVE-1.2` |
+| **Wave status** | `DONE` — `WI-0069` complete; `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.15` closed, `WAVE-1.2`…`WAVE-1.6` still ahead |
 | **Last updated** | 2026-11-14 |
-| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`), `WAVE-1.13` (`WI-0063`, `WI-0064`), `WAVE-1.14` (`WI-0065`, `WI-0066`) |
-| **Next work item** | `WI-0010` — connector interfaces, in a **new** session (`Session: Stage-1-Wave-1.2`) |
+| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`), `WAVE-1.13` (`WI-0063`, `WI-0064`), `WAVE-1.14` (`WI-0065`, `WI-0066`), `WAVE-1.15` (`WI-0069`) |
+| **Next work item** | `WI-0010` (`READY`) — in a **new** session (`Session: Stage-1-Wave-1.2`); open with `docs/handoff/Wave-1-2-Kickoff.md` |
 
 ---
 
@@ -46,6 +46,7 @@
 | `WI-0064` | Artifact templates, honest document tree | `DONE` | `docs/framework/templates.md` (7 shapes); `AGENTS.md` §10 now shows what exists and where the roadmap lives |
 | `WI-0065` | `dotnet test` on the Edam catalog project | `DONE` | Edam `global.json` MTP opt-in; residual is the sandbox pipe denial, proven — `dotnet run` runs the same 12/12 |
 | `WI-0066` | PIQ 07 architecture document | `DONE` | `docs/architecture/PIQ-07-Data-Gathering-Framework.md`; §8 escalates the prediction-model conflict as `WI-0068` |
+| `WI-0069` | `WAVE-1.2` session seed | `DONE` | `docs/handoff/Wave-1-2-Kickoff.md`; `WI-0010` → `READY`; `WI-0017` criteria corrected to `Administration.Manage` |
 
 Full evidence record: `docs/validation/validation-index.md`. Wave closures: `docs/handoff/Wave-1-1.md`,
 `docs/handoff/Wave-1-7.md`, `docs/handoff/Wave-1-10.md`, `docs/handoff/Wave-1-11.md`, `docs/handoff/Wave-1-12.md`.
@@ -135,20 +136,20 @@ docs/handoff/Wave-1-1.md (wave closure record)
 
 `WAVE-1.1` and `WAVE-1.7` are closed; their records are `docs/handoff/Wave-1-1.md` and
 `docs/handoff/Wave-1-7.md`. **Do not extend this session** — per `AGENTS.md` §7, open a new session and seed it
-with `AGENTS.md`, `project-specifications.md`, `backlog-index.md` and `Wave-1-7.md`.
+with `AGENTS.md`, `project-specifications.md`, `backlog-index.md`, `PIQ-07-Data-Gathering-Framework.md` and `Wave-1-2-Kickoff.md`.
 
-1. **`WAVE-1.2`** (`Session: Stage-1-Wave-1.2`) — start at `WI-0010` (provider-agnostic connector interfaces),
+1. **`WAVE-1.2`** (`Session: Stage-1-Wave-1.2`) — start at `WI-0010` (`READY`; provider-agnostic connector interfaces),
    then `WI-0011`+ free-tier connectors and the canonical normalisation pipeline. All three storage sinks exist
    and are proven: canonical rows (host, 1433), searchable text (container, 5432), artifacts (container, 1434).
    Ingest through `IContentCatalog.StoreAsync` — it hashes and stores in one pass; use
-   `--filter "Category!=Integration"` for a container-free inner loop.
+   `--filter "Category!=Integration"` for a container-free inner loop. The seeded brief is `Wave-1-2-Kickoff.md`.
 2. **Carry-over candidates** — `WI-0041`, `WI-0042` and `WI-0043` (FEAT-1013) are logged `PROPOSED`. Entra ID
    runs against a mocked issuer in development and testing (`DEC-017`); a real tenant is deferred, not scheduled.
 
 > **PIN (2026-11-14) — CLOSED the same day.** `PIN-001` (purge asymmetry) turned out to be a PIQ adapter defect,
 > not a provider gap, and was fixed in `WI-0054`. `PIN-002` (payload buffering) was fixed in `WI-0055` by patching
-> both Edam providers to stream (`DEC-014`). One residual remains tracked, not open: MS-SQL **reads** still
-> materialise a `byte[]`. History in `docs/handoff/catalog-residuals-pin.md`.
+> both Edam providers to stream (`DEC-014`), and `WI-0056` removed the last residual — MS-SQL **reads** no longer
+> materialise a `byte[]` (`SequentialAccess` + `MsSqlContentStream`). History in `docs/handoff/catalog-residuals-pin.md`.
 
 ## 6. Open Risks & Dependencies
 

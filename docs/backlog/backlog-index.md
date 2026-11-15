@@ -35,6 +35,11 @@ defaults. `DefaultSecurityOptions` no longer compiles in an application token or
 `DEC-016` records the fail-fast contract. `DEC-017` records that Entra ID runs against a **mocked issuer** in
 development and testing and that a real tenant is deferred — it is no longer listed as an environment task anywhere.
 
+*Revision 2.8 (2026-11-14)* — `WAVE-1.15` added (**Session Readiness for `WAVE-1.2`**, `WI-0069`) and closed:
+`docs/handoff/Wave-1-2-Kickoff.md` seeds the next session; `WI-0010` promoted to `READY`; `WI-0017`'s acceptance
+criteria corrected, because they demanded "Entra ID admin authorization" for `/hangfire` — a provider that `DEC-017`
+has deferred and mocked. The dashboard now authorizes through `Administration.Manage` like every other endpoint.
+
 *Revision 2.7 (2026-11-14)* — `WAVE-1.14` added (**Test Entry Point & Specification Coverage**) and closed for its two
 delivered items: `WI-0065` opts the Edam catalog test project in to the .NET 10 test runner so `dotnet test` starts the
 suite, and `WI-0066` writes the missing `PIQ-07` architecture document that `WAVE-1.2` builds against. Two items are
@@ -95,6 +100,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.12` | Security Credentials & Identity Mocking | `EPIC-101` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.13` | Repository Entry Point | — | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.14` | Test Entry Point & Specification Coverage | `EPIC-103` | 4 (2 `PROPOSED`) | `DONE` |
+| **Stage 1** | `WAVE-1.15` | Session Readiness for `WAVE-1.2` | — | 1 | `DONE` |
 | **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
@@ -188,7 +194,8 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0010` | `P1` | **Define Provider-Agnostic C# Connector Interfaces**
     * *Description*: Define interfaces `IMarketDataProvider`, `IFinancialDataProvider`, `INewsProvider`, and `IMacroDataProvider` in `PIQ.Domain.Interfaces`. Enforce capability profiles (`ProviderCapabilityProfile`) declaring supported datasets, rate limits, and push/pull modes.
     * *Acceptance Criteria*: Core application services depend exclusively on connector interfaces, eliminating vendor lock-in.
-    * *Status*: `ANALYZED`
+    * *Note*: `READY` — the wave entry point. `PIQ-07` §2–§3 is the design input; the canonical entities the connectors must produce (`TradeBar`, `MarketStatistics`, `FinancialPeriod`, `SegmentPerformance`, `NewsItem`, `IndustryProfile.IndustryEvents`) already exist in `PIQ.Domain.Models`, so this item adds contracts only. The capability profile must express the mode and freshness distinctions `PIQ-07` §3 requires (delayed vs real-time, indicative vs consolidated), not just a dataset list.
+    * *Status*: `READY`
   * `WI-0011` | `P1` | **Build Canonical Data Normalization Pipeline**
     * *Description*: Implement `CanonicalDataNormalizer` service in `PIQ.Infrastructure.Connectors` to map raw JSON vendor payloads into `OpportunityItem` canonical entities before persistence.
     * *Acceptance Criteria*: Raw vendor structures from any connector transform seamlessly into standardized `OpportunityItem` instances.
@@ -219,8 +226,9 @@ Every Work-Item transitions through the following auditable states:
 #### EPIC-104: Background Scheduling & Execution Engine (Hangfire)
 * **FEAT-1041: Hangfire Pipeline & Recurring Job Execution**
   * `WI-0017` | `P1` | **Configure Hangfire Job Server & Control Dashboard**
-    * *Description*: Configure Hangfire in `PIQ.Application` and `PIQ.WebAPI` using SQL Server persistent job storage. Secure Hangfire administrative dashboard (`/hangfire`) with Entra ID admin authorization.
-    * *Acceptance Criteria*: Hangfire server initializes cleanly and dashboard renders under admin authorization.
+    * *Description*: Configure Hangfire in `PIQ.Application` and `PIQ.WebAPI` using SQL Server persistent job storage. Secure the Hangfire administrative dashboard (`/hangfire`) with the **`Administration.Manage` capability**, not with a provider-specific rule: the dashboard authorizes through the same capability pipeline as every other endpoint (`DEC-001`, `DEC-017`), so it works identically under the mocked Entra issuer, the local development scheme and a future tenant.
+    * *Acceptance Criteria*: Hangfire server initializes cleanly against `PIQ_SystemOfRecord`; `/hangfire` returns 401 without a bearer token, 403 for a principal lacking `Administration.Manage` (the `analyst` and `pm` fixtures), and 200 for one holding it; no anonymous dashboard access is possible in any environment.
+    * *Note*: Hangfire is baseline technology (`AGENTS.md` §8), so adding the packages is in scope; `Hangfire.Dashboard` authorization must be wired against the existing capability policy, not a second identity system.
     * *Status*: `ANALYZED`
   * `WI-0018` | `P1` | **Implement Recurring Data Ingestion & Indexing Jobs**
     * *Description*: Implement Hangfire recurring jobs: Hourly market/news polling, Daily EOD price indexing, Weekly thesis audits, and Monthly memory index maintenance.
@@ -650,6 +658,27 @@ specification that governs the next wave.
 * *Acceptance Criteria*: A recorded decision (adopt, adopt as a labelled research artifact with explicit disclaimers, or decline) with the guardrail consequence spelled out; until then, nothing in code emits a directional price forecast.
 * *Status*: `PROPOSED`
 * *Note*: Everything needed to *support* either choice — the six signal categories, factual indicators, model provenance — is in scope for `WAVE-1.2` regardless of the outcome.
+
+---
+
+### Wave 1.15: Session Readiness for `WAVE-1.2` (`WAVE-1.15`)
+
+*Session Context*: `Session: Stage-1-Wave-1.15`  
+*Focus*: one wave = one session, so the next session must be able to start from documents instead of from this
+conversation. This wave seeds `WAVE-1.2` and fixes the two backlog items whose criteria would have derailed it.
+
+*Wave Status*: `DONE` — `WI-0069` complete.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0069` | `P3` | Seed `WAVE-1.2` in a standalone kickoff document and correct its stale acceptance criteria | `DONE` |
+
+### `WI-0069` — seed the next session
+
+* *Description*: `WAVE-1.2` was fully `ANALYZED` but unstartable without this conversation: the design input (`PIQ-07`) had only just been written, the connector interfaces and normalizer do not exist, and two `ANALYZED` items carried acceptance criteria that no longer matched the platform — `WI-0017` required "Entra ID admin authorization" for the Hangfire dashboard after `DEC-017` deferred the tenant, and `WI-0010` gave no hint that the canonical entities it must produce already exist.
+* *Acceptance Criteria*: A new session can start `WAVE-1.2` from documents alone — scope, what already exists, design constraints, configuration/secrets pattern, dependency decisions, verified commands, known traps, DoD, and the first three moves; the two stale criteria are corrected rather than carried forward; the entry item is `READY`, not `ANALYZED`.
+* *Status*: `DONE`
+* *Evidence*: `docs/handoff/Wave-1-2-Kickoff.md` (ten sections, written from the backlog, `PIQ-07`, `DEC-011`–`DEC-018`, and the test/environment state). `WI-0010` → `READY` with a note naming `PIQ-07` §2–§3 as its design input and the entities that already exist. `WI-0017` re-scoped to `Administration.Manage` with 401/403/200 acceptance criteria that the mocked and local issuers can actually satisfy. Nothing in `WAVE-1.2`'s scope, numbering or intent changed.
 
 ---
 

@@ -60,3 +60,8 @@ with known expiry.
 - The `Category=Integration` split (`WI-0051`) and the Docker-free unit path.
 - `DEC-013`'s reasoning: no PIQ-specific fork of Edam *for cosmetic reasons*. A functional gap is a different
   argument — if an option above is chosen, revise the decision rather than quietly contradicting it.
+
+**Update 2026-11-14 (`WAVE-1.10`, `WI-0056`).** The last residual in this pin is closed: MS-SQL reads stream through
+`CommandBehavior.SequentialAccess` and `MsSqlContentStream`, so no whole-payload buffer remains in either direction.
+This document is kept unchanged apart from this note, because it is the record of a wrong hypothesis, not a
+description of the current state.
