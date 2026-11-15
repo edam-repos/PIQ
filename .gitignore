@@ -360,4 +360,8 @@ MigrationBackup/
 .ionide/
 
 # Fody - auto-generated XML schema
-FodyWeavers.xsd
+FodyWeavers.xsd.tmp/
+
+# PIQ container-group secrets (copy .env.example -> .env)
+.env
+

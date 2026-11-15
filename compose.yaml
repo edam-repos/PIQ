@@ -1,0 +1,93 @@
+# PIQ solution container group (WAVE-1.7, DEC-012)
+#
+# The whole local back-end comes up from one command:
+#
+#   docker compose up -d
+#
+# Services
+#   postgres        PostgreSQL 17 — search & metadata engine (tsvector / JSONB), port 5432
+#   catalog-mssql   SQL Server 2025 — unstructured content catalog (PIQ_Catalog), port 1434
+#   catalog-db-init one-shot: creates PIQ_Catalog, then exits
+#
+# The relational system of record (PIQ_SystemOfRecord) intentionally stays on the host SQL Server
+# instance (localhost,1433). Port 1434 keeps the two apart; moving it here later is a DSN change.
+#
+# Secrets live in .env (gitignored). Copy .env.example and fill it in before the first start.
+
+name: piq
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: piq-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (see .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-piq_digital_memory}
+    ports:
+      - "5432:5432"
+    volumes:
+      - piq_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-piq_digital_memory}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - piq
+
+  catalog-mssql:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    container_name: piq-catalog-mssql
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required (see .env.example)}
+    ports:
+      - "1434:1433"
+    volumes:
+      - piq_catalog_mssql:/var/opt/mssql
+    healthcheck:
+      # sqlcmd ships with the image; -C trusts the container's self-signed certificate
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
+    networks:
+      - piq
+
+  # Idempotent one-shot: the catalog database must exist before the first store operation,
+  # because Edam's EnsureSchemaAsync creates tables inside the current database, not the database.
+  catalog-db-init:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    container_name: piq-catalog-db-init
+    restart: "no"
+    depends_on:
+      catalog-mssql:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required (see .env.example)}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        /opt/mssql-tools18/bin/sqlcmd -S catalog-mssql -U sa -P "$$MSSQL_SA_PASSWORD" -C -b \
+          -Q "IF DB_ID(N'PIQ_Catalog') IS NULL BEGIN CREATE DATABASE PIQ_Catalog; PRINT 'created'; END ELSE PRINT 'present';"
+    networks:
+      - piq
+
+volumes:
+  # Explicit names adopt the volumes that already exist from the pre-compose setup, so retiring the
+  # standalone container destroys no data.
+  piq_pgdata:
+    name: piq_pgdata
+  piq_catalog_mssql:
+    name: piq_catalog_mssql
+
+networks:
+  piq:
+    name: piq
+    driver: bridge

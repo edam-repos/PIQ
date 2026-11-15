@@ -1,0 +1,19 @@
+<Project>
+
+  <!--
+    PIQ solution-wide build baseline (see docs/project-specifications.md §2.1).
+    Applies to every project under src/ and tests/.
+  -->
+  <PropertyGroup>
+    <LangVersion>13.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TargetFramework>net10.0</TargetFramework>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <!-- Definition of Done gate: a clean build has zero warnings (AGENTS.md §9). -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors></WarningsNotAsErrors>
+  </PropertyGroup>
+
+</Project>

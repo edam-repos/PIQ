@@ -1,0 +1,600 @@
+# PIQ Platform Backlog Index
+**Authoritative Delivery Backlog & Work Tracker**  
+*Version 2.0 · Stage 1 (Knowledge Foundation) Focus with PIQ 08 UI Taxonomy Alignment*
+
+*Revision 2.0 (2026-11-14)* — `WAVE-1.6` realigned to the PIQ 08 UI Component Taxonomy: `EPIC-113`
+(Specialized Analyst Workbenches & Client State Management) added, the dual charting stack (ApexCharts +
+TradingView Lightweight Charts) adopted, and the 6-zone primary dashboard defined. `WAVE-1.1` closure,
+its `DONE` statuses and all validation evidence are preserved unchanged. Of the three UI work items that
+arrived as `WI-0040`..`WI-0042`, the two whose IDs were already held by the `FEAT-1013` security items were
+renumbered to `WI-0044` and `WI-0045`.
+
+*Revision 2.1 (2026-11-14)* — `WAVE-1.7` inserted and scheduled **ahead of** `WAVE-1.2`: the standalone
+`piq-postgres` container becomes a Compose solution group that also hosts a dedicated catalog MSSQL instance,
+and the content catalog moves from the file system onto a relational store whose tables carry no `edam_` prefix
+(`DEC-012`, `DEC-013`).
+
+*Revision 2.3 (2026-11-14)* — `WAVE-1.8` added (**Hardening & Test-Debt Closure**, `EPIC-115`) and scheduled
+**ahead of** `WAVE-1.2`: five refinements accepted from the `WAVE-1.7` code review — streaming hash, catalog
+write ordering, a Docker-free unit path, a real deletion capability, and the containerization position for the
+system of record. No existing work item, status or evidence record was altered.
+
+*Revision 2.2 (2026-11-14)* — naming requirement withdrawn. The catalog database is **isolated** in the
+container (`PIQ_Catalog`), so the vendor vocabulary it inherits (`dbo.edam_*`) is contained and inert; PIQ uses
+`Edam.Data.Catalog.MsSql` exactly as shipped. No Edam fork, no upstream change, no PIQ-owned catalog provider.
+
+*Revision 2.4 (2026-11-14)* — governance reconciliation before `WAVE-1.2`: `WI-0059` added for the PIQ 08
+**Category B** components (Data Display, Metrics, Status Indicators), which the 4-category taxonomy defined but no
+work item covered; `WI-0054`'s purge evidence corrected (the Edam contract *does* expose deletion — the old note was
+retracted in `WAVE-1.9`); `AGENTS.md` and `project-specifications.md` aligned to PIQ 00–08 and the dual charting
+stack. No status of previously closed work changed.
+
+---
+
+## 1. Governance & Execution Framework
+
+### 1.1 System Goal & Scope
+The **PIQ Platform** is an Investment Intelligence Management (IIM) platform. It systematically manages investment understanding, expectation governance, risk intelligence, thesis tracking, and digital investment memory across the opportunity lifecycle. 
+
+This document serves as the single authoritative backlog for human developers and AI Coder Agents building the PIQ solution. Per **`AGENTS.md`**, no code, schema, or configuration change may take place without a corresponding Work-Item (WI) entry in this index.
+
+### 1.2 Backlog Hierarchy Standards
+Work items strictly follow a 6-tier delivery hierarchy:
+1. **Goal**: Platform-level mission (Investment Intelligence Management).
+2. **Stage (Phase)**: Macro platform milestone (e.g., *Stage 1: Knowledge Foundation*).
+3. **Wave (Primary Work-Unit / Session Context)**: Functional stream grouping tightly coupled epics into one session context (e.g., `WAVE-1.1`). **One Wave = One AI-Coder Chat Session**.
+4. **Epic**: Major architectural subsystem (e.g., `EPIC-101`).
+5. **Feature**: Functional component or capability set (e.g., `FEAT-1011`).
+6. **Work-Item (WI)**: Granular, executable task/story checkpoint (e.g., `WI-0001`).
+
+### 1.3 Work-Item ID & Priority Standards
+* **ID Standards**: `EPIC-###`, `FEAT-####`, `WI-####`, `REQ-###`, `ADR-###`.
+* **Priorities**: 
+  * `P1 (Critical)`: Core architecture, data model, security, infrastructure baseline.
+  * `P2 (High)`: Essential domain services, connectors, scoring engines, agent roles.
+  * `P3 (Medium)`: Visualization workbenches, advanced analytics, secondary UI features.
+  * `P4 (Low)`: Non-blocking enhancements, convenience tooling.
+
+### 1.4 Status Lifecycle
+Every Work-Item transitions through the following auditable states:  
+`PROPOSED` → `ANALYZED` → `READY` → `IN PROGRESS` → `CODE COMPLETE` → `VALIDATED` → `DONE` (or `CANCELLED`).
+
+---
+
+## 2. Master Delivery Summary
+
+| Stage | Wave ID | Wave Name | Target Epics | Total Work-Items | Current Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Stage 1** | `WAVE-1.1` | Core Infrastructure, Security & Hybrid Persistence | `EPIC-101`, `EPIC-102` | 9 (+3 discovered) | `DONE` |
+| **Stage 1** | `WAVE-1.2` | Data Ingestion Gateway & Free-Tier Connectors | `EPIC-103`, `EPIC-104` | 9 | `ANALYZED` |
+| **Stage 1** | `WAVE-1.3` | Canonical Opportunity Repository & Thesis Engine | `EPIC-105`, `EPIC-106` | 5 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.4` | Multi-Factor Analytics & Expectation Governance | `EPIC-107`, `EPIC-108` | 6 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.5` | Microsoft Agent Framework & Digital Memory | `EPIC-109`, `EPIC-110` | 5 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.6` | Blazor WASM Presentation Layer & Workbenches | `EPIC-111`, `EPIC-112`, `EPIC-113` | 9 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.7` | Containerized Solution Environment & Relational Catalog | `EPIC-114` | 3 | `DONE` |
+| **Stage 1** | `WAVE-1.8` | Hardening & Test-Debt Closure | `EPIC-115` | 5 | `DONE` |
+| **Stage 1** | `WAVE-1.9` | Catalog Erasure & Streaming Storage | — | 2 | `DONE` |
+| **Stage 1** | `WAVE-1.10` | Read Streaming & Edam Test Host | — | 3 | `DONE` |
+| **Stage 1** | `WAVE-1.11` | Development Secrets & Repository Baseline | — | 1 | `DONE` |
+| **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
+| **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
+
+---
+
+## 3. Stage 1: Knowledge Foundation (Current Delivery Baseline)
+
+### Wave 1.1: Core Infrastructure, Security & Hybrid Persistence (`WAVE-1.1`)
+*Session Context*: `Session: Stage-1-Wave-1.1`  
+*Focus*: .NET 10 solution structure, core domain contracts, SQL Server EF Core migrations, PostgreSQL `tsvector`/`JSONB` search setup, Default Security Provider, and `Edam.Data.Catalog` integration.  
+*Wave Status*: `DONE` — `WI-0001`..`WI-0009` complete and validated (see `docs/validation/validation-index.md`). Wave closure record: `docs/handoff/Wave-1-1.md`.
+
+#### EPIC-101: Solution Scaffolding & Shared Domain Contracts
+* **FEAT-1011: Solution Directory Setup & Project Libraries**
+  * `WI-0001` | `P1` | **Create .NET 10 Solution & Project Directory Layout**
+    * *Description*: Scaffold `PIQ.sln` under `.NET 10 LTS` with project libraries: `PIQ.Domain`, `PIQ.Infrastructure`, `PIQ.AgentEngine`, `PIQ.Application`, `PIQ.WebAPI`, and `PIQ.Client.Wasm`. Enforce C# 13 rules (`<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`).
+    * *Acceptance Criteria*: Solution compiles with 0 errors/warnings on `dotnet build PIQ.slnx`.
+    * *Status*: `DONE`
+  * `WI-0002` | `P1` | **Implement Core Canonical Data Model Contracts**
+    * *Description*: Implement root canonical classes (`OpportunityItem`, `SecurityIdentity`, `CompanyProfile`, `IndustryProfile`, `FinancialPeriod`, `ConsensusPeriod`, `TradeBar`, `CorporateEvent`, `NewsItem`, `OptionContract`, `InvestmentThesis`, `ExpectationRecord`, `PerformanceRecord`, `KnowledgeArtifact`, `OpportunityMetrics`) in `PIQ.Domain.Models`.
+    * *Acceptance Criteria*: Models align 100% with PIQ 05 canonical specification.
+    * *Status*: `DONE`
+
+* **FEAT-1012: Security Connector Framework & Default Security Provider**
+  * `WI-0003` | `P1` | **Implement `ISecurityProvider` & `DefaultSecurityProvider`**
+    * *Description*: Implement security interfaces (`ISecurityProvider`, `IAuthenticationProvider`, `IAuthorizationProvider`, `IAgentSecurityProvider`) in `PIQ.Infrastructure.Security`. Provide `DefaultSecurityProvider` managing local dev authentication, built-in application token validation, and default identities for 8 PIQ agents.
+    * *Acceptance Criteria*: Local agent and user identity tokens validate successfully without external IDP dependencies.
+    * *Status*: `DONE`
+  * `WI-0004` | `P2` | **Configure Microsoft Entra ID & JWT Authentication Middleware**
+    * *Description*: Configure ASP.NET Core JWT bearer authentication middleware in `PIQ.WebAPI` supporting Entra ID SSO/MFA and capability-based authorization policies (`Opportunity.Read`, `Thesis.Modify`, `Agent.Execute`).
+    * *Acceptance Criteria*: Secure endpoints enforce capability claims and return HTTP 401/403 appropriately.
+    * *Status*: `DONE`
+
+* **FEAT-1013: Security Connector Completeness (Discovered during WAVE-1.1)**
+  * `WI-0041` | `P2` | **Implement `ILicenseProvider` & `IAuditProvider` with the PIQ Security Event Repository**
+    * *Description*: PIQ 06 §3.9–§3.10 define license and audit abstractions and a dedicated Security Event Repository. WAVE-1.1 delivered application token validation and a bounded in-memory audit sink inside the Default Security Provider only. Add the `ILicenseProvider` (entitlement/feature gating by subscription) and `IAuditProvider` (durable security event persistence and query) contracts and implementations so security events survive process restarts.
+    * *Acceptance Criteria*: Security events persist durably and are queryable by principal, event type, and time range; entitlement checks gate capabilities by subscription tier.
+    * *Status*: `PROPOSED`
+  * `WI-0042` | `P3` | **Provision connector and service managed identities**
+    * *Description*: PIQ 06 §3.5–§3.6 require managed identities for external provider connectors and background services (Event Processor, Notification Service, Market Monitor, Scheduler, Analytics Engine). WAVE-1.1 provisioned the eight agent identities only. Implement connector/service identity provisioning and least-privilege capability assignment alongside the WAVE-1.2 connector and Hangfire work.
+    * *Acceptance Criteria*: Each connector and background service executes under a distinct managed identity with only its required capabilities, recorded in the audit log.
+    * *Status*: `PROPOSED`
+  * `WI-0043` | `P3` | **Add explicit resource-scope ACLs for agent and service identities**
+    * *Description*: PIQ 06 §3.4 lists *scope restrictions* as an agent identity attribute. WAVE-1.1 expresses scope as capability allow/deny sets plus tenant binding; fine-grained per-resource scopes (per opportunity, portfolio, or sector) are not yet modelled.
+    * *Acceptance Criteria*: An agent holding `Opportunity.Read` can be restricted to a named opportunity/portfolio subset, and out-of-scope access returns HTTP 403.
+    * *Status*: `PROPOSED`
+
+#### EPIC-102: Hybrid Database & Data Access Layer
+* **FEAT-1021: Relational System of Record (Microsoft SQL Server EF Core 10)**
+  * `WI-0005` | `P1` | **Implement `SqlServerDbContext` & Entity Mappings**
+    * *Description*: Build EF Core 10 `SqlServerDbContext` in `PIQ.Infrastructure.Persistence` with Fluent API configurations for relational domains: `Identity`, `CompanyProfile`, `FinancialPeriod`, `SegmentPerformance`, `ConsensusPeriod`, `InvestmentThesis`, `ExpectationRecord`, `PerformanceRecord`, `OpportunityMetrics`.
+    * *Acceptance Criteria*: Fluent API mappings define proper primary keys, foreign key constraints, indexes, and precision settings.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Infrastructure/Persistence` (context + 7 configuration classes); `SqlServerModelTests` (9 tests); `docs/architecture/PIQ-05-Canonical-Data-Model.md`; key strategy recorded as `DEC-006`.
+  * `WI-0006` | `P1` | **Create & Execute Initial EF Core Migration (`InitialCreate`)**
+    * *Description*: Generate EF Core code-first migration `InitialCreate` and script SQL DDL for SQL Server schema creation.
+    * *Acceptance Criteria*: `dotnet ef database update` executes cleanly against target SQL Server database.
+    * *Status*: `DONE`
+    * *Evidence*: `20261114210157_InitialCreate` applied to `PIQ_SystemOfRecord` (26 tables, 25 FKs, 9 unique indexes); FK/unique/round-trip probes in `docs/validation/validation-index.md`; `DEC-007` removed `InvariantGlobalization` because it broke the EF toolchain.
+
+* **FEAT-1022: Search & Metadata Engine (PostgreSQL `tsvector` & `JSONB`)**
+  * `WI-0007` | `P1` | **Create PostgreSQL `tsvector` Search & `JSONB` Event Metadata DDL Scripts**
+    * *Description*: Write DDL scripts (`init_postgres_tsvector.sql`) for PostgreSQL `piq_digital_memory` database. Create tables for full-text knowledge search (`tsvector` column over news, SEC filings, earnings transcripts) and semi-structured event payloads (`JSONB` column). Create GIN indexes on `tsvector` and `JSONB` columns.
+    * *Acceptance Criteria*: Script executes cleanly; GIN indexes accelerate text search and JSON attribute queries.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Infrastructure/Persistence/Scripts/init_postgres_tsvector.sql` (idempotent; generated `tsvector`, 3 GIN indexes, `piq_search_documents` ranking function); applied to `piq_digital_memory`; GIN plans at 200k/100k rows recorded in `docs/validation/validation-index.md`; `docs/architecture/PIQ-02-Search-Metadata-Engine.md`.
+  * `WI-0008` | `P2` | **Implement `PostgreSqlDbContext` & Search Repositories**
+    * *Description*: Implement `PostgreSqlDbContext` and Dapper/EF Core repositories for PostgreSQL text indexing and event payload queries.
+    * *Acceptance Criteria*: Full-text phrase queries return ranked matches with keyword highlighting.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Infrastructure/Search` (`PostgreSqlDbContext`, 2 repositories, DI via `AddPiqPostgreSqlSearch`); contracts in `PIQ.Domain.Interfaces`/`PIQ.Domain.Search`; `GET /api/search` guarded by `Opportunity.Read`; `PostgreSqlModelTests` (4) + `SearchEngineTests` (3) prove ranked `<mark>` highlighting and JSONB containment; schema as a SQL script per `DEC-008`, local instance per `DEC-009`.
+
+* **FEAT-1023: Unstructured Content Catalog Integration (`Edam.Data.Catalog`)**
+  * `WI-0009` | `P2` | **Integrate `Edam.Data.Catalog` Integration Package**
+    * *Description*: Reference existing `Edam.Data.Catalog` project (`../Edam/src/Edam.Data.Catalog`) in `PIQ.Infrastructure`. Implement catalog store abstractions (`ICatalogStore`, `IContentStore`) for PDF filings, Word docs, earnings transcript text, and binary research reports.
+    * *Acceptance Criteria*: Binary and unstructured artifacts store and retrieve correctly through catalog contracts.
+    * *Status*: `DONE`
+    * *Evidence*: `PIQ.Infrastructure` references `Edam.Data.Catalog.Contracts` + `Edam.Data.Catalog.FileSystem` (`DEC-010`); `PIQ.Domain.Interfaces.IContentCatalog` + `PIQ.Infrastructure.Catalog.EdamContentCatalog`; `ContentCatalogTests` (3) prove 4 KB binary round-trip, per-opportunity/category isolation and re-store replacement; `EdamContentCatalogTests` (6) reject path traversal; docs: `PIQ-02-Content-Catalog.md`.
+
+---
+
+### Wave 1.2: Data Ingestion Gateway & Free-Tier Connectors (`WAVE-1.2`)
+*Session Context*: `Session: Stage-1-Wave-1.2`  
+*Focus*: Provider-agnostic connector abstractions, free-tier data connectors (Yahoo, Finnhub, SEC EDGAR, FRED, News RSS), canonical normalization pipeline, and Hangfire background jobs.
+
+#### EPIC-103: Provider-Agnostic Connector Pipeline
+* **FEAT-1031: Connector Interfaces & Canonical Normalization Pipeline**
+  * `WI-0010` | `P1` | **Define Provider-Agnostic C# Connector Interfaces**
+    * *Description*: Define interfaces `IMarketDataProvider`, `IFinancialDataProvider`, `INewsProvider`, and `IMacroDataProvider` in `PIQ.Domain.Interfaces`. Enforce capability profiles (`ProviderCapabilityProfile`) declaring supported datasets, rate limits, and push/pull modes.
+    * *Acceptance Criteria*: Core application services depend exclusively on connector interfaces, eliminating vendor lock-in.
+    * *Status*: `ANALYZED`
+  * `WI-0011` | `P1` | **Build Canonical Data Normalization Pipeline**
+    * *Description*: Implement `CanonicalDataNormalizer` service in `PIQ.Infrastructure.Connectors` to map raw JSON vendor payloads into `OpportunityItem` canonical entities before persistence.
+    * *Acceptance Criteria*: Raw vendor structures from any connector transform seamlessly into standardized `OpportunityItem` instances.
+    * *Status*: `ANALYZED`
+
+* **FEAT-1032: Free-Tier Connector Implementations**
+  * `WI-0012` | `P1` | **Implement Yahoo Finance Connector (`YahooConnector`)**
+    * *Description*: Build `YahooConnector` implementing `IMarketDataProvider`. Ingest historical end-of-day price series, intraday quotes, and fundamental ticker profiles via public feeds.
+    * *Acceptance Criteria*: Fetches daily `TradeBar` series and populates `SecurityIdentity` fields without error.
+    * *Status*: `ANALYZED`
+  * `WI-0013` | `P1` | **Implement Finnhub Connector (`FinnhubConnector`)**
+    * *Description*: Build `FinnhubConnector` using free API tier (capped at 60 req/min). Ingest real-time quotes, company profiles, and general market news streams.
+    * *Acceptance Criteria*: Rate-limiter prevents HTTP 429 throttling; maps quotes into canonical `MarketStatistics`.
+    * *Status*: `ANALYZED`
+  * `WI-0014` | `P1` | **Implement SEC EDGAR Filing Connector (`SecEdgarConnector`)**
+    * *Description*: Build `SecEdgarConnector` implementing `IFinancialDataProvider` using public SEC EDGAR API (10 req/sec cap; header user-agent compliance). Ingest 10-K/10-Q financial statement datasets and corporate action notices.
+    * *Acceptance Criteria*: Parses SEC XBRL/JSON datasets into `FinancialPeriod` and `SegmentPerformance` canonical entities.
+    * *Status*: `ANALYZED`
+  * `WI-0015` | `P2` | **Implement FRED Macroeconomic Connector (`FredConnector`)**
+    * *Description*: Build `FredConnector` implementing `IMacroDataProvider` (free API key; 1200 req/min). Ingest macroeconomic series: interest rates (Federal Funds rate), CPI, GDP growth, and unemployment metrics.
+    * *Acceptance Criteria*: Macro indicators map into `IndustryProfile.IndustryEvents` and market context tables.
+    * *Status*: `ANALYZED`
+  * `WI-0016` | `P2` | **Implement Financial News RSS Connector (`NewsRssConnector`)**
+    * *Description*: Build `NewsRssConnector` implementing `INewsProvider` to ingest public financial press releases and market news RSS feeds.
+    * *Acceptance Criteria*: Parses RSS/Atom XML feeds into `NewsItem` objects and indexes text in PostgreSQL `tsvector`.
+    * *Status*: `ANALYZED`
+
+#### EPIC-104: Background Scheduling & Execution Engine (Hangfire)
+* **FEAT-1041: Hangfire Pipeline & Recurring Job Execution**
+  * `WI-0017` | `P1` | **Configure Hangfire Job Server & Control Dashboard**
+    * *Description*: Configure Hangfire in `PIQ.Application` and `PIQ.WebAPI` using SQL Server persistent job storage. Secure Hangfire administrative dashboard (`/hangfire`) with Entra ID admin authorization.
+    * *Acceptance Criteria*: Hangfire server initializes cleanly and dashboard renders under admin authorization.
+    * *Status*: `ANALYZED`
+  * `WI-0018` | `P1` | **Implement Recurring Data Ingestion & Indexing Jobs**
+    * *Description*: Implement Hangfire recurring jobs: Hourly market/news polling, Daily EOD price indexing, Weekly thesis audits, and Monthly memory index maintenance.
+    * *Acceptance Criteria*: Background jobs trigger on schedule, execute connector pulls, and update databases asynchronously.
+    * *Status*: `ANALYZED`
+
+---
+
+### Wave 1.3: Canonical Opportunity Repository & Thesis Management Engine (`WAVE-1.3`)
+*Session Context*: `Session: Stage-1-Wave-1.3`  
+*Focus*: Canonical Opportunity Repository services, domain entities, living investment thesis lifecycle state machine, and assumption validation scoring.
+
+#### EPIC-105: Canonical Opportunity Repository & Domain Services
+* **FEAT-1051: Canonical Opportunity Repository Services**
+  * `WI-0019` | `P1` | **Implement `OpportunityRepository` Data Services**
+    * *Description*: Build `OpportunityRepository` service in `PIQ.Application` managing root `OpportunityItem` read/write operations across SQL Server (structured data) and PostgreSQL (search text/event metadata).
+    * *Acceptance Criteria*: Supports full CRUD operations and multi-domain queries by ticker, sector, and industry.
+    * *Status*: `PROPOSED`
+  * `WI-0020` | `P2` | **Implement Financial & Segment Performance Tracking Services**
+    * *Description*: Build services to manage historical `FinancialPeriod` statements (Revenue, Gross Margin, EPS, FCF) and `SegmentPerformance` breakdowns (e.g., Cloud, AI, Devices).
+    * *Acceptance Criteria*: Financial history links to `OpportunityItem` and calculates YoY growth metrics cleanly.
+    * *Status*: `PROPOSED`
+
+#### EPIC-106: Investment Thesis Management Framework
+* **FEAT-1061: Living Thesis Lifecycle & Assumption Monitoring**
+  * `WI-0021` | `P1` | **Implement `InvestmentThesis` Domain Framework**
+    * *Description*: Implement domain entity `InvestmentThesis` in `PIQ.Domain` comprising `ThesisStatement`, `Assumptions`, `Risks`, `Catalysts`, `ConfidenceScore`, `PredictabilityScore`, and `ThesisHealthScore`.
+    * *Acceptance Criteria*: Represents living investment rationale and explicit assumptions per opportunity.
+    * *Status*: `PROPOSED`
+  * `WI-0022` | `P1` | **Implement Thesis Lifecycle State Machine**
+    * *Description*: Build thesis state transition service enforcing the lifecycle sequence: *Created → Validated → Monitored → Challenged → Adjusted → Retired*.
+    * *Acceptance Criteria*: State transitions trigger audit log entries and update `current-handoff` records.
+    * *Status*: `PROPOSED`
+  * `WI-0023` | `P2` | **Implement Assumption Validation & Health Scoring Engine**
+    * *Description*: Implement engine to evaluate incoming company, industry, and macro evidence against explicit thesis assumptions, calculating dynamic `ThesisHealthScore` (0–100%).
+    * *Acceptance Criteria*: Contradictory fundamentals degrade `ThesisHealthScore` and flag thesis for human review.
+    * *Status*: `PROPOSED`
+
+---
+
+### Wave 1.4: Multi-Factor Analytics, Expectation Governance & Event Intelligence (`WAVE-1.4`)
+*Session Context*: `Session: Stage-1-Wave-1.4`  
+*Focus*: Multi-Factor Opportunity Intelligence Framework (MOIF 7-Dimension scoring), Expectation Governance (Confidence vs. Predictability), Total Return Attribution, and Event-to-Expectation mapping.
+
+#### EPIC-107: Multi-Factor Opportunity Intelligence Framework (MOIF)
+* **FEAT-1071: MOIF 7-Dimension Scoring Engine**
+  * `WI-0024` | `P1` | **Implement MOIF 7-Dimension Scoring Algorithms**
+    * *Description*: Implement quantitative scoring services across the 7 MOIF dimensions: *Market Structure, Security Strength, Technical Confirmation, Contract Quality, Risk/Reward Analysis, Historical Analogue Analysis,* and *Thesis Integrity*.
+    * *Acceptance Criteria*: Scoring algorithms calculate normalized sub-scores (0–100) from underlying fundamental and technical inputs.
+    * *Status*: `PROPOSED`
+  * `WI-0025` | `P1` | **Implement Composite Intelligence Score Calculator**
+    * *Description*: Implement `OpportunityMetrics` calculator aggregating sub-scores into core platform metrics: `OpportunityScore`, `RiskScore`, `ConfidenceScore`, `PredictabilityScore`, and `EventSensitivityScore`.
+    * *Acceptance Criteria*: Composite metrics populate `OpportunityItem.Metrics` and persist to SQL Server.
+    * *Status*: `PROPOSED`
+
+* **FEAT-1072: Expectation Governance & Performance Attribution Engine**
+  * `WI-0026` | `P1` | **Implement Expectation Governance & Scenario Analysis Engine**
+    * *Description*: Build Expectation Governance Engine explicitly differentiating **Confidence** (evidence depth) vs **Predictability** (environment stability) across Bull, Base, and Bear scenarios.
+    * *Acceptance Criteria*: Evaluates `ExpectationRecord` instances and computes forecast variance upon outcome realization.
+    * *Status*: `PROPOSED`
+  * `WI-0027` | `P2` | **Implement Total Return Performance Attribution Engine**
+    * *Description*: Implement `PerformanceAttributionEngine` decomposing investment returns into capital appreciation, option premium income, dividend yield, and risk-adjusted efficiency (Sharpe ratio).
+    * *Acceptance Criteria*: Accurately attributes return sources across covered calls, cash-secured puts, and equity positions.
+    * *Status*: `PROPOSED`
+
+#### EPIC-108: Event Intelligence Architecture
+* **FEAT-1081: Event Ingestion & Event-to-Expectation Mapping Pipeline**
+  * `WI-0028` | `P1` | **Implement Corporate, Industry & Macro Event Ingestion Pipeline**
+    * *Description*: Build event processing pipeline to ingest earnings releases, leadership changes, M&A announcements, regulatory shifts, and Federal Reserve interest rate actions.
+    * *Acceptance Criteria*: Events map to affected `OpportunityItem` records and persist in PostgreSQL `JSONB` metadata.
+    * *Status*: `PROPOSED`
+  * `WI-0029` | `P1` | **Implement Event Impact Scoring & Recalibration Engine**
+    * *Description*: Build 4-step Event-to-Expectation pipeline: (1) Identify impacted opportunities, (2) Identify impacted assumptions, (3) Score significance (*Strong Positive* to *Strong Negative*), (4) Recalculate Opportunity, Risk, Confidence, and Thesis Health Scores.
+    * *Acceptance Criteria*: High-impact negative events trigger automatic score recalibration and alert notification.
+    * *Status*: `PROPOSED`
+
+---
+
+### Wave 1.5: Microsoft Agent Framework Engine & Digital Investment Memory (`WAVE-1.5`)
+*Session Context*: `Session: Stage-1-Wave-1.5`  
+*Focus*: Microsoft Agent Framework C# orchestration, 8 specialized C# agents, AI guardrail enforcement, in-process Channels messaging, and Digital Investment Memory (DIM) indexing/variance analysis.
+
+#### EPIC-109: Microsoft Agent Framework Engine & Multi-Agent Framework (MAF)
+* **FEAT-1091: Agent Engine Infrastructure & C# Agent Roles**
+  * `WI-0030` | `P1` | **Build Microsoft Agent Framework Infrastructure & In-Process Channels**
+    * *Description*: Build `PIQ.AgentEngine` infrastructure using Microsoft Agent Framework in C#/.NET 10. Implement in-process inter-agent communication using native `.NET System.Threading.Channels`.
+    * *Acceptance Criteria*: Agent framework initializes cleanly and routes messages asynchronously between agents without external queues.
+    * *Status*: `PROPOSED`
+  * `WI-0031` | `P1` | **Implement 8 Specialized C# Agent Roles**
+    * *Description*: Implement the 8 specialized C# agent classes:
+      1. `OpportunityAnalystAgent`: Setup identification and strategy evaluation.
+      2. `ThesisGuardianAgent`: Thesis assumption auditing against new fundamentals.
+      3. `RiskAnalystAgent`: Multi-domain position, portfolio, and Greeks risk scoring.
+      4. `NewsAnalystAgent`: Unstructured news processing and sentiment extraction.
+      5. `IndustryAnalystAgent`: Sector trend and macroeconomic monitoring.
+      6. `EventAnalystAgent`: Event-to-expectation impact scoring.
+      7. `PerformanceAnalystAgent`: Return decomposition (capital, premium, dividend).
+      8. `HistorianAgent`: Digital Investment Memory historical analogue search.
+    * *Acceptance Criteria*: All 8 agents execute assigned analytical tasks using specialized prompt contracts and tool interfaces.
+    * *Status*: `PROPOSED`
+  * `WI-0032` | `P1` | **Implement Strict AI Guardrails & Enforcement Middleware**
+    * *Description*: Implement guardrail middleware enforcing the core rule: *"Analytics determine facts; AI explains meaning."* Block autonomous trade execution, score override, or statistical fabrication.
+    * *Acceptance Criteria*: System rejects any attempt by an agent to execute order requests or alter quantitative MOIF calculations.
+    * *Status*: `PROPOSED`
+
+#### EPIC-110: Digital Investment Memory (DIM) & Institutional Learning
+* **FEAT-1101: Institutional Memory Repository & Forecasting Variance Analysis**
+  * `WI-0033` | `P1` | **Implement Digital Investment Memory Repository**
+    * *Description*: Build Digital Investment Memory repository in `PIQ.Infrastructure` accumulating historical opportunities, original thesis assumptions, events, outcomes, post-mortems, and lessons learned.
+    * *Acceptance Criteria*: Historical investment records persist permanently and support semantic full-text search via PostgreSQL `tsvector`.
+    * *Status*: `PROPOSED`
+  * `WI-0034` | `P2` | **Implement Forecasting Variance Analysis Engine**
+    * *Description*: Build variance engine comparing actual investment outcomes against original expectations, generating post-mortem learning metrics to calibrate future confidence scores.
+    * *Acceptance Criteria*: Quantifies forecast accuracy and updates institutional learning logs in DIM.
+    * *Status*: `PROPOSED`
+
+---
+
+### Wave 1.6: Blazor WASM Presentation Layer & Analyst Workbenches (`WAVE-1.6`)
+*Session Context*: `Session: Stage-1-Wave-1.6`  
+*Focus*: Blazor WASM client shell, MudBlazor components, Tailwind CSS styling, PIQ 08 4-Category UI Component Taxonomy, 6-zone Primary Dashboard, 4 specialized analyst workbenches, ApexCharts / TradingView / Plotly / Mermaid visualization engines, and WASM state management.
+
+#### EPIC-111: Client Application UI Framework & Category A Shell Layouts
+* **FEAT-1111: MudBlazor & Tailwind WASM Client Shell (Category A Components)**
+  * `WI-0035` | `P1` | **Build Blazor WASM Application Shell & Navigation Layout (Category A)**
+    * *Description*: Build the Blazor WebAssembly client shell in `PIQ.Client.Wasm` adopting the PIQ 08 Category A component taxonomy: `PiqMainLayout`, `PiqTopAppBar`, `PiqNavDrawer`, `PiqBreadcrumbs`, and the slide-out `PiqAgentDrawer` for AI reasoning summaries. Configure the MudBlazor theme provider, dark-mode analyst palette, and Tailwind CSS utility classes.
+    * *Acceptance Criteria*: WASM client loads natively in browser with dark-mode theme, responsive navigation drawer, sliding agent drawer, and 0 runtime errors.
+    * *Status*: `PROPOSED`
+  * `WI-0036` | `P1` | **Build Primary Opportunity Intelligence & Expectation Governance Dashboard**
+    * *Description*: Construct the 6-zone primary dashboard: (Zone 1) Opportunity & Expectation Summary Banner, (Zone 2) Living Thesis & Assumption Monitor, (Zone 3) Real-Time Technical Quote & Volume Panel, (Zone 4) Multi-Factor Intelligence Radar, (Zone 5) Corporate & Macro Event Timeline, (Zone 6) Slide-out AI Agent Reasoning Panel.
+    * *Acceptance Criteria*: Primary dashboard renders all 6 zones responsively with dynamic data bindings to canonical `OpportunityItem` models.
+    * *Status*: `PROPOSED`
+
+* **FEAT-1112: Data Display, Metrics & Status Indicators (Category B)**
+  * `WI-0059` | `P2` | **Build Category B Data Display, Metric & Status Components**
+    * *Description*: Implement the PIQ 08 Category B components as typed Razor components over MudBlazor: `PiqScoreBadge` (0–100 `MudChip`, green ≥ 75, amber 50–74, red < 50), `PiqMetricTile` (label, primary value, YoY change, trend sparkline), `PiqHealthGauge` (`MudProgressCircular` for Thesis Health Score and confidence), and `PiqStatusTag` (asset class, strategy type, thesis lifecycle state).
+    * *Acceptance Criteria*: Each component renders from strongly typed parameters only — no inline threshold literals in views — threshold colours are unit-tested at the boundaries (49/50, 74/75), and the components appear in the primary dashboard zones 1, 2 and 4.
+    * *Status*: `PROPOSED`
+
+#### EPIC-112: Integrated Data Visualization Engines & Dual Charting Stack
+* **FEAT-1121: Dual Charting Stack & Multi-Library Visual Analytics (Category C)**
+  * `WI-0037` | `P1` | **Integrate Dual Charting Stack: ApexCharts for Blazor & TradingView Lightweight Charts**
+    * *Description*: Implement the Category C charting engine combining ApexCharts for Blazor (operational dashboards, KPI series, return attribution breakdowns) and TradingView Lightweight Charts (real-time candlesticks, volume profile, moving averages) inside the `PiqPriceChart` component.
+    * *Acceptance Criteria*: Renders responsive candlestick price series with volume bars and return attribution charts within WASM views.
+    * *Status*: `PROPOSED`
+  * `WI-0038` | `P2` | **Integrate Plotly for Blazor (Advanced Analytical & Risk Surfaces)**
+    * *Description*: Integrate Plotly for Blazor to render 3D option volatility surfaces, multi-factor correlation matrices, portfolio risk heatmaps, and Monte Carlo scenario distribution curves.
+    * *Acceptance Criteria*: Interactive Plotly surfaces render volatility skew, Greeks exposure heatmaps, and scenario distribution curves.
+    * *Status*: `PROPOSED`
+  * `WI-0039` | `P2` | **Integrate Mermaid for Blazor (Living Thesis Trees & Flowcharts)**
+    * *Description*: Integrate the Mermaid rendering engine for dynamic living-thesis assumption trees with colour-coded health nodes (green = valid, yellow = strained, red = invalidated) and event-to-expectation flowcharts.
+    * *Acceptance Criteria*: Mermaid renders interactive, zoomable thesis dependency trees with dynamic state updates.
+    * *Status*: `PROPOSED`
+
+#### EPIC-113: Specialized Analyst Workbenches & Client State Management
+* **FEAT-1131: Specialized Analyst Workbenches (PIQ 08 Taxonomy)**
+  * `WI-0040` | `P1` | **Build Specialized Analyst Workbench 1: Living Thesis & Expectation Workbench**
+    * *Description*: Construct Workbench 1 integrating the `ThesisStatement` editor, assumption health meters, `ExpectationRecord` scenario builder (bull/base/bear confidence vs. predictability), event impact timeline, and `PiqAgentDrawer` explanations.
+    * *Acceptance Criteria*: Analysts can author, edit, monitor, and challenge living investment theses within a single integrated Blazor page.
+    * *Status*: `PROPOSED`
+  * `WI-0044` | `P2` | **Build Specialized Analyst Workbenches 2, 3 & 4 (Explorer, Risk and Memory)**
+    * *Description*: Construct Workbench 2 (Multi-Factor Opportunity Explorer with `MudDataGrid` screening), Workbench 3 (Multi-Domain Risk & Volatility Explorer with options Greeks and scenario stress-testing), and Workbench 4 (Digital Investment Memory & Analogue Explorer with PostgreSQL `tsvector` search, post-mortem logs, and `Edam.Data.Catalog` document viewer).
+    * *Acceptance Criteria*: Workbenches render specialized analytical controls, data grids, and memory search capabilities smoothly in WASM.
+    * *Note*: Arrived as `WI-0041` in backlog revision 2.0; renumbered to protect the `FEAT-1013` security item already holding that ID.
+    * *Status*: `PROPOSED`
+  * `WI-0045` | `P2` | **Implement Client State Container, Parameter Cascading & WASM Memory Hygiene**
+    * *Description*: Implement the `AppStateContainer` for centralized client state, cascading parameters for the security context, async parameter binding protocols, and strict `IDisposable` memory management for JS interop and chart event subscriptions.
+    * *Acceptance Criteria*: UI transitions between workbenches without memory leaks, stale state, or unhandled WASM exceptions.
+    * *Note*: Arrived as `WI-0042` in backlog revision 2.0; renumbered to protect the `FEAT-1013` security item already holding that ID.
+    * *Status*: `PROPOSED`
+
+---
+
+### Wave 1.7: Containerized Solution Environment & Relational Catalog (`WAVE-1.7`)
+*Session Context*: `Session: Stage-1-Wave-1.7`  
+*Sequencing*: execute **before** `WAVE-1.2`. Ingestion writes artifacts through `IContentCatalog`, so the catalog must already sit on its final storage, and the whole developer environment must come up from one command before connectors multiply the moving parts.  
+*Focus*: replace the standalone `piq-postgres` container with a Docker Compose **solution group** (PostgreSQL + a dedicated catalog MSSQL instance), and move the content catalog from the file system onto that relational instance using Edam's own MSSQL provider (`DEC-012`, `DEC-013`).
+
+*Wave Status*: `DONE` — `WI-0046`..`WI-0048` complete and validated. Wave closure record: `docs/handoff/Wave-1-7.md`.
+
+#### EPIC-114: Containerized Solution Environment & Catalog Persistence
+* **FEAT-1141: PIQ Solution Container Group**
+  * `WI-0046` | `P1` | **Build the PIQ Solution Container Group (Compose)**
+    * *Description*: Replace the standalone `piq-postgres` container (`DEC-009`) with a Compose solution group at the repository root: service `postgres` (PostgreSQL 17, existing `piq_pgdata` volume adopted, port 5432, healthcheck, `init_postgres_tsvector.sql` applied by the documented step) and service `catalog-mssql` (SQL Server 2025, port **1434** so the host instance on 1433 is untouched, volume `piq_catalog_mssql`, `ACCEPT_EULA=Y`, SA password from a gitignored `.env`), joined by a single `piq` network. Ship `.env.example`, healthchecks, `depends_on` ordering, and a start / stop / reset runbook.
+    * *Acceptance Criteria*: `docker compose up -d` brings both services up from a clean machine state; `docker compose ps` reports both healthy; the PostgreSQL schema script applies unchanged; no existing volume is destroyed when the standalone container is retired; the runbook reproduces the environment in one page.
+    * *Status*: `DONE`
+    * *Evidence*: `compose.yaml` (services `postgres`, `catalog-mssql`, `catalog-db-init`; volumes `piq_pgdata` + `piq_catalog_mssql` adopted by explicit name; network `piq`), `.env.example`, `.env` gitignored; `docker compose up -d` → `postgres` healthy, `catalog-mssql` healthy, `catalog-db-init` exited 0 having printed `created`; `PIQ_Catalog` present; pre-existing PostgreSQL data survived the container swap (`knowledge_search`, `event_metadata`, `piq_search_documents`); runbook `docs/architecture/PIQ-04-Container-Environment.md`.
+  * `WI-0047` | `P1` | **Wire the Relational (MSSQL) Catalog Provider**
+    * *Description*: Reference `Edam.Data.Catalog.MsSql` (warning-clean, verified 0/0 with the PIQ gate) and use it as shipped — `dbo.edam_container` / `edam_item` / `edam_item_data` / `edam_content` / `edam_content_type` in database `PIQ_Catalog` on the `catalog-mssql` service. Edam's idempotent `MsSqlSchema.EnsureAsync` creates the tables on first use, so PIQ ships no catalog migration. Vendor naming is accepted: the database is catalog-only, so the prefix has no collision scope (`DEC-013`).
+    * *Acceptance Criteria*: `PIQ_Catalog` holds the five `dbo.edam_*` tables after the first store operation; PIQ carries no catalog schema of its own; the provider keeps the zero-warning gate; the DSN includes `TrustServerCertificate=True` (the container uses a self-signed certificate and PIQ resolves `Microsoft.Data.SqlClient` 6.1.7, which encrypts by default).
+    * *Status*: `DONE`
+    * *Evidence*: `PIQ.Infrastructure` references `Edam.Data.Catalog.MsSql`; `AddPiqContentCatalog` gained the relational arm (`ICatalogStore`/`IContentStore` → `MsSqlCatalogStore`/`MsSqlContentStore`, DSN from `ConnectionStrings:PiqCatalog`, resolved at resolution time per `DEC-011`); `RelationalContentCatalogTests` (2) prove 2 KB round-trip and per-opportunity isolation against the container; `PIQ_Catalog` now holds `dbo.edam_container`, `edam_item`, `edam_item_data`, `edam_content`, `edam_content_type`; Release gate 0/0; suite 94 passed (72 unit + 22 integration).
+  * `WI-0048` | `P2` | **Switch the Catalog to the Relational Target and Revalidate**
+    * *Description*: Add the `PIQ:Content:Target=mssql` arm to `AddPiqContentCatalog` with `ConnectionStrings:PiqCatalog`, keep the file-system provider for offline and test scenarios, and re-run the `WI-0009` acceptance criteria against the containerized MSSQL catalog: binary round-trip, per-opportunity/category isolation, re-store replacement, delete.
+    * *Acceptance Criteria*: Every `WI-0009` acceptance test passes against `Target=mssql`; the suite fails with an actionable message when the container is down; `docs/architecture/PIQ-02-Content-Catalog.md` and the validation index record both targets.
+    * *Status*: `DONE`
+    * *Evidence*: `PIQ:Content:Target=mssql` in `appsettings.Development.json`; the three `ContentCatalogTests` now resolve the catalog from the application container and pass on relational storage (branch count in `PIQ_Catalog.dbo.edam_item` grew 16 → 20 during that run, and the file-system default root was never created); `SqlException` is translated into a `docker compose up -d` instruction; the file-system arm is guarded by the new `EdamContentCatalogTests.FileSystemTarget_StoresReadsAndDeletesArtifacts`; suite 95 passed (73 unit + 22 integration), Release gate 0/0.
+
+---
+
+## 4. Stage 2: Advanced Intelligence Roadmap (Phase 2 - Deferred)
+
+| Wave ID | Epic ID | Epic Title | Focus Description | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `WAVE-2.1` | `EPIC-201` | Distributed Message Bus Infrastructure | Integrate **MassTransit** paired with **RabbitMQ** for high-volume inter-agent messaging queues. | `DEFERRED` |
+| `WAVE-2.2` | `EPIC-202` | Multi-Agent Collaboration Pipelines | Implement cross-agent negotiation workflows and automated multi-agent consensus protocols. | `DEFERRED` |
+| `WAVE-2.3` | `EPIC-203` | Historical Backtesting Engine | Build historical backtesting engine validating strategy setups against 10+ years of EOD data. | `DEFERRED` |
+| `WAVE-2.4` | `EPIC-204` | Multi-Domain Portfolio Risk Analytics | Implement portfolio-level correlation heatmaps, sector concentration alerts, and Greeks exposure analysis. | `DEFERRED` |
+
+---
+
+## 5. Stage 3: Predictive Intelligence Roadmap (Phase 3 - Deferred)
+
+| Wave ID | Epic ID | Epic Title | Focus Description | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `WAVE-3.1` | `EPIC-301` | Statistical Machine Learning Engine | Introduce **ML.NET** for predictive risk scoring, confidence calibration, and analogue pattern discovery. | `DEFERRED` |
+| `WAVE-3.2` | `EPIC-302` | Automated Strategy Calibration Engine | Build adaptive model feedback loops automatically refining MOIF scoring weights based on DIM outcomes. | `DEFERRED` |
+| `WAVE-3.3` | `EPIC-303` | Containerized Microservices Infrastructure | Package solution into **Docker** containers and deploy to **Azure Kubernetes Service (AKS)** or Azure Container Apps. | `DEFERRED` |
+
+---
+
+## 6. Traceability Matrix & ID Reference
+
+```
+Business Goal (IIM Platform)
+ └── Stage 1: Knowledge Foundation
+      ├── WAVE-1.1: Core Infrastructure & Hybrid Persistence
+      │    ├── EPIC-101: Solution Scaffolding (FEAT-1011, FEAT-1012 -> WI-0001..WI-0004; FEAT-1013 -> WI-0041..WI-0043)
+      │    └── EPIC-102: Hybrid Persistence (FEAT-1021..FEAT-1023 -> WI-0005..WI-0009)
+      ├── WAVE-1.2: Data Ingestion & Free Connectors
+      │    ├── EPIC-103: Provider-Agnostic Connectors (FEAT-1031, FEAT-1032 -> WI-0010..WI-0016)
+      │    └── EPIC-104: Hangfire Scheduler (FEAT-1041 -> WI-0017..WI-0018)
+      ├── WAVE-1.3: Canonical Repository & Thesis Engine
+      │    ├── EPIC-105: Canonical Repository Services (FEAT-1051 -> WI-0019..WI-0020)
+      │    └── EPIC-106: Investment Thesis Framework (FEAT-1061 -> WI-0021..WI-0023)
+      ├── WAVE-1.4: Multi-Factor Analytics & Expectation Governance
+      │    ├── EPIC-107: MOIF & Expectation Governance (FEAT-1071, FEAT-1072 -> WI-0024..WI-0027)
+      │    └── EPIC-108: Event Intelligence Architecture (FEAT-1081 -> WI-0028..WI-0029)
+      ├── WAVE-1.5: Microsoft Agent Framework & Digital Memory
+      │    ├── EPIC-109: Agent Engine & 8 C# Agents (FEAT-1091 -> WI-0030..WI-0032)
+      │    └── EPIC-110: Digital Investment Memory (FEAT-1101 -> WI-0033..WI-0034)
+      ├── WAVE-1.6: Blazor WASM Presentation & Workbenches
+      │    ├── EPIC-111: Category A/B WASM Shell, Layouts & Data Display (FEAT-1111 -> WI-0035..WI-0036; FEAT-1112 -> WI-0059)
+      │    ├── EPIC-112: Dual Charting & Visualization Engines (FEAT-1121 -> WI-0037..WI-0039)
+      │    └── EPIC-113: Analyst Workbenches & Client State (FEAT-1131 -> WI-0040, WI-0044..WI-0045)
+      └── WAVE-1.7: Solution Container Group & Relational Catalog (before WAVE-1.2)
+           └── EPIC-114: Solution Containers & Catalog Persistence (FEAT-1141 -> WI-0046..WI-0048)
+      └── WAVE-1.8: Hardening & Test-Debt Closure (before WAVE-1.2)
+           └── EPIC-115: Catalog & Developer-Loop Hardening (FEAT-1151 -> WI-0049..WI-0053)
+```
+
+---
+
+## PIN · 2026-11-14 — resume point
+
+**Where we stopped.** `WAVE-1.1`, `WAVE-1.7` and `WAVE-1.8` are `DONE`; suite **99 passed**
+(76 unit + 23 integration); Release gate **0 warnings / 0 errors**. Two residuals from the `WAVE-1.8` review
+were left open on purpose and must be picked up here before `WAVE-1.2` if the chosen option requires code.
+
+| Pin | Residual | Resolution |
+| :--- | :--- | :--- |
+| `PIN-001` → `WI-0054` | Purge asymmetry | **Closed 2026-11-14.** The premise was wrong: the deletion methods are on the contract and both stores implement them. The PIQ adapter's type probe was the defect; fixed in `WI-0054` |
+| `PIN-002` → `WI-0055` | Provider buffers whole payloads | **Closed 2026-11-14** for writes (both providers stream, `DEC-014`). MS-SQL reads still materialise a `byte[]` — the only surviving half, tracked here rather than reopened |
+
+**Resume protocol.** `WAVE-1.9` is done; the platform is ready for `Session: Stage-1-Wave-1.2`. The pin file
+`docs/handoff/catalog-residuals-pin.md` is retained as history, not as an open action.
+
+---
+
+## WAVE-1.10 · Read Streaming & Edam Test Host
+
+*Focus*: close the two caveats left open by `WAVE-1.9` — MS-SQL reads that materialise a `byte[]`, and the Edam
+catalog test host that aborts before running a single test.
+
+*Wave Status*: `DONE` — `WI-0056`, `WI-0057` complete; one environmental limit recorded rather than fixed.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0056` | `P2` | Stream MS-SQL artifact reads (`SequentialAccess` + `GetStream`) | `DONE` |
+| `WI-0058` | `P3` | Fix `ParseTarget` default fallback for unrecognised targets | `DONE` |
+| `WI-0057` | `P2` | Make `Edam.Data.Catalog.Tests` runnable on this workstation | `DONE` |
+| `WI-0058` | `P3` | Fix `ParseTarget` default fallback for unrecognised targets | `DONE` |
+
+### `WI-0056` — streaming reads
+
+* *Description*: `MsSqlContentStore.OpenReadAsync` called `ExecuteScalarAsync` and cast the result to `byte[]`, so a download cost the artifact's full size in memory. Replaced with a sequential-access reader behind a stream that owns the reader, command and connection.
+* *Acceptance Criteria*: Reading a large artifact succeeds byte-identically without materialising `byte[]`; disposing the stream releases the connection; a missing artifact returns `null` and leaks nothing.
+* *Status*: `DONE`
+* *Evidence*: `MsSqlContentStream` (new, `Edam.Data.Catalog.MsSql`) — forward-only, owns reader/command/connection, disposes all three; `OpenReadAsync` uses `CommandBehavior.SequentialAccess` + `GetStream(0)` and transfers ownership. PIQ test `ReadStream_IsForwardOnlyOverTheRelationalTarget` (1 MB, `CanSeek == false`, second read proves the connection was released); the 8 MB round-trip still passes.
+
+### `WI-0057` — Edam catalog test host
+
+* *Description*: `dotnet test Edam.Data.Catalog.Tests` died with `Win32Exception (5)` before running anything.
+* *Root cause (exact)*: VSTest's testhost calls `ProcessHelper.SetExitCallback(parentProcessId, …)` → `Process.EnableRaisingEvents` → `OpenProcess` on the parent. This sandbox refuses the parent-process handle, so the host aborts in `DefaultEngineInvoker.Invoke` before discovery. Not Edam code, not the SDK version (17.12 / 17.14 / 18.8 all fail).
+* *Status*: `DONE`
+* *Evidence*: test project moved to `MSTest` 4.0.2 with `EnableMSTestRunner` + `OutputType=Exe`, i.e. the in-process Microsoft.Testing.Platform runner instead of the VSTest testhost. The suite executes: `dotnet run --project src/Edam.Data.Catalog/Edam.Data.Catalog.Tests` → **12 total, 12 passed, 0 failed**.
+* *Correction*: the first run reported 10 failures and I attributed 9 of them to a sandbox temp-ACL restriction. A probe (MSTest 4 project creating directories under both `%TEMP%` and the output folder, via `dotnet test` **and** the in-process runner) proved `Directory.CreateDirectory` works here, so that reading was wrong. They were test-infrastructure defects and were fixed — see `WI-0058`. `dotnet test` on this project still aborts, because that path uses the VSTest testhost, whose parent-process watch the environment refuses; the MTP runner is the supported entry point.
+
+### `WI-0058` — `ParseTarget` default fallback, plus the three remaining suite failures
+
+* *Description*: `ParseTarget("unknown")` returned `ContainerType.Unknown` instead of the documented default (`PostgreSql`), and two conformance assertions cast the read stream to `MemoryStream`, which `WI-0055`'s streaming reads made impossible.
+* *Root causes*: (1) `Enum.TryParse<ContainerType>("unknown")` **succeeds** because `ContainerType` has an `Unknown` member, so the `_ => PostgreSql` fallback arm was unreachable for that literal; (2) the conformance scenario and one test assumed a `MemoryStream` payload, which `WI-0055`'s streaming reads made false; (3) nine tests built their scratch directory directly under `Path.GetTempPath()`, which this environment refuses for the test process.
+* *Status*: `DONE`
+* *Evidence*: `CatalogServices.ParseTarget` now requires `parsed != ContainerType.Unknown`; `CatalogScenario` and `FileSystemCatalogStoreTests` read the stream generically (`ReadAll`/`CopyTo`); test scratch directories go through `TestPaths.NewDir`, which falls back to the test output folder when the OS temp path is refused. Suite: **12 total, 12 passed, 0 failed**.
+
+---
+
+### Wave 1.11: Development Secrets & Repository Baseline (`WAVE-1.11`)
+
+*Session Context*: `Session: Stage-1-Wave-1.11`  
+*Focus*: stop development credentials from entering source control before the delivered solution gets a version-control baseline.
+
+*Wave Status*: `DONE` — `WI-0060` complete.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0060` | `P1` | Move development secrets out of `appsettings.Development.json` into `.env` | `DONE` |
+
+### `WI-0060` — development secrets out of source control
+
+* *Description*: `appsettings.Development.json` carried the live PostgreSQL and catalogue SA passwords, the local JWT signing key and the development application token. Any baseline commit would have written them into git history permanently.
+* *Acceptance Criteria*: No credential remains in a tracked file; the API and the integration tests still resolve the same DSNs; a missing variable fails loudly at startup instead of connecting with an empty password; one file owns the values for both the compose group and the API.
+* *Status*: `DONE`
+* *Evidence*: `appsettings.Development.json` now holds `${POSTGRES_PASSWORD}`, `${MSSQL_SA_PASSWORD}`, `${PIQ_LOCAL_DEV_SIGNING_KEY}` and `${PIQ_LOCAL_DEV_APPLICATION_TOKEN}`. `EnvironmentPlaceholders` expands them from the environment (registered as the highest-precedence source, so a shell export or CI secret wins) and throws naming the variable when it is unset; `DotEnvFile` loads the git-ignored `.env` at startup, so `dotnet run` and the tests work with no extra setup. `.env.example` carries placeholders only. Unit tests: 6 placeholder cases + 3 `.env` cases; full suite **110 passed** (85 unit + 25 integration) — the integration run exercises the expanded catalogue DSN against the live container. `DEC-015`.
+
+---
+
+## WAVE-1.9 · Catalog Erasure & Streaming Storage
+
+*Focus*: close `PIN-001` and `PIN-002`. Option **A** chosen (fix at the source: PIQ adapter for the purge defect,
+Edam providers for the buffering).
+
+*Wave Status*: `DONE` — `WI-0054`, `WI-0055` complete and validated (`DEC-014`).
+
+| WI | Title | Status |
+| :--- | :--- | :--- |
+| `WI-0054` | Symmetric opportunity purge across every catalog back-end | `DONE` |
+| `WI-0055` | Streaming content seam (no whole-payload buffering in the provider) | `DONE` |
+
+### `WI-0054` — symmetric purge
+
+* *Description*: Make `PurgeAsync` remove the opportunity subtree on every target. Investigated as an Edam gap; the gap did not exist — `ICatalogItem.DeleteItem` / `ICatalogItemData.DeleteData|DeleteItemData` are on the contract and the file-system store implements them, so the asymmetry was a PIQ adapter defect (a capability probe that only recognised `MsSqlCatalogStore.DeleteItemAsync`).
+* *Acceptance Criteria*: Purging an opportunity removes payloads, leaves **and** branches on both targets; `IsComplete` is true on both.
+* *Status*: `DONE`
+* *Evidence*: `EdamContentCatalog.TryDeleteItemAsync` now calls the contract's `DeleteItem`; unit test `PurgeAsync_RemovesTheWholeOpportunitySubtree` (2 payloads / 2 leaves / 0 retained, `IsComplete`), integration `PurgeAsync_RemovesEverythingOnTheRelationalTarget`. `PIN-001` closed.
+
+### `WI-0055` — streaming content seam
+
+* *Description*: Remove whole-payload buffering from both shipped providers (`DEC-014`).
+* *Acceptance Criteria*: A multi-megabyte artifact round-trips through both targets; the providers no longer materialise the payload as `byte[]` on write.
+* *Status*: `DONE`
+* *Evidence*: `FileSystemContentStore.WriteAsync` → `FileStream` copy; `OpenReadAsync` → `FileStream` with `FileShare.ReadWrite | FileShare.Delete`; `MsSqlContentStore.WriteAsync` → `SqlParameter(VarBinary, -1)` fed the caller's stream. Integration `LargeArtifact_StreamsIntoAndOutOfTheRelationalTarget` (8 MB, byte-identical, SHA-256 verified). Suite **100 passed**; gate 0/0. Residual (tracked): MS-SQL **reads** still materialise a `byte[]`.
+
+---
+
+## WAVE-1.8 · Hardening & Test-Debt Closure
+
+*Stage*: Stage 1 · *Scheduled*: before `WAVE-1.2`
+*Focus*: close the five refinements accepted from the `WAVE-1.7` code review, so ingestion in `WAVE-1.2` inherits a catalog that does not buffer whole payloads, cannot leave dangling metadata, and can be cleaned up on demand.
+
+*Wave Status*: `DONE` — `WI-0049`..`WI-0053` complete and validated. (No wave handoff record: these are refinements inside the `WAVE-1.7` boundary and are recorded in that wave's validation section plus this list.)
+
+### EPIC-115 · Catalog & Developer-Loop Hardening
+
+*Goal*: remove the memory, atomicity, test-isolation, residue and reproducibility caveats that the `WAVE-1.7` review surfaced.
+
+#### FEAT-1151 · Catalog hardening and developer loop
+
+*Goal*: one pass to store an artifact, one order to survive a failure, one command to run the fast tests, one call to delete an opportunity, one documented position on the system of record.
+
+* `WI-0049` | `P1` | **Hash artifacts in a single streaming pass**
+    * *Description*: Replace the buffer-then-`ToArray()` store path with a read-through `HashingReadStream` so size and SHA-256 are computed as the content provider drains the upload.
+    * *Acceptance Criteria*: A 1 MB payload from a forward-only, non-seekable stream stores with the correct size and SHA-256; no full-payload copy is made in the adapter.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Infrastructure/Catalog/HashingReadStream.cs` (`IncrementalHash`, forward-only, does not own the inner stream); `EdamContentCatalog.StoreAsync` rewritten; `EdamContentCatalogTests.StoreAsync_HashesAForwardOnlyStreamInOnePass`. Residual: `FileSystemContentStore` and `MsSqlContentStore` still buffer internally — vendor behaviour, recorded in `PIQ-02-Content-Catalog.md` §5.
+
+* `WI-0050` | `P1` | **Prove and document the catalog write order**
+    * *Description*: Keep bytes-before-metadata and pin it with a test, so a failed content write can never leave a catalogued artifact pointing at nothing.
+    * *Acceptance Criteria*: With a content seam that throws, `StoreAsync` propagates the failure and no metadata leaf exists afterwards; the ordering and its rationale are documented.
+    * *Status*: `DONE`
+    * *Evidence*: `EdamContentCatalogTests.StoreAsync_WhenTheContentWriteFails_LeavesNoMetadata` (throwing `IContentStore`); ordering documented in `PIQ-02-Content-Catalog.md` §5.
+
+* `WI-0051` | `P2` | **Give the suite a Docker-free path**
+    * *Description*: Trait every integration test class `Category=Integration` so the unit suite can run on a clean checkout without containers.
+    * *Acceptance Criteria*: `dotnet test --filter "Category!=Integration"` runs the unit suite alone and passes; the default `dotnet test` still runs everything.
+    * *Status*: `DONE`
+    * *Evidence*: `[Trait("Category", "Integration")]` on `ContentCatalogTests`, `RelationalContentCatalogTests`, `SearchEngineTests`, `SecurityPipelineTests`; unit-only run 76 passed.
+
+* `WI-0052` | `P2` | **Add an opportunity-level purge**
+    * *Description*: Give the catalog a deletion path for retention/erasure: remove every payload and metadata leaf of an opportunity, and delete the category branches where the back-end exposes item deletion.
+    * *Acceptance Criteria*: Purging an opportunity removes all payloads and leaves; the result reports retained branches instead of pretending; the relational target reports a complete purge.
+    * *Status*: `DONE`
+    * *Evidence*: `ContentArtifactPurgeResult`; `IContentCatalog.PurgeAsync`; `EdamContentCatalog` deletes each payload (`IContentStore.DeleteAsync`), each metadata leaf (`ICatalogItemData.DeleteData`), then each branch (`ICatalogItem.DeleteItem`) — all three exist on the Edam contract. Tests `PurgeAsync_RemovesTheWholeOpportunitySubtree` (file system: **0** branches retained, `IsComplete`) and `PurgeAsync_RemovesEverythingOnTheRelationalTarget`. Purge is symmetric on both targets; see `DEC-013`.
+
+* `WI-0053` — **Record the containerization position for the system of record**
+    * *Description*: Document why `PIQ_SystemOfRecord` stays on the host SQL Server and exactly what changes if it ever joins the compose group.
+    * *Acceptance Criteria*: The runbook states the position, the cost of switching, and the steps; no code or DSN changes are made.
+    * *Status*: `DONE`
+    * *Evidence*: `docs/architecture/PIQ-04-Container-Environment.md` §7 (position + switch procedure); `DEC-012` unchanged.

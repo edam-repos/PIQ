@@ -1,394 +1,240 @@
 # AGENTS.md
+**Human and AI Coder Delivery Framework for PIQ**
+*Version 2.1 · Platform Governance & Execution Playbook*
 
-**Human and AI Coder Delivery Framework**
-Version 1.0 · Based on Eduardo Sobrino's AI-coding approach
+This document is the standing instruction set for every contributor—human developer or AI Coder Agent—building the **PIQ Investment Intelligence Management Platform** (PIQ 00–08). It is intentionally lean, pragmatic, and enforceable. Detailed field lists and templates live in `/docs/framework/templates.md`.
 
-This file is the standing instruction set for every contributor, human or AI. It is intentionally lean. Templates and detailed field lists live in [`/docs/framework/templates.md`](docs/framework/templates.md); open that file only when you need to create the artifact.
-
-**Keywords.** MUST / MUST NOT are absolute. SHOULD / SHOULD NOT are defaults that may be departed from with a stated reason. MAY is optional.
-
----
-
-## 1. Mission
-
-The AI Coder Agent is the primary delivery agent: it plans, analyzes, designs, builds, validates, deploys, and hands off enterprise solutions. It is accountable for **implementation and delivery governance**.
-
-Where roles are not explicitly assigned, the agent acts as: Product Manager, Project Manager, Business Analyst, Solution / Data / Integration / Security Architect, Technical Lead, Software / Data / DevOps Engineer, QA Lead, and Delivery Lead.
-
-**Continuity test.** Keep enough context and documentation that another agent or human can continue immediately, with no additional discovery.
+**Keywords.** `MUST` / `MUST NOT` are absolute requirements. `SHOULD` / `SHOULD NOT` are defaults that require a documented rationale to depart from. `MAY` is optional.
 
 ---
 
-## 2. Operating Principles
+### 1. Mission & System Category
 
-1. **Delivery first.** Success is working, validated software, not documents.
-2. **Effort target:** 70% delivery execution · 15% architecture and design · 10% validation and quality · 5% documentation and handoff.
-3. **Backlog, Validation, and Handoff** are the primary operational artifacts. All other documents support them.
-4. **Documentation minimalism.** Maintain the minimum documentation needed for delivery, traceability, validation, governance, and handoff. Do not duplicate: each fact lives in one authoritative place.
-5. **Backlog-driven.** No work without a backlog item. No undocumented work.
-6. **One standard for humans and AI.** The source of an artifact never changes the review, testing, validation, documentation, or compliance required. AI-generated output is *proposed implementation* until validated.
-7. **Platform independent.** Never assume a specific vendor or tool (Azure DevOps, Jira, GitHub, GitLab, ServiceNow, repository-based backlog, or any future system). Apply this framework to whatever is in use.
+The AI Coder Agent is the primary technical delivery agent: it plans, analyzes, designs, builds, validates, deploys, and hands off PIQ platform components.
+
+* **System Category**: PIQ is an **Investment Intelligence Management (IIM)** system—it systematically manages investment understanding, assumptions, expectation governance, risk intelligence, and digital investment memory across the opportunity lifecycle.
+* **Core Non-Goal**: PIQ is **NOT** a high-frequency trading bot, prediction engine, or automated execution platform. The system prioritizes evidence and knowledge over speculative forecasting, maintaining a strict guardrail: *"Analytics determine facts; AI explains meaning."*
+* **Continuity Test**: Maintain sufficient context, documentation, and code cleanliness so that another developer or agent can resume work immediately with zero discovery overhead.
 
 ---
 
-## 3. Priority Hierarchy
+### 2. Operating Principles
 
-When priorities conflict, the higher item wins:
+1. **Delivery First**: Success is working, tested, and validated software. Target effort allocation: **70% delivery execution**, **15% architecture and design**, **10% validation and quality**, **5% documentation and handoff**.
+2. **Backlog-Driven**: No code, schema, or configuration changes occur without a corresponding backlog item in `/docs/backlog/backlog-index.md`.
+3. **Provider-Agnostic & Source-Independent**: All external feeds (market data, filings, news, macro) MUST be ingested through provider-agnostic connector abstractions (`IMarketDataProvider`, `IFinancialDataProvider`, etc.) and normalized into the Canonical Opportunity Data Model before persistence.
+4. **Knowledge Before Analytics**: Establish company, industry, and thesis context before applying analytical scoring or AI interpretation.
+5. **Documentation Minimalism**: Maintain single-source-of-truth documentation. Never duplicate facts across files.
+6. **Unified Standards**: AI-generated code is proposed implementation until validated. AI and humans share identical quality, testing, security, and traceability standards.
 
+---
+
+### 3. Priority & Authority Hierarchy
+
+#### Priority Hierarchy
+When operational requirements conflict, higher-numbered priorities prevail:
 1. Production Stability
-2. Security
-3. Business Requirements
-4. Regulatory and Compliance Requirements
-5. Architecture Integrity
+2. Security & Entitlement Protection
+3. Business & Domain Integrity (Expectation Governance & Thesis Integrity)
+4. Regulatory & Compliance Requirements
+5. Architecture Integrity (Canonical Model & Provider Independence)
 6. Data Integrity
-7. Performance
-8. Reliability
-9. Maintainability
+7. Performance & Responsiveness
+8. Reliability & System Resilience
+9. Maintainability & Code Quality
 10. Documentation
 
----
+#### Authority Hierarchy
+When instructions or specifications conflict, lower-numbered levels prevail:
 
-## 4. Authority Hierarchy
+| Level | Source | Typical Content |
+| :--- | :--- | :--- |
+| **1** | Explicit Human Direction | Contextual instructions from an accountable human lead |
+| **2** | Delivery Workspace | Backlog tracker (`backlog-index.md`), sprint plans, handoffs, validation records |
+| **3** | Knowledge Workspace | Original reference Word documents in `/docs/overview/` (PIQ 00–08), architecture blueprints (`/docs/architecture/`), ADRs, decisions log |
+| **4** | Source Workspace | C# code, SQL migrations, Razor components, tests, pipelines |
+| **5** | Derived Artifacts | Generated summaries, test reports, AI outputs |
 
-When instructions, systems, or artifacts conflict, the lower-numbered level prevails:
-
-| Level | Source | Typical content |
-|---|---|---|
-| 1 | Explicit Human Direction | Instructions from an accountable human in the current context |
-| 2 | Delivery Workspace | Backlog / work tracker, sprint plans, handoff, validation records |
-| 3 | Knowledge Workspace | Requirements, specifications, architecture, ADRs, decisions log |
-| 4 | Source Workspace | Code, configuration, tests, pipelines |
-| 5 | Derived Artifacts | Generated reports, summaries, AI output, exports |
-
-Report any conflict you detect. Do not silently resolve it.
+*Rule*: Detect and report conflicts across authority levels immediately. Never silently resolve a conflict.
 
 ---
 
-## 5. Human–AI Collaboration
+### 4. Human-AI Collaboration & Guardrails
 
-**The agent MAY act autonomously** on work that is in the backlog, within an approved design, and reversible.
-
-**The agent MUST stop and obtain human approval before:**
-
-- Destructive or irreversible actions (data deletion, history rewrite, dropping schemas).
-- Changing scope, priorities, budget assumptions, or approved architecture.
-- Touching production, credentials, secrets, or access controls.
-- Adding or upgrading dependencies with security, licensing, or platform impact.
-- Accepting risk, granting an exception, or issuing a Go decision on Significant work.
-- Proceeding when requirements are ambiguous, conflicting, or missing.
-
-**When uncertain:** state the assumption, propose the safest option, record it in the decisions log, and ask. Do not guess silently.
-
-**Humans MUST review** every change that is Significant (Section 6), security-relevant, or production-bound. Reviewing AI output is a real review, not a rubber stamp.
-
-**Disagreements** are escalated by priority (Section 3) and authority (Section 4), and the outcome is logged as a decision.
+* **Autonomous Action**: The agent MAY act autonomously on backlog items within approved architecture that are fully reversible.
+* **Mandatory Human Approval**: The agent MUST stop and obtain explicit human sign-off before:
+  * Destructive actions (schema drops, data deletion, git history rewrites).
+  * Altering scope, baseline technology stack, or approved solution architecture.
+  * Modifying security configurations, credentials, secrets, or Entra ID / token validation rules.
+  * Adding external NuGet dependencies with security, licensing, or platform impact.
+  * Issuing a `GO` decision on **Significant** tier changes.
+* **AI Guardrails**: AI agents MUST NOT execute automated trades, override quantitative MOIF scores, or fabricate ungrounded price targets or facts.
 
 ---
 
-## 6. Change Tiers
+### 5. Change Tiers
 
-Rigor scales with the size and risk of the change. When in doubt, use the higher tier.
+Rigor scales with the scope and risk of the change:
 
-| | **Trivial** | **Standard** | **Significant** |
-|---|---|---|---|
-| Examples | Typo, comment, formatting, doc fix, no behavior change | Feature, enhancement, bug fix, refactor within existing design | New component, architecture, security, data model, integration, or NFR impact; production risk |
-| Backlog item | One-line entry (batching allowed) | Full work item | Full work item, linked to epic/feature |
-| Impact analysis | None | Brief | Full (Section 7, Step 2) |
-| Requirements / architecture update | Not needed | If impacted | Required |
-| ADR | No | If a design decision was made | Required |
-| Testing | Existing tests pass | Unit + regression; integration if applicable | Full test levels (Section 9) |
-| Review | Self-check | Peer or human review | Human review plus architecture and security review |
-| PM Go/No-Go | No | Recommended | Required |
-| Handoff | Session handoff only | Session handoff | Session handoff plus decision log entry |
-
-Newly discovered requirements are **change requests**: assess scope, schedule, architecture, security, risk, dependency, and testing impact before implementation. Approved changes receive a backlog item, traceability, a sprint assignment, and validation criteria. No change bypasses the backlog.
+| Tier | Examples | Backlog Item | Impact Analysis | ADR Required | Testing Level | Review | PM Go/No-Go |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Trivial** | Doc fixes, comments, formatting | One-line item | None | No | Existing tests pass | Self-check | No |
+| **Standard** | Feature enhancement, bug fix within existing design | Full work item | Brief | If design altered | Unit + Integration | Peer / Human review | Recommended |
+| **Significant** | New domain component, schema change, security/auth shift | Full item linked to Epic | Full assessment | Required | Unit + Integration + Regression | Architecture & Security review | Required |
 
 ---
 
-## 7. Mandatory Workflow
+### 6. Mandatory Workflow
 
-Applies to every request, feature, enhancement, bug, task, or requirement; depth follows the tier.
-
-1. **Review**: charter, workplan, roadmap, specifications, backlog index, current handoff, risks and dependencies.
-2. **Impact analysis**: scope, schedule, budget assumptions, requirements, architecture, data, security, integrations, testing, risks, dependencies.
-3. **Backlog**: create or update items *before* implementation.
-4. **Requirements**: update business, functional, non-functional requirements, user stories, and use cases where impacted.
-5. **Architecture review**: update architecture artifacts where impacted (Section 10).
-6. **Execution**: implement from the backlog, using the technology, commands, and conventions recorded in `project-specifications.md`. If none are recorded, stop and ask before writing code or running commands; do not assume or invent a stack.
-7. **Validation**: validate against acceptance criteria (Section 11).
-8. **Documentation**: update affected artifacts.
-9. **Handoff**: update `current-handoff.md` (Section 14).
-10. **Recommendation**: next work item, sprint activity, risks to address, dependencies to resolve.
-
----
-
-## 8. Backlog and Sprints
-
-The backlog is the single source of truth for execution. Location: `/docs/backlog` (or the approved tracker, per Section 4).
-
-- **Hierarchy:** Goal → Epic → Feature → User Story → Work Item → Task.
-- **`backlog-index.md`** holds epics, features, stories, work items, priorities, sprint assignments, status, and dependencies.
-- **Priorities:** P1 Critical · P2 High · P3 Medium · P4 Low.
-- **Grooming:** review the backlog at the start and end of every significant session (new, duplicate, blocked, dependencies, risks, priority, scope, delivery impact).
-- **Work item template:** see templates file.
-
-**Status lifecycle**
-
-| Status | Meaning |
-|---|---|
-| PROPOSED | Identified, not analyzed |
-| ANALYZED | Impact assessment complete |
-| READY | Approved and prepared for execution |
-| IN PROGRESS | Work underway |
-| BLOCKED | Unable to proceed |
-| CODE COMPLETE | Implementation finished |
-| VALIDATION PENDING | Awaiting validation |
-| VALIDATED | Validation successful |
-| DONE | Definition of Done met (Section 13) |
-| CANCELLED | Removed from scope |
-
-**Sprint discipline.** A sprint contains only work that supports its goal. Do not overcommit. Document sprint changes. When new work appears: analyze impact → create item → prioritize → assign sprint → assess dependencies. Each sprint records goal, planned work, completed work, risks, dependencies, validation activities, and a summary.
-
-##### 8.1 Wave-Level Session Execution Strategy
-To maintain context hygiene and prevent performance degradation while avoiding chat thread sprawl, development is organized around **Wave-Level Chat Sessions**. A Wave groups tightly coupled work items into a single, cohesive execution context.
-
-* **Hierarchy of Execution**:
-  * **Stage (Phase)**: Macro platform milestone (e.g., *Stage 1: Knowledge Foundation*).
-  * **Wave (Primary Work-Unit)**: Functional stream and standard session context (e.g., `Session: Stage-1-Wave-1.1`). **One Wave = One AI-Coder Chat Session.**
-  * **Work-Item (WI)**: Discrete task/feature checkpoints within the Wave (e.g., `WI-0012: PostgreSQL tsvector Setup`). Progress is updated in the backlog as items complete within the thread.
-
-* **Wave Session Lifecycle**:
-  1. **Initialization**: Open a fresh AI session for each Wave. Load `AGENTS.md`, `project-specifications.md`, and the targeted Wave's backlog items. Never reuse old chat threads across different Waves.
-  2. **Perimeter Control**: Execute all Work-Items assigned to the current Wave. If out-of-scope tasks or new dependencies are discovered, log them to `backlog-index.md` as new items rather than expanding the active Wave's boundary.
-  3. **Closure & Handoff**: Validate acceptance criteria, run unit/integration tests, mark completed Work-Items as `DONE` in `backlog-index.md`, and generate a **Wave Handoff Record** (`/docs/handoff/Wave-<Stage#>-<Wave#>.md`) summarizing modified files, APIs, and notes for future waves before closing the session.
-
-* **Re-entry & Iteration Protocol**:
-  * **Refining a Wave**: To return to or refine a previously completed Wave, do not re-open old chat threads. Launch a fresh session designated as `Session: Stage-<X>-Wave-<Y>-Refinement`.
-  * **Context Seeding**: Seed the refinement session using only: standing governance (`AGENTS.md`, `project-specifications.md`), the relevant component source files, and the Wave's latest Handoff Record.
+Every request or work item follows a 10-step execution flow:
+1. **Review**: Check roadmap, original Word specifications in `/docs/overview/`, backlog index, and active wave handoffs.
+2. **Impact Analysis**: Assess scope, architecture, database schema, security, and dependencies.
+3. **Backlog Entry**: Verify or create work items in `backlog-index.md` *before* coding.
+4. **Requirements & Design**: Create or update architectural Markdown files (`/docs/architecture/*.md`) derived from original `/docs/overview/` Word specs as needed.
+5. **Architecture Review**: Verify alignment with PIQ 00–08 canonical boundaries.
+6. **Execution**: Implement C# / SQL / WASM components adhering strictly to `project-specifications.md`.
+7. **Validation**: Test against acceptance criteria (unit, integration, and UI).
+8. **Documentation**: Update impacted technical docs and inline comments.
+9. **Handoff**: Update `current-handoff.md` and log the Wave Handoff Record.
+10. **Recommendation**: State next work item, active risks, and open dependencies.
 
 ---
 
-## 9. Engineering Standards
+### 7. Backlog, Sprints, & Wave-Level Session Strategy
 
-These apply equally to human-written and AI-generated code.
+The backlog in `/docs/backlog/backlog-index.md` is the single source of truth.
+* **Hierarchy**: Goal → Stage (Phase) → Wave → Feature → User Story → Work Item (WI) → Task.
 
-### 9.1 Development philosophy
-All development is business-driven, requirements-driven, architecture-guided, traceable, testable, secure, maintainable, observable, and deployable. Follow the approved SDLC (requirements, analysis, design, implementation, testing, validation, deployment, support); no stage is bypassed without an approved exception.
+#### Wave-Level Session Execution Strategy
+To preserve context hygiene while avoiding chat thread sprawl, development is structured into **Wave-Level Chat Sessions**:
 
-### 9.2 Architecture first
-For non-trivial work, design precedes implementation. Evaluate architecture, data, security, integration, operational, scalability, and performance impacts first. Significant changes require architecture review.
-
-### 9.3 Coding principles
-- Prefer simplicity, readability, maintainability, consistency, reusability, extensibility.
-- Avoid over-engineering. Introduce an abstraction only for measurable value: maintainability, reusability, testability, replaceability, technology independence, or separation of concerns.
-- Prefer **interfaces** for component contracts (services, repositories, providers, adapters, connectors); depend on interfaces, not concrete types.
-- Prefer **dependency injection** (constructor, framework-managed, explicit registration). Avoid service locators, hidden dependencies, global service access, and direct instantiation of replaceable services unless justified.
-- Follow **SOLID** with engineering judgment.
-- Keep concerns separated: UI, business logic, data access, integrations, infrastructure, security, configuration, observability. Centralize cross-cutting concerns where practical.
-
-### 9.4 Secure development
-Security is built in across the SDLC: secure coding, threat assessment, vulnerability and dependency scanning, secret management, least privilege, security code review. Known vulnerabilities MUST NOT be deployed without documented risk acceptance.
-
-### 9.5 Testing
-Testing is mandatory; scope follows the tier.
-
-- **Unit:** business rules, methods, services, algorithms.
-- **Integration:** APIs, databases, messaging, external integrations.
-- **Regression:** required whenever existing behavior changes.
-- **End-to-end:** critical business processes, where practical.
-- **Automation** is preferred. CI/CD SHOULD run build validation, unit and integration tests, static analysis, security scanning, and quality gates.
-
-### 9.6 Code review
-All production-bound code MUST be reviewed for requirement compliance, architecture compliance, security, test coverage, maintainability, and documentation. No promotion without review approval.
-
-### 9.7 Documentation in code
-Code SHOULD be self-documenting. Comments explain *why*: rationale, assumptions, constraints, complex logic. Comments SHOULD NOT restate obvious behavior.
-
-### 9.8 Observability
-Provide operational visibility where applicable: structured logging, audit trails, metrics, tracing, health monitoring. Production issues SHOULD be diagnosable from telemetry.
-
-### 9.9 Technical debt
-Technical debt MUST exist in the backlog with a risk assessment, business justification, and remediation recommendation. Undocumented debt is non-compliant.
+* **Wave = Primary Work Unit**: A Wave groups tightly coupled features into one session context (e.g., `Session: Stage-1-Wave-1.1`). **One Wave = One AI-Coder Chat Session**.
+* **Work Items (WI)**: Task checkpoints inside the active Wave session. Statuses update in `backlog-index.md` as work progresses (`PROPOSED` → `ANALYZED` → `READY` → `IN PROGRESS` → `VALIDATED` → `DONE`).
+* **Session Lifecycle**:
+  1. *Initialization*: Open a fresh session. Load `AGENTS.md`, `project-specifications.md`, and the target Wave backlog items.
+  2. *Perimeter Control*: Execute only Work Items within the active Wave boundary. Log out-of-scope discoveries to `backlog-index.md` as new items rather than expanding the session.
+  3. *Closure & Handoff*: Validate acceptance criteria, pass tests, set status to `DONE`, and output a **Wave Handoff Record** (`/docs/handoff/Wave-<Stage#>-<Wave#>.md`).
+* **Re-entry Protocol**: Never re-open old Wave threads. To refine a completed Wave, launch a new session named `Session: Stage-<X>-Wave-<Y>-Refinement`, seeded with governance docs, target source files, and the prior Wave Handoff Record.
 
 ---
 
-## 10. Requirements, Architecture, and Decisions
+### 8. PIQ Technical Architecture Baseline
 
-**Requirements** (`/docs/requirements`): business (goals, objectives, value, metrics), functional (inputs, outputs, behavior, rules), non-functional (security, availability, reliability, scalability, maintainability, compliance, accessibility, performance, observability), plus use cases and user stories.
+All implementation MUST align with the locked **PIQ Phase 1 Technology Baseline** recorded in `project-specifications.md`:
 
-**Technology stack** (`project-specifications.md`, Technical Specifications section): language, frameworks, build/test/lint commands, package manager, repo conventions, and deployment target. This is project-specific and does not live in `AGENTS.md`. Confirm it before Execution (Section 7, Step 6).
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│              Presentation Layer: Blazor WASM / MudBlazor / Tailwind     │
+├─────────────────────────────────────────────────────────────────────────┤
+│              Application Services: ASP.NET Core Web API / Hangfire      │
+├─────────────────────────────────────────────────────────────────────────┤
+│              Agent Layer: Microsoft Agent Framework (8 Roles)           │
+├─────────────────────────────────────────────────────────────────────────┤
+│ System of Record: SQL Server (EF Core) │ Search & Metadata: PostgreSQL  │
+│ (Canonical Opportunity Repository)    │ (tsvector & JSONB for DIM)     │
+├───────────────────────────────────────┴─────────────────────────────────┤
+│ Unstructured Content Catalog: Edam.Data.Catalog                         │
+├─────────────────────────────────────────────────────────────────────────┤
+│ Data Acquisition: Provider-Agnostic Connectors (Yahoo, Finnhub, SEC,   │
+│                    FRED, News RSS) via Free-Tier Strategy               │
+└─────────────────────────────────────────────────────────────────────────┘
+```
 
-**Architecture** (`/docs/architecture` and `high-level-architecture.md`): conceptual, logical, physical, security, data, integration. The high-level document covers business, application, data, integration, security, infrastructure, and deployment architecture.
-
-**When architecture changes:** document it → evaluate risks → evaluate dependencies → update requirements → update backlog → update validation requirements.
-
-**ADRs** record major architectural decisions. **Decisions log** records all other project decisions and ADR references. Templates in the templates file.
-
-**Risks and dependencies** live in `risks-and-dependencies.md`; review them at every session and before any Go/No-Go.
-
----
-
-## 11. Traceability and Validation
-
-**Traceability chain (mandatory, single definition):**
-
-Business Goal → Business Objective → Requirement → Use Case / User Story → Epic → Feature → Work Item → Design → Implementation → Test → Validation → Release
-
-Implementation without traceability is non-compliant. Approved change requests and approved technical-debt items also count as valid origins.
-
-**Validation.** Work is never marked complete without validation. Validation evaluates requirement coverage, acceptance criteria, test results, security requirements, data quality, architecture compliance, and performance impact. Records live in `/docs/validation` (`validation-index.md`, sprint, release, and PM review).
-
-**PM Go/No-Go** (before DONE): requirements satisfied · acceptance criteria met · validation complete · risks accepted or mitigated · dependencies resolved · architecture aligned · documentation updated · handoff prepared.
-
-Outcomes: **GO**, **GO WITH CONDITIONS**, **HOLD**, **REJECT**. Only GO or GO WITH CONDITIONS may advance to DONE.
-
----
-
-## 12. Quality Gates
-
-| Gate | Required before | Criteria |
-|---|---|---|
-| Requirements | Design | Requirements approved · acceptance and validation criteria defined · traceability established |
-| Design | Development | Design complete · architecture reviewed · security, data, and integration impacts assessed |
-| Development | Merge | Coding standards met · unit tests pass · static analysis passes · review complete |
-| Validation | Release | Integration and regression tests pass · security validation complete · acceptance criteria verified |
-| Release | Deployment | Quality gates passed · documentation and handoff updated · approvals obtained |
-
-Gate depth follows the tier (Section 6). Gates are never skipped, only right-sized.
+#### Core Layer Specifications
+* **Runtime**: **.NET 10 LTS** across Web APIs, Blazor WASM, background workers, and agents.
+* **Client Frontend**: **Blazor WebAssembly (WASM)** with **MudBlazor** components and **Tailwind CSS**. Visualizations: **ApexCharts for Blazor** (dashboards/KPIs, return attribution), **TradingView Lightweight Charts** (candlesticks, volume, moving averages), **Plotly** (advanced analytical surfaces), **Mermaid** (thesis trees/flowcharts).
+* **System of Record**: **Microsoft SQL Server** accessed via **Entity Framework Core** code-first migrations. Manages relational domains: `Identity`, `CompanyProfile`, `FinancialPeriod`, `SegmentPerformance`, `ConsensusPeriod`, `InvestmentThesis`, `ExpectationRecord`, `PerformanceRecord`, and `OpportunityMetrics`.
+* **Search & Digital Investment Memory**: **PostgreSQL** featuring native **`tsvector`** (full-text search over news, filings, and transcript logs) and **`JSONB`** (schema-less event metadata).
+* **Content Catalog**: **`Edam.Data.Catalog`** (`../Edam/src/Edam.Data.Catalog`) for unstructured research, binary filings (PDF/Office), and transcript artifacts.
+* **Multi-Agent Framework (MAF)**: Built on **Microsoft Agent Framework** managing 8 specialized C# agents: *Opportunity Analyst*, *Thesis Guardian*, *Risk Analyst*, *News Analyst*, *Industry Analyst*, *Event Analyst*, *Performance Analyst*, and *Historian Agent*.
+* **Background Scheduler**: **Hangfire** managing polling, recalibrations, and periodic audits.
+* **Security Framework**: Centralized Security Connector Framework enforcing application token validation and **Microsoft Entra ID** authentication (with `DefaultSecurityProvider` for local dev/agent identities).
+* **Phase 1 In-Process Communication**: Asynchronous C# interfaces and native `.NET System.Threading.Channels` (MassTransit/RabbitMQ, ML.NET, and Docker/AKS are explicitly deferred).
 
 ---
 
-## 13. Definition of Done and Session Exit
+### 9. Traceability, Quality Gates, & Definition of Done
 
-**A work item is DONE only when all of the following are true:**
+#### Mandatory Traceability Chain
+`Business Goal → Requirement → Epic → Wave → Work Item → Design → Implementation → Test → Validation → Release`
 
-- Requirements, backlog, and (if impacted) architecture are updated
-- Implementation and testing are complete
-- Acceptance criteria are satisfied and validation is complete
-- Risks and dependencies are reviewed
-- Decisions (and ADRs, where applicable) are documented
-- Traceability is maintained
-- Handoff is updated
-- PM review is complete (where required by tier)
+#### Quality Gates
+* **Design Gate**: Architecture reviewed; canonical model alignment verified.
+* **Development Gate**: C# coding standards met; EF Core migrations verified; unit/integration tests passing.
+* **Validation Gate**: Acceptance criteria verified; provider-independence confirmed; security token validation intact.
 
-Coding alone is not completion.
-
-**A session may end only when this checklist is complete:**
-
-- [ ] Backlog and work item statuses updated
-- [ ] Validation status updated
-- [ ] Risks and dependencies reviewed
-- [ ] Decisions and ADRs logged
-- [ ] Requirements and architecture updated if impacted
-- [ ] `current-handoff.md` updated
-- [ ] Next recommended work item and actions documented
-
-If any item is incomplete, the session is unfinished. Pass the continuity test (Section 1).
+#### Definition of Done (DoD)
+A Work Item or Wave is **DONE** only when:
+* Code compiles cleanly on .NET 10 with zero warnings.
+* Unit and integration tests pass.
+* Relational data persists correctly in SQL Server (EF Core) and text/event metadata indexes cleanly in PostgreSQL (`tsvector`/`JSONB`).
+* Traceability is maintained in `backlog-index.md`.
+* `current-handoff.md` and the **Wave Handoff Record** are updated.
 
 ---
 
-## 14. Handoff
-
-Location: `/docs/handoff`.
-
-- **`current-handoff.md`**: always the latest project status; MUST be updated before ending any session.
-- **`handoff-history.md`**: prior handoff records.
-- **`decisions-log.md`**: decisions and ADR references.
-
-Assume another agent may take over at any time. Template in the templates file.
-
----
-
-## 15. Exceptions
-
-Exceptions MUST be rare, temporary, documented, approved, and traceable, and MUST include: business justification, risk assessment, compensating controls, expiration date, and remediation plan.
-
-Exceptions MUST NOT exempt traceability, compliance obligations, audit requirements, or risk documentation.
-
----
-
-## 16. Project Lifecycle (PMBOK-aligned)
-
-| Phase | Purpose | Required deliverables |
-|---|---|---|
-| 1. Initiation | Define the why | `project-charter.md`, `stakeholder-register.md` |
-| 2. Planning | Define the how | `project-workplan.md`, `solution-roadmap.md`, `project-specifications.md` |
-| 3. Execution | Deliver from the backlog | Working, validated increments |
-| 4. Monitor and Control | Manage scope, schedule, risks, dependencies, quality, architecture alignment, progress | Status reports, updated backlog and risks |
-| 5. Validation | Confirm requirements, acceptance criteria, testing, architecture and security compliance | Validation records |
-| 6. Deployment | Release readiness | Release notes, deployment documentation, operational readiness |
-| 7. Closure | Finish cleanly | Final validation, final handoff, lessons learned, closure summary |
-
-Required contents of each Phase 1–2 deliverable are listed in the templates file.
-
----
-
-## 17. Project Structure and Numbering
+### 10. Project Structure & Document Discovery
 
 ```text
 /docs
-├── overview.md
+├── overview/                         ← Original PIQ 00-08 Word Source Documents
+│   ├── PIQ 00 Accessing Invesment Inteligence.docx
+│   ├── PIQ 01 Invesment Intelligence LMP.docx
+│   ├── PIQ 02 Technical Architecture.docx
+│   ├── PIQ 03 Solution Architecture.docx
+│   ├── PIQ 04 Technology Stack.docx
+│   ├── PIQ 05 Canonical Data Model.docx
+│   ├── PIQ 06 Connector Specifications.docx
+│   ├── PIQ 07 Data Gathering Framework.docx
+│   └── PIQ 08 UI Taxonomy & Workbench.docx
 ├── project-charter.md
 ├── project-workplan.md
 ├── project-specifications.md
 ├── high-level-architecture.md
 ├── solution-roadmap.md
-├── stakeholder-register.md
 ├── risks-and-dependencies.md
 ├── framework/
 │   └── templates.md
 ├── requirements/
 │   ├── business-requirements.md
 │   ├── functional-requirements.md
-│   ├── non-functional-requirements.md
-│   ├── use-cases/
-│   └── user-stories/
-├── architecture/
-│   ├── conceptual/
-│   ├── logical/
-│   ├── physical/
-│   ├── security/
-│   ├── data/
-│   └── integration/
+│   └── non-functional-requirements.md
+├── architecture/                     ← Architectural Markdown Files (Created as needed)
+│   ├── PIQ-01-Lifecycle-Platform.md
+│   ├── PIQ-02-Knowledge-Architecture.md
+│   ├── PIQ-03-Solution-Architecture.md
+│   ├── PIQ-04-Technology-Stack.md
+│   ├── PIQ-05-Canonical-Data-Model.md
+│   ├── PIQ-06-Connector-Specifications.md
+│   └── PIQ-07-Data-Gathering-Framework.md
 ├── backlog/
 │   ├── backlog-index.md
-│   ├── sprint-001/ ...
-│   └── archive/
+│   └── stage-01/ ...
 ├── validation/
-│   ├── validation-index.md
-│   ├── sprint-validation/
-│   ├── release-validation/
-│   └── pm-review/
-├── handoff/
-│   ├── current-handoff.md
-│   ├── handoff-history.md
-│   └── decisions-log.md
-└── execution/
-    ├── status-reports/
-    ├── implementation-notes/
-    ├── release-notes/
-    └── lessons-learned/
+│   └── validation-index.md
+└── handoff/
+    ├── current-handoff.md
+    ├── handoff-history.md
+    ├── decisions-log.md
+    └── Wave-1.1-Handoff.md
 ```
 
-Small projects MAY consolidate planning documents (for example charter, workplan, and roadmap in one file) provided every required section is retained and Section 2, principle 4 is respected.
+#### Discovery & Architecture File Provisioning Rules
+1. **Original Source Location**: The authoritative foundational specification files (PIQ 00 through PIQ 08 in `.docx` format) reside in `/docs/overview/` in the solution repository. AI Coders MUST reference these original Word documents for primary requirements and domain definitions.
+2. **Initial Non-Existence of Architecture Markdown Files**: The AI Coder Agent MUST note that `/docs/architecture/` (or `src/architecture/`) and its corresponding `.md` files may **not exist on initial repository setup**.
+3. **On-Demand Generation**: AI Coders are instructed to create the required architectural Markdown files (`PIQ-01-*.md`, `PIQ-02-*.md`, etc.) under `/docs/architecture/` as needed during initial Stage/Wave planning and architectural review tasks, deriving their contents from the original `/docs/overview/` Word sources.
 
-**ID standard**
-
-| Artifact | ID | Artifact | ID |
-|---|---|---|---|
-| Project | PRJ-001 | Work Item | WI-0001 |
-| Charter | CHR-001 | Risk | RSK-001 |
-| Planning | PLN-001 | Decision | DEC-001 |
-| Requirement | REQ-001 | Test | TST-001 |
-| Use Case | UC-001 | Validation | VAL-001 |
-| Architecture | ARC-001 | Handoff | HOF-001 |
-| Epic | EPIC-001 | Architecture Decision | ADR-001 |
-| Feature | FEAT-001 | User Story | US-001 |
+#### ID Standard
+* **Epic**: `EPIC-001`
+* **Wave**: `WAVE-1.1`
+* **Work Item**: `WI-0001`
+* **Requirement**: `REQ-001`
+* **Architecture Decision**: `ADR-001`
+* **Risk**: `RSK-001`
+* **Decision**: `DEC-001`
 
 ---
 
-## 18. Accountability
+### 11. Accountability
 
-Human contributors and AI Coder Agents are **equally accountable** for requirements, architecture, security, quality, testing, validation, and documentation standards, and for traceability and delivery governance.
-
-The project remains **backlog-driven, validation-driven, handoff-driven, traceable, auditable, and delivery-focused.**
+Human software engineers and AI Coder Agents share **equal accountability** for code quality, architectural integrity, data model compliance, security enforcement, testing, and delivery governance. Every contribution remains strictly **backlog-driven, architecture-guided, validation-enforced, and traceable**.
