@@ -589,7 +589,7 @@ Edam providers for the buffering).
 
 * `WI-0052` | `P2` | **Add an opportunity-level purge**
     * *Description*: Give the catalog a deletion path for retention/erasure: remove every payload and metadata leaf of an opportunity, and delete the category branches where the back-end exposes item deletion.
-    * *Acceptance Criteria*: Purging an opportunity removes all payloads and leaves; the result reports retained branches instead of pretending; the relational target reports a complete purge.
+    * *Acceptance Criteria*: Purging an opportunity removes every payload, metadata leaf and category branch on both targets, and the result reports `IsComplete` with zero retained branches.
     * *Status*: `DONE`
     * *Evidence*: `ContentArtifactPurgeResult`; `IContentCatalog.PurgeAsync`; `EdamContentCatalog` deletes each payload (`IContentStore.DeleteAsync`), each metadata leaf (`ICatalogItemData.DeleteData`), then each branch (`ICatalogItem.DeleteItem`) — all three exist on the Edam contract. Tests `PurgeAsync_RemovesTheWholeOpportunitySubtree` (file system: **0** branches retained, `IsComplete`) and `PurgeAsync_RemovesEverythingOnTheRelationalTarget`. Purge is symmetric on both targets; see `DEC-013`.
 
