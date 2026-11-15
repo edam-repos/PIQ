@@ -441,3 +441,41 @@ code (only the token issuer is substituted) without network stubs inside the sec
 **Consequences.** Production SSO remains unverified, and the risk register says so explicitly (`current-handoff.md`
 §6). A real tenant means: register the app, set `Authentication:EntraId:Authority`/`Audience`, and replace the mock
 factory with a tenant-backed configuration in the onboarding work item.
+
+---
+
+**Addendum (2026-11-14, `WI-0065`).** Edam also carries a root `global.json` opting in to the .NET 10 test runner
+(`{"test": {"runner": "Microsoft.Testing.Platform"}}`). Without it the SDK refuses `dotnet test` for any MTP project
+("Testing with VSTest target is no longer supported…"), so it belongs with the MTP move in `WI-0057` rather than being
+a PIQ-side workaround. It is the ninth in-place Edam edit and must survive the same future re-apply.
+### DEC-018 — Architecture-document coverage is scheduled, not aspirational
+
+*Date*: 2026-11-14 · *Status*: Accepted
+
+**Context.** `docs/architecture/` holds five documents against nine source specifications. PIQ 01, PIQ 03 and PIQ 08
+have no architecture Markdown, and the `requirements/` tree named in the earlier `AGENTS.md` structure does not exist.
+Nothing was broken by that, but `AGENTS.md` §6 step 1 ("check roadmap…") and §10 ("document discovery") implied a
+completeness the repository did not have, and a newcomer could not tell "not written yet" from "lost".
+
+**Decision.** Architecture Markdown is written **when a wave consumes it**, which is what `AGENTS.md` §10 rule 3
+already says; this decision makes the schedule explicit:
+
+| Document | State | Written when |
+| :--- | :--- | :--- |
+| `PIQ-02-Content-Catalog.md`, `PIQ-02-Search-Metadata-Engine.md` | present | — |
+| `PIQ-04-Container-Environment.md` | present | — |
+| `PIQ-05-Canonical-Data-Model.md` | present | — |
+| `PIQ-06-Security-Connector.md` | present | — |
+| `PIQ-07-Data-Gathering-Framework.md` | present (`WI-0066`) | before `WAVE-1.2` builds connectors |
+| `PIQ-01` Lifecycle Platform | `WI-0067` (`PROPOSED`) | before `WAVE-1.3` (thesis engine) |
+| `PIQ-03` Solution Architecture | `WI-0067` (`PROPOSED`) | before the first cross-layer change in `WAVE-1.5` |
+| `PIQ-08` UI Taxonomy & Workbench | `WI-0067` (`PROPOSED`) | before `WAVE-1.6` (workbenches) |
+| `requirements/…` | not planned | requirements trace through backlog items to PIQ 00–08; a separate tree would duplicate them |
+
+**Rationale.** A document written before its wave is a guess that the wave then contradicts; a document written by the
+wave is a design the code can be checked against. Recording the trigger in the backlog means "deferred" is a schedule
+entry, not a forgotten intention.
+
+**Consequences.** `AGENTS.md` §10 now lists only documents that exist, with `[*]` markers and a note that the backlog
+wave table is the roadmap. Writing `PIQ-01`, `PIQ-03` or `PIQ-08` without moving its work item means the trigger was
+ignored; either write it with the wave or record why the trigger moved.

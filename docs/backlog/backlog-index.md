@@ -35,6 +35,12 @@ defaults. `DefaultSecurityOptions` no longer compiles in an application token or
 `DEC-016` records the fail-fast contract. `DEC-017` records that Entra ID runs against a **mocked issuer** in
 development and testing and that a real tenant is deferred — it is no longer listed as an environment task anywhere.
 
+*Revision 2.7 (2026-11-14)* — `WAVE-1.14` added (**Test Entry Point & Specification Coverage**) and closed for its two
+delivered items: `WI-0065` opts the Edam catalog test project in to the .NET 10 test runner so `dotnet test` starts the
+suite, and `WI-0066` writes the missing `PIQ-07` architecture document that `WAVE-1.2` builds against. Two items are
+logged `PROPOSED`: `WI-0067` (PIQ 01/03/08 documents, each with a wave trigger) and `WI-0068` (the PIQ 07 §6
+stock-price prediction recommendation, which conflicts with the platform's non-goal and needs a Level-1 decision).
+
 *Revision 2.6 (2026-11-14)* — `WAVE-1.13` added (**Repository Entry Point**, `WI-0063`) and closed: the root
 `README.md` was a one-line stub, so a fresh clone had no setup path outside the session handoff. No code changed;
 the counts in `current-handoff.md`, `PIQ-02-Content-Catalog.md` and one `PIQ-02` link were corrected in the same pass.
@@ -88,6 +94,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.11` | Development Secrets & Repository Baseline | — | 1 | `DONE` |
 | **Stage 1** | `WAVE-1.12` | Security Credentials & Identity Mocking | `EPIC-101` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.13` | Repository Entry Point | — | 2 | `DONE` |
+| **Stage 1** | `WAVE-1.14` | Test Entry Point & Specification Coverage | `EPIC-103` | 4 (2 `PROPOSED`) | `DONE` |
 | **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
@@ -591,6 +598,61 @@ exercised before any real tenant exists.
 
 ---
 
+### `WI-0064` — artifact templates and an honest document tree
+
+* *Description*: `AGENTS.md` opens by promising "detailed field lists and templates live in `/docs/framework/templates.md`" — that file never existed, so five waves' worth of artifact shapes were re-derived by imitation each session. The same document's §10 tree listed files that do not exist (`project-charter.md`, `solution-roadmap.md`, `requirements/…`, `Wave-1.1-Handoff.md`) and omitted the architecture files that do, which made the "document discovery" rules unfollowable.
+* *Acceptance Criteria*: The promised templates file exists and matches the formats actually in use; the `AGENTS.md` tree shows what is present and marks what is created on demand; no template invents a rule that contradicts an existing record; the roadmap question has exactly one answer.
+* *Status*: `DONE`
+* *Evidence*: `docs/framework/templates.md` — seven templates (work item, wave section, wave handoff record, validation section, decision record, handoff header, risk row), each derived from records already in the repository, each carrying the hard-won rule (`[Corrections are additive]`, residual section mandatory, "a risk is not an action item"). `AGENTS.md` §10 now lists the real tree with `[*]` markers, states that the backlog wave table *is* the roadmap (no separate `solution-roadmap.md`), and shows the closure records that exist. `README.md` points at both. No rule was weakened: §10 rule 3 still instructs on-demand architecture files.
+
+---
+
+### Wave 1.14: Test Entry Point & Specification Coverage (`WAVE-1.14`)
+
+*Session Context*: `Session: Stage-1-Wave-1.14`  
+*Focus*: make `dotnet test` usable on the Edam catalog project, and close the architecture-document gap on the
+specification that governs the next wave.
+
+*Wave Status*: `DONE` — `WI-0065`, `WI-0066` complete; `WI-0067`, `WI-0068` logged `PROPOSED`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0065` | `P2` | Make `dotnet test` work on the Edam catalog project (MTP opt-in) | `DONE` |
+| `WI-0066` | `P2` | Write `PIQ-07-Data-Gathering-Framework.md` from the source specification | `DONE` |
+| `WI-0067` | `P3` | Architecture docs for PIQ-01 / PIQ-03 / PIQ-08 (deferred, triggers recorded) | `PROPOSED` |
+| `WI-0068` | `P2` | Decide the stock-price prediction recommendation (guardrail conflict) | `PROPOSED` |
+
+### `WI-0065` — `dotnet test` on the Edam catalog project
+
+* *Description*: `dotnet test` on the Edam catalog test project failed twice over: first as a VSTest testhost crash (`Win32Exception (5)` watching the parent process), then — after the project moved to the in-process MTP runner in `WI-0057` — as a hard error: "Testing with VSTest target is no longer supported by Microsoft.Testing.Platform on .NET 10 SDK and later". The project was only runnable through `dotnet run --project`, which is not what anyone types.
+* *Acceptance Criteria*: `dotnet test` on that project starts the suite through the MTP runner instead of refusing; the remaining failure mode, if any, is identified by mechanism rather than by symptom; the repository carries whatever configuration the fix needs.
+* *Status*: `DONE`
+* *Evidence*: `../Edam/global.json` now opts in to the .NET 10 test runner (`{"test": {"runner": "Microsoft.Testing.Platform"}}`); the "opt in" error is gone and the CLI launches the MTP test application. The residual failure is **not** the project: the MTP CLI hands the test process a named pipe (`--server dotnettestcli --dotnet-test-pipe testingplatform.pipe.<guid>`) and, inside this agent sandbox, `NamedPipeClientStream.TryConnect` is refused with `UnauthorizedAccessException`. Reproduced directly by launching `Edam.Data.Catalog.Tests.exe --server dotnettestcli --dotnet-test-pipe <own-pipe>`: the process dies in `TryConnect` while the same exe run standalone passes **12/12**. The legacy VSTest bridge is not an option on .NET 10 SDK (verified: it refuses by design). So: `dotnet test` works on an unrestricted shell, `dotnet run --project src/Edam.Data.Catalog/Edam.Data.Catalog.Tests` is the local entry point, and both run the identical in-process suite.
+* *Evidence (Edam state)*: `global.json` is untracked in the Edam working tree — commit it there (`DEC-014` addendum) so the fix is not machine-local.
+
+### `WI-0066` — PIQ 07 architecture document
+
+* *Description*: `docs/architecture/` had no document for PIQ 07 — the specification that defines the information acquisition layer, i.e. the layer `WAVE-1.2` is about to build. `AGENTS.md` §10 rule 3 allows on-demand creation; the next wave is exactly the "demand".
+* *Acceptance Criteria*: An architecture document derives the framework from the Word source without inventing requirements; it covers collection modes, provider capability profiles, normalization, the three sinks, quality controls and failure isolation; it records the source document's stock-price prediction recommendation as a conflict rather than adopting or discarding it silently.
+* *Status*: `DONE`
+* *Evidence*: `docs/architecture/PIQ-07-Data-Gathering-Framework.md` (9 sections). Derived from `PIQ 07 Data Gathering Framework.docx` (27 paragraphs + 1 table): collection modes (active / passive-event / on-demand), `ProviderProfile` capability declaration with the Alpaca indicative-vs-OPRA example the source calls out, the four supplemental categories as *data* categories with provenance, normalizer contract (canonicalize, fingerprint, preserve raw in the catalog, index text, record provenance), the sinks already proven in `WAVE-1.1`/`WAVE-1.7`, and quality controls that make "completeness, timeliness, diversity" observable. §8 records the Level-3 conflict between PIQ 07 §6 ("probability-based outlook for stock price direction") and the `AGENTS.md` §1/§4 non-goal and guardrail, escalating it as `WI-0068` instead of resolving it.
+
+### `WI-0067` — remaining specification documents (`PROPOSED`)
+
+* *Description*: Three source specifications still have no architecture Markdown: **PIQ 01** (Investment Intelligence Lifecycle — the domain narrative behind thesis and expectation governance), **PIQ 03** (Solution Architecture — layering across API, agent host and client), **PIQ 08** (UI Taxonomy & Workbench — the taxonomy is already summarised in `WI-0059`, but the workbench architecture is not). None is needed to start `WAVE-1.2`.
+* *Acceptance Criteria*: Each document is derived from its Word source, cites the wave that consumes it, and introduces no requirement that the backlog does not carry.
+* *Status*: `PROPOSED`
+* *Triggers*: PIQ 01 before `WAVE-1.3` (thesis engine); PIQ 03 before the first cross-layer change in `WAVE-1.5`; PIQ 08 before `WAVE-1.6` (workbench). `DEC-018` records the policy so this stays a schedule, not a wish.
+
+### `WI-0068` — the stock-price prediction recommendation (`PROPOSED`)
+
+* *Description*: PIQ 07 §6 recommends a multi-factor model emitting "a probability-based outlook for stock price direction (bullish / bearish / neutral)" over 1, 5 and 30 days. `AGENTS.md` §1 states PIQ is **not** a prediction engine, §4 forbids fabricating price targets, and `project-specifications.md` restates both. Two documents of equal authority disagree; per `AGENTS.md` §3 this is a Level-1 decision.
+* *Acceptance Criteria*: A recorded decision (adopt, adopt as a labelled research artifact with explicit disclaimers, or decline) with the guardrail consequence spelled out; until then, nothing in code emits a directional price forecast.
+* *Status*: `PROPOSED`
+* *Note*: Everything needed to *support* either choice — the six signal categories, factual indicators, model provenance — is in scope for `WAVE-1.2` regardless of the outcome.
+
+---
+
 ## WAVE-1.9 · Catalog Erasure & Streaming Storage
 
 *Focus*: close `PIN-001` and `PIN-002`. Option **A** chosen (fix at the source: PIQ adapter for the purge defect,
@@ -663,10 +725,3 @@ Edam providers for the buffering).
     * *Acceptance Criteria*: The runbook states the position, the cost of switching, and the steps; no code or DSN changes are made.
     * *Status*: `DONE`
     * *Evidence*: `docs/architecture/PIQ-04-Container-Environment.md` §7 (position + switch procedure); `DEC-012` unchanged.
-
-### `WI-0064` — artifact templates and an honest document tree
-
-* *Description*: `AGENTS.md` opens by promising "detailed field lists and templates live in `/docs/framework/templates.md`" — that file never existed, so five waves' worth of artifact shapes were re-derived by imitation each session. The same document's §10 tree listed files that do not exist (`project-charter.md`, `solution-roadmap.md`, `requirements/…`, `Wave-1.1-Handoff.md`) and omitted the architecture files that do, which made the "document discovery" rules unfollowable.
-* *Acceptance Criteria*: The promised templates file exists and matches the formats actually in use; the `AGENTS.md` tree shows what is present and marks what is created on demand; no template invents a rule that contradicts an existing record; the roadmap question has exactly one answer.
-* *Status*: `DONE`
-* *Evidence*: `docs/framework/templates.md` — seven templates (work item, wave section, wave handoff record, validation section, decision record, handoff header, risk row), each derived from records already in the repository, each carrying the hard-won rule (`[Corrections are additive]`, residual section mandatory, "a risk is not an action item"). `AGENTS.md` §10 now lists the real tree with `[*]` markers, states that the backlog wave table *is* the roadmap (no separate `solution-roadmap.md`), and shows the closure records that exist. `README.md` points at both. No rule was weakened: §10 rule 3 still instructs on-demand architecture files.

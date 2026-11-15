@@ -4,11 +4,11 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-1-Wave-1.13` |
-| **Stage / Wave** | Stage 1 · `WAVE-1.13` — Repository Entry Point |
-| **Wave status** | `DONE` — `WI-0063`, `WI-0064` complete; `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.13` closed, `WAVE-1.2`…`WAVE-1.6` still ahead |
+| **Session** | `Session: Stage-1-Wave-1.14` |
+| **Stage / Wave** | Stage 1 · `WAVE-1.14` — Test Entry Point & Specification Coverage |
+| **Wave status** | `DONE` — `WI-0065`, `WI-0066` complete; `WAVE-1.1` and `WAVE-1.7`…`WAVE-1.14` closed, `WAVE-1.2`…`WAVE-1.6` still ahead |
 | **Last updated** | 2026-11-14 |
-| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`), `WAVE-1.13` (`WI-0063`, `WI-0064`) |
+| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`), `WAVE-1.13` (`WI-0063`, `WI-0064`), `WAVE-1.14` (`WI-0065`, `WI-0066`) |
 | **Next work item** | `WI-0010` — connector interfaces, in a **new** session (`Session: Stage-1-Wave-1.2`) |
 
 ---
@@ -37,13 +37,15 @@
 | `WI-0054` | Symmetric purge | `DONE` | `DeleteItem` is on the contract after all — probe removed; both targets report `IsComplete` |
 | `WI-0055` | Streaming content seam | `DONE` | Both Edam providers stream (`DEC-014`); 8 MB artifact round-trips through `PIQ_Catalog` |
 | `WI-0056` | Streaming reads | `DONE` | `MsSqlContentStream` over `SequentialAccess`; forward-only read proven, connection released on dispose |
-| `WI-0057` | Edam catalog suite runnable | `DONE` | MSTest 4 MTP runner; `dotnet test` still aborts (VSTest parent watch), `dotnet run` is the entry point |
+| `WI-0057` | Edam catalog suite runnable | `DONE` | MSTest 4 in-process MTP runner; `dotnet test` needs `global.json` opt-in (`WI-0065`) and this sandbox denies the CLI's named pipe, so `dotnet run` stays the local entry point |
 | `WI-0058` | Edam suite defect fixes | `DONE` | Scratch-dir fallback, two `MemoryStream` casts removed, `ParseTarget` default restored — suite **12/12** |
 | `WI-0060` | Development secrets out of committed JSON | `DONE` | `${NAME}` placeholders + `.env` (git-ignored) + `DotEnvFile`; `DEC-015` |
 | `WI-0061` | No compiled credentials | `DONE` | Token and the three identities come from configuration; startup fails when either is missing — `DEC-016` |
 | `WI-0062` | Mocked Entra ID issuer | `DONE` | `PIQ.EntraId` proven without a tenant: 200 / 403 / 401; real tenant deferred — `DEC-017` |
 | `WI-0063` | Repository entry point | `DONE` | Root `README.md`: prerequisites, `.env`, compose, gate; drift corrected in `PIQ-02` and this handoff |
 | `WI-0064` | Artifact templates, honest document tree | `DONE` | `docs/framework/templates.md` (7 shapes); `AGENTS.md` §10 now shows what exists and where the roadmap lives |
+| `WI-0065` | `dotnet test` on the Edam catalog project | `DONE` | Edam `global.json` MTP opt-in; residual is the sandbox pipe denial, proven — `dotnet run` runs the same 12/12 |
+| `WI-0066` | PIQ 07 architecture document | `DONE` | `docs/architecture/PIQ-07-Data-Gathering-Framework.md`; §8 escalates the prediction-model conflict as `WI-0068` |
 
 Full evidence record: `docs/validation/validation-index.md`. Wave closures: `docs/handoff/Wave-1-1.md`,
 `docs/handoff/Wave-1-7.md`, `docs/handoff/Wave-1-10.md`, `docs/handoff/Wave-1-11.md`, `docs/handoff/Wave-1-12.md`.

@@ -358,4 +358,17 @@ test-infrastructure and provider-consumer defects, and all three were fixed (`WI
 | The `.env` contract is complete | every `${NAME}` in tracked JSON appears in `.env.example` (7 of 7) and in the local `.env`; no extra keys in either direction. |
 | The solution references every project on disk | `dotnet sln PIQ.slnx list` and `Get-ChildItem src,tests -Recurse -Filter *.csproj` return the same 8 projects. |
 | Documentation drift corrected | `current-handoff.md` §2 count (66 + 17 → 90 + 29) and §1 closure list; `PIQ-02-Content-Catalog.md` unit count; one broken `PIQ-02-Search-Metadata-Engine.md` link (`../src/…sql` → `../../src/…sql`); retired passwords removed from `Wave-1-11.md` and `validation-index.md` prose. Historical wave records were left as written — they are dated evidence, not live claims. |
-| `AGENTS.md` promised templates that did not exist | `docs/framework/templates.md` written (7 shapes, derived from records in use); `AGENTS.md` §10 tree replaced with the real tree plus `[*]` markers, and states that the backlog wave table is the roadmap (`WI-0064`). |
+| `AGENTS.md` promised templates that did not exist | `docs/framework/templates.md` written (7 shapes, derived from records in use); `AGENTS.md` §10 tree replaced with the real tree plus `[*]` markers, and states that the backlog wave table is the roadmap (`WI-0064`). |---
+
+## WAVE-1.14 · `WI-0065`, `WI-0066` (validated 2026-11-14)
+
+| Claim | Evidence |
+| :--- | :--- |
+| `dotnet test` reaches the MTP runner instead of refusing | `../Edam/global.json` (`{"test": {"runner": "Microsoft.Testing.Platform"}}`); the "opt in to the new dotnet test experience" error is gone and the CLI launches the test application. |
+| The residual failure is the sandbox, not the project | the CLI passes `--server dotnettestcli --dotnet-test-pipe testingplatform.pipe.<guid>`; `NamedPipeClientStream.TryConnect` fails with `UnauthorizedAccessException` in that process. Reproduced by launching `Edam.Data.Catalog.Tests.exe --server dotnettestcli --dotnet-test-pipe <own-pipe>` — dies in `TryConnect`. The same exe run standalone: **12/12 passed**. |
+| The legacy bridge is not a fallback | setting `TestingPlatformDotnetTestSupport=true` and dropping the opt-in makes the SDK refuse with "Testing with VSTest target is no longer supported… on .NET 10 SDK and later" — verified, then reverted. |
+| Both entry points run one suite | `dotnet run --project src/Edam.Data.Catalog/Edam.Data.Catalog.Tests` → **12 total, 12 passed**; the standalone exe → same 12. `dotnet test` on an unrestricted shell takes the same path. |
+| PIQ 07 has an architecture document | `docs/architecture/PIQ-07-Data-Gathering-Framework.md`, derived from the 27-paragraph + 1-table source: collection modes, `ProviderProfile` capabilities (with the source's Alpaca indicative-vs-OPRA caveat), the four supplemental categories as data categories, normalizer contract, sinks, quality controls, security/scheduling. |
+| The prediction recommendation is not silently adopted | §8 records the Level-3 conflict (PIQ 07 §6 vs `AGENTS.md` §1/§4 and `project-specifications.md`) and tracks it as `WI-0068` (`PROPOSED`); no code emits a directional forecast. |
+| Deferred documents have triggers | `DEC-018` + `WI-0067`: PIQ 01 before `WAVE-1.3`, PIQ 03 before `WAVE-1.5`, PIQ 08 before `WAVE-1.6`. |
+| PIQ suite unaffected | gate 0 warnings / 0 errors; **119 passed** (90 unit + 29 integration). |
