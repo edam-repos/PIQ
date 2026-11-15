@@ -29,6 +29,12 @@ work item covered; `WI-0054`'s purge evidence corrected (the Edam contract *does
 retracted in `WAVE-1.9`); `AGENTS.md` and `project-specifications.md` aligned to PIQ 00–08 and the dual charting
 stack. No status of previously closed work changed.
 
+*Revision 2.5 (2026-11-14)* — `WAVE-1.12` added (**Security Credentials & Identity Mocking**, `WI-0061`–`WI-0062`)
+and closed the day it was raised, on explicit human sign-off to clear the `DefaultSecurityOptions` development
+defaults. `DefaultSecurityOptions` no longer compiles in an application token or the three development identities;
+`DEC-016` records the fail-fast contract. `DEC-017` records that Entra ID runs against a **mocked issuer** in
+development and testing and that a real tenant is deferred — it is no longer listed as an environment task anywhere.
+
 ---
 
 ## 1. Governance & Execution Framework
@@ -76,6 +82,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.9` | Catalog Erasure & Streaming Storage | — | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.10` | Read Streaming & Edam Test Host | — | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.11` | Development Secrets & Repository Baseline | — | 1 | `DONE` |
+| **Stage 1** | `WAVE-1.12` | Security Credentials & Identity Mocking | `EPIC-101` | 2 | `DONE` |
 | **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
@@ -110,6 +117,9 @@ Every Work-Item transitions through the following auditable states:
     * *Status*: `DONE`
 
 * **FEAT-1013: Security Connector Completeness (Discovered during WAVE-1.1)**
+  * *Note*: Entra ID tenant onboarding is **not** part of this feature and no longer an outstanding environment
+    task. Development and testing authenticate through the mocked Entra issuer (`WI-0062`, `DEC-017`); the three
+    items below are provider-neutral and unblocked by the missing tenant.
   * `WI-0041` | `P2` | **Implement `ILicenseProvider` & `IAuditProvider` with the PIQ Security Event Repository**
     * *Description*: PIQ 06 §3.9–§3.10 define license and audit abstractions and a dedicated Security Event Repository. WAVE-1.1 delivered application token validation and a bounded in-memory audit sink inside the Default Security Provider only. Add the `ILicenseProvider` (entitlement/feature gating by subscription) and `IAuditProvider` (durable security event persistence and query) contracts and implementations so security events survive process restarts.
     * *Acceptance Criteria*: Security events persist durably and are queryable by principal, event type, and time range; entitlement checks gate capabilities by subscription tier.
@@ -523,6 +533,35 @@ catalog test host that aborts before running a single test.
 * *Acceptance Criteria*: No credential remains in a tracked file; the API and the integration tests still resolve the same DSNs; a missing variable fails loudly at startup instead of connecting with an empty password; one file owns the values for both the compose group and the API.
 * *Status*: `DONE`
 * *Evidence*: `appsettings.Development.json` now holds `${POSTGRES_PASSWORD}`, `${MSSQL_SA_PASSWORD}`, `${PIQ_LOCAL_DEV_SIGNING_KEY}` and `${PIQ_LOCAL_DEV_APPLICATION_TOKEN}`. `EnvironmentPlaceholders` expands them from the environment (registered as the highest-precedence source, so a shell export or CI secret wins) and throws naming the variable when it is unset; `DotEnvFile` loads the git-ignored `.env` at startup, so `dotnet run` and the tests work with no extra setup. `.env.example` carries placeholders only. Unit tests: 6 placeholder cases + 3 `.env` cases; full suite **110 passed** (85 unit + 25 integration) — the integration run exercises the expanded catalogue DSN against the live container. `DEC-015`.
+
+---
+
+### Wave 1.12: Security Credentials & Identity Mocking (`WAVE-1.12`)
+
+*Session Context*: `Session: Stage-1-Wave-1.12`  
+*Focus*: finish what `WAVE-1.11` started — no credential compiled into the assembly — and settle how Entra ID is
+exercised before any real tenant exists.
+
+*Wave Status*: `DONE` — `WI-0061`, `WI-0062` complete.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0061` | `P1` | Remove the compiled development credentials from `DefaultSecurityOptions` | `DONE` |
+| `WI-0062` | `P2` | Exercise the Entra ID scheme against a mocked issuer (no tenant) | `DONE` |
+
+### `WI-0061` — no compiled credentials
+
+* *Description*: `DefaultSecurityOptions.ApplicationToken` defaulted to a literal token and `DefaultSecurityUser.BuiltIn` shipped `analyst`/`pm`/`admin` with their passwords. A cloned repository therefore started with working credentials that nobody had configured — invisible to `.env`, invisible to secret rotation, and identical on every machine.
+* *Acceptance Criteria*: No credential literal remains in `PIQ.Infrastructure`; the gateway token and the three local identities arrive through configuration; startup fails with an actionable message when either is missing; the integration suite supplies its own identities instead of borrowing the developer's `.env`.
+* *Status*: `DONE`
+* *Evidence*: `ApplicationToken` defaults to `string.Empty`, `DefaultSecurityUser.Defaults` deleted and `DefaultSecurityProvider.ResolveUsers` reads only configured users. `AddPiqDefaultSecurity` validates both facts (`ValidateOnStart`), naming `PIQ_LOCAL_DEV_APPLICATION_TOKEN` and the `Users` section in the failure. `appsettings.Development.json` carries the three users with `${PIQ_DEV_ANALYST_PASSWORD}`/`${PIQ_DEV_PM_PASSWORD}`/`${PIQ_DEV_ADMIN_PASSWORD}`; `.env`/`.env.example` own the values. New tests: 4 validation cases + "an unconfigured provider rejects the old built-in credentials". Live smoke: development token issued for `analyst`, `/api/security/me` → `Development Analyst` (3 capabilities), `/api/opportunities` → 200. Suite **119 passed** (90 unit + 29 integration), gate 0/0. `DEC-016`.
+
+### `WI-0062` — mocked Entra ID issuer
+
+* *Description*: The `PIQ.EntraId` scheme was registered but never successfully authenticated anything, because no tenant exists. The Entra half of the pipeline (issuer routing → JWT validation → capability authorization) was therefore unverified, and the backlog listed "tenant onboarding" as a standing environment task.
+* *Acceptance Criteria*: A token from a non-local issuer is routed to `PIQ.EntraId` and authorized by its capability claims; a valid token lacking the capability gets 403; a tampered signature gets 401; no network call and no tenant registration is required.
+* *Status*: `DONE`
+* *Evidence*: `MockEntraWebApplicationFactory` enables the scheme with a local symmetric key (`PostConfigure` clears `Authority`/`MetadataAddress`, so no OIDC discovery) and mints tokens under a distinct issuer; `EntraIdPipelineTests` covers 200 / 403 / 401 / principal-with-capabilities. Suite **119 passed**. `DEC-017` records the standing decision: the mocked issuer is the development and test identity provider, a real tenant is deferred and un-scheduled.
 
 ---
 

@@ -395,3 +395,49 @@ baseline with no credentials in its history.
 **Consequences.** `dotnet run` and the integration tests need either `.env` or the variables exported beforehand.
 `appsettings.json` keeps non-functional placeholders for Production, where the environment supplies real values.
 Rotating a development password is a one-file edit plus `docker compose up -d`.
+
+### DEC-016 — No credential is compiled into the assembly
+
+*Date*: 2026-11-14 · *Status*: Accepted (on explicit human sign-off to clear `DefaultSecurityOptions`)
+
+**Context.** `DefaultSecurityOptions` carried a literal application token and a `DefaultSecurityUser.BuiltIn` list with
+`analyst`/`pm`/`admin` and their passwords. Any clone therefore started with working gateway and identity credentials
+that no configuration file mentioned: invisible to `.env` (`DEC-015`), identical on every machine, and impossible to
+rotate without a rebuild.
+
+**Decision.** `DefaultSecurityOptions.ApplicationToken` defaults to `string.Empty` and `DefaultSecurityUser.Defaults`
+is gone; `DefaultSecurityProvider.ResolveUsers` returns only configured users. `AddPiqDefaultSecurity` validates the
+options with `ValidateOnStart`, failing with a message that names `PIQ_LOCAL_DEV_APPLICATION_TOKEN` (gateway) or
+`PIQ:Security:Default:Users` (identities). Development values live in `appsettings.Development.json` as `${NAME}`
+placeholders, resolved from the git-ignored `.env`.
+
+**Rationale.** A missing secret must stop the process, not silently authenticate; the shipped defaults were the last
+place where a credential and the code that reads it lived together. The rule is now uniform: tracked files name
+secrets, `.env` or the environment owns them, secrets stores own them in production.
+
+**Consequences.** A fresh clone without `.env` refuses to start — deliberately, and with an actionable message;
+`.env.example` is the setup contract. The integration suite supplies its own two identities in memory, so it neither
+depends on nor mutates a developer's `.env`. Production stays as `DEC-015` describes.
+
+### DEC-017 — Entra ID runs against a mocked issuer; no real tenant in development or testing
+
+*Date*: 2026-11-14 · *Status*: Accepted (direct human direction)
+
+**Context.** The `PIQ.EntraId` JWT scheme was registered but never authenticated anything: no tenant, no authority
+discovery, no audience. The Entra half of the pipeline — issuer-based scheme routing, signature validation, capability
+authorization — was consequently unverified, and the backlog carried "tenant onboarding" as a standing environment
+task that blocked nothing but promised everything.
+
+**Decision.** Development and testing authenticate through a mocked Entra issuer: `MockEntraWebApplicationFactory`
+enables the scheme against a local symmetric key, clears `Authority`/`MetadataAddress` so no discovery call is made,
+and mints tokens under a distinct issuer. `EntraIdPipelineTests` proves 200 / 403 / 401 and capability extraction.
+`WI-0041`–`WI-0043` stay provider-neutral and unblocked. Entra ID tenant onboarding is **deferred and un-scheduled** —
+it will be raised as its own work item if and when an accountable human provisions a tenant.
+
+**Rationale.** Verifying the provider-neutral pipeline does not require a tenant; pretending we will onboard one soon
+was worse than recording that we will not. Mocking at the scheme boundary exercises the real routing and authorization
+code (only the token issuer is substituted) without network stubs inside the security pipeline.
+
+**Consequences.** Production SSO remains unverified, and the risk register says so explicitly (`current-handoff.md`
+§6). A real tenant means: register the app, set `Authentication:EntraId:Authority`/`Audience`, and replace the mock
+factory with a tenant-backed configuration in the onboarding work item.

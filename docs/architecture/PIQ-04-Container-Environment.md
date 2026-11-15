@@ -112,7 +112,7 @@ with a certificate-chain error — that is the single most likely first-run fail
 | `PIQ_SystemOfRecord` | host SQL Server 2025, 1433 (integrated security, `WAVE-1.1`) |
 | Web API / Blazor host processes | `dotnet run` on the host until `WAVE-1.6` deployment work |
 | Hangfire, agents | `WAVE-1.2` (scheduler) — same group when they land |
-| Entra ID configuration | `WAVE-1.2` environment task |
+| Entra ID configuration | mocked issuer for development and testing (`DEC-017`); a real tenant is deferred and un-scheduled |
 | Production topology (AKS / Container Apps) | Stage 3 (`EPIC-303`) |
 
 ---

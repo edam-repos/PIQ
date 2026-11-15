@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using PIQ.Domain.Security;
 
 namespace PIQ.IntegrationTests.Security;
 
@@ -8,7 +9,7 @@ namespace PIQ.IntegrationTests.Security;
 /// Boots the PIQ Web API in the <c>Development</c> environment so the shipped development security
 /// configuration (local development tokens and the default application token) is exercised end to end.
 /// </summary>
-public sealed class PiqWebApplicationFactory : WebApplicationFactory<Program>
+public class PiqWebApplicationFactory : WebApplicationFactory<Program>
 {
     /// <summary>Application token configured for the integration test host.</summary>
     public const string ApplicationToken = "piq-integration-test-application-token";
@@ -27,6 +28,12 @@ public sealed class PiqWebApplicationFactory : WebApplicationFactory<Program>
 
     /// <summary>Password of the integration test portfolio manager.</summary>
     public const string PortfolioManagerPassword = "piq-dev-pm!";
+
+    /// <summary>Display name recorded for the integration test analyst.</summary>
+    public const string AnalystDisplayName = "Development Analyst";
+
+    /// <summary>Display name recorded for the integration test portfolio manager.</summary>
+    public const string PortfolioManagerDisplayName = "Development Portfolio Manager";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -48,6 +55,26 @@ public sealed class PiqWebApplicationFactory : WebApplicationFactory<Program>
                 ["Authentication:LocalDevelopment:SigningKey"] = SigningKey,
                 ["Authentication:LocalDevelopment:TokenLifetimeMinutes"] = "30",
                 ["PIQ:Content:Root"] = Path.Combine(Path.GetTempPath(), "piq-catalog-integration-tests"),
+
+                // Local identities are configuration, not code (DEC-016): the test host supplies its own two
+                // users so the suite never depends on the developer's .env.
+                ["PIQ:Security:Default:Users:0:UserName"] = AnalystUserName,
+                ["PIQ:Security:Default:Users:0:Password"] = AnalystPassword,
+                ["PIQ:Security:Default:Users:0:DisplayName"] = AnalystDisplayName,
+                ["PIQ:Security:Default:Users:0:Capabilities:0"] = PiqCapabilities.OpportunityRead,
+                ["PIQ:Security:Default:Users:0:Capabilities:1"] = PiqCapabilities.ThesisRead,
+                ["PIQ:Security:Default:Users:0:Capabilities:2"] = PiqCapabilities.AnalyticsExecute,
+
+                ["PIQ:Security:Default:Users:1:UserName"] = PortfolioManagerUserName,
+                ["PIQ:Security:Default:Users:1:Password"] = PortfolioManagerPassword,
+                ["PIQ:Security:Default:Users:1:DisplayName"] = PortfolioManagerDisplayName,
+                ["PIQ:Security:Default:Users:1:Capabilities:0"] = PiqCapabilities.OpportunityRead,
+                ["PIQ:Security:Default:Users:1:Capabilities:1"] = PiqCapabilities.OpportunityUpdate,
+                ["PIQ:Security:Default:Users:1:Capabilities:2"] = PiqCapabilities.ThesisRead,
+                ["PIQ:Security:Default:Users:1:Capabilities:3"] = PiqCapabilities.ThesisModify,
+                ["PIQ:Security:Default:Users:1:Capabilities:4"] = PiqCapabilities.AnalyticsExecute,
+                ["PIQ:Security:Default:Users:1:Capabilities:5"] = PiqCapabilities.RiskExecute,
+                ["PIQ:Security:Default:Users:1:Capabilities:6"] = PiqCapabilities.AgentExecute,
             });
         });
     }

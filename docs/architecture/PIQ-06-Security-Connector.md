@@ -185,7 +185,7 @@ Local credentials (`analyst`, `pm`, `admin`) are development conveniences and ar
 | `ILicenseProvider`, `IAuditProvider`, durable Security Event Repository | Durable audit storage depends on the persistence layer | `WI-0041` |
 | Connector and service managed identities | Arrives with connectors and Hangfire | `WI-0042` |
 | Resource-scope ACLs | Requires opportunity/portfolio identities | `WI-0043` |
-| Entra ID tenant onboarding (real authority/audience, app roles) | Requires tenant provisioning and client app registration | WAVE-1.2 environment task |
+| Entra ID tenant onboarding (real authority/audience, app roles) | Requires tenant provisioning and client app registration; development and testing run against a mocked issuer (`DEC-017`) | Deferred; not scheduled |
 | MFA, session management, group integration, federation, delegation workflows | Provider-profile capabilities not needed for local Phase 1 | Evaluate with Entra ID onboarding |
 
 ---

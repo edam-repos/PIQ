@@ -27,7 +27,18 @@ public static class SecurityServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddOptions<DefaultSecurityOptions>()
-            .Bind(configuration.GetSection(DefaultSecurityOptions.SectionName));
+            .Bind(configuration.GetSection(DefaultSecurityOptions.SectionName))
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.ApplicationToken),
+                "PIQ:Security:Default:ApplicationToken is not configured. Set the environment variable named by "
+                + "the ${...} placeholder in appsettings (PIQ_LOCAL_DEV_APPLICATION_TOKEN in development); the "
+                + "platform refuses to start without a gateway credential (DEC-016).")
+            .Validate(
+                options => !options.DevelopmentMode || !options.EnableDevelopmentConvenience || options.Users.Count > 0,
+                "PIQ:Security:Default:Users is empty while development token issuance is enabled. Configure the "
+                + "local users (with ${...} password placeholders) in appsettings.Development.json; no development "
+                + "identity is compiled into the assembly (DEC-016).")
+            .ValidateOnStart();
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<DefaultSecurityProvider>();

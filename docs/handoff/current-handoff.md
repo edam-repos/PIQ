@@ -4,11 +4,11 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-1-Wave-1.11` |
-| **Stage / Wave** | Stage 1 · `WAVE-1.11` — Development Secrets & Repository Baseline |
-| **Wave status** | `DONE` — `WI-0060` complete; `WAVE-1.1`…`WAVE-1.11` all closed |
+| **Session** | `Session: Stage-1-Wave-1.12` |
+| **Stage / Wave** | Stage 1 · `WAVE-1.12` — Security Credentials & Identity Mocking |
+| **Wave status** | `DONE` — `WI-0061`, `WI-0062` complete; `WAVE-1.1`…`WAVE-1.12` all closed |
 | **Last updated** | 2026-11-14 |
-| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`) |
+| **Completed in this session** | `WAVE-1.1` closure (`WI-0001`…`WI-0009`), `WAVE-1.7` (`WI-0046`…`WI-0048`), `WAVE-1.8` (`WI-0049`…`WI-0053`), `WAVE-1.9` (`WI-0054`, `WI-0055`), `WAVE-1.10` (`WI-0056`…`WI-0058`), `WAVE-1.11` (`WI-0060`), `WAVE-1.12` (`WI-0061`, `WI-0062`) |
 | **Next work item** | `WI-0010` — connector interfaces, in a **new** session (`Session: Stage-1-Wave-1.2`) |
 
 ---
@@ -39,6 +39,9 @@
 | `WI-0056` | Streaming reads | `DONE` | `MsSqlContentStream` over `SequentialAccess`; forward-only read proven, connection released on dispose |
 | `WI-0057` | Edam catalog suite runnable | `DONE` | MSTest 4 MTP runner; `dotnet test` still aborts (VSTest parent watch), `dotnet run` is the entry point |
 | `WI-0058` | Edam suite defect fixes | `DONE` | Scratch-dir fallback, two `MemoryStream` casts removed, `ParseTarget` default restored — suite **12/12** |
+| `WI-0060` | Development secrets out of committed JSON | `DONE` | `${NAME}` placeholders + `.env` (git-ignored) + `DotEnvFile`; `DEC-015` |
+| `WI-0061` | No compiled credentials | `DONE` | Token and the three identities come from configuration; startup fails when either is missing — `DEC-016` |
+| `WI-0062` | Mocked Entra ID issuer | `DONE` | `PIQ.EntraId` proven without a tenant: 200 / 403 / 401; real tenant deferred — `DEC-017` |
 
 Full evidence record: `docs/validation/validation-index.md`. Wave closures: `docs/handoff/Wave-1-1.md`,
 `docs/handoff/Wave-1-7.md`. Relational mapping: `docs/architecture/PIQ-05-Canonical-Data-Model.md`. Search
@@ -81,7 +84,7 @@ curl -i http://localhost:5100/api/opportunities
 curl -X POST http://localhost:5100/api/security/development-token \
   -H "X-PIQ-Application-Token: $PIQ_LOCAL_DEV_APPLICATION_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"userName":"analyst","password":"piq-dev-analyst!"}'
+  -d '{"userName":"analyst","password":"$PIQ_DEV_ANALYST_PASSWORD"}'
 
 # 3. Call a secured endpoint with the issued bearer token → 200
 curl -i http://localhost:5100/api/opportunities \
@@ -134,8 +137,8 @@ with `AGENTS.md`, `project-specifications.md`, `backlog-index.md` and `Wave-1-7.
    and are proven: canonical rows (host, 1433), searchable text (container, 5432), artifacts (container, 1434).
    Ingest through `IContentCatalog.StoreAsync` — it hashes and stores in one pass; use
    `--filter "Category!=Integration"` for a container-free inner loop.
-2. **Carry-over candidates** — `WI-0041`, `WI-0042` and `WI-0043` (FEAT-1013) are logged `PROPOSED`; Entra ID
-   tenant onboarding remains an environment task.
+2. **Carry-over candidates** — `WI-0041`, `WI-0042` and `WI-0043` (FEAT-1013) are logged `PROPOSED`. Entra ID
+   runs against a mocked issuer in development and testing (`DEC-017`); a real tenant is deferred, not scheduled.
 
 > **PIN (2026-11-14) — CLOSED the same day.** `PIN-001` (purge asymmetry) turned out to be a PIQ adapter defect,
 > not a provider gap, and was fixed in `WI-0054`. `PIN-002` (payload buffering) was fixed in `WI-0055` by patching
@@ -150,11 +153,11 @@ with `AGENTS.md`, `project-specifications.md`, `backlog-index.md` and `Wave-1-7.
 | Integration tests require the compose group | `dotnet test` fails without Docker | `docker compose up -d`; search tests fail with an actionable message, relational catalog tests likewise |
 | SQL Server container needs ~2 GB RAM and ~40 s to become healthy | first `compose up` looks stalled | healthcheck `start_period: 40s`; see `PIQ-04-Container-Environment.md` §5 |
 | `dotnet-ef` 10.0.11 vs EF Core runtime 10.0.15 | Benign tooling warning today; future scaffold drift | Developer runs `dotnet tool update --global dotnet-ef` (machine-level change, deliberately not automated) |
-| Entra ID not yet provisioned (authority, audience, app roles) | Production SSO unverified | Local development tokens exercise the same pipeline; tenant onboarding tracked in WAVE-1.2 |
+| No real Entra ID tenant (authority, audience, app roles) | Production SSO unverified | The mocked Entra issuer exercises routing, validation and capability authorization (DEC-017); tenant onboarding is deferred with an explicit trigger, not an open task |
 | `TradeBars.[Open]`/`[High]`/`[Close]` are T-SQL keywords | Hand-written SQL fails without brackets | EF Core quotes them automatically; bracketed access documented in `PIQ-05-Canonical-Data-Model.md` §5 |
-| Development credentials sit in `appsettings.Development.json` | Local-only secrets in the working tree | Never deployed; `appsettings.json` keeps documented templates; production uses Entra ID and a secret store |
+| Development credentials are configuration, not secrets in code | An unset variable stops startup | `` placeholders resolved from the git-ignored `.env` (DEC-015); no credential in any tracked file |
 | Edam catalog DI root cannot be referenced | Provider selection is PIQ-owned code (~20 lines) | `DEC-010`; adding a back-end is one project reference plus one registration arm |
-| `AGENTS.md` is currently modified in the working tree (pre-existing, not from this session) | Traceability noise | Review and commit or revert deliberately |
+| Edam is patched in place (`DEC-014`) | An upstream Edam upgrade silently drops streaming and the test-runner fixes | Re-apply the recorded edits or upstream them; the catalog suite is the check |
 
 ## 7. Discovered Items Logged, Not Executed
 

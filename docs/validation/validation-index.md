@@ -331,3 +331,18 @@ to a sandbox temp-ACL restriction. That was wrong: a probe project creating dire
 output folder, run through `dotnet test` *and* the in-process runner, succeeded. The failures were real
 test-infrastructure and provider-consumer defects, and all three were fixed (`WI-0058`).
 
+---
+
+## WAVE-1.12 · `WI-0061`, `WI-0062` (validated 2026-11-14)
+
+| Claim | Evidence |
+| :--- | :--- |
+| No credential is compiled in | `DefaultSecurityOptions.ApplicationToken` → `string.Empty`; `DefaultSecurityUser.Defaults` deleted; `ResolveUsers()` returns configured users only. New test `ApplicationToken_HasNoCompiledDefault` asserts both. |
+| A missing secret stops startup | `ValidateOnStart` on `DefaultSecurityOptions`; `MissingApplicationToken_FailsValidation` asserts the message names `ApplicationToken` and `PIQ_LOCAL_DEV_APPLICATION_TOKEN`; `DevelopmentTokenIssuanceWithoutUsers_FailsValidation` asserts the `Users` message. |
+| Configuration is the only identity source | `ConfiguredTokenAndUsers_Resolve` binds token + user + capabilities; `AuthenticateAsync_WhenNoUsersAreConfigured_RejectsTheOldBuiltInCredentials` proves the historical `analyst`/`piq-dev-analyst!` pair no longer authenticates without configuration. |
+| The developer loop still works | live smoke: `POST /api/security/development-token` for `analyst` → token; `/api/security/me` → `Development Analyst`, 3 capabilities; `/api/opportunities` → **200**. Identities came from `.env` placeholders only. |
+| The integration suite owns its identities | `PiqWebApplicationFactory` supplies both users in memory, so CI needs no `.env` users; `AnalystDisplayName`/`PortfolioManagerDisplayName` constants keep the assertions honest. |
+| The Entra branch is exercised without a tenant | `MockEntraWebApplicationFactory` enables `PIQ.EntraId` with a local symmetric key and no `Authority` (no OIDC discovery); `EntraIdPipelineTests` — capability → **200**, missing capability → **403**, tampered signature → **401**, `/api/security/me` returns the mocked principal with its capabilities. |
+| Issuer routing still separates providers | the mocked issuer (`login.microsoftonline.com/piq-mock-tenant/v2.0`) differs from `PIQ.LocalDevelopment`, so the policy scheme selects `PIQ.EntraId`; the local-issuer tests in `SecurityPipelineTests` still pass unchanged. |
+| PIQ suite | **119 passed** (90 unit + 29 integration), 0 failed / 0 skipped; Release gate **0 warnings / 0 errors**. |
+| Edam suite (external, user-run) | user synced the upstream Edam repository and ran every Edam test project, catalog included: green. Locally re-confirmed here after the sync: `dotnet run --project src/Edam.Data.Catalog/Edam.Data.Catalog.Tests` → **12 total, 12 passed, 0 failed**, and the eight `DEC-014` edits survived the sync (now committed upstream as `3be4b3c`). |

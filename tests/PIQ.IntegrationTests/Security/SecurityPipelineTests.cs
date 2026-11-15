@@ -171,7 +171,7 @@ public sealed class SecurityPipelineTests : IClassFixture<PiqWebApplicationFacto
         var principal = await response.Content.ReadFromJsonAsync<SecurityEndpoints.PrincipalResponse>();
 
         Assert.NotNull(principal);
-        Assert.Equal("Development Analyst", principal!.Name);
+        Assert.Equal(PiqWebApplicationFactory.AnalystDisplayName, principal!.Name);
         Assert.Equal("User", principal.PrincipalType);
         Assert.Equal("piq-integration", principal.TenantId);
         Assert.Contains("Opportunity.Read", principal.Capabilities);

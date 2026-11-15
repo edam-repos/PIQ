@@ -23,6 +23,9 @@ EnvironmentPlaceholders.ApplyTo(
         "ConnectionStrings:PiqCatalog",
         "Authentication:LocalDevelopment:SigningKey",
         "PIQ:Security:Default:ApplicationToken",
+        "PIQ:Security:Default:Users:0:Password",
+        "PIQ:Security:Default:Users:1:Password",
+        "PIQ:Security:Default:Users:2:Password",
     ]);
 
 builder.Services.AddOpenApi();

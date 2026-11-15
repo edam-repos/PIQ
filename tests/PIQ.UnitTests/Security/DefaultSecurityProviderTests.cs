@@ -72,6 +72,29 @@ public sealed class DefaultSecurityProviderTests
     }
 
     [Fact]
+    public async Task AuthenticateAsync_WhenNoUsersAreConfigured_RejectsTheOldBuiltInCredentials()
+    {
+        // No compiled identities: an unconfigured provider knows nobody, not even the historical dev users.
+        var provider = CreateProvider(new DefaultSecurityOptions
+        {
+            ApplicationToken = ApplicationToken,
+            TenantId = "piq-test",
+            DevelopmentMode = true,
+            EnableDevelopmentConvenience = true,
+        });
+
+        var result = await provider.AuthenticateAsync(new AuthenticationRequest
+        {
+            Method = AuthenticationMethod.LocalCredentials,
+            UserName = "analyst",
+            Password = "piq-dev-analyst!",
+        });
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Principal);
+    }
+
+    [Fact]
     public async Task AuthenticateAsync_WhenDevelopmentModeDisabled_RejectsLocalCredentials()
     {
         var provider = CreateProvider(new DefaultSecurityOptions
@@ -278,6 +301,22 @@ public sealed class DefaultSecurityProviderTests
                 TenantId = "piq-test",
                 DevelopmentMode = true,
                 EnableDevelopmentConvenience = true,
+                // Local identities come from configuration, never from a compiled default (DEC-016).
+                Users = new List<DefaultSecurityUser>
+                {
+                    new()
+                    {
+                        UserName = "analyst",
+                        Password = "piq-dev-analyst!",
+                        DisplayName = "Development Analyst",
+                        Capabilities = new List<string>
+                        {
+                            PiqCapabilities.OpportunityRead,
+                            PiqCapabilities.ThesisRead,
+                            PiqCapabilities.AnalyticsExecute,
+                        },
+                    },
+                },
             }),
             NullLogger<DefaultSecurityProvider>.Instance,
             TimeProvider.System);

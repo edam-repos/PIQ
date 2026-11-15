@@ -3,17 +3,22 @@ using PIQ.Domain.Security;
 namespace PIQ.Infrastructure.Security;
 
 /// <summary>
-/// Configuration for the Default Security Provider (PIQ 06, §3.11). The defaults are safe for local
-/// development only; production deployments replace this provider with Entra ID or another
-/// enterprise security connector.
+/// Configuration for the Default Security Provider (PIQ 06, §3.11). No credential is compiled in: the
+/// application token and the locally provisioned users come from configuration, and startup fails when they
+/// are missing. Production deployments replace this provider with Entra ID or another enterprise security
+/// connector.
 /// </summary>
 public sealed class DefaultSecurityOptions
 {
     /// <summary>Configuration section that binds these options.</summary>
     public const string SectionName = "PIQ:Security:Default";
 
-    /// <summary>Built-in application token accepted at the first security checkpoint.</summary>
-    public string ApplicationToken { get; set; } = "piq-local-development-application-token";
+    /// <summary>
+    /// Application token accepted at the first security checkpoint. No default is compiled in: the value
+    /// arrives from configuration (<c>${PIQ_LOCAL_DEV_APPLICATION_TOKEN}</c> in development, a secret store
+    /// elsewhere). Startup fails when it is missing (DEC-016).
+    /// </summary>
+    public string ApplicationToken { get; set; } = string.Empty;
 
     /// <summary>Tenant identifier assigned to locally provisioned principals.</summary>
     public string TenantId { get; set; } = "piq-local";
@@ -39,7 +44,10 @@ public sealed class DefaultSecurityOptions
     /// <summary>API keys accepted from integrations when development mode is enabled.</summary>
     public IList<string> ApiKeys { get; set; } = new List<string>();
 
-    /// <summary>Locally provisioned users. When empty, the built-in development users are used.</summary>
+    /// <summary>
+    /// Locally provisioned users: the only source of local credentials. Nothing is compiled in, so an
+    /// unconfigured installation has no local identities at all (DEC-016).
+    /// </summary>
     public IList<DefaultSecurityUser> Users { get; set; } = new List<DefaultSecurityUser>();
 
     /// <summary>
@@ -58,45 +66,6 @@ public sealed class DefaultSecurityOptions
 /// </summary>
 public sealed class DefaultSecurityUser
 {
-    private static readonly IReadOnlyList<DefaultSecurityUser> BuiltIn =
-    [
-        new DefaultSecurityUser
-        {
-            UserName = "analyst",
-            Password = "piq-dev-analyst!",
-            DisplayName = "Development Analyst",
-            Capabilities =
-            [
-                PiqCapabilities.OpportunityRead,
-                PiqCapabilities.ThesisRead,
-                PiqCapabilities.AnalyticsExecute,
-            ],
-        },
-        new DefaultSecurityUser
-        {
-            UserName = "pm",
-            Password = "piq-dev-pm!",
-            DisplayName = "Development Portfolio Manager",
-            Capabilities =
-            [
-                PiqCapabilities.OpportunityRead,
-                PiqCapabilities.OpportunityUpdate,
-                PiqCapabilities.ThesisRead,
-                PiqCapabilities.ThesisModify,
-                PiqCapabilities.AnalyticsExecute,
-                PiqCapabilities.RiskExecute,
-                PiqCapabilities.AgentExecute,
-            ],
-        },
-        new DefaultSecurityUser
-        {
-            UserName = "admin",
-            Password = "piq-dev-admin!",
-            DisplayName = "Development Administrator",
-            Capabilities = PiqCapabilities.All.ToList(),
-        },
-    ];
-
     /// <summary>Login name of the user.</summary>
     public string UserName { get; set; } = string.Empty;
 
@@ -111,7 +80,4 @@ public sealed class DefaultSecurityUser
 
     /// <summary>Capabilities granted to the user.</summary>
     public IList<string> Capabilities { get; set; } = new List<string>();
-
-    /// <summary>Built-in development users, used when no users are configured.</summary>
-    public static IReadOnlyList<DefaultSecurityUser> Defaults => BuiltIn;
 }

@@ -457,8 +457,7 @@ public sealed class DefaultSecurityProvider :
     private static Guid UserPrincipalId(DefaultSecurityUser user) =>
         DeterministicGuid.Create($"PIQ.User.{user.UserName.ToLowerInvariant()}");
 
-    private IReadOnlyList<DefaultSecurityUser> ResolveUsers() =>
-        _options.Users.Count > 0 ? _options.Users.ToList() : DefaultSecurityUser.Defaults;
+    private IReadOnlyList<DefaultSecurityUser> ResolveUsers() => _options.Users.ToList();
 
     private AuthorizationResult Deny(SecurityPrincipal principal, string capability, string reason)
     {
