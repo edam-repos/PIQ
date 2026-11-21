@@ -98,6 +98,53 @@ public sealed class ExpectationSubmissionRulesTests
         Assert.False(ExpectationGovernanceCalculator.IsResolved(record));
     }
 
+    [Fact]
+    public void AnOutcomeAboveTheExpectation_IsExceededAndCarriesAPositiveVariance()
+    {
+        var record = ExpectationSubmissionRules.CreateRecord("Revenue", 110m, new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+
+        ExpectationSubmissionRules.ApplyOutcome(record, 118m);
+
+        Assert.Equal(118m, record.ActualValue);
+        Assert.Equal(8m, record.Variance);
+        Assert.Equal(ExpectationSubmissionRules.ExceededStatus, record.Status);
+        Assert.True(ExpectationGovernanceCalculator.IsResolved(record));
+    }
+
+    [Fact]
+    public void AnOutcomeBelowTheExpectation_IsMissedAndCarriesANegativeVariance()
+    {
+        var record = ExpectationSubmissionRules.CreateRecord("Revenue", 110m, new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+
+        ExpectationSubmissionRules.ApplyOutcome(record, 104m);
+
+        Assert.Equal(-6m, record.Variance);
+        Assert.Equal(ExpectationSubmissionRules.MissedStatus, record.Status);
+    }
+
+    [Fact]
+    public void AnOutcomeOnTheNumber_IsRealized()
+    {
+        var record = ExpectationSubmissionRules.CreateRecord("Revenue", 110m, new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+
+        ExpectationSubmissionRules.ApplyOutcome(record, 110m);
+
+        Assert.Equal(0m, record.Variance);
+        Assert.Equal(ExpectationSubmissionRules.RealizedStatus, record.Status);
+    }
+
+    [Fact]
+    public void AZeroOutcome_IsAResolvedExpectationBecauseItsStatusSaysSo()
+    {
+        // Zero is a legitimate realised value (revenue of nothing); the resolved predicate cannot rest on the value
+        // alone, which is why the status carries the answer.
+        var record = ExpectationSubmissionRules.CreateRecord("Dividend", 2m, new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+
+        ExpectationSubmissionRules.ApplyOutcome(record, 0m);
+
+        Assert.Equal(ExpectationSubmissionRules.MissedStatus, record.Status);
+        Assert.True(ExpectationGovernanceCalculator.IsResolved(record));
+    }
     private static ExpectationRecord Row(string type, decimal expected, decimal actual, string status) =>
         new()
         {

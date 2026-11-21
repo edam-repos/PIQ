@@ -457,6 +457,11 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.Property<int>("ExpectationCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("ExpectationType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
                     b.Property<bool>("IsAssessable")
                         .HasColumnType("bit");
 

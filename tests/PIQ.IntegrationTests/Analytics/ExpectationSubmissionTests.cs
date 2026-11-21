@@ -77,6 +77,24 @@ public sealed class ExpectationSubmissionTests : IClassFixture<PiqWebApplication
             Assert.True(preview!.IsAssessable);
             Assert.Equal("Revenue", preview.ExpectationType);
             Assert.Equal(120m, preview.Anchor);
+
+            // A recorded assessment names the measure it analysed, so a reader can tell what the row is about
+            // without parsing its rationale (WI-0083).
+            var assessed = await manager.PostAsync(
+                $"/api/opportunities/{opportunityId}/expectations/assessments",
+                content: null);
+            var assessment = await assessed.Content.ReadFromJsonAsync<ExpectationAssessmentModel>(Options);
+
+            Assert.Equal(HttpStatusCode.OK, assessed.StatusCode);
+            Assert.NotNull(assessment);
+            Assert.Equal("Revenue", assessment!.ExpectationType);
+            Assert.Equal(120m, assessment.Anchor);
+
+            var reloaded = await manager.GetFromJsonAsync<ExpectationGovernanceStateModel>(
+                $"/api/opportunities/{opportunityId}/expectations",
+                Options);
+
+            Assert.Equal("Revenue", reloaded!.LatestAssessment!.ExpectationType);
         }
         finally
         {

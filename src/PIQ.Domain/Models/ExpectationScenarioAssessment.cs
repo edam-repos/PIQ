@@ -19,6 +19,12 @@ public class ExpectationScenarioAssessment
     /// <summary>Opportunity the assessment describes.</summary>
     public Guid OpportunityId { get; set; }
 
+    /// <summary>
+    /// The measure the analysis read: the expectation category the scenarios describe. Without it a stored assessment
+    /// cannot say what it is about without parsing its own rationale (WI-0083).
+    /// </summary>
+    public string ExpectationType { get; set; } = string.Empty;
+
     /// <summary><c>false</c> when the recorded expectations could not support a scenario range.</summary>
     public bool IsAssessable { get; set; }
 

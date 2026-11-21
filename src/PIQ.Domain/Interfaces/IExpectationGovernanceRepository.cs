@@ -28,14 +28,28 @@ public interface IExpectationGovernanceRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Loads one recorded expectation for change tracking, so its outcome can be recorded on it. Scoped to the
+    /// opportunity as well as the identifier: an outcome attached to another opportunity's expectation would be an
+    /// audit record about the wrong company (WI-0089).
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity the expectation belongs to.</param>
+    /// <param name="expectationId">Identifier of the recorded expectation.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The tracked expectation, or <c>null</c> when no such row belongs to that opportunity.</returns>
+    Task<RecordedExpectation?> FindExpectationForUpdateAsync(
+        Guid opportunityId,
+        Guid expectationId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Stages a newly submitted expectation row against an opportunity. The owner is a shadow key on the table, so it
     /// is carried explicitly rather than inferred from a navigation the model does not expose (WI-0081).
     /// </summary>
     /// <param name="opportunityId">Canonical opportunity the expectation is filed against.</param>
     /// <param name="record">Expectation to record.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The staged expectation.</returns>
-    Task<ExpectationRecord> AddExpectationAsync(
+    /// <returns>The identifier the row was assigned.</returns>
+    Task<Guid> AddExpectationAsync(
         Guid opportunityId,
         ExpectationRecord record,
         CancellationToken cancellationToken = default);

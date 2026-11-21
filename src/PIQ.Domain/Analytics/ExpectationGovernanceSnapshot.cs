@@ -16,12 +16,12 @@ namespace PIQ.Domain.Analytics;
 /// <param name="Symbol">Ticker the opportunity is filed under.</param>
 /// <param name="ConfidenceScore">Evidence-depth score stored on the opportunity, read and never recomputed here.</param>
 /// <param name="PredictabilityScore">Environment-stability score stored on the opportunity, likewise reused.</param>
-/// <param name="Expectations">Recorded expectations, ordered by their recorded facts.</param>
+/// <param name="Expectations">Recorded expectations with their identifiers, ordered by their recorded facts.</param>
 /// <param name="LatestAssessment">Most recently recorded scenario assessment, or <c>null</c> when none exists.</param>
 public sealed record ExpectationGovernanceSnapshot(
     Guid OpportunityId,
     string Symbol,
     decimal ConfidenceScore,
     decimal PredictabilityScore,
-    IReadOnlyList<ExpectationRecord> Expectations,
+    IReadOnlyList<RecordedExpectation> Expectations,
     ExpectationScenarioAssessment? LatestAssessment);

@@ -17,6 +17,8 @@ public sealed class ExpectationScenarioAssessmentConfiguration : IEntityTypeConf
         builder.HasKey(assessment => assessment.AssessmentId);
         builder.Property(assessment => assessment.AssessmentId).ValueGeneratedNever();
 
+        builder.Property(assessment => assessment.ExpectationType)
+            .HasMaxLength(PersistenceConventions.ClassificationLength);
         builder.Property(assessment => assessment.EvidenceFingerprint)
             .HasMaxLength(PersistenceConventions.ClassificationLength);
         builder.Property(assessment => assessment.Rationale)

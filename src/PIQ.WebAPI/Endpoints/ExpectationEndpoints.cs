@@ -105,6 +105,43 @@ public static class ExpectationEndpoints
                 "centres its scenarios on the mean of the recorded values. Requires the Thesis.Modify capability: " +
                 "an expectation is the yardstick the thesis is later measured against.");
 
+        expectations.MapPost("/{expectationId:guid}/outcome", async (
+                Guid opportunityId,
+                Guid expectationId,
+                ExpectationOutcomeRequest request,
+                IExpectationService service,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service
+                    .RecordOutcomeAsync(opportunityId, expectationId, request, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.Outcome switch
+                {
+                    ExpectationOutcomeDecision.Recorded => Results.Created(
+                        $"/api/opportunities/{opportunityId}/expectations",
+                        result.Expectation),
+
+                    ExpectationOutcomeDecision.AlreadyRecorded => Results.Ok(result.Expectation),
+
+                    // A different outcome is refused rather than overwritten: the row is history, and there is no
+                    // correction trail to write a replacement into yet.
+                    ExpectationOutcomeDecision.AlreadyResolved => Results.Problem(
+                        title: "Expectation already resolved",
+                        detail: result.Reason,
+                        statusCode: StatusCodes.Status409Conflict),
+
+                    _ => OpportunityNotFound(opportunityId),
+                };
+            })
+            .RequireAuthorization(PiqCapabilities.ThesisModify)
+            .WithName("RecordExpectationOutcome")
+            .WithSummary(
+                "Records what actually happened to one recorded expectation: the realised value, from which the " +
+                "variance and the resolved status follow. The status names the direction of the value (Exceeded, " +
+                "Missed, Realized), not whether the outcome was good. A repeat of the same value is a no-op and a " +
+                "different value is refused with 409. Requires the Thesis.Modify capability.");
+
         return app;
     }
 

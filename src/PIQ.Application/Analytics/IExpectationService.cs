@@ -19,4 +19,21 @@ public interface IExpectationService
         Guid opportunityId,
         ExpectationSubmissionRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Records what actually happened to one recorded expectation: the realised value, from which
+    /// <see cref="PIQ.Domain.Analytics.ExpectationSubmissionRules.ApplyOutcome"/> derives the variance and the status.
+    /// A recorded outcome is history, so an identical repeat writes nothing and a different one is refused until the
+    /// platform can record a correction rather than overwrite one.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity the expectation belongs to.</param>
+    /// <param name="expectationId">Identifier of the recorded expectation.</param>
+    /// <param name="request">Realised value.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>What happened, and the resolved expectation.</returns>
+    Task<ExpectationOutcomeResult> RecordOutcomeAsync(
+        Guid opportunityId,
+        Guid expectationId,
+        ExpectationOutcomeRequest request,
+        CancellationToken cancellationToken = default);
 }

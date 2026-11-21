@@ -8,6 +8,41 @@ namespace PIQ.Application.Analytics;
 /// <param name="ExpectedValue">Value expected for that measure.</param>
 public sealed record ExpectationSubmissionRequest(string ExpectationType, decimal ExpectedValue);
 
+/// <summary>
+/// What a caller submits to record what actually happened to a recorded expectation (WI-0089). Only the realised value
+/// is the caller's: the variance and the status follow from it and the expectation it resolves.
+/// </summary>
+/// <param name="ActualValue">Value that was actually realised.</param>
+public sealed record ExpectationOutcomeRequest(decimal ActualValue);
+
+/// <summary>What happened when an outcome was recorded against an expectation.</summary>
+public enum ExpectationOutcomeDecision
+{
+    /// <summary>The outcome was recorded: the row now carries the realised value, its variance and a resolved status.</summary>
+    Recorded,
+
+    /// <summary>The row already carried exactly this outcome, so nothing was written.</summary>
+    AlreadyRecorded,
+
+    /// <summary>
+    /// The row already carried a different outcome. A recorded outcome is history, so it is refused rather than
+    /// overwritten: the platform has no correction trail to write the replacement into.
+    /// </summary>
+    AlreadyResolved,
+
+    /// <summary>No expectation with that identifier is recorded against the opportunity.</summary>
+    NotFound,
+}
+
+/// <summary>Result of recording an outcome.</summary>
+/// <param name="Outcome">What happened.</param>
+/// <param name="Expectation">The resolved expectation, when one was found.</param>
+/// <param name="Reason">Why the outcome was refused, when it was.</param>
+public sealed record ExpectationOutcomeResult(
+    ExpectationOutcomeDecision Outcome,
+    ExpectationFactModel? Expectation,
+    string? Reason);
+
 /// <summary>What happened when an expectation was submitted.</summary>
 public enum ExpectationSubmissionOutcome
 {

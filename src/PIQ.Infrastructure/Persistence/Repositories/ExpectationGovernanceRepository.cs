@@ -47,6 +47,7 @@ public sealed class ExpectationGovernanceRepository : IExpectationGovernanceRepo
             .ThenBy(record => record.ExpectedValue)
             .ThenBy(record => record.ActualValue)
             .ThenBy(record => record.Status)
+            .Select(record => new { ExpectationId = EF.Property<Guid>(record, "Id"), Record = record })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -63,7 +64,7 @@ public sealed class ExpectationGovernanceRepository : IExpectationGovernanceRepo
             opportunity.Identity.Symbol,
             opportunity.Metrics.ConfidenceScore,
             opportunity.Metrics.PredictabilityScore,
-            expectations,
+            expectations.Select(row => new RecordedExpectation(row.ExpectationId, row.Record)).ToArray(),
             latest);
     }
 
@@ -80,20 +81,39 @@ public sealed class ExpectationGovernanceRepository : IExpectationGovernanceRepo
     }
 
     /// <inheritdoc />
-    public async Task<ExpectationRecord> AddExpectationAsync(
+    public async Task<RecordedExpectation?> FindExpectationForUpdateAsync(
+        Guid opportunityId,
+        Guid expectationId,
+        CancellationToken cancellationToken = default)
+    {
+        var record = await _db.ExpectationRecords
+            .FirstOrDefaultAsync(
+                candidate => EF.Property<Guid>(candidate, "Id") == expectationId
+                    && EF.Property<Guid>(candidate, "OpportunityId") == opportunityId,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return record is null ? null : new RecordedExpectation(expectationId, record);
+    }
+
+    /// <inheritdoc />
+    public async Task<Guid> AddExpectationAsync(
         Guid opportunityId,
         ExpectationRecord record,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
 
+        // The identifier is minted here rather than left to the provider so the caller can return the row it created
+        // without a second read; both keys are shadow properties, since the aggregate exposes no navigation for them.
+        var expectationId = Guid.NewGuid();
+
         await _db.ExpectationRecords.AddAsync(record, cancellationToken).ConfigureAwait(false);
 
-        // The owner is a shadow foreign key: the aggregate exposes no navigation for this table, so the key is set on
-        // the entry rather than through a relationship the model cannot express.
+        _db.Entry(record).Property<Guid>("Id").CurrentValue = expectationId;
         _db.Entry(record).Property<Guid>("OpportunityId").CurrentValue = opportunityId;
 
-        return record;
+        return expectationId;
     }
 
     /// <inheritdoc />

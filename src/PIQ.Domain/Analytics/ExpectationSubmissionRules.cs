@@ -94,4 +94,37 @@ public static class ExpectationSubmissionRules
             Status = OpenStatus,
         };
     }
+
+    /// <summary>Status of an expectation whose realised value came in above what was expected.</summary>
+    public const string ExceededStatus = "Exceeded";
+
+    /// <summary>Status of an expectation whose realised value came in below what was expected.</summary>
+    public const string MissedStatus = "Missed";
+
+    /// <summary>Status of an expectation whose realised value matched what was expected.</summary>
+    public const string RealizedStatus = "Realized";
+
+    /// <summary>
+    /// Records an outcome on an expectation: the realised value, the variance it implies and the status that says which
+    /// way it went. The status names the <em>direction of the value</em>, not whether the outcome was good — an
+    /// expectation about a cost that came in above plan is <see cref="ExceededStatus"/> and bad news, and the variance
+    /// carries the sign a reader needs. Judging the outcome is the thesis's job, not this rule's.
+    /// </summary>
+    /// <param name="record">Recorded expectation to resolve.</param>
+    /// <param name="actualValue">Value that was actually realised.</param>
+    /// <returns>The same record, resolved.</returns>
+    public static ExpectationRecord ApplyOutcome(ExpectationRecord record, decimal actualValue)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        record.ActualValue = actualValue;
+        record.Variance = actualValue - record.ExpectedValue;
+        record.Status = actualValue > record.ExpectedValue
+            ? ExceededStatus
+            : actualValue < record.ExpectedValue
+                ? MissedStatus
+                : RealizedStatus;
+
+        return record;
+    }
 }

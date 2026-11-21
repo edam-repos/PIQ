@@ -61,7 +61,7 @@ public sealed class ExpectationGovernanceService : IExpectationGovernanceService
             return null;
         }
 
-        var result = ExpectationGovernanceCalculator.Compute(snapshot.Expectations);
+        var result = ExpectationGovernanceCalculator.Compute(snapshot.Expectations.Select(recorded => recorded.Record).ToArray());
 
         return new ExpectationScenarioModel(
             snapshot.OpportunityId,
@@ -93,12 +93,13 @@ public sealed class ExpectationGovernanceService : IExpectationGovernanceService
             return new ExpectationAssessmentResult(ExpectationAssessmentOutcome.NotFound, null);
         }
 
-        var result = ExpectationGovernanceCalculator.Compute(snapshot.Expectations);
+        var result = ExpectationGovernanceCalculator.Compute(snapshot.Expectations.Select(recorded => recorded.Record).ToArray());
 
         var assessment = new ExpectationScenarioAssessment
         {
             AssessmentId = Guid.NewGuid(),
             OpportunityId = opportunityId,
+            ExpectationType = result.ExpectationType,
             IsAssessable = result.IsAssessable,
             Anchor = result.Anchor,
             Dispersion = result.Dispersion,
@@ -124,11 +125,14 @@ public sealed class ExpectationGovernanceService : IExpectationGovernanceService
             ToModel(assessment));
     }
 
-    private static ExpectationFactModel ToFact(ExpectationRecord record)
+    private static ExpectationFactModel ToFact(RecordedExpectation recorded)
     {
-        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(recorded);
+
+        var record = recorded.Record;
 
         return new ExpectationFactModel(
+            recorded.ExpectationId,
             record.CreatedDate,
             record.ExpectationType,
             record.ExpectedValue,
@@ -147,6 +151,7 @@ public sealed class ExpectationGovernanceService : IExpectationGovernanceService
         return new ExpectationAssessmentModel(
             assessment.AssessmentId,
             assessment.OpportunityId,
+            assessment.ExpectationType,
             assessment.CalculatedAt,
             assessment.IsAssessable,
             assessment.Anchor,

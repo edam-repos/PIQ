@@ -1,6 +1,7 @@
 namespace PIQ.Application.Analytics;
 
 /// <summary>One recorded expectation, as the API reports the fact that was submitted (WI-0026).</summary>
+/// <param name="ExpectationId">Identifier of the recorded row, used to address it when its outcome is recorded.</param>
 /// <param name="CreatedDate">Instant the expectation was recorded.</param>
 /// <param name="ExpectationType">Measure the expectation is about.</param>
 /// <param name="ExpectedValue">Value expected when it was recorded.</param>
@@ -8,6 +9,7 @@ namespace PIQ.Application.Analytics;
 /// <param name="Variance">Recorded difference between realised and expected value.</param>
 /// <param name="Status">Recorded lifecycle status of the expectation.</param>
 public sealed record ExpectationFactModel(
+    Guid ExpectationId,
     DateTime CreatedDate,
     string ExpectationType,
     decimal ExpectedValue,
@@ -78,6 +80,7 @@ public sealed record ExpectationScenarioModel(
 public sealed record ExpectationAssessmentModel(
     Guid AssessmentId,
     Guid OpportunityId,
+    string ExpectationType,
     DateTime CalculatedAt,
     bool IsAssessable,
     decimal Anchor,

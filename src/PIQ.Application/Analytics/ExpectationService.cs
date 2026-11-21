@@ -61,15 +61,18 @@ public sealed class ExpectationService : IExpectationService
         }
 
         var repeated = ExpectationSubmissionRules.FindRepeatedUnresolved(
-            snapshot.Expectations,
+            snapshot.Expectations.Select(recorded => recorded.Record),
             expectationType,
             request.ExpectedValue);
 
         if (repeated is not null)
         {
+            var existing = snapshot.Expectations.First(recorded =>
+                ReferenceEquals(recorded.Record, repeated) || recorded.Record == repeated);
+
             return new ExpectationSubmissionResult(
                 ExpectationSubmissionOutcome.AlreadyRecorded,
-                ToModel(repeated),
+                ToModel(existing),
                 "That expectation is already recorded and has no outcome yet, so it was not recorded twice.");
         }
 
@@ -78,17 +81,70 @@ public sealed class ExpectationService : IExpectationService
             request.ExpectedValue,
             _timeProvider.GetUtcNow().UtcDateTime);
 
-        await _expectations.AddExpectationAsync(opportunityId, record, cancellationToken).ConfigureAwait(false);
+        var expectationId = await _expectations
+            .AddExpectationAsync(opportunityId, record, cancellationToken)
+            .ConfigureAwait(false);
+
         await _expectations.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new ExpectationSubmissionResult(ExpectationSubmissionOutcome.Recorded, ToModel(record), null);
+        return new ExpectationSubmissionResult(
+            ExpectationSubmissionOutcome.Recorded,
+            ToModel(new RecordedExpectation(expectationId, record)),
+            null);
     }
 
-    private static ExpectationFactModel ToModel(ExpectationRecord record)
+    /// <inheritdoc />
+    public async Task<ExpectationOutcomeResult> RecordOutcomeAsync(
+        Guid opportunityId,
+        Guid expectationId,
+        ExpectationOutcomeRequest request,
+        CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var recorded = await _expectations
+            .FindExpectationForUpdateAsync(opportunityId, expectationId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (recorded is null)
+        {
+            return new ExpectationOutcomeResult(
+                ExpectationOutcomeDecision.NotFound,
+                null,
+                "No expectation with that identifier is recorded against this opportunity.");
+        }
+
+        var record = recorded.Record;
+
+        if (ExpectationGovernanceCalculator.IsResolved(record))
+        {
+            // A recorded outcome is history. Re-sending the same number is a retry and is answered with the row;
+            // sending a different one would silently replace what happened, which this platform cannot yet audit.
+            return record.ActualValue == request.ActualValue
+                ? new ExpectationOutcomeResult(
+                    ExpectationOutcomeDecision.AlreadyRecorded,
+                    ToModel(recorded),
+                    "That outcome is already recorded on this expectation, so nothing was written.")
+                : new ExpectationOutcomeResult(
+                    ExpectationOutcomeDecision.AlreadyResolved,
+                    ToModel(recorded),
+                    "This expectation already carries a different outcome. Overwriting it would lose what was recorded, and the platform has no correction trail to write the replacement into.");
+        }
+
+        ExpectationSubmissionRules.ApplyOutcome(record, request.ActualValue);
+
+        await _expectations.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return new ExpectationOutcomeResult(ExpectationOutcomeDecision.Recorded, ToModel(recorded), null);
+    }
+    private static ExpectationFactModel ToModel(RecordedExpectation recorded)
+    {
+        ArgumentNullException.ThrowIfNull(recorded);
+
+        var record = recorded.Record;
 
         return new ExpectationFactModel(
+            recorded.ExpectationId,
             record.CreatedDate,
             record.ExpectationType,
             record.ExpectedValue,
