@@ -27,7 +27,20 @@ public interface IExpectationGovernanceRepository
         ExpectationScenarioAssessment assessment,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Commits the staged assessment as one unit of work.</summary>
+    /// <summary>
+    /// Stages a newly submitted expectation row against an opportunity. The owner is a shadow key on the table, so it
+    /// is carried explicitly rather than inferred from a navigation the model does not expose (WI-0081).
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity the expectation is filed against.</param>
+    /// <param name="record">Expectation to record.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The staged expectation.</returns>
+    Task<ExpectationRecord> AddExpectationAsync(
+        Guid opportunityId,
+        ExpectationRecord record,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Commits the staged assessment or expectation as one unit of work.</summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of rows written.</returns>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

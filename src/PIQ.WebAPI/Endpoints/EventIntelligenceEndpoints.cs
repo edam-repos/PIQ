@@ -1,4 +1,5 @@
 using PIQ.Application.Analytics;
+using PIQ.Application.Search;
 using PIQ.Domain.Security;
 
 namespace PIQ.WebAPI.Endpoints;
@@ -70,6 +71,41 @@ public static class EventIntelligenceEndpoints
                 "classification but no measured movement, so its recalibration is immaterial by construction and " +
                 "raises no notification; the row still records that it was assessed. Requires the Analytics.Execute " +
                 "capability.");
+
+        // The jsonb rows ingestion writes were reachable only in process until this route existed (WI-0080): a client
+        // could neither see what was stored nor filter it by the containment predicate the GIN index serves.
+        events.MapGet("/metadata", async (
+                Guid? opportunityId,
+                string? eventType,
+                string? contains,
+                int? take,
+                IEventMetadataQueryService service,
+                CancellationToken cancellationToken) =>
+            {
+                try
+                {
+                    var recorded = await service
+                        .GetAsync(opportunityId, eventType, contains, take ?? 100, cancellationToken)
+                        .ConfigureAwait(false);
+
+                    return Results.Ok(recorded);
+                }
+                catch (ArgumentException exception)
+                {
+                    // The only argument the store cannot serve is a containment filter that is not a JSON object; that
+                    // is the caller's mistake and is answered as one rather than as a failed query.
+                    return Results.Problem(
+                        title: "Invalid metadata filter",
+                        detail: exception.Message,
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("SearchEventMetadata")
+            .WithSummary(
+                "Reads the event metadata ingestion writes to PostgreSQL jsonb, newest first, filtered by " +
+                "opportunityId, eventType and a JSON containment filter (contains, for example " +
+                "{\"eventClass\":\"IndustryEvent\"}). Requires the Opportunity.Read capability.");
 
         var recalibrations = app.MapGroup("/api/opportunities/{opportunityId:guid}/recalibrations")
             .WithTags("Event Intelligence");

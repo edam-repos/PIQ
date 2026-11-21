@@ -80,6 +80,23 @@ public sealed class ExpectationGovernanceRepository : IExpectationGovernanceRepo
     }
 
     /// <inheritdoc />
+    public async Task<ExpectationRecord> AddExpectationAsync(
+        Guid opportunityId,
+        ExpectationRecord record,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        await _db.ExpectationRecords.AddAsync(record, cancellationToken).ConfigureAwait(false);
+
+        // The owner is a shadow foreign key: the aggregate exposes no navigation for this table, so the key is set on
+        // the entry rather than through a relationship the model cannot express.
+        _db.Entry(record).Property<Guid>("OpportunityId").CurrentValue = opportunityId;
+
+        return record;
+    }
+
+    /// <inheritdoc />
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
         _db.SaveChangesAsync(cancellationToken);
 }

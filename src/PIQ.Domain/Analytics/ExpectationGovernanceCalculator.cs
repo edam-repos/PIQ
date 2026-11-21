@@ -246,8 +246,15 @@ public static class ExpectationGovernanceCalculator
         return (decimal)Math.Sqrt((double)(sumOfSquares / analysed.Count));
     }
 
-    /// <summary>Whether the record of an expectation holds an outcome, per the documented predicate.</summary>
-    private static bool IsResolved(ExpectationRecord record) =>
+    /// <summary>
+    /// Whether the record of an expectation holds an outcome, per the documented predicate: a non-zero realised value,
+    /// or a status other than pending or open. It is public because the submission path asks the same question — a new
+    /// expectation duplicates only a row that has not been resolved yet — and two answers to "is this resolved" would
+    /// disagree the first time one of them was edited.
+    /// </summary>
+    /// <param name="record">Recorded expectation.</param>
+    /// <returns><c>true</c> when an outcome is recorded on the row.</returns>
+    public static bool IsResolved(ExpectationRecord record) =>
         record.ActualValue != 0m ||
         (!string.IsNullOrWhiteSpace(record.Status) &&
          !string.Equals(record.Status, "Pending", StringComparison.OrdinalIgnoreCase) &&

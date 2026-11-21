@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using PIQ.Application.Analytics;
 using PIQ.Application.Financials;
 using PIQ.Application.Opportunities;
+using PIQ.Application.Search;
 using PIQ.Application.Thesis;
 
 namespace PIQ.Application;
@@ -33,6 +34,8 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IThesisReviewService, ThesisReviewService>();
         services.TryAddScoped<IOpportunityMetricsService, OpportunityMetricsService>();
         services.TryAddScoped<IExpectationGovernanceService, ExpectationGovernanceService>();
+        services.TryAddScoped<IExpectationService, ExpectationService>();
+        services.TryAddScoped<IEventMetadataQueryService, EventMetadataQueryService>();
         services.TryAddScoped<IPerformanceAttributionService, PerformanceAttributionService>();
         services.TryAddScoped<IEventImpactService, EventImpactService>();
 

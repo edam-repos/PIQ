@@ -9,7 +9,7 @@ using PIQ.WebAPI.Endpoints;
 namespace PIQ.UnitTests.Api;
 
 /// <summary>
-/// Guards the WI-0029 route contract: the five event-intelligence routes are mapped with the documented paths,
+/// Guards the event-intelligence route contract: every route is mapped with the documented path,
 /// methods and capabilities. The routes are asserted on the endpoint metadata rather than by calling them, so the test
 /// needs no database, no token and no host — and it fails if a path or a capability is renamed by accident.
 /// </summary>
@@ -37,7 +37,7 @@ public sealed class EventIntelligenceEndpointTests
                 endpoint.Metadata.GetMetadata<IAuthorizeData>()?.Policy ?? string.Empty))
             .ToArray();
 
-        Assert.Equal(5, routes.Length);
+        Assert.Equal(6, routes.Length);
 
         Assert.Contains(
             new RouteShape(
@@ -48,6 +48,11 @@ public sealed class EventIntelligenceEndpointTests
 
         // The industry row's key is an integer identity, so it is addressed by a route of its own rather than by the
         // Guid-shaped corporate one (WI-0086).
+        // The jsonb metadata ingestion writes is readable through this route (WI-0080).
+        Assert.Contains(
+            new RouteShape("/api/events/metadata", "GET", PiqCapabilities.OpportunityRead),
+            routes);
+
         Assert.Contains(
             new RouteShape(
                 "/api/events/industry/{eventId:int}/recalibrate",

@@ -68,6 +68,43 @@ public static class ExpectationEndpoints
                 "Derives the scenarios from the recorded expectations, records the assessment with its evidence " +
                 "fingerprint and leaves the composite scores untouched. Requires the Analytics.Execute capability.");
 
+        expectations.MapPost("/", async (
+                Guid opportunityId,
+                ExpectationSubmissionRequest request,
+                IExpectationService service,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service
+                    .SubmitAsync(opportunityId, request, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.Outcome switch
+                {
+                    ExpectationSubmissionOutcome.Recorded => Results.Created(
+                        $"/api/opportunities/{opportunityId}/expectations",
+                        result.Expectation),
+
+                    // A repeat of an unresolved expectation is answered with the row that holds it, not with an error:
+                    // the caller asked for a state of the record, and that state already exists.
+                    ExpectationSubmissionOutcome.AlreadyRecorded => Results.Ok(result.Expectation),
+
+                    ExpectationSubmissionOutcome.NotFound => OpportunityNotFound(opportunityId),
+
+                    _ => Results.Problem(
+                        title: "Expectation refused",
+                        detail: result.Reason,
+                        statusCode: StatusCodes.Status400BadRequest),
+                };
+            })
+            .RequireAuthorization(PiqCapabilities.ThesisModify)
+            .WithName("SubmitExpectation")
+            .WithSummary(
+                "Records one expectation against an opportunity: the measure and the value, with the recorded instant " +
+                "and the open status supplied by the platform. A submission that repeats an unresolved expectation " +
+                "already on file is answered with that row and writes nothing, because the governance analysis " +
+                "centres its scenarios on the mean of the recorded values. Requires the Thesis.Modify capability: " +
+                "an expectation is the yardstick the thesis is later measured against.");
+
         return app;
     }
 
