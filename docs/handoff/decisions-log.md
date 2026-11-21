@@ -1293,3 +1293,61 @@ history table, and inventing one inside this item would have been a schema decis
 **Consequences.** Callers must treat `409` as "you are trying to rewrite history" rather than as a transient failure.
 A zero realised value resolves the expectation because its status says so — the resolved predicate cannot rest on the
 value alone. The missing correction trail is logged as `PROPOSED` `WI-0090`.
+
+### DEC-055 — Every agent turn writes one audit row, and the row outlives the process by joining the memory projection
+
+*Date*: 2026-11-21 (WAVE-1.5) · *Status*: Accepted
+
+**Context.** The `WAVE-1.5` kickoff asks where an agent turn is recorded *before* any agent code is written, because the
+answer decides the type. An explanation attached to an assessment is only worth keeping if the platform can say which
+role asked, what it asked, which model answered and what came back — otherwise "the AI said so" is the whole record.
+`DEC-046` also keeps the runtime open, so the row must not name a provider.
+
+**Decision.** One `AgentTurnRecord` per turn, written through `IAgentTurnAuditSink`, whatever the outcome: `Completed`,
+`Failed`, `Refused` (engine disabled), `Cancelled`. It carries the correlation, the role that ran and the role that
+asked, the model identifier, the fingerprints of the ask, the answer and the evidence, the instant and the duration.
+Fingerprints hash content and never the clock (`DEC-039`); the clock appears only as facts about the turn. The sink
+shipped in `WI-0030` is in memory; the durable writer is the memory repository (`WI-0033`), which indexes facts rather
+than copying them (`DEC-045`). The row is written with a token of its own, so a cancelled turn still records that it was
+cancelled.
+
+**Rationale.** A turn that produced nothing is still a fact the platform must be able to report: "the engine was off",
+"the provider threw", "the turn overran its bound" and "the caller gave up" are four different statements, and silence
+would report all four as the same thing. Making the sink a seam rather than a table keeps the choice of where turns
+live reversible — the same reason `DEC-046` keeps the runtime reversible — while fixing the shape now, because a row
+designed after the fact always lacks the field the question needs.
+
+**Consequences.** Every future role, tool call and runtime adapter must record through this contract, so an agent
+feature that cannot be expressed in a turn record is a signal that the seam is wrong. Until `WI-0033`, turns are visible
+only in process: a restart forgets them, which is recorded here rather than discovered later. `WI-0091` (no bound on
+turn *rate*) and `WI-0092` (no hosted turn loop) are the two gaps this item deliberately left open.
+
+### DEC-056 — Two bounded queues per role, because one queue cannot tell a turn from the answer to one
+
+*Date*: 2026-11-21 (WAVE-1.5) · *Status*: Accepted
+
+**Context.** `project-specifications.md` §5.2 fixes in-process communication on native
+`System.Threading.Channels`. That leaves the topology open. A single channel per role carrying both requests and
+replies reads well until a role's turn loop drains it: the loop then picks up an answer addressed *to* that role and
+executes it as a fresh request, and the answer loops back as another request. The alternative — one queue with two
+readers filtering by kind — is worse, because whichever reader arrives first consumes the envelope the other one
+needed.
+
+**Decision.** Each role owns two bounded queues: an **inbox** of turns it must run and a **replies** queue of answers to
+turns it raised. `EnqueueAsync` routes by kind and recipient; `ReadRequestsAsync` drains an inbox and
+`ReadRepliesAsync` drains a replies queue. Every queue is bounded at `PIQ:Agents:Channels:Capacity` with
+`FullMode = Wait`: a full queue holds its producer instead of dropping an envelope, so back-pressure is per role and a
+stalled consumer is visible in `QueuedRequests` rather than inferred from missing turns. A role may not address a
+request to itself, and a conversation must carry a correlation identifier.
+
+**Rationale.** "Who consumes this" belongs to the queue, not to the consumer's filter. Splitting the queues makes the
+loop impossible by construction instead of by a documented calling convention, and per-role bounds mean one slow role
+cannot starve a fast one — the single-queue design would have needed a router that is a switch over `PiqAgentRole`
+anyway, which is what the queue array already is.
+
+**Consequences.** The topology has sixteen queues rather than eight, and a role that answers a question must be given a
+reader for its replies — today that is the caller, in `WI-0092` it will be a hosted loop per role. A full queue blocks
+its producer, so a caller that never drains an inbox eventually blocks the roles writing to it: correct, and the reason
+`QueuedRequests` exists. Envelopes already queued stay readable after `CompleteAll`, so a shutdown drains rather than
+discards.
+

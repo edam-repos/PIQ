@@ -110,7 +110,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.2` | Data Ingestion Gateway & Free-Tier Connectors | `EPIC-103`, `EPIC-104` | 9 (+4 discovered) | `DONE` |
 | **Stage 1** | `WAVE-1.3` | Canonical Opportunity Repository & Thesis Engine | `EPIC-105`, `EPIC-106` | 5 | `DONE` |
 | **Stage 1** | `WAVE-1.4` | Multi-Factor Analytics & Expectation Governance | `EPIC-107`, `EPIC-108` | 6 (+12 discovered) | `DONE` |
-| **Stage 1** | `WAVE-1.5` | Microsoft Agent Framework & Digital Memory | `EPIC-109`, `EPIC-110` | 5 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.5` | Microsoft Agent Framework & Digital Memory | `EPIC-109`, `EPIC-110` | 5 | `IN PROGRESS` |
 | **Stage 1** | `WAVE-1.6` | Blazor WASM Presentation Layer & Workbenches | `EPIC-111`, `EPIC-112`, `EPIC-113` | 9 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.7` | Containerized Solution Environment & Relational Catalog | `EPIC-114` | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.8` | Hardening & Test-Debt Closure | `EPIC-115` | 5 | `DONE` |
@@ -452,14 +452,16 @@ Every Work-Item transitions through the following auditable states:
 
 ### Wave 1.5: Microsoft Agent Framework Engine & Digital Investment Memory (`WAVE-1.5`)
 *Session Context*: `Session: Stage-1-Wave-1.5`  
-*Focus*: Microsoft Agent Framework C# orchestration, 8 specialized C# agents, AI guardrail enforcement, in-process Channels messaging, and Digital Investment Memory (DIM) indexing/variance analysis.
+*Focus*: Microsoft Agent Framework C# orchestration, 8 specialized C# agents, AI guardrail enforcement, in-process Channels messaging, and Digital Investment Memory (DIM) indexing/variance analysis.  
+*Wave Status*: `IN PROGRESS` — `WI-0030` is `DONE`; `WI-0031` … `WI-0034` remain. No package is added while `DEC-046` is open.
 
 #### EPIC-109: Microsoft Agent Framework Engine & Multi-Agent Framework (MAF)
 * **FEAT-1091: Agent Engine Infrastructure & C# Agent Roles**
-  * `WI-0030` | `P1` | **Build Microsoft Agent Framework Infrastructure & In-Process Channels**
-    * *Description*: Build `PIQ.AgentEngine` infrastructure using Microsoft Agent Framework in C#/.NET 10. Implement in-process inter-agent communication using native `.NET System.Threading.Channels`.
-    * *Acceptance Criteria*: Agent framework initializes cleanly and routes messages asynchronously between agents without external queues.
-    * *Status*: `PROPOSED`
+  * `WI-0030` | `P1` | **Build the agent engine infrastructure & in-process Channels**
+    * *Description*: Build `PIQ.AgentEngine` — the layer that will host Microsoft Agent Framework — behind a provider-agnostic `IAgentModelClient` seam with a deterministic stub, and implement in-process inter-agent communication over native `.NET System.Threading.Channels`. No package is added: the runtime is a procurement decision (`DEC-046`), so the item delivers the shape an approved runtime plugs into rather than the runtime.
+    * *Acceptance Criteria*: The engine initializes from the composition root, routes messages asynchronously between two agent roles through bounded per-role channels without an external queue, records one audit row per turn (role, model id, request/response/evidence fingerprint, duration), and no test requires a live model.
+    * *Evidence*: `IAgentModelClient` + `AgentModelRequest`/`AgentModelResponse` (digests cover the ask and the answer, never the clock — `DEC-039`) with `DeterministicAgentModelClient` answering from the request fingerprint and naming the evidence it did not read (`DEC-046`). `AgentMessageEnvelope` carries a content-derived identity, a correlation that survives the reply and the evidence fingerprint; `AgentChannelRouter` gives each of the eight roles a bounded inbox **and** a bounded replies queue (`FullMode.Wait`, capacity `PIQ:Agents:Channels:Capacity`) so a full queue holds its producer instead of dropping a turn and an answer can never be picked up as a fresh request (`DEC-056`). `AgentTurnExecutor` refuses a turn when `PIQ:Agents:Enabled` is false, records a failure when the client throws, records a timeout past `TurnTimeoutSeconds`, and records-then-propagates a caller cancellation; every exit writes exactly one `AgentTurnRecord` through `IAgentTurnAuditSink` (`DEC-055`). `AgentTurnDispatcher` drains one role's inbox and routes the answer back to the sender. `AddPiqAgentEngine` wires all of it and `Program.cs` logs its state at startup. `AgentModelSeamTests` (4), `AgentMessageEnvelopeTests` (5), `AgentChannelRouterTests` (6), `AgentTurnExecutorTests` (7), `AgentTurnDispatcherTests` (2) and `AgentEngineRegistrationTests` (5) pin it — no network, no model. Suite **304 passed / 0 failed** (unit), **97 passed / 0 failed** (integration), Release gate **0/0**, seam **7 checks**.
+    * *Status*: `DONE`
   * `WI-0031` | `P1` | **Implement 8 Specialized C# Agent Roles**
     * *Description*: Implement the 8 specialized C# agent classes:
       1. `OpportunityAnalystAgent`: Setup identification and strategy evaluation.
@@ -486,6 +488,14 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0034` | `P2` | **Implement Forecasting Variance Analysis Engine**
     * *Description*: Build variance engine comparing actual investment outcomes against original expectations, generating post-mortem learning metrics to calibrate future confidence scores.
     * *Acceptance Criteria*: Quantifies forecast accuracy and updates institutional learning logs in DIM.
+    * *Status*: `PROPOSED`
+  * `WI-0091` | `P3` | **Bound how many agent turns a role may run per interval**
+    * *Description*: The bounded channel bounds a queue's *size*, not its *throughput*: a producer that is drained as fast as it writes can keep a role answering forever, and once a real model sits behind `IAgentModelClient` every one of those turns is billed. Nothing today limits turns per minute, per opportunity or per caller.
+    * *Acceptance Criteria*: A role's turn rate is bounded by a configured budget, a turn refused for that reason is recorded with its own outcome, and a test proves the refusal without a live model.
+    * *Status*: `PROPOSED`
+  * `WI-0092` | `P3` | **Run the turn loop as a hosted service**
+    * *Description*: `AgentTurnDispatcher.RunAsync` is an `IAsyncEnumerable` — a sequence a host enumerates — and nothing in `PIQ.WebAPI` enumerates it. The engine is composed and every queue exists, but a request enqueued by a caller sits in its recipient's inbox until something runs the loop, which today is a test.
+    * *Acceptance Criteria*: A hosted service (or an explicitly started worker) drains the configured roles' inboxes for the host's lifetime, an unhandled turn failure does not stop the loop, and shutdown completes the queues instead of abandoning queued turns.
     * *Status*: `PROPOSED`
 
 ---

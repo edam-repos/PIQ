@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using PIQ.AgentEngine;
 using PIQ.Application;
 using PIQ.Application.Scheduling;
 using PIQ.Domain.Connectors;
@@ -62,6 +63,11 @@ builder.Services.AddPiqSqlServerPersistence(builder.Configuration);
 // Application layer: the canonical repository read models, financial history and growth, the living thesis and
 // its lifecycle and health scoring (WAVE-1.3).
 builder.Services.AddPiqApplication();
+
+// Agent layer (WAVE-1.5): the provider-agnostic model seam with its deterministic stub, one bounded inbox and one
+// bounded replies queue per role, the turn executor and its audit sink. No package and no network: the runtime is a
+// procurement decision that has not been made (DEC-046). PIQ:Agents:Enabled gates every turn.
+builder.Services.AddPiqAgentEngine(builder.Configuration);
 
 // Search & metadata engine: PostgreSQL tsvector full-text search and JSONB event payloads.
 builder.Services.AddPiqPostgreSqlSearch(builder.Configuration);
@@ -149,13 +155,30 @@ search.MapGet("/", async (
     .WithName("SearchKnowledge")
     .WithSummary("Ranked full-text search over news, filings and transcripts. Requires the Opportunity.Read capability.");
 
-app.MapPost("/api/agents/execute", (AgentExecutionRequest request) => Results.Problem(        title: "Agent engine not implemented",
-        detail: "Microsoft Agent Framework orchestration is delivered in WAVE-1.5. Authorization for Agent.Execute was evaluated before this response.",
+app.MapPost("/api/agents/execute", (AgentExecutionRequest request) => Results.Problem(
+        title: "Agent roles not implemented",
+        detail: "The in-process agent engine is wired (WI-0030: model seam, bounded per-role channels, turn executor, audit row), but no role contract exists until WI-0031 and the guardrail that refuses a score write until WI-0032. PIQ:Agents:Enabled also gates every turn. Authorization for Agent.Execute was evaluated before this response.",
         statusCode: StatusCodes.Status501NotImplemented))
     .RequireAuthorization(PiqCapabilities.AgentExecute)
     .WithTags("Agents")
     .WithName("ExecuteAgent")
     .WithSummary("Invokes a PIQ agent. Requires the Agent.Execute capability.");
+
+// Whether the agent layer may answer turns is configuration, not a build property, so it is reported at startup
+// rather than discovered as a 501 later (DEC-046 keeps the runtime itself an open decision).
+using (var scope = app.Services.CreateScope())
+{
+    var agentOptions = scope.ServiceProvider.GetRequiredService<AgentOptions>();
+
+    app.Logger.LogInformation(
+        "Agent engine {State}: model client {ModelClient}, {Roles} role queue(s) of {Capacity}, turn timeout {Timeout}s, temperature ceiling {Ceiling}",
+        agentOptions.Enabled ? "enabled" : "disabled (PIQ:Agents:Enabled=false)",
+        agentOptions.ModelClientId,
+        Enum.GetValues<PiqAgentRole>().Length,
+        agentOptions.ChannelCapacity,
+        agentOptions.TurnTimeoutSeconds,
+        agentOptions.TemperatureCeiling);
+}
 
 if (schedulingOptions.Enabled)
 {
@@ -206,7 +229,7 @@ using (var scope = app.Services.CreateScope())
 
 app.Run();
 
-/// <summary>Request body for agent execution (placeholder until the agent engine lands in WAVE-1.5).</summary>
+/// <summary>Request body for agent execution (the roles arrive in WI-0031).</summary>
 /// <param name="AgentRole">Agent role to invoke.</param>
 /// <param name="Objective">Analytical objective handed to the agent.</param>
 public sealed record AgentExecutionRequest(PiqAgentRole AgentRole, string Objective);
