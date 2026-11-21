@@ -1199,3 +1199,56 @@ under the repository's analyzers with no exemption, so it cannot rot into unbuil
 *built* suite rather than rebuilding it, so the script refuses to run when the suite is missing and prints the
 assembly's build timestamp — a stale run is visible instead of silent. `dotnet test` remains unusable here; the day it
 works, this tool retires and the script becomes a thin wrapper.
+
+### DEC-051 — The `jsonb` metadata store has a read surface, and its payload travels as JSON
+
+*Date*: 2026-11-21 (WAVE-1.4 refinement) · *Status*: Accepted
+
+**Context.** Ingestion has written semi-structured event payloads into PostgreSQL `jsonb` since `WAVE-1.4`
+(`EventMetadataEntry`, `EventMetadataQuery`, `PostgreSqlEventMetadataRepository`), and nothing outside the process could
+read them: no route, no read model, no client. A store nobody can query is a store nobody can trust — `WI-0080`.
+
+**Decision.** `GET /api/events/metadata` (`Opportunity.Read`) exposes the rows, filtered by `opportunityId`,
+`eventType` and a `contains` JSON containment predicate that the GIN index serves, newest first, with `take` clamped by
+the repository. The payload is returned as a `JsonElement`, not as an escaped string, plus `payloadParsed` indicating
+whether the stored text was valid JSON — when it was not, the raw text travels as a JSON string and the flag says so.
+A `contains` value that is not a JSON object is refused with `400` before it reaches SQL.
+
+**Rationale.** The payload is schema-less by design; projecting it into a C# model would create a contract the
+providers would have to keep in step, which is exactly what `jsonb` exists to avoid. Returning JSON keeps the
+schema-less promise without making a client parse a string it cannot see the shape of. Validating the containment
+filter is the same principle applied to input: the store can only serve an object predicate, so a caller that supplies
+something else is told, rather than silently matching nothing.
+
+**Consequences.** A malformed stored payload no longer poisons the whole list: it is reported as a row whose payload is
+raw text. The route is read-only; nothing in this surface can write, and the ingestion remains the only writer.
+`WI-0088` (one identity across the two stores) would let this route join to the relational event row directly, which
+today it cannot — the payload carries the join keys instead.
+
+### DEC-052 — An expectation is recorded as an open row, and a repeat of an open row is not recorded twice
+
+*Date*: 2026-11-21 (WAVE-1.4 refinement) · *Status*: Accepted
+
+**Context.** Expectation governance (`WI-0026`) reads `ExpectationRecord` rows and centres its scenarios on their mean,
+and no path in the platform could create one: the rows came from fixtures. `WI-0081` asked for the write path, which
+forced three decisions the engine had been able to ignore while its input was fiction — who may record an expectation,
+what a submission may say, and what a repeat means.
+
+**Decision.** `POST /api/opportunities/{id}/expectations` records one expectation from `{ expectationType,
+expectedValue }` under `Thesis.Modify`. The platform supplies everything else: the recorded instant from the clock, an
+empty outcome, zero variance and the `Open` status. The category is trimmed and bounded at 64 characters and compared
+case-insensitively. A submission that matches an **unresolved** row on the same opportunity is answered with that row
+and writes nothing (`200`); a submission that matches a row whose outcome is recorded is a new cycle and is recorded
+(`201`). "Resolved" is not redefined here: the submission rules call `ExpectationGovernanceCalculator.IsResolved`, which
+became public for exactly that reason.
+
+**Rationale.** The capability follows from what an expectation *is*: the yardstick a thesis is later measured against,
+so recording one is a thesis-level act, not a read — the analyst who may inspect the record cannot quietly move the
+anchor. The duplicate rule exists because the anchor is a mean: recording the same number twice would change what we
+expect without anyone changing their mind, and the distortion would be invisible in the scenarios. Restricting the
+duplicate rule to unresolved rows is what keeps a repeated miss recordable across quarters.
+
+**Consequences.** The governance engine now has a real producer, so its suites can seed through the API instead of
+inserting rows. Two expectations for the same measure stay legitimate — they are two views, and the mean is the
+consequence — so the duplicate rule is narrow on purpose. Recording the *outcome* of an expectation is still unbuilt
+(`PROPOSED`, logged as `WI-0089`): until it exists, the resolved half of the governance analysis is fixture-fed.

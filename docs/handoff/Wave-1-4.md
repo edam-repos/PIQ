@@ -108,7 +108,7 @@ impact, so the notification threshold is unreachable from live ingestion), `WI-0
 
 ## Refinement (`Session: Stage-1-Wave-1.4-Refinement`, 2026-11-21)
 
-The wave closed with four of its own discoveries still open. **`WI-0085`:** no connector records a measured event impact,
+The wave closed with six of its own discoveries still open. **`WI-0085`:** no connector records a measured event impact,
 so nothing the platform ingested could reach the notification threshold, and only a fixture writing impacts directly
 could prove that half of `WI-0029`. That gap is closed without letting anything invent an opinion about what an event
 means:
@@ -134,6 +134,15 @@ means:
   now names the owning opportunity (`DEC-049`), so a second opportunity records its own row while a replay for the
   same opportunity still writes nothing. `MacroIngestionSharingTests` (2) prove both halves, and the first fails with
   `CanonicalRowsInserted = 0` against the pre-fix key.
+- **`WI-0080`:** the `jsonb` event metadata the ingestion writes had no reader outside the process. `GET
+  /api/events/metadata` now serves it by opportunity, by class and by a validated `contains` containment predicate, and
+  returns the payload as JSON with an explicit `payloadParsed` flag so a malformed row is reported rather than failing
+  the list (`DEC-051`).
+- **`WI-0081`:** expectation governance read a record the platform could not produce, so the fixtures wrote the very
+  facts the analysis was supposed to explain. `POST /api/opportunities/{id}/expectations` (`Thesis.Modify`) records the
+  measure and the value — the platform supplies the instant, the open status and the empty outcome — and answers a
+  repeat of an unresolved expectation with the row that already holds it, because a duplicate would move the anchor the
+  scenarios are centred on (`DEC-052`).
 - **`WI-0086`:** an industry event was unreachable over HTTP at all — its table is keyed by `int IDENTITY`
   while the recalibration surface is `Guid`-shaped, so the corporate route could only answer `404`. The two tables now
   have a route each: `POST /api/events/industry/{id:int}/recalibrate` runs the same pipeline for an industry event,
@@ -142,12 +151,11 @@ means:
   HTTP — magnitude 0, the recorded `Negative` kept, no adjustments, no notification — and proves both `404`s. The
   deeper identity unification is `PROPOSED` as `WI-0088`.
 
-Gate at the refinement's close: `dotnet build PIQ.slnx -c Release` **0 warnings, 0 errors**; unit **263 passed /
-0 failed**; integration **87 passed / 0 failed**; seam **7 checks passed, exit 0**. `EventReactionMeasurerTests` (8) pin
+Gate at the refinement's close: `dotnet build PIQ.slnx -c Release` **0 warnings, 0 errors**; unit **271 passed /
+0 failed**; integration **93 passed / 0 failed**; seam **7 checks passed, exit 0**. `EventReactionMeasurerTests` (8) pin
 the refusals and the arithmetic; `EventReactionMeasurementTests` (2) prove the whole path — ingested bars, a filing
 recorded exactly as the SEC reader records one, and a `Critical` notification at magnitude 80 — with no test-written
-impact. Claim-by-claim evidence: `docs/validation/validation-index.md` § *Refinement · `WI-0079`, `WI-0085`,
-`WI-0086`*.
+impact. Claim-by-claim evidence: `docs/validation/validation-index.md` § *Refinement · `WI-0073`, `WI-0079`, `WI-0080`, `WI-0081`, `WI-0085`, `WI-0086`*.
 
 The seven discoveries that remain stay `PROPOSED`; `WI-0073`, `WI-0079`, `WI-0085` and `WI-0086` are `DONE` in the backlog,
 each with its acceptance criteria rewritten to describe what was actually built.
