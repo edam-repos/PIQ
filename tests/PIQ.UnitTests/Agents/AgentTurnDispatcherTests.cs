@@ -1,6 +1,7 @@
 using PIQ.AgentEngine;
 using PIQ.AgentEngine.Audit;
 using PIQ.AgentEngine.Channels;
+using PIQ.AgentEngine.Roles;
 using PIQ.AgentEngine.Runtime;
 using PIQ.Domain.Security;
 
@@ -100,6 +101,7 @@ public sealed class AgentTurnDispatcherTests
             new RecordingAgentModelClient(),
             sink,
             new AgentOptions { Enabled = true },
+            AgentRoleCatalog.Default,
             new FixedTimeProvider(Now));
 
     private static async Task<AgentMessageEnvelope> ReadOneReplyAsync(IAgentChannelRouter router, PiqAgentRole role)
@@ -114,3 +116,4 @@ public sealed class AgentTurnDispatcherTests
         throw new InvalidOperationException($"No reply reached {role} before the queue completed.");
     }
 }
+

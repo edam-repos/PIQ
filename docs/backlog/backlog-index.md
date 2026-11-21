@@ -453,7 +453,7 @@ Every Work-Item transitions through the following auditable states:
 ### Wave 1.5: Microsoft Agent Framework Engine & Digital Investment Memory (`WAVE-1.5`)
 *Session Context*: `Session: Stage-1-Wave-1.5`  
 *Focus*: Microsoft Agent Framework C# orchestration, 8 specialized C# agents, AI guardrail enforcement, in-process Channels messaging, and Digital Investment Memory (DIM) indexing/variance analysis.  
-*Wave Status*: `IN PROGRESS` — `WI-0030` and `WI-0032` are `DONE`; `WI-0031`, `WI-0033` and `WI-0034` remain. No package is added while `DEC-046` is open.
+*Wave Status*: `IN PROGRESS` — `WI-0030`, `WI-0031` and `WI-0032` are `DONE`; `WI-0033` and `WI-0034` remain. No package is added while `DEC-046` is open.
 
 #### EPIC-109: Microsoft Agent Framework Engine & Multi-Agent Framework (MAF)
 * **FEAT-1091: Agent Engine Infrastructure & C# Agent Roles**
@@ -473,7 +473,8 @@ Every Work-Item transitions through the following auditable states:
       7. `PerformanceAnalystAgent`: Return decomposition (capital, premium, dividend).
       8. `HistorianAgent`: Digital Investment Memory historical analogue search.
     * *Acceptance Criteria*: All 8 agents execute assigned analytical tasks using specialized prompt contracts and tool interfaces.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `AgentRoleContract` (role, identity name, purpose, instruction, tool names) and `AgentRoleCatalog` (one contract per role, duplicates refused) define the eight roles as data rather than eight classes, because what differs between them is the instruction and what each may read, not the execution path (`DEC-058`). `AgentTurnExecutor` attaches the contract's prompt to every ask — never the message — so the turn digest covers the instruction it ran under. `GuardrailedAgentToolRunner` refuses a tool the calling role's contract does not name. Five read tools ship over the existing repositories: `read-thesis`, `read-metrics`, `read-events`, `read-attribution`, `read-memory`, each answering with the record's own evidence fingerprint where it has one. `AgentRoleContractTests` (7) prove the eight roles match `PiqAgentIdentities`, that every prompt carries the rule and the prohibitions, that every named tool is exposed and none states a write, the allow-list behaviour, and the three catalog refusals. `AgentTurnExecutorTests.TheAskCarriesTheRolesPromptContractNotOneTheSenderCouldWrite` proves the prompt reaches the model seam from the catalog. `AgentGuardrailHostTests.ARoleReadsTheRecordItIsContractedToReadAndCannotBorrowAnotherRolesTool` proves it in the host: the Historian reads an ingested thesis with a non-empty evidence fingerprint, the News Analyst is refused that tool, and a call naming no opportunity is answered as `NotFound` rather than as a refusal. Suite **327 passed / 0 failed** (unit), **100 passed / 0 failed** (integration), Release **0/0**, seam **7 checks**.
+    * *Status*: `DONE`
   * `WI-0032` | `P1` | **Implement Strict AI Guardrails & Enforcement Middleware**
     * *Description*: Implement guardrail middleware enforcing the core rule: *"Analytics determine facts; AI explains meaning."* Block autonomous trade execution, score override, or statistical fabrication.
     * *Acceptance Criteria*: System rejects any attempt by an agent to execute order requests or alter quantitative MOIF calculations.

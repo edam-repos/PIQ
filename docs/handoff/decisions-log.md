@@ -1387,4 +1387,38 @@ positive costs a rename, and the failure surfaces in a test rather than in a sco
 the audit trail records a *turn*, and a role loop that receives a refusal is expected to carry it into its turn's detail,
 which `WI-0092` builds. The tension between the identity grants and this rule is logged as `WI-0094`.
 
+### DEC-058 — A role is a stored prompt contract and a tool allow-list; the executor attaches it, the message never does
+
+*Date*: 2026-11-21 (WAVE-1.5) · *Status*: Accepted
+
+**Context.** `WI-0031` asks for eight specialised agent classes with prompt contracts and tool interfaces. Eight classes
+with a method each would have been the obvious reading, and the wrong one: what actually differs between the roles is
+*the instruction* and *what each may read*, while the execution path — a turn, an audit row, a refusal — is identical. A
+class per role would have duplicated that path eight times and made the instruction impossible to fingerprint or test.
+
+**Decision.** A role is data. `AgentRoleContract` carries the role, the name its default identity already has, a purpose,
+the instruction and the names of the read tools it may call; `AgentRoleCatalog` holds one contract per role and refuses
+duplicates. `AgentTurnExecutor` attaches the contract's prompt to every ask — never the message, so a sender cannot write
+another role's instruction — and because the request digest covers the prompt, an explanation can be traced to the exact
+contract that produced it. `GuardrailedAgentToolRunner` refuses a call to a tool the calling role's contract does not
+name, so the News Analyst cannot read the thesis, and no role can borrow another's reach by naming its tool. Five read
+tools ship over the repositories the platform already has — `read-thesis`, `read-metrics`, `read-events`,
+`read-attribution`, `read-memory` — and each answers with the *record's* fingerprint where the record has one (an
+assessment's `EvidenceFingerprint`) and a digest of the facts it read where it does not.
+
+**Rationale.** The behaviour that must differ between eight roles is which rows they read and what they are told about
+them; the behaviour that must not differ is that a turn is recorded and a write is refused. Data keeps the differences
+visible in one file a reviewer can read, keeps the identical parts in one place, and lets a test enumerate the eight
+instead of instantiating them. Attaching the prompt in the executor rather than the envelope is the same argument as
+`DEC-057`'s: the instruction is the platform's, not the caller's.
+
+**Consequences.** Adding a role is a contract plus, at most, a new read tool; removing one is deleting its entry, and the
+catalog refuses a role with two contracts rather than picking one. A contract naming a tool nobody registered gets a
+refusal at call time rather than a startup failure — deliberate, because an engine whose tools are missing is still an
+engine that records turns. The five tools are scoped, so a tool reads through the request's unit of work; that makes the
+toolbox and the guardrail runner scoped too, which the host resolves per request. `read-metrics` reads the *recorded*
+assessment and says so when there is none: attaching an explanation to a live calculation would produce a paragraph no
+later reader could tie to a row.
+
+
 

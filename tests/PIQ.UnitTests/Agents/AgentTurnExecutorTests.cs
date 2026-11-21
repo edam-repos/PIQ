@@ -1,7 +1,9 @@
 using PIQ.AgentEngine;
 using PIQ.AgentEngine.Audit;
 using PIQ.AgentEngine.Channels;
+using PIQ.AgentEngine.Guardrails;
 using PIQ.AgentEngine.Model;
+using PIQ.AgentEngine.Roles;
 using PIQ.AgentEngine.Runtime;
 using PIQ.Domain.Security;
 
@@ -182,13 +184,31 @@ public sealed class AgentTurnExecutorTests
         Assert.Equal(0.2m, client.Requests[1].TemperatureCeiling);
     }
 
+    [Fact]
+    public async Task TheAskCarriesTheRolesPromptContractNotOneTheSenderCouldWrite()
+    {
+        // The instruction comes from the role catalog, never from the message: a sender cannot write another role's
+        // prompt, and the turn's digest covers the prompt, so an explanation is traceable to the contract that made it.
+        var client = new RecordingAgentModelClient();
+        var executor = Executor(client, new InMemoryAgentTurnAuditSink(), Enabled());
+
+        await executor.ExecuteAsync(Request(PiqAgentRole.Historian, PiqAgentRole.ThesisGuardian));
+
+        var contract = AgentRoleCatalog.Default.Get(PiqAgentRole.ThesisGuardian);
+
+        var sent = Assert.Single(client.Requests);
+        Assert.Equal(contract.SystemPrompt, sent.SystemPrompt);
+        Assert.Contains(AgentGuardrail.Rule, sent.SystemPrompt, StringComparison.Ordinal);
+        Assert.Equal(contract.Name, AgentRoleCatalog.Default.Get(sent.Role).Name);
+    }
+
     private static AgentOptions Enabled() => new() { Enabled = true };
 
     private static AgentTurnExecutor Executor(
         IAgentModelClient client,
         IAgentTurnAuditSink sink,
         AgentOptions options) =>
-        new(client, sink, options, new FixedTimeProvider(Now));
+        new(client, sink, options, AgentRoleCatalog.Default, new FixedTimeProvider(Now));
 
     private static AgentMessageEnvelope Request(PiqAgentRole sender, PiqAgentRole recipient) =>
         AgentMessageEnvelope.Request(
@@ -198,3 +218,4 @@ public sealed class AgentTurnExecutorTests
             "Where did the drawdown come from?",
             "assessment-fingerprint");
 }
+

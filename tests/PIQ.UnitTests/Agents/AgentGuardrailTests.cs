@@ -2,6 +2,7 @@ using System.Reflection;
 using PIQ.AgentEngine.Channels;
 using PIQ.AgentEngine.Guardrails;
 using PIQ.AgentEngine.Model;
+using PIQ.AgentEngine.Roles;
 using PIQ.Domain.Security;
 
 namespace PIQ.UnitTests.Agents;
@@ -42,7 +43,7 @@ public sealed class AgentGuardrailTests
     [Fact]
     public async Task AnUnregisteredToolIsRefusedAndTheReasonSaysEveryToolOnlyReads()
     {
-        var runner = new GuardrailedAgentToolRunner(new ReadOnlyAgentToolbox([]));
+        var runner = new GuardrailedAgentToolRunner(new ReadOnlyAgentToolbox([]), AgentRoleCatalog.Default);
 
         var result = await runner.ReadAsync(Call("Memory.Search"));
 
@@ -74,11 +75,11 @@ public sealed class AgentGuardrailTests
     public async Task AnAnswerWithoutTheFingerprintOfWhatItReadIsRefusedAsUngrounded()
     {
         var tool = new StubReadTool(
-            "read-anything",
+            AgentToolNames.ReadMemory,
             call => AgentToolResult.Answered(call, ["a number nobody can point at"], string.Empty));
         var runner = Runner(tool);
 
-        var result = await runner.ReadAsync(Call("read-anything"));
+        var result = await runner.ReadAsync(Call(AgentToolNames.ReadMemory));
 
         Assert.True(result.IsRefused);
         Assert.Equal(1, tool.Calls);
@@ -90,16 +91,37 @@ public sealed class AgentGuardrailTests
     public async Task AToolThatFoundNothingIsAnAnswerRatherThanARefusal()
     {
         var tool = new StubReadTool(
-            "read-events",
+            AgentToolNames.ReadMemory,
             call => AgentToolResult.NotFound(call, "no event is recorded for this opportunity"));
         var runner = Runner(tool);
 
-        var result = await runner.ReadAsync(Call("read-events"));
+        var result = await runner.ReadAsync(Call(AgentToolNames.ReadMemory));
 
         Assert.Equal(AgentToolOutcome.NotFound, result.Outcome);
         Assert.False(result.IsRefused);
         Assert.Empty(result.EvidenceFingerprint);
         Assert.Contains("no event is recorded", result.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARoleMayNotBorrowAnotherRolesTool()
+    {
+        // The News Analyst's contract names the memory search and nothing else, so the thesis behind a number is not its
+        // to read even though the toolbox holds the tool.
+        var tool = new StubReadTool(AgentToolNames.ReadThesis);
+        var runner = Runner(tool);
+
+        var result = await runner.ReadAsync(new AgentToolCall
+        {
+            ToolName = AgentToolNames.ReadThesis,
+            RequestedBy = PiqAgentRole.NewsAnalyst,
+            CorrelationId = Correlation,
+        });
+
+        Assert.True(result.IsRefused);
+        Assert.Equal(0, tool.Calls);
+        Assert.Contains("NewsAnalystAgent may not call", result.Reason, StringComparison.Ordinal);
+        Assert.Contains(AgentToolNames.ReadMemory, result.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -158,7 +180,7 @@ public sealed class AgentGuardrailTests
     }
 
     private static GuardrailedAgentToolRunner Runner(params IAgentReadTool[] tools) =>
-        new(new ReadOnlyAgentToolbox(tools));
+        new(new ReadOnlyAgentToolbox(tools), AgentRoleCatalog.Default);
 
     private static AgentToolCall Call(string toolName) =>
         new()
@@ -168,3 +190,5 @@ public sealed class AgentGuardrailTests
             CorrelationId = Correlation,
         };
 }
+
+

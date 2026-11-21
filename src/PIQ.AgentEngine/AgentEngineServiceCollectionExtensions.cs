@@ -5,7 +5,9 @@ using PIQ.AgentEngine.Audit;
 using PIQ.AgentEngine.Channels;
 using PIQ.AgentEngine.Guardrails;
 using PIQ.AgentEngine.Model;
+using PIQ.AgentEngine.Roles;
 using PIQ.AgentEngine.Runtime;
+using PIQ.AgentEngine.Tools;
 using PIQ.Domain.Security;
 
 namespace PIQ.AgentEngine;
@@ -50,13 +52,23 @@ public static class AgentEngineServiceCollectionExtensions
         services.TryAddSingleton<AgentTurnExecutor>();
         services.TryAddSingleton<AgentTurnDispatcher>();
 
-        // The guardrail (WI-0032): a toolbox of read tools only, and the middleware every call crosses. No tool is
-        // registered yet — the eight roles bring their own (WI-0031) — so today every tool call is refused, which is
-        // the honest state of an engine whose tools do not exist.
-        services.TryAddSingleton<IAgentToolbox>(provider =>
+        // The eight role contracts (WI-0031): the instruction and the tool set each role runs under. Singleton, so two
+        // turns of one role can never see two different prompts.
+        services.TryAddSingleton<IAgentRoleCatalog>(_ => AgentRoleCatalog.Default);
+
+        // The read tools an agent may call, each reading through the existing repositories of the request's unit of work.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IAgentReadTool, ReadThesisTool>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IAgentReadTool, ReadMetricsTool>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IAgentReadTool, ReadEventsTool>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IAgentReadTool, ReadAttributionTool>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IAgentReadTool, ReadMemoryTool>());
+
+        // The guardrail (WI-0032): a toolbox of read tools only, and the middleware every call crosses. Both are scoped
+        // because a tool reads through the request's unit of work; nothing holds a DbContext for the process lifetime.
+        services.TryAddScoped<IAgentToolbox>(provider =>
             new ReadOnlyAgentToolbox(provider.GetServices<IAgentReadTool>()));
 
-        services.TryAddSingleton<GuardrailedAgentToolRunner>();
+        services.TryAddScoped<GuardrailedAgentToolRunner>();
 
         return services;
     }

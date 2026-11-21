@@ -3,7 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using PIQ.AgentEngine;
 using PIQ.AgentEngine.Audit;
 using PIQ.AgentEngine.Channels;
+using PIQ.AgentEngine.Guardrails;
 using PIQ.AgentEngine.Model;
+using PIQ.AgentEngine.Roles;
 using PIQ.AgentEngine.Runtime;
 using PIQ.Domain.Security;
 
@@ -42,6 +44,21 @@ public sealed class AgentEngineRegistrationTests
         Assert.IsType<InMemoryAgentTurnAuditSink>(provider.GetRequiredService<IAgentTurnAuditSink>());
         Assert.NotNull(provider.GetRequiredService<AgentTurnExecutor>());
         Assert.NotNull(provider.GetRequiredService<AgentTurnDispatcher>());
+        Assert.Same(AgentRoleCatalog.Default, provider.GetRequiredService<IAgentRoleCatalog>());
+
+        // The tools and the guardrail are scoped: a tool reads through the request's unit of work, so the toolbox is
+        // resolved per scope. This container has no persistence layer, so the tools are asserted by registration here and
+        // instantiated in the host test (AgentGuardrailHostTests), where their repositories exist.
+        var tools = services.Where(descriptor => descriptor.ServiceType == typeof(IAgentReadTool)).ToArray();
+
+        Assert.Equal(5, tools.Length);
+        Assert.All(tools, descriptor => Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime));
+        Assert.Equal(5, tools.Select(descriptor => descriptor.ImplementationType).Distinct().Count());
+
+        Assert.Contains(
+            services,
+            descriptor => descriptor.ServiceType == typeof(GuardrailedAgentToolRunner) &&
+                          descriptor.Lifetime == ServiceLifetime.Scoped);
     }
 
     [Fact]
@@ -94,3 +111,5 @@ public sealed class AgentEngineRegistrationTests
             .AddInMemoryCollection(values.ToDictionary(pair => pair.Key, pair => (string?)pair.Value))
             .Build();
 }
+
+

@@ -2,12 +2,13 @@ using System.Diagnostics;
 using PIQ.AgentEngine.Audit;
 using PIQ.AgentEngine.Channels;
 using PIQ.AgentEngine.Model;
+using PIQ.AgentEngine.Roles;
 
 namespace PIQ.AgentEngine.Runtime;
 
 /// <summary>
-/// Runs one agent turn: builds the ask from the envelope, hands it to the model seam, addresses the reply back to the
-/// sender and records the row that names what happened (<c>WI-0030</c>).
+/// Runs one agent turn: attaches the role's prompt contract, builds the ask from the envelope, hands it to the model seam,
+/// addresses the reply back to the sender and records the row that names what happened (<c>WI-0030</c>, <c>WI-0031</c>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -20,33 +21,43 @@ namespace PIQ.AgentEngine.Runtime;
 /// The row is written with a token of its own, not the caller's: a cancellation must not also suppress the record of
 /// the cancellation.
 /// </para>
+/// <para>
+/// The role's instruction comes from <see cref="IAgentRoleCatalog"/>, never from the message: a sender cannot write another
+/// role's prompt, and the turn's request digest covers the prompt, so an explanation can be traced to the exact contract
+/// that produced it.
+/// </para>
 /// </remarks>
 public sealed class AgentTurnExecutor
 {
     private readonly IAgentModelClient _modelClient;
     private readonly IAgentTurnAuditSink _auditSink;
     private readonly AgentOptions _options;
+    private readonly IAgentRoleCatalog _roles;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Creates the executor.</summary>
     /// <param name="modelClient">The provider-agnostic seam a turn is answered through.</param>
     /// <param name="auditSink">Where each turn is recorded.</param>
     /// <param name="options">Enable flag, turn timeout and temperature ceilings.</param>
+    /// <param name="roles">The prompt contract and tool set of each role.</param>
     /// <param name="timeProvider">Clock for the recorded instant, so a test can pin it.</param>
     public AgentTurnExecutor(
         IAgentModelClient modelClient,
         IAgentTurnAuditSink auditSink,
         AgentOptions options,
+        IAgentRoleCatalog roles,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(modelClient);
         ArgumentNullException.ThrowIfNull(auditSink);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(roles);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _modelClient = modelClient;
         _auditSink = auditSink;
         _options = options;
+        _roles = roles;
         _timeProvider = timeProvider;
     }
 
@@ -88,6 +99,7 @@ public sealed class AgentTurnExecutor
         var modelRequest = new AgentModelRequest
         {
             Role = request.Recipient,
+            SystemPrompt = _roles.Get(request.Recipient).SystemPrompt,
             Input = request.Input,
             EvidenceFingerprint = request.EvidenceFingerprint,
             OpportunityId = request.OpportunityId,
