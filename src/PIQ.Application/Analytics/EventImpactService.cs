@@ -106,10 +106,20 @@ public sealed class EventImpactService : IEventImpactService
             return new EventRecalibrationResult(EventRecalibrationOutcome.NotFound, null, null);
         }
 
+        // Step 2a: an event that records no movement may still have caused one. The recorded impacts are evidence and
+        // always win; only an event that recorded none is measured, from the sessions the record already holds.
+        var reaction = await MeasureReactionAsync(
+                source.OpportunityId,
+                source.Event.EventDate,
+                EventImpactSignal.FromCorporateEvent(source.Event),
+                cancellationToken)
+            .ConfigureAwait(false);
+
         return await RunAsync(
                 source.OpportunityId,
-                EventImpactSignal.FromCorporateEvent(source.Event),
+                reaction.Signal,
                 eventId,
+                reaction.Measurement,
                 cancellationToken)
             .ConfigureAwait(false);
     }
@@ -129,13 +139,64 @@ public sealed class EventImpactService : IEventImpactService
         }
 
         // An industry event has no Guid key, so the recalibration records its source by category and title instead of
-        // a trigger identifier (see <see cref="EventRecalibrationModel.TriggerEventId"/>).
+        // a trigger identifier (see <see cref="EventRecalibrationModel.TriggerEventId"/>). Its impact is not measured
+        // from a price reaction: a macro observation's effect is on the sector, and one ticker's move after it is at
+        // least as likely to be that company's news as the rate decision.
         return await RunAsync(
                 source.OpportunityId,
                 EventImpactSignal.FromIndustryEvent(source.Event),
                 triggerEventId: null,
+                measurement: null,
                 cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Adds a measured movement to an event that recorded none (WI-0085). A recorded impact is evidence and is never
+    /// replaced by a derived one; an event that recorded nothing is measured against the sessions already in the
+    /// system of record, so a filing the platform ingested can still move the scores that describe it. When the
+    /// reaction cannot be measured — no baseline, or no session after the event yet — the event keeps its recorded
+    /// silence and the recalibration says why.
+    /// </summary>
+    /// <param name="opportunityId">Opportunity whose sessions are measured.</param>
+    /// <param name="eventDate">Date the event occurred.</param>
+    /// <param name="recorded">The signal the recorded event produces on its own.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The signal to assess, with the measurement that produced it when one was taken.</returns>
+    private async Task<ReactionAwareSignal> MeasureReactionAsync(
+        Guid opportunityId,
+        DateTime eventDate,
+        EventImpactSignal recorded,
+        CancellationToken cancellationToken)
+    {
+        if (recorded.ConfidenceImpact != 0m
+            || recorded.RiskImpact != 0m
+            || recorded.ExpectationImpact != 0m)
+        {
+            return new ReactionAwareSignal(recorded, null);
+        }
+
+        var bars = await _recalibrations
+            .GetReactionBarsAsync(opportunityId, eventDate, cancellationToken)
+            .ConfigureAwait(false);
+
+        var measurement = EventReactionMeasurer.Measure(eventDate, bars);
+
+        if (!measurement.IsMeasured)
+        {
+            // The measurement's own rationale is carried to the recalibration, so "assessed, nothing moved" also says
+            // whether that was because nothing was recorded or because nothing could be measured.
+            return new ReactionAwareSignal(recorded, measurement);
+        }
+
+        return new ReactionAwareSignal(
+            recorded with
+            {
+                ConfidenceImpact = measurement.ConfidenceImpact,
+                RiskImpact = measurement.RiskImpact,
+                ExpectationImpact = measurement.ExpectationImpact,
+            },
+            measurement);
     }
 
     /// <summary>
@@ -146,6 +207,7 @@ public sealed class EventImpactService : IEventImpactService
         Guid opportunityId,
         EventImpactSignal signal,
         Guid? triggerEventId,
+        EventReactionMeasurement? measurement,
         CancellationToken cancellationToken)
     {
         // Step 2: assess the recorded event against the thesis the opportunity carries.
@@ -196,7 +258,7 @@ public sealed class EventImpactService : IEventImpactService
             ImpactedAssumptionCount = assessment.ImpactedAssumptionIds.Count,
             ImpactedAssumptionIdsJson = SerializeIds(assessment.ImpactedAssumptionIds),
             AssessmentId = assessmentId,
-            Rationale = BuildRationale(assessment, adjustment, assessmentId, occurredAt),
+            Rationale = BuildRationale(assessment, adjustment, assessmentId, occurredAt, measurement),
             OccurredAt = occurredAt,
         };
 
@@ -285,21 +347,27 @@ public sealed class EventImpactService : IEventImpactService
     /// <summary>
     /// The explanation that travels with the recalibration, built from the numbers the row reports so the two cannot
     /// disagree. It names the assessment's own reasoning, the three point movements, whether they were applied and
-    /// which assessment carries the recomputed scores.
+    /// which assessment carries the recomputed scores; when the movement was measured rather than recorded, it says
+    /// so and reports the closes and the arithmetic behind it.
     /// </summary>
     private static string BuildRationale(
         EventImpactAssessment assessment,
         EventScoreAdjustment adjustment,
         Guid? assessmentId,
-        DateTime occurredAt)
+        DateTime occurredAt,
+        EventReactionMeasurement? measurement)
     {
         var material = EventScoreAdjustmentCalculator.IsMaterial(assessment.Classification, assessment.Magnitude)
             ? "material"
             : "immaterial";
 
+        var measured = measurement is null
+            ? string.Empty
+            : string.Create(CultureInfo.InvariantCulture, $" {measurement.Rationale}");
+
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{assessment.Rationale} The assessment is {material}: opportunity {adjustment.OpportunityPoints:0.##}, risk {adjustment.RiskPoints:0.##} and confidence {adjustment.ConfidencePoints:0.##} points were applied at {occurredAt:O}; composite assessment {(assessmentId?.ToString("D") ?? "none")}.");
+            $"{assessment.Rationale} The assessment is {material}: opportunity {adjustment.OpportunityPoints:0.##}, risk {adjustment.RiskPoints:0.##} and confidence {adjustment.ConfidencePoints:0.##} points were applied at {occurredAt:O}; composite assessment {(assessmentId?.ToString("D") ?? "none")}.{measured}");
     }
 
     /// <summary>
@@ -395,4 +463,11 @@ public sealed class EventImpactService : IEventImpactService
             notification.CreatedAt,
             notification.ReadAt);
     }
+
+    /// <summary>
+    /// The signal the pipeline assesses, paired with the measurement that produced it. The measurement is
+    /// <c>null</c> when the event recorded its own movement, and a not-measured measurement when one was attempted and
+    /// could not be taken — the recalibration records which of the three happened.
+    /// </summary>
+    private sealed record ReactionAwareSignal(EventImpactSignal Signal, EventReactionMeasurement? Measurement);
 }

@@ -50,6 +50,21 @@ public interface IEventRecalibrationRepository
         Guid opportunityId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Reads the recorded sessions around an event so its price reaction can be measured: the sessions before the
+    /// date, which form the baseline the price was already drifting on, and the sessions after it, which form the
+    /// reaction window. Only the sessions the measurement can use are read, and they are ordered oldest first so the
+    /// entry and the exit cannot be swapped by a caller.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="eventDate">Date the event occurred.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The recorded sessions in the window, oldest first; empty when none are recorded.</returns>
+    Task<IReadOnlyList<TradeBar>> GetReactionBarsAsync(
+        Guid opportunityId,
+        DateTime eventDate,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Stages a recalibration row.</summary>
     /// <param name="recalibration">Recalibration to record.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

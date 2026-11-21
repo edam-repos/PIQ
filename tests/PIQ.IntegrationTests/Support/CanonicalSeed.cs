@@ -84,12 +84,17 @@ internal static class CanonicalSeed
     /// <param name="opportunityId">Opportunity the series belongs to.</param>
     /// <param name="symbol">Ticker the payload is filed under.</param>
     /// <param name="closes">Closing prices, oldest first; one bar is written per entry.</param>
+    /// <param name="firstSession">
+    /// First session the closes are stamped with, midnight UTC. Defaults to 2025-11-01; a suite that needs its sessions
+    /// to sit around a recorded event date passes its own.
+    /// </param>
     /// <returns>What the ingestion wrote.</returns>
     public static async Task<IngestionResult> IngestBarsAsync(
         PiqWebApplicationFactory factory,
         Guid opportunityId,
         string symbol,
-        IReadOnlyList<decimal> closes)
+        IReadOnlyList<decimal> closes,
+        DateTimeOffset? firstSession = null)
     {
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(closes);
@@ -99,15 +104,18 @@ internal static class CanonicalSeed
 
         return await ingestion
             .IngestAsync(
-                new IngestionRequest(ChartSeriesPayload(symbol, closes), opportunityId),
+                new IngestionRequest(ChartSeriesPayload(symbol, closes, firstSession), opportunityId),
                 CancellationToken.None);
     }
 
-    private static ProviderResponse ChartSeriesPayload(string symbol, IReadOnlyList<decimal> closes)
+    private static ProviderResponse ChartSeriesPayload(
+        string symbol,
+        IReadOnlyList<decimal> closes,
+        DateTimeOffset? firstSessionOverride = null)
     {
-        // 2025-11-01 as a first session: consecutive daily timestamps, midnight UTC, which is what the chart reader
-        // turns into TradingDate values.
-        var firstSession = new DateTimeOffset(2025, 11, 1, 0, 0, 0, TimeSpan.Zero);
+        // 2025-11-01 as a first session unless the caller names one: consecutive daily timestamps, midnight UTC, which
+        // is what the chart reader turns into TradingDate values.
+        var firstSession = firstSessionOverride ?? new DateTimeOffset(2025, 11, 1, 0, 0, 0, TimeSpan.Zero);
         var timestamps = string.Join(", ", Enumerable.Range(0, closes.Count)
             .Select(index => firstSession.AddDays(index).ToUnixTimeSeconds()));
         var prices = string.Join(", ", closes.Select(close => close.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)));

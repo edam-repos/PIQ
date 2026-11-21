@@ -44,8 +44,32 @@ public static class EventIntelligenceEndpoints
                 "it belongs to, assess its impact against that opportunity's thesis, decide whether it is material " +
                 "and significant, and recompute the composite scores while recording the recalibration and, when the " +
                 "event is material, the notification that makes it visible. Industry events are keyed by an integer " +
-                "identity, so isIndustryEvent=true currently answers 404 rather than guessing a row. Requires the " +
-                "Analytics.Execute capability.");
+                "identity rather than a Guid and are addressed by their own route, " +
+                "POST /api/events/industry/{eventId:int}/recalibrate. Requires the Analytics.Execute capability.");
+
+        // The industry table's key is an integer identity, which a Guid-shaped route cannot carry. A route of its own is
+        // the honest surface for a row that really does have another key, and it retires the 404 dead end (WI-0086).
+        events.MapPost("/industry/{eventId:int}/recalibrate", async (
+                int eventId,
+                IEventImpactService service,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service
+                    .RecalibrateIndustryEventAsync(eventId, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.Outcome == EventRecalibrationOutcome.NotFound
+                    ? IndustryEventNotFound(eventId)
+                    : Results.Ok(result.Recalibration);
+            })
+            .RequireAuthorization(PiqCapabilities.AnalyticsExecute)
+            .WithName("RecalibrateOpportunityFromIndustryEvent")
+            .WithSummary(
+                "Runs the same four-step recalibration pipeline for one recorded industry or macroeconomic event, " +
+                "addressed by the integer identity the table actually has. An industry event records a " +
+                "classification but no measured movement, so its recalibration is immaterial by construction and " +
+                "raises no notification; the row still records that it was assessed. Requires the Analytics.Execute " +
+                "capability.");
 
         var recalibrations = app.MapGroup("/api/opportunities/{opportunityId:guid}/recalibrations")
             .WithTags("Event Intelligence");
@@ -115,8 +139,13 @@ public static class EventIntelligenceEndpoints
             detail: $"No {(isIndustryEvent ? "industry" : "corporate")} event is recorded with identifier '{eventId}'.",
             statusCode: StatusCodes.Status404NotFound);
 
-    private static IResult NotificationNotFound(Guid notificationId) =>
+    private static IResult IndustryEventNotFound(int eventId) =>
         Results.Problem(
+            title: "Event not found",
+            detail: $"No industry event is recorded with identity '{eventId}'.",
+            statusCode: StatusCodes.Status404NotFound);
+
+    private static IResult NotificationNotFound(Guid notificationId) =>        Results.Problem(
             title: "Notification not found",
             detail: $"No notification is recorded with identifier '{notificationId}'.",
             statusCode: StatusCodes.Status404NotFound);

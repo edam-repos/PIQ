@@ -9,14 +9,14 @@ using PIQ.WebAPI.Endpoints;
 namespace PIQ.UnitTests.Api;
 
 /// <summary>
-/// Guards the WI-0029 route contract: the four event-intelligence routes are mapped with the documented paths,
+/// Guards the WI-0029 route contract: the five event-intelligence routes are mapped with the documented paths,
 /// methods and capabilities. The routes are asserted on the endpoint metadata rather than by calling them, so the test
 /// needs no database, no token and no host — and it fails if a path or a capability is renamed by accident.
 /// </summary>
 public sealed class EventIntelligenceEndpointTests
 {
     [Fact]
-    public async Task TheEventIntelligenceSurface_MapsFourRoutesWithTheirMethodsAndCapabilities()
+    public async Task TheEventIntelligenceSurface_MapsEveryRouteWithItsMethodAndCapability()
     {
         // The application services are registered exactly as the host registers them, because minimal APIs decide
         // whether a parameter is a service or a body from the container: without this the handler signatures would be
@@ -37,11 +37,20 @@ public sealed class EventIntelligenceEndpointTests
                 endpoint.Metadata.GetMetadata<IAuthorizeData>()?.Policy ?? string.Empty))
             .ToArray();
 
-        Assert.Equal(4, routes.Length);
+        Assert.Equal(5, routes.Length);
 
         Assert.Contains(
             new RouteShape(
                 "/api/events/{eventId:guid}/recalibrate",
+                "POST",
+                PiqCapabilities.AnalyticsExecute),
+            routes);
+
+        // The industry row's key is an integer identity, so it is addressed by a route of its own rather than by the
+        // Guid-shaped corporate one (WI-0086).
+        Assert.Contains(
+            new RouteShape(
+                "/api/events/industry/{eventId:int}/recalibrate",
                 "POST",
                 PiqCapabilities.AnalyticsExecute),
             routes);

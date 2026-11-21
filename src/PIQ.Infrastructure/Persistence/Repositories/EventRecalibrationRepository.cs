@@ -16,6 +16,12 @@ namespace PIQ.Infrastructure.Persistence.Repositories;
 /// </remarks>
 public sealed class EventRecalibrationRepository : IEventRecalibrationRepository
 {
+    /// <summary>Calendar days before the event a reaction measurement reads, for its sixty-session baseline.</summary>
+    private const int ReactionLookbackDays = 200;
+
+    /// <summary>Calendar days after the event a reaction measurement reads, for its five-session window.</summary>
+    private const int ReactionLookaheadDays = 21;
+
     private readonly SqlServerDbContext _db;
 
     /// <summary>Creates the repository.</summary>
@@ -83,6 +89,32 @@ public sealed class EventRecalibrationRepository : IEventRecalibrationRepository
             .Where(thesis => EF.Property<Guid>(thesis, "OpportunityId") == opportunityId)
             .SelectMany(thesis => thesis.Assumptions)
             .OrderBy(assumption => assumption.AssumptionId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The window is bounded in calendar days rather than in sessions because SQL Server is asked for rows, not for a
+    /// trading calendar: two hundred days is comfortably more than the sixty sessions the measurement needs, and three
+    /// weeks after the event is comfortably more than its five-session window. A row whose close is not positive cannot
+    /// be an entry or an exit, so it is excluded here as well as by the measurement.
+    /// </remarks>
+    public async Task<IReadOnlyList<TradeBar>> GetReactionBarsAsync(
+        Guid opportunityId,
+        DateTime eventDate,
+        CancellationToken cancellationToken = default)
+    {
+        var from = eventDate.AddDays(-ReactionLookbackDays);
+        var to = eventDate.AddDays(ReactionLookaheadDays);
+
+        return await _db.TradeBars
+            .AsNoTracking()
+            .Where(bar => EF.Property<Guid>(bar, "OpportunityId") == opportunityId
+                && bar.TradingDate >= from
+                && bar.TradingDate <= to
+                && bar.Close > 0m)
+            .OrderBy(bar => bar.TradingDate)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
