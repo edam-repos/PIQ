@@ -8,10 +8,10 @@
 | :--- | :--- |
 | **Session** | `Session: Stage-1-Wave-1.4-Refinement` |
 | **Wave range covered** | `WAVE-1.4` — six work items (`WI-0024` … `WI-0029`), then a refinement closing its recorded gap `WI-0085` |
-| **Work-item range** | `WI-0024` … `WI-0029`, refinement `WI-0073`, `WI-0079`, `WI-0080`, `WI-0081`, `WI-0085`, `WI-0086` |
+| **Work-item range** | `WI-0024` … `WI-0029`, refinement `WI-0073`, `WI-0079`, `WI-0080`, `WI-0081`, `WI-0083`, `WI-0085`, `WI-0086`, `WI-0089` |
 | **Wave status** | `DONE` — `WAVE-1.4` closed 2026-11-16 and refined 2026-11-21; `WAVE-1.5`, `WAVE-1.6` still ahead |
 | **Last updated** | 2026-11-21 |
-| **Completed in this session** | `WI-0024` MOIF 7-dimension scoring · `WI-0025` composite intelligence persisted · `WI-0026` expectation governance & scenarios · `WI-0027` total return attribution · `WI-0028` event ingestion with `jsonb` metadata · `WI-0029` event impact scoring & recalibration · `WI-0073` repository-owned gate · `WI-0079` per-opportunity macro identity · `WI-0080` event metadata read surface · `WI-0081` expectation submission · `WI-0085` measured event impact · `WI-0086` industry event route |
+| **Completed in this session** | `WI-0024` MOIF 7-dimension scoring · `WI-0025` composite intelligence persisted · `WI-0026` expectation governance & scenarios · `WI-0027` total return attribution · `WI-0028` event ingestion with `jsonb` metadata · `WI-0029` event impact scoring & recalibration · `WI-0073` repository-owned gate · `WI-0079` per-opportunity macro identity · `WI-0080` event metadata read surface · `WI-0081` expectation submission · `WI-0083` assessment names its measure · `WI-0089` expectation outcomes · `WI-0085` measured event impact · `WI-0086` industry event route |
 | **Next work item** | `WI-0030` (`PROPOSED` → set `READY`) — in a **new** session (`Session: Stage-1-Wave-1.5`); open with `docs/handoff/Wave-1-5-Kickoff.md` |
 
 ---
@@ -42,8 +42,8 @@ dotnet build PIQ.slnx -c Release                 # 0 warnings, 0 errors         
 # tests/<Suite>/bin/Debug/net10.0, so BUILD DEBUG FIRST or it reports a stale assembly — the summary prints the
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 271 passed / 0 failed → verified
-pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 93 passed / 0 failed → verified
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 275 passed / 0 failed → verified
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 97 passed / 0 failed → verified
 
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj   # Development: scheduler on, local dev tokens enabled
 pwsh -File tools/Verify-SessionSeam.ps1                 # 7 checks passed, exit 0
@@ -146,6 +146,7 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
   which the recalibration says in words instead of implying a considered zero.
 - `GET /api/events/metadata` returns the `jsonb` payload as JSON, with `payloadParsed` false meaning the stored text was not valid JSON and travels as a string. A `contains` filter that is not a JSON object is refused with **400** — the store can only serve an object predicate, and answering "matched nothing" would hide that.
 - `POST /api/opportunities/{id}/expectations` answers **201** for a new row, **200** when the submission repeats an unresolved expectation (the same row comes back and nothing is written — a duplicate would move the governance anchor), **400** with the rule`s reason, **404** for an unknown opportunity. It needs `Thesis.Modify`, so an `analyst` can read the record but not set it.
+- `POST /api/opportunities/{id}/expectations/{expectationId}/outcome` answers **201** recorded, **200** for a retry of the same value and **409** for a different one: a recorded outcome is history, and a correction trail is still `PROPOSED` (`WI-0090`). The status names the direction of the value, not whether the outcome was good — an above-plan cost is `Exceeded`.
 - `GET /api/notifications` returns **every** notification in the system: there is no recipient column yet
   (`WI-0087`). Acknowledging needs `Opportunity.Update`, so an `analyst` can read the list and is refused the ack.
 - `POST /api/agents/execute` still answers **501** — the agent engine is `WAVE-1.5`.
@@ -194,13 +195,13 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
 
 ## 7. Discovered Items Logged, Not Executed
 
-`WAVE-1.4` logged eleven `PROPOSED` items; the refinement session delivered `WI-0073` (the gate moved into the
+`WAVE-1.4` logged twelve `PROPOSED` items; the refinement session delivered `WI-0073` (the gate moved into the
 repository, `DEC-050`), `WI-0079` (per-opportunity identity for a macro observation, `DEC-049`), `WI-0080` (a read
-surface for the `jsonb` event metadata, `DEC-051`), `WI-0081` (expectation submission, `DEC-052`), `WI-0085` (measured
-event impact, `DEC-047`) and `WI-0086` (an industry event route).
-Still `PROPOSED`: `WI-0089` (nothing records an expectation`s outcome, so the resolved half of governance is
-fixture-fed), `WI-0082` (no option-chain or dividend ingestion, so premium and dividend attribution is fixture-only —
-`P1` in effect), `WI-0083` (a stored scenario assessment cannot name its measure), `WI-0084` (a zero anchor collapses
+surface for the `jsonb` event metadata, `DEC-051`), `WI-0081` (expectation submission, `DEC-052`), `WI-0083` (an
+assessment names its measure, `DEC-053`), `WI-0085` (measured event impact, `DEC-047`), `WI-0086` (an industry event
+route) and `WI-0089` (expectation outcomes, `DEC-054`).
+Still `PROPOSED`: `WI-0090` (a recorded outcome cannot be corrected), `WI-0082` (no option-chain or dividend
+ingestion, so premium and dividend attribution is fixture-only — `P1` in effect), `WI-0084` (a zero anchor collapses
 the dispersion floor), `WI-0087` (notifications have no recipient) and `WI-0088` (one identity for an industry event
 across both stores).
 Still open from earlier waves: `WI-0071`–`WI-0072` (`P1` quote instant and cross-store consistency), `WI-0074` (a dedicated artifact category for provider payloads) and `WI-0041`–`WI-0043` (security identities and ACLs). `WI-0073` was delivered by the refinement session. See `docs/backlog/backlog-index.md`.

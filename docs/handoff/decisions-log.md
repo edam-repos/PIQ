@@ -1252,3 +1252,44 @@ duplicate rule to unresolved rows is what keeps a repeated miss recordable acros
 inserting rows. Two expectations for the same measure stay legitimate — they are two views, and the mean is the
 consequence — so the duplicate rule is narrow on purpose. Recording the *outcome* of an expectation is still unbuilt
 (`PROPOSED`, logged as `WI-0089`): until it exists, the resolved half of the governance analysis is fixture-fed.
+
+### DEC-053 — A stored scenario assessment names the measure it analysed
+
+*Date*: 2026-11-21 (WAVE-1.4 refinement) · *Status*: Accepted
+
+**Context.** `ExpectationScenarioAssessments` stored the anchor, the dispersion, the three scenarios and the counts, but
+not which expectation category they described. The calculus analyses the *latest recorded measure* only, so a row could
+not answer "what is this about" without parsing its own rationale — and the preview did answer it, so the persisted
+record said less than the live one (`WI-0083`).
+
+**Decision.** The row carries `ExpectationType` (bounded like every other classification), written from the analysis
+result and exposed on the read model. Existing rows keep an empty string: their measure is unknown and inventing it from
+the rationale would be a guess dressed as a column.
+
+**Rationale.** An audit row that cannot name its own subject is not an audit row. The value was already computed by the
+calculator and dropped on the floor at the persistence boundary — the defect was the gap, not the arithmetic.
+
+**Consequences.** A recorded assessment is self-describing, and the read model no longer has to be trusted for something
+the stored row lacked. A consumer that needs the measure for an older row must re-assess rather than infer.
+
+### DEC-054 — A recorded outcome is history: a retry is a no-op and a different value is refused
+
+*Date*: 2026-11-21 (WAVE-1.4 refinement) · *Status*: Accepted
+
+**Context.** `WI-0089` gave expectations an outcome path, which forced the question every write path eventually asks:
+what happens on the second write. An outcome is not a preference that may be revised — it is the fact the expectation is
+judged against — and the platform has no table in which a replacement could be recorded beside the original.
+
+**Decision.** `POST /api/opportunities/{id}/expectations/{expectationId}/outcome` records the realised value, from which
+the variance (`actual − expected`) and a status follow: `Exceeded`, `Missed` or `Realized`. The status names the
+**direction of the value**, not whether the outcome was good — a cost that came in above plan is `Exceeded` and bad
+news, and the variance carries the sign. A repeat of the same value answers `200` and writes nothing; a different value
+answers `409` with the reason. The capability is `Thesis.Modify`, the same one that sets the expectation.
+
+**Rationale.** Silently overwriting an outcome destroys the only record of what happened, which is precisely what an
+expectation-governance system exists to keep. Refusing is honest and cheap; recording a correction properly needs a
+history table, and inventing one inside this item would have been a schema decision taken in a hurry.
+
+**Consequences.** Callers must treat `409` as "you are trying to rewrite history" rather than as a transient failure.
+A zero realised value resolves the expectation because its status says so — the resolved predicate cannot rest on the
+value alone. The missing correction trail is logged as `PROPOSED` `WI-0090`.

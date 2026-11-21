@@ -109,7 +109,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.1` | Core Infrastructure, Security & Hybrid Persistence | `EPIC-101`, `EPIC-102` | 9 (+3 discovered) | `DONE` |
 | **Stage 1** | `WAVE-1.2` | Data Ingestion Gateway & Free-Tier Connectors | `EPIC-103`, `EPIC-104` | 9 (+4 discovered) | `DONE` |
 | **Stage 1** | `WAVE-1.3` | Canonical Opportunity Repository & Thesis Engine | `EPIC-105`, `EPIC-106` | 5 | `DONE` |
-| **Stage 1** | `WAVE-1.4` | Multi-Factor Analytics & Expectation Governance | `EPIC-107`, `EPIC-108` | 6 (+11 discovered) | `DONE` |
+| **Stage 1** | `WAVE-1.4` | Multi-Factor Analytics & Expectation Governance | `EPIC-107`, `EPIC-108` | 6 (+12 discovered) | `DONE` |
 | **Stage 1** | `WAVE-1.5` | Microsoft Agent Framework & Digital Memory | `EPIC-109`, `EPIC-110` | 5 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.6` | Blazor WASM Presentation Layer & Workbenches | `EPIC-111`, `EPIC-112`, `EPIC-113` | 9 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.7` | Containerized Solution Environment & Relational Catalog | `EPIC-114` | 3 | `DONE` |
@@ -412,9 +412,10 @@ Every Work-Item transitions through the following auditable states:
     * *Acceptance Criteria*: A provider reader maps an option chain and a dividend history into the canonical model, and an integration test attributes premium and dividend income from ingested rows alone.
     * *Status*: `PROPOSED`
   * `WI-0083` | `P3` | **Persist the analysed expectation measure on the scenario assessment**
-    * *Description*: `ExpectationScenarioAssessments` has no `ExpectationType` column, so a stored assessment cannot name the measure it analysed without parsing its rationale; `ResolvedSharePercent` is likewise derived from the stored counts.
-    * *Acceptance Criteria*: The row records the analysed type (and the decision on the derived share), the read model exposes it, and a migration carries the existing rows.
-    * *Status*: `PROPOSED`
+    * *Description*: `ExpectationScenarioAssessments` had no `ExpectationType` column, so a stored assessment could not name the measure it analysed without parsing its own rationale, while the live preview could — the persisted record said less than the value it was derived from.
+    * *Acceptance Criteria*: The row records the analysed type, the read model exposes it, and a migration carries the existing rows.
+    * *Evidence*: `ExpectationScenarioAssessment.ExpectationType` (bounded by `ClassificationLength`), written from the analysis result in `ExpectationGovernanceService.AssessAsync` and mapped onto `ExpectationAssessmentModel` (`DEC-053`); migration `WAVE14_ExpectationAssessmentMeasure` adds the column with an empty default, so existing rows report an unknown measure rather than a guessed one. `ExpectationSubmissionTests.ASubmittedExpectation_IsRecordedAndThenGoverned` now assesses over HTTP and reads the measure back both from the response and from the reloaded governance state.
+    * *Status*: `DONE`
   * `WI-0084` | `P3` | **Decide the dispersion floor when the anchor is zero**
     * *Description*: The scenario dispersion floor is `|anchor| × 5 %`, which is itself zero when every recorded expectation is zero, collapsing the range to a zero-width band — the one case the non-zero floor cannot cover. Implemented literally and documented; the convention needs a decision either way.
     * *Acceptance Criteria*: A recorded decision states what a zero anchor means, and the calculator's tests pin it.
@@ -438,8 +439,13 @@ Every Work-Item transitions through the following auditable states:
     * *Acceptance Criteria*: `IndustryEvents` carries a `Guid` key that matches the metadata row's derived identifier, a migration carries the existing rows (or records that none are kept), and one query resolves an event through both stores by one identifier.
     * *Status*: `PROPOSED`
   * `WI-0089` | `P2` | **Record the outcome of a recorded expectation**
-    * *Description*: `WI-0081` gave expectations a producer, but nothing records what actually happened: `ActualValue`, `Variance` and a resolved `Status` are still written by fixtures. Until that path exists, the resolved half of the governance analysis — realised variance and the resolved share — is fed by test data, exactly as the whole record was before `WI-0081`.
-    * *Acceptance Criteria*: A capability-guarded path records the realised value against an expectation, computes the variance from the same evidence, and refuses to overwrite an already resolved expectation without recording a correction; one integration test resolves through the API and reads the variance back through the governance assessment.
+    * *Description*: `WI-0081` gave expectations a producer, but nothing recorded what actually happened: `ActualValue`, `Variance` and a resolved `Status` were still written by fixtures, so the resolved half of governance — realised variance and the resolved share — was fed by test data.
+    * *Acceptance Criteria*: A capability-guarded path records the realised value against an expectation, derives the variance and the status from it, and refuses to overwrite an already resolved expectation; one integration test resolves through the API and reads the variance back through the governance assessment.
+    * *Evidence*: `ExpectationSubmissionRules.ApplyOutcome` (pure) sets the realised value, the variance (`actual − expected`) and the status (`Exceeded`/`Missed`/`Realized`, naming the direction of the value rather than whether it was good); `POST /api/opportunities/{id}/expectations/{expectationId}/outcome` under `Thesis.Modify` answers `201` recorded, `200` for a retry of the same value and `409` for a different one, because a recorded outcome is history and the platform has no correction trail to write a replacement into (`DEC-054`). `RecordedExpectation` carries the row identifier the aggregate does not expose, so a caller can address one expectation without a persistence detail leaking into the model. `ExpectationSubmissionRulesTests` (+4) pin the three directions, the variance sign and a zero outcome resolving by its status; `ExpectationOutcomeTests` (4) prove over HTTP that a 104 outcome against a 110 expectation reports `−6`/`Missed`, that governance then reports 100 % resolved at `−5.45 %`, that a retry writes nothing and a conflicting value is refused, that the same measure can be expected again for the next cycle, and the `404`/`403` refusals.
+    * *Status*: `DONE`
+  * `WI-0090` | `P3` | **Record a correction when a recorded outcome turns out to be wrong**
+    * *Description*: An outcome is refused once recorded (`DEC-054`), which is honest but leaves a real gap: a mistyped realisation can never be fixed, and the expectation stays wrong forever. Closing it needs a correction trail — a new row that supersedes the old one, with who changed it and why — rather than an update in place.
+    * *Acceptance Criteria*: A correction supersedes the recorded outcome without destroying it, the governance analysis reads the current one, and the superseded value remains readable with its author and reason.
     * *Status*: `PROPOSED`
 
 ---
