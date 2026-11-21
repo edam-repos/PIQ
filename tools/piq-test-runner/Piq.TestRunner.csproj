@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The in-process test runner (WI-0073). This project is a developer tool, not a shipped assembly: it is
+    deliberately absent from PIQ.slnx so `dotnet build PIQ.slnx` does not build the thing that runs the gate.
+    `tools/Run-PiqTests.ps1` builds it on demand and is the only supported entry point.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Piq.TestRunner</AssemblyName>
+    <RootNamespace>Piq.TestRunner</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>
