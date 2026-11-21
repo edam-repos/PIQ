@@ -70,7 +70,7 @@ A wave is closed in the same revision that records its last item. Re-opening a c
 | Command | Result |
 | :--- | :--- |
 | `dotnet build PIQ.slnx -c Release -warnaserror` | 0 warnings, 0 errors |
-| `dotnet test PIQ.slnx -c Debug` | N passed (a unit + b integration) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` / `-Suite Integration` | N passed (a unit + b integration) — `dotnet test` cannot start the VSTest host here (`WI-0073`, `DEC-050`) |
 
 ## Residual (reported, not changed)
 <what was deliberately left, and what sign-off it would need>

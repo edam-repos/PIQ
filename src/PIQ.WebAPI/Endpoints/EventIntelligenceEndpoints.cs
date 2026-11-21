@@ -25,16 +25,15 @@ public static class EventIntelligenceEndpoints
 
         events.MapPost("/{eventId:guid}/recalibrate", async (
                 Guid eventId,
-                bool? isIndustryEvent,
                 IEventImpactService service,
                 CancellationToken cancellationToken) =>
             {
                 var result = await service
-                    .RecalibrateAsync(eventId, isIndustryEvent ?? false, cancellationToken)
+                    .RecalibrateAsync(eventId, cancellationToken)
                     .ConfigureAwait(false);
 
                 return result.Outcome == EventRecalibrationOutcome.NotFound
-                    ? EventNotFound(eventId, isIndustryEvent ?? false)
+                    ? EventNotFound(eventId)
                     : Results.Ok(result.Recalibration);
             })
             .RequireAuthorization(PiqCapabilities.AnalyticsExecute)
@@ -45,7 +44,8 @@ public static class EventIntelligenceEndpoints
                 "and significant, and recompute the composite scores while recording the recalibration and, when the " +
                 "event is material, the notification that makes it visible. Industry events are keyed by an integer " +
                 "identity rather than a Guid and are addressed by their own route, " +
-                "POST /api/events/industry/{eventId:int}/recalibrate. Requires the Analytics.Execute capability.");
+                "POST /api/events/industry/{eventId:int}/recalibrate, so there is no flag to pass here. Requires the " +
+                "Analytics.Execute capability.");
 
         // The industry table's key is an integer identity, which a Guid-shaped route cannot carry. A route of its own is
         // the honest surface for a row that really does have another key, and it retires the 404 dead end (WI-0086).
@@ -133,10 +133,10 @@ public static class EventIntelligenceEndpoints
         return app;
     }
 
-    private static IResult EventNotFound(Guid eventId, bool isIndustryEvent) =>
+    private static IResult EventNotFound(Guid eventId) =>
         Results.Problem(
             title: "Event not found",
-            detail: $"No {(isIndustryEvent ? "industry" : "corporate")} event is recorded with identifier '{eventId}'.",
+            detail: $"No corporate event is recorded with identifier '{eventId}'. An industry event is looked up by its integer identity instead.",
             statusCode: StatusCodes.Status404NotFound);
 
     private static IResult IndustryEventNotFound(int eventId) =>

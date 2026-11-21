@@ -94,7 +94,7 @@ public sealed class IndustryEventRouteTests : IClassFixture<PiqWebApplicationFac
 
             // The corporate route cannot address this row, and this route cannot address an identity that is not there.
             var wrongRoute = await client.PostAsync(
-                $"/api/events/{Guid.NewGuid()}/recalibrate?isIndustryEvent=true",
+                $"/api/events/{Guid.NewGuid()}/recalibrate",
                 content: null);
             var unknownIndustry = await client.PostAsync(
                 "/api/events/industry/987654/recalibrate",

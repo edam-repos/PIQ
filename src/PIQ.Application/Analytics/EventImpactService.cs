@@ -80,22 +80,14 @@ public sealed class EventImpactService : IEventImpactService
     /// <remarks>
     /// Corporate events are keyed by a <see cref="Guid"/> and are reachable through this method. Industry events are
     /// recorded in an owned collection of the opportunity's industry profile and keyed by an integer identity, so a
-    /// <see cref="Guid"/> cannot address one; asking for one here is answered with
-    /// <see cref="EventRecalibrationOutcome.NotFound"/> rather than attaching the recalibration to a guessed row. Use
-    /// <see cref="RecalibrateIndustryEventAsync"/> with that integer to run the same pipeline for an industry event.
+    /// <see cref="Guid"/> cannot address one. They have their own method — <see cref="RecalibrateIndustryEventAsync"/>
+    /// — rather than a flag on this one: a boolean that could only ever produce a not-found outcome would be a
+    /// parameter whose single legal value is <c>false</c>.
     /// </remarks>
     public async Task<EventRecalibrationResult> RecalibrateAsync(
         Guid eventId,
-        bool isIndustryEvent,
         CancellationToken cancellationToken = default)
     {
-        if (isIndustryEvent)
-        {
-            // See the remarks: the industry table's key is an integer, so there is no Guid-addressed industry event to
-            // find. Nothing is written, which is the honest answer to a question the platform cannot answer.
-            return new EventRecalibrationResult(EventRecalibrationOutcome.NotFound, null, null);
-        }
-
         // Step 1: the event must resolve to the opportunity whose score it moves, or nothing happens at all.
         var source = await _recalibrations
             .FindCorporateEventAsync(eventId, cancellationToken)

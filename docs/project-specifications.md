@@ -189,16 +189,29 @@ psql -h localhost -U postgres -d piq_digital_memory -f src/PIQ.Infrastructure/Pe
 ```
 
 ### 8.3 Testing & Quality Gate Execution
+
+`dotnet test` cannot start the VSTest host on this platform session: the testhost is denied the right to watch its
+parent's exit event (`Win32Exception (5)` at `SetParentProcessExitCallback`) and aborts before running a test. The
+supported gate is the in-process runner in `tools/` (`WI-0073`, `DEC-050`); it executes the *built* suite, so build the
+configuration first and read the build timestamp the summary prints.
+
 ```bash
+# Build for the configuration you are about to measure
+dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
+dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
+
 # Run all unit tests
-dotnet test tests/PIQ.UnitTests/PIQ.UnitTests.csproj --logger "console;verbosity=normal"
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit
 
-# Run integration tests
-dotnet test tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj --logger "console;verbosity=normal"
+# Run integration tests (compose group: piq-postgres, piq-catalog-mssql)
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration
 
-# Run complete test suite with coverage
-dotnet test PIQ.slnx --collect:"XPlat Code Coverage"
+# Narrow a run while iterating; the summary reports how many tests the filter excluded
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration -Filter EventReactionMeasurementTests
 ```
+
+`dotnet test PIQ.slnx --collect:"XPlat Code Coverage"` remains the intended command on a platform where VSTest can start;
+until then, code coverage is not part of the gate.
 
 ### 8.4 Application Execution
 ```bash

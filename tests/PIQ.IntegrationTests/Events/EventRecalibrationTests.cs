@@ -332,9 +332,7 @@ public sealed class EventRecalibrationTests : IClassFixture<PiqWebApplicationFac
                 summary: "The licensing regime for accelerator exports was tightened.");
 
             // The two event tables are addressed separately: a Guid never names an industry event, and the corporate
-            // lookup must not claim an identifier it does not own.
-            var wrongTable = await RecalibrateAsync(Guid.NewGuid(), isIndustryEvent: true);
-            Assert.Equal(EventRecalibrationOutcome.NotFound, wrongTable.Outcome);
+            // lookup must not claim an identifier it does not own, whoever asks.
             Assert.Equal(EventRecalibrationOutcome.NotFound, (await RecalibrateAsync(Guid.NewGuid())).Outcome);
 
             var result = await RecalibrateIndustryEventAsync(industryEventId);
@@ -366,12 +364,12 @@ public sealed class EventRecalibrationTests : IClassFixture<PiqWebApplicationFac
         }
     }
 
-    private async Task<EventRecalibrationResult> RecalibrateAsync(Guid eventId, bool isIndustryEvent = false)
+    private async Task<EventRecalibrationResult> RecalibrateAsync(Guid eventId)
     {
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventImpactService>();
 
-        return await service.RecalibrateAsync(eventId, isIndustryEvent, CancellationToken.None);
+        return await service.RecalibrateAsync(eventId, CancellationToken.None);
     }
 
     private async Task<EventRecalibrationResult> RecalibrateIndustryEventAsync(int eventId)

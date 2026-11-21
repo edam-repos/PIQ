@@ -116,6 +116,7 @@ src/PIQ.Client.Wasm/     Blazor WASM template shell (unmodified — WAVE-1.6)
 tests/PIQ.UnitTests/     255 tests
 tests/PIQ.IntegrationTests/ 82 tests
 docs/architecture/       PIQ-02 (×2), PIQ-04, PIQ-05, PIQ-06, PIQ-07
+tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 (the gate; DEC-050) · piq-test-runner/
 docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1-12.md, Wave-1-2 … Wave-1-5 Kickoffs,
                          decisions-log.md (DEC-001 … DEC-046)
 ```

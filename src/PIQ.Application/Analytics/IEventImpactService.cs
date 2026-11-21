@@ -14,21 +14,15 @@ namespace PIQ.Application.Analytics;
 public interface IEventImpactService
 {
     /// <summary>
-    /// Runs the pipeline for one recorded event: assesses its impact against the opportunity's thesis, applies the
-    /// derived score movement through <see cref="IOpportunityMetricsService"/>, records the recalibration and, when the
-    /// event is material, raises the notification that makes it visible.
+    /// Runs the pipeline for one recorded corporate event: assesses its impact against the opportunity's thesis,
+    /// applies the derived score movement through <see cref="IOpportunityMetricsService"/>, records the recalibration
+    /// and, when the event is material, raises the notification that makes it visible.
     /// </summary>
-    /// <param name="eventId">Identifier of the recorded corporate or industry event.</param>
-    /// <param name="isIndustryEvent">
-    /// Whether the identifier names an industry event rather than a corporate one. Industry events are keyed by an
-    /// integer identity, so a <see cref="Guid"/> cannot address one; pass <c>true</c> only to ask the question, and use
-    /// <see cref="RecalibrateIndustryEventAsync"/> to run the pipeline for one.
-    /// </param>
+    /// <param name="eventId">Identifier of the recorded corporate event.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The recorded recalibration and its notification, or a not-found outcome.</returns>
     Task<EventRecalibrationResult> RecalibrateAsync(
         Guid eventId,
-        bool isIndustryEvent,
         CancellationToken cancellationToken = default);
 
     /// <summary>
