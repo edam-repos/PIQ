@@ -8,10 +8,10 @@
 | :--- | :--- |
 | **Session** | `Session: Stage-1-Wave-1.4-Refinement` |
 | **Wave range covered** | `WAVE-1.4` — six work items (`WI-0024` … `WI-0029`), then a refinement closing its recorded gap `WI-0085` |
-| **Work-item range** | `WI-0024` … `WI-0029`, refinement `WI-0085`, `WI-0086` |
+| **Work-item range** | `WI-0024` … `WI-0029`, refinement `WI-0079`, `WI-0085`, `WI-0086` |
 | **Wave status** | `DONE` — `WAVE-1.4` closed 2026-11-16 and refined 2026-11-21; `WAVE-1.5`, `WAVE-1.6` still ahead |
 | **Last updated** | 2026-11-21 |
-| **Completed in this session** | `WI-0024` MOIF 7-dimension scoring · `WI-0025` composite intelligence persisted · `WI-0026` expectation governance & scenarios · `WI-0027` total return attribution · `WI-0028` event ingestion with `jsonb` metadata · `WI-0029` event impact scoring & recalibration · `WI-0085` measured event impact · `WI-0086` industry event route |
+| **Completed in this session** | `WI-0024` MOIF 7-dimension scoring · `WI-0025` composite intelligence persisted · `WI-0026` expectation governance & scenarios · `WI-0027` total return attribution · `WI-0028` event ingestion with `jsonb` metadata · `WI-0029` event impact scoring & recalibration · `WI-0079` per-opportunity macro identity · `WI-0085` measured event impact · `WI-0086` industry event route |
 | **Next work item** | `WI-0030` (`PROPOSED` → set `READY`) — in a **new** session (`Session: Stage-1-Wave-1.5`); open with `docs/handoff/Wave-1-5-Kickoff.md` |
 
 ---
@@ -43,7 +43,7 @@ dotnet build PIQ.slnx -c Release                 # 0 warnings, 0 errors         
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
 pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Unit          # 263 passed / 0 failed → verified
-pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Integration   # 85 passed / 0 failed → verified
+pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Integration   # 87 passed / 0 failed → verified
 
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj   # Development: scheduler on, local dev tokens enabled
 pwsh -File tools/Verify-SessionSeam.ps1                 # 7 checks passed, exit 0
@@ -161,7 +161,7 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
    seam and a deterministic stub), then `WI-0032` (**guardrail first**: an agent surface that cannot express a score
    write), `WI-0031` (the eight roles over that surface), `WI-0033` (DIM indexing, not copying — `DEC-045`) and
    `WI-0034` (forecast variance). `DEC-046` gates the runtime: no package until a human records the decision.
-2. **Carry-over candidates** — `WI-0071`–`WI-0074` (`WAVE-1.2`), `WI-0079`–`WI-0084`, `WI-0087` and `WI-0088` (this wave; `WI-0079` and
+2. **Carry-over candidates** — `WI-0071`–`WI-0074` (`WAVE-1.2`), `WI-0080`–`WI-0084`, `WI-0087` and `WI-0088` (this wave; `WI-0082` and
    `WI-0085` are the two that block production behaviour, not comfort) and the older `WI-0041`–`WI-0043`.
 3. **Deferred, not scheduled** — a real Entra ID tenant (`DEC-017`) and the PIQ 07 §6 stock-price prediction request
    (`WI-0068`), which contradicts the platform's non-goal and needs a Level-1 decision.
@@ -173,7 +173,7 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
 | `dotnet test` cannot start the VSTest host (`Win32Exception (5)` at `SetParentProcessExitCallback`) | Gate numbers come from an out-of-repo in-process runner | `WI-0073` promotes it to `tools/Run-PiqTests.ps1`. It runs **Debug** output — build Debug or get stale totals — and its `-Filter` is a no-op |
 | A score can be recomputed over thin evidence and look authoritative | A 2-dimension composite reads like a 7-dimension one | `AvailableDimensionCount` and the rationale are stored with every assessment; the scorecard marks unavailable dimensions with their reason |
 | The measured reaction and the composite read the same closes | One event can influence both the composite and its recorded delta | The delta is capped at one material band, every part is recorded, and `DEC-047` names the interaction as a future decision to narrow |
-| Macro ingestion fingerprints are not opportunity-scoped | A second opportunity silently records nothing | `WI-0079`, priority `P1`; observed live during this wave |
+| Industry-event identity changed with `DEC-049` | An opportunity that ingested macro data before the change records one extra row on its next ingest of the same observation | Dev data only; the alternative was a key that silently dropped facts. Any shared-series table (`WI-0088`) would revisit it |
 | Notifications have no recipient | Every user sees every notification | `WI-0087`; single-tenant scope would need a recorded decision instead |
 | Expectations cannot be recorded through the API | Governance reads a record only a fixture creates | `WI-0081`; the engine is complete and awaits one submission path |
 | Re-attribution replaces the measurement for a date | An edited or late-arriving bar silently changes a recorded return | The row carries `MeasurementDate` as its key and one strategy; a correction is a new attribution, recorded as an assessment would be |
@@ -191,10 +191,11 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
 
 ## 7. Discovered Items Logged, Not Executed
 
-`WAVE-1.4` logged nine `PROPOSED` items and executed none of them: `WI-0079` (macro fingerprints are not
-opportunity-scoped — `P1`), `WI-0080` (no HTTP reader for the `jsonb` event metadata), `WI-0081` (no write path for
+`WAVE-1.4` logged ten `PROPOSED` items; the refinement session delivered `WI-0079` (per-opportunity identity for a
+macro observation, `DEC-049`), `WI-0085` (measured event impact, `DEC-047`) and `WI-0086` (an industry event route).
+Still `PROPOSED`: `WI-0080` (no HTTP reader for the `jsonb` event metadata), `WI-0081` (no write path for
 `ExpectationRecord`), `WI-0082` (no option-chain or dividend ingestion, so premium and dividend attribution is
-fixture-only), `WI-0083` (a stored scenario assessment cannot name its measure), `WI-0084` (a zero anchor collapses the
-dispersion floor), `WI-0085` (no connector records a measured event impact — `P1`), `WI-0086` (`IndustryEvent` needs a
-`Guid` key) and `WI-0087` (notifications have no recipient) and `WI-0088` (one identity for an industry event across both stores) — `WI-0085` and `WI-0086` were delivered by the refinement session. Still open from earlier waves: `WI-0071`–`WI-0074`,
-`WI-0041`–`WI-0043`. See `docs/backlog/backlog-index.md`.
+fixture-only — `P1` in effect), `WI-0083` (a stored scenario assessment cannot name its measure), `WI-0084` (a zero
+anchor collapses the dispersion floor), `WI-0087` (notifications have no recipient) and `WI-0088` (one identity for an
+industry event across both stores).
+Still open from earlier waves: `WI-0071`–`WI-0074` (`P1` quote instant and cross-store consistency among them) and `WI-0041`–`WI-0043`. See `docs/backlog/backlog-index.md`.

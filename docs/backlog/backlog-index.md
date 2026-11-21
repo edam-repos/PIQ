@@ -392,9 +392,10 @@ Every Work-Item transitions through the following auditable states:
 #### Discoveries logged by this wave
 
   * `WI-0079` | `P1` | **Scope macro/industry ingestion fingerprints to the opportunity**
-    * *Description*: `LoadRecordedFingerprintsAsync` filters on the fingerprint alone while the canonical industry row is per-opportunity, so a second opportunity ingesting the same FRED observation records nothing at all. Observed live during the `WAVE-1.4` suite: `DFF|2025-09-01` was ingested for one opportunity and the next opportunity's ingest wrote zero canonical rows.
-    * *Acceptance Criteria*: A second opportunity ingesting the same macro observation either records its own row or explicitly references a shared series row; an integration test proves both opportunities see the observation.
-    * *Status*: `PROPOSED`
+    * *Description*: `LoadRecordedFingerprintsAsync` filters on the fingerprint alone while the canonical industry row is per-opportunity, so a second opportunity ingesting the same FRED observation recorded nothing at all — silently, with the run reporting a complete ingestion. Observed live during the `WAVE-1.4` suite: `DFF|2025-09-01` was ingested for one opportunity and the next opportunity's ingest wrote zero canonical rows.
+    * *Acceptance Criteria*: A second opportunity ingesting the same macro observation records its own row; an integration test proves both opportunities see the observation; and the same observation for the *same* opportunity is still a replay.
+    * *Evidence*: `CanonicalIngestionService.BuildDrafts` now names the owning opportunity in an industry event's natural key (`{opportunityId:N}|{series}|{date}|{title}`), so the fingerprint — and therefore the uniquely indexed `ConnectorIngestionRecords` row and the `jsonb` metadata identifier derived from it — is per opportunity (`DEC-049`). Corporate events are unchanged: their key already carries the opportunity's own ticker. `CanonicalSeed.IngestMacroObservationAsync` drives the real FRED payload shape through the single write path. `MacroIngestionSharingTests` (2) prove that two opportunities each insert one row and both see the observation (the first fails with `CanonicalRowsInserted = 0` on the pre-fix key), and that replaying it for the same opportunity still inserts nothing.
+    * *Status*: `DONE`
   * `WI-0080` | `P2` | **Expose ingested event metadata over HTTP**
     * *Description*: Nothing in `src/PIQ.WebAPI` reads `IEventMetadataRepository`, so the `jsonb` rows written by ingestion are reachable only in-process. A reader needs `GET /api/events/metadata` filtered by opportunity, event type and payload containment.
     * *Acceptance Criteria*: A capability-guarded endpoint returns the recorded metadata with the filters the repository already supports, and an integration test reads back a row the ingestion wrote.
@@ -907,5 +908,4 @@ Edam providers for the buffering).
     * *Acceptance Criteria*: The runbook states the position, the cost of switching, and the steps; no code or DSN changes are made.
     * *Status*: `DONE`
     * *Evidence*: `docs/architecture/PIQ-04-Container-Environment.md` §7 (position + switch procedure); `DEC-012` unchanged.
-
 

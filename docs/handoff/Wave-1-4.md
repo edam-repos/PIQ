@@ -97,18 +97,18 @@ Claim-by-claim evidence, including the hand-computed arithmetic each test pins, 
 
 ## Discoveries logged, not absorbed
 
-Nine `PROPOSED` items now carry what this wave found and deliberately did not build: `WI-0079` (macro fingerprints are
+Ten `PROPOSED` items carry what this wave found and deliberately did not build: `WI-0079` (macro fingerprints are
 not opportunity-scoped, so a second opportunity ingesting the same observation writes nothing — observed live),
 `WI-0080` (no HTTP reader for the `jsonb` event metadata), `WI-0081` (no write path for `ExpectationRecord`, so
 governance reads a record only a fixture can create), `WI-0082` (no option-chain or dividend ingestion, so premium and
 dividend attribution is fixture-only today), `WI-0083` (a stored scenario assessment cannot name the measure it
 analysed), `WI-0084` (a zero anchor collapses the dispersion floor), `WI-0085` (no connector records a measured event
 impact, so the notification threshold is unreachable from live ingestion), `WI-0086` (`IndustryEvent` is keyed by
-`int`, so the `Guid`-shaped recalibration route cannot address one) and `WI-0087` (a notification has no recipient).
+`int`, so the `Guid`-shaped recalibration route cannot address one) and `WI-0087` (a notification has no recipient) and `WI-0088` (one identity for an industry event across both stores).
 
 ## Refinement (`Session: Stage-1-Wave-1.4-Refinement`, 2026-11-21)
 
-The wave closed with two of its own discoveries still open. **`WI-0085`:** no connector records a measured event impact,
+The wave closed with three of its own discoveries still open. **`WI-0085`:** no connector records a measured event impact,
 so nothing the platform ingested could reach the notification threshold, and only a fixture writing impacts directly
 could prove that half of `WI-0029`. That gap is closed without letting anything invent an opinion about what an event
 means:
@@ -123,6 +123,12 @@ means:
   effect is on the sector, and one ticker's move after it is at least as likely to be that company's own news.
 - **`IEventRecalibrationRepository.GetReactionBarsAsync`** reads only the bounded window around the event date.
 
+- **`WI-0079`:** a macro observation ingested for a second opportunity recorded nothing at all — silently, with the
+  run reporting a complete ingestion — because the industry event's fingerprint was built from the series and the
+  date but not from its owner, and `ConnectorIngestionRecords.Fingerprint` is unique. An industry event's natural key
+  now names the owning opportunity (`DEC-049`), so a second opportunity records its own row while a replay for the
+  same opportunity still writes nothing. `MacroIngestionSharingTests` (2) prove both halves, and the first fails with
+  `CanonicalRowsInserted = 0` against the pre-fix key.
 - **`WI-0086`:** an industry event was unreachable over HTTP at all — its table is keyed by `int IDENTITY`
   while the recalibration surface is `Guid`-shaped, so the corporate route could only answer `404`. The two tables now
   have a route each: `POST /api/events/industry/{id:int}/recalibrate` runs the same pipeline for an industry event,
@@ -132,13 +138,14 @@ means:
   deeper identity unification is `PROPOSED` as `WI-0088`.
 
 Gate at the refinement's close: `dotnet build PIQ.slnx -c Release` **0 warnings, 0 errors**; unit **263 passed /
-0 failed**; integration **85 passed / 0 failed**; seam **7 checks passed, exit 0**. `EventReactionMeasurerTests` (8) pin
+0 failed**; integration **87 passed / 0 failed**; seam **7 checks passed, exit 0**. `EventReactionMeasurerTests` (8) pin
 the refusals and the arithmetic; `EventReactionMeasurementTests` (2) prove the whole path — ingested bars, a filing
 recorded exactly as the SEC reader records one, and a `Critical` notification at magnitude 80 — with no test-written
-impact. Claim-by-claim evidence: `docs/validation/validation-index.md` § *Refinement · `WI-0085`, `WI-0086`*.
+impact. Claim-by-claim evidence: `docs/validation/validation-index.md` § *Refinement · `WI-0079`, `WI-0085`,
+`WI-0086`*.
 
-The eight discoveries that remain stay `PROPOSED`; `WI-0085` and `WI-0086` are `DONE` in the backlog, each with its
-acceptance criteria rewritten to describe what was actually built.
+The seven discoveries that remain stay `PROPOSED`; `WI-0079`, `WI-0085` and `WI-0086` are `DONE` in the backlog, each with
+its acceptance criteria rewritten to describe what was actually built.
 
 ## Next
 

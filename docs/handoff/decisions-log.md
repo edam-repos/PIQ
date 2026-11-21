@@ -1143,3 +1143,32 @@ risk, unrecorded, for the whole session.
 revision. The agent must still be able to say what it committed: messages name the work item and the decision, and a
 commit containing unrelated work is a defect to report rather than a convenience to hide. Pushing remains a separate,
 human-directed action — nothing leaves this machine without being asked.
+
+### DEC-049 — A macro observation is shared, but its recorded row is identified with its owner
+
+*Date*: 2026-11-21 (WAVE-1.4 refinement) · *Status*: Accepted
+
+**Context.** `WI-0079` found a silent data loss: a macro observation ingested for a second opportunity wrote nothing.
+The canonical row is an owned `IndustryEvent` of one opportunity, but its fingerprint was built from a natural key of
+`{series}|{date}|{title}` — for a FRED payload the "symbol" is the series identifier, not a ticker, so two
+opportunities produced byte-identical keys and therefore one fingerprint. `ConnectorIngestionRecords.Fingerprint` is
+unique across the database, so the second opportunity's record was skipped as a replay of the first, and the run
+reported a complete ingestion.
+
+**Decision.** The industry event's natural key names its owning opportunity:
+`{opportunityId:N}|{series}|{date}|{title}`. Corporate events are unchanged — their key already carries the
+opportunity's own ticker. Nothing else moves: the deduplication is still "same fingerprint, same fact", the `jsonb`
+metadata row still derives its identifier from the fingerprint, and no schema changes.
+
+**Rationale.** Two facts are in play and they differ. The *observation* (`DFF` on 2025-09-01 = 4.33) is the same for
+every holder; the *record* of it is per-opportunity, because the canonical model owns industry events under one
+opportunity and the ingestion record that proves the write is itself per-opportunity. Identity must follow the record
+it identifies, not the observation it came from. The alternative — deduplicate per opportunity while keeping the
+fingerprint — cannot work while `Fingerprint` is uniquely indexed, and would have made the metadata row ambiguous
+between the two owners.
+
+**Consequences.** A second opportunity now records its own row, and the same evidence for the same opportunity is
+still a replay. Because identity changed, an opportunity that ingested macro data *before* this decision will record
+one additional row when it next ingests the same observation: dev data only, and preferable to a rule that silently
+drops facts. Any future shared-series table (`WI-0088` territory) would revisit this, since a shared row would then be
+the thing identified.

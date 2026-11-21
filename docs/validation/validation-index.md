@@ -556,17 +556,19 @@ both stores.
 `WI-0083` (the stored scenario assessment cannot name its measure), `WI-0084` (a zero anchor collapses the
 dispersion floor), `WI-0085` (no connector records a measured event impact, so the notification path was unreachable
 from live ingestion), `WI-0086` (`IndustryEvent` is keyed by `int`, so it cannot be addressed by the `Guid`-shaped
-route) and `WI-0087` (a notification has no recipient). All nine were logged `PROPOSED` rather than folded into this
-wave; `WI-0085` was then delivered by the refinement session below, and the other eight remain `PROPOSED`.
+route), `WI-0087` (a notification has no recipient) and `WI-0088` (`IndustryEvent`'s `int` key does not match its
+`jsonb` metadata row's `Guid`). All ten were logged `PROPOSED` rather than folded into this wave; the refinement
+session below then delivered `WI-0079`, `WI-0085` and `WI-0086`, and the other seven remain `PROPOSED`.
 
-### Refinement · `WI-0085`, `WI-0086` — measured impact and an addressable industry event (validated 2026-11-21)
+### Refinement · `WI-0079`, `WI-0085`, `WI-0086` — a shared observation, a measured impact and an addressable industry event (validated 2026-11-21)
 
 Session `Session: Stage-1-Wave-1.4-Refinement`. The wave closed with event intelligence able to move scores and tell a
 person about it, yet nothing the platform ingested could ever reach the notification threshold: the SEC reader
 records every filing as `Unclassified` with zero movement and the FRED reader records none. The refinement closed that
-gap without letting anything invent an opinion — the impact is measured from the sessions the record already holds.
+gap without letting anything invent an opinion — the impact is measured from the sessions the record already holds — and then closed the
+silent data loss the wave had also found: the second opportunity to ingest a macro observation recorded nothing (`WI-0079`).
 Gate at close: `dotnet build PIQ.slnx -c Release` **0 warnings, 0 errors**; unit **263 passed / 0 failed**; integration
-**85 passed / 0 failed**; seam **7 checks passed, exit 0**.
+**87 passed / 0 failed**; seam **7 checks passed, exit 0**.
 
 | Claim | Evidence |
 | :--- | :--- |
@@ -576,3 +578,4 @@ Gate at close: `dotnet build PIQ.slnx -c Release` **0 warnings, 0 errors**; unit
 | The movement reaches the notification path from ingested rows alone | `EventReactionMeasurementTests.AnUnclassifiedEvent_WhoseReactionWasMeasured…` ingests 70 quiet sessions at 100 followed by a ten-percent fall, records a filing exactly as the SEC reader would (`Unclassified`, no impacts), recalibrates over HTTP and reads back magnitude 80, `Strong Negative`, `RequiresNotification`, `−20 / +20 / −20` and one unread `Critical` notification whose `RecalibrationId` names the recalibration. No test writes an impact. |
 | The row explains where its magnitude came from | The recalibration's rationale carries the measurement's own sentence — the entry and exit closes, the baseline drift, the abnormal move and the points — so `measured rather than recorded` and `abnormal move is -10` are asserted on the stored row, not inferred from the response. |
 | An industry event is reachable over HTTP by the identity its table actually has | `POST /api/events/industry/{eventId:int}/recalibrate` (`Analytics.Execute`) is wired to the existing `RecalibrateIndustryEventAsync`, and the corporate route's summary names it instead of promising a `404` (`WI-0086`). `EventIntelligenceEndpointTests` asserts all five routes, their verbs and their capabilities from endpoint metadata; `IndustryEventRouteTests` recalibrates a recorded `Regulatory` event over HTTP and reads back magnitude 0, the recorded `Negative` kept as evidence, `RequiresNotification` false, all three adjustments 0 and **no** notification, then proves the corporate route still answers `404` for that row and this route answers `404` for an identity that does not exist. |
+| A macro observation is recorded for every opportunity that ingests it, and still deduplicated for each | The industry event's natural key now names its owning opportunity (`{opportunityId:N}|{series}|{date}|{title}`), so the fingerprint — and the uniquely indexed ingestion record and the `jsonb` metadata identifier derived from it — follows the record rather than the observation (`DEC-049`). `MacroIngestionSharingTests.TheSameMacroObservation_IsRecordedForEveryOpportunityThatIngestsIt` ingests one FRED observation for two opportunities and asserts one canonical row each, identical title and summary, and two ingestion records; run against the pre-fix key it fails with `CanonicalRowsInserted = 0` for the second opportunity, which is the defect it pins. `ReplayingTheSameObservation_ForTheSameOpportunity_WritesNothingTwice` proves the deduplication still holds for one owner. |
