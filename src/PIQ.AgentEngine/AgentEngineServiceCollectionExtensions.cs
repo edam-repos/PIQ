@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PIQ.AgentEngine.Audit;
 using PIQ.AgentEngine.Channels;
+using PIQ.AgentEngine.Guardrails;
 using PIQ.AgentEngine.Model;
 using PIQ.AgentEngine.Runtime;
 using PIQ.Domain.Security;
@@ -48,6 +49,14 @@ public static class AgentEngineServiceCollectionExtensions
 
         services.TryAddSingleton<AgentTurnExecutor>();
         services.TryAddSingleton<AgentTurnDispatcher>();
+
+        // The guardrail (WI-0032): a toolbox of read tools only, and the middleware every call crosses. No tool is
+        // registered yet — the eight roles bring their own (WI-0031) — so today every tool call is refused, which is
+        // the honest state of an engine whose tools do not exist.
+        services.TryAddSingleton<IAgentToolbox>(provider =>
+            new ReadOnlyAgentToolbox(provider.GetServices<IAgentReadTool>()));
+
+        services.TryAddSingleton<GuardrailedAgentToolRunner>();
 
         return services;
     }

@@ -1351,3 +1351,40 @@ its producer, so a caller that never drains an inbox eventually blocks the roles
 `QueuedRequests` exists. Envelopes already queued stay readable after `CompleteAll`, so a shutdown drains rather than
 discards.
 
+### DEC-057 — The agent's tool surface is read-only by type, and a name that states a write is refused before the registry
+
+*Date*: 2026-11-21 (WAVE-1.5) · *Status*: Accepted
+
+**Context.** `WI-0032` asks for guardrails that enforce "analytics determine facts; AI explains meaning" — no order
+execution, no score override, no statistical fabrication — and the tempting implementation is a sentence in every role's
+prompt. An instruction is a suggestion to a model; the platform's non-goals are not suggestions. The enforcement point
+therefore has to be the boundary a tool call crosses, and the question was how many independent locks to put on it.
+
+**Decision.** Three, at different layers, and none of them in prose:
+
+1. **The type.** `IAgentReadTool` has one method, `ReadAsync`, which returns evidence and the fingerprint of the record it
+   read. There is no write member to implement, so a tool that could set a score cannot be written against the contract
+   at all. `AgentToolResult` distinguishes `Answered`, `NotFound` and `Refused`, so "the record does not exist" is not
+   confused with "you may not look".
+2. **The registry.** `ReadOnlyAgentToolbox` is a closed world of read tools keyed by name; a name it does not hold is
+   refused with the rule, which is what an agent asking for `Orders.Place` or `OpportunityMetrics.Assess` receives.
+3. **The recogniser.** `AgentGuardrail.IsWriteShaped` refuses a name that *states* a write **before** the registry is
+   consulted, so a composition-root mistake — a write tool registered by hand — still cannot run, and the refusal says
+   why rather than "unknown tool". An answer that reports evidence without an evidence fingerprint is refused as
+   ungrounded. A refusal is returned as a result, never thrown: "you may not do that" is a fact worth handing back to the
+   agent and recording, not a turn failure.
+
+**Rationale.** The guardrail has to hold when the model ignores every instruction, when a role is misconfigured, and when
+a future engineer registers the wrong tool — so the locks are placed where those three things happen. The capability
+layer is *not* the guard: `PiqAgentIdentities` grants `Analytics.Execute`, which can persist an assessment, so a
+capability check would authorize exactly the write the rule forbids. The keyword recogniser is deliberately a second
+lock and not the first: on its own it is a heuristic over names, and the missing write surface is what actually makes
+the rule true.
+
+**Consequences.** The eight role contracts (`WI-0031`) attach `IAgentReadTool` implementations; a read tool must be named
+as a read (`ReadTradeHistory`, not `TradeHistory`), because a name that opens with a write verb is refused — a false
+positive costs a rename, and the failure surfaces in a test rather than in a score. Refusals are returned, not persisted:
+the audit trail records a *turn*, and a role loop that receives a refusal is expected to carry it into its turn's detail,
+which `WI-0092` builds. The tension between the identity grants and this rule is logged as `WI-0094`.
+
+

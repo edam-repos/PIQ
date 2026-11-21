@@ -453,7 +453,7 @@ Every Work-Item transitions through the following auditable states:
 ### Wave 1.5: Microsoft Agent Framework Engine & Digital Investment Memory (`WAVE-1.5`)
 *Session Context*: `Session: Stage-1-Wave-1.5`  
 *Focus*: Microsoft Agent Framework C# orchestration, 8 specialized C# agents, AI guardrail enforcement, in-process Channels messaging, and Digital Investment Memory (DIM) indexing/variance analysis.  
-*Wave Status*: `IN PROGRESS` — `WI-0030` is `DONE`; `WI-0031` … `WI-0034` remain. No package is added while `DEC-046` is open.
+*Wave Status*: `IN PROGRESS` — `WI-0030` and `WI-0032` are `DONE`; `WI-0031`, `WI-0033` and `WI-0034` remain. No package is added while `DEC-046` is open.
 
 #### EPIC-109: Microsoft Agent Framework Engine & Multi-Agent Framework (MAF)
 * **FEAT-1091: Agent Engine Infrastructure & C# Agent Roles**
@@ -477,7 +477,8 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0032` | `P1` | **Implement Strict AI Guardrails & Enforcement Middleware**
     * *Description*: Implement guardrail middleware enforcing the core rule: *"Analytics determine facts; AI explains meaning."* Block autonomous trade execution, score override, or statistical fabrication.
     * *Acceptance Criteria*: System rejects any attempt by an agent to execute order requests or alter quantitative MOIF calculations.
-    * *Status*: `PROPOSED`
+    * *Evidence*: Three locks, none of them prose (`DEC-057`). **Structural:** `IAgentReadTool` has one member, `ReadAsync`, returning evidence plus the fingerprint of the record it read — a write tool cannot be written against the contract. **Registry:** `ReadOnlyAgentToolbox` executes only registered read tools and refuses every other name with the rule. **Recogniser:** `AgentGuardrail.IsWriteShaped` refuses a name that states a write *before* the registry is consulted, so a mistakenly registered write tool still cannot run, and `GuardrailedAgentToolRunner` refuses an `Answered` result that carries no evidence fingerprint as ungrounded. Refusals are results, not exceptions, so a role loop can hand "you may not do that" back to the model. `AgentGuardrailTests` (14): a theory over `OpportunityMetrics.Assess`, `Moif.Score.Set`, `Thesis.Health.Override`, `Expectation.Record.Create`, `Orders.Place`, `Trade.Execute` and `SqlServerDbContext.Database.ExecuteSql` proves the tool is registered *and never reached* (`Calls == 0`) with the rule in the reason; an unregistered name is refused; a read tool answers with its evidence; an answer without a fingerprint is refused as ungrounded; a `NotFound` is an answer rather than a refusal; two tools cannot share a name; and two reflection facts guard the future — no member of the tool surface states a write or returns anything but `ValueTask<AgentToolResult>`, and no property of `AgentMessageEnvelope`, `AgentModelRequest`, `AgentModelResponse` or `AgentToolCall` can express a score, an order, a position or a target. `AgentGuardrailHostTests` (2) prove it in the composed Web API host the application actually boots.
+    * *Status*: `DONE`
 
 #### EPIC-110: Digital Investment Memory (DIM) & Institutional Learning
 * **FEAT-1101: Institutional Memory Repository & Forecasting Variance Analysis**
@@ -496,6 +497,14 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0092` | `P3` | **Run the turn loop as a hosted service**
     * *Description*: `AgentTurnDispatcher.RunAsync` is an `IAsyncEnumerable` — a sequence a host enumerates — and nothing in `PIQ.WebAPI` enumerates it. The engine is composed and every queue exists, but a request enqueued by a caller sits in its recipient's inbox until something runs the loop, which today is a test.
     * *Acceptance Criteria*: A hosted service (or an explicitly started worker) drains the configured roles' inboxes for the host's lifetime, an unhandled turn failure does not stop the loop, and shutdown completes the queues instead of abandoning queued turns.
+    * *Status*: `PROPOSED`
+  * `WI-0093` | `P3` | **Break ties in the metadata page so `take` is stable**
+    * *Description*: `PostgreSqlEventMetadataRepository.FindAsync` orders by `EventTimestamp` only. Every event recorded for a single observation date shares that instant, so `Take(limit)` picks an arbitrary subset of them and the same query can return a different page from one call to the next — which is how `EventMetadataQueryTests` began failing once the table held more than fifty rows tied on `2026-03-16`. A page that cannot be reproduced cannot be cited.
+    * *Acceptance Criteria*: The ordering names a secondary key (`CreatedAt` and then the identifier), a query repeated over tied rows returns the same page, and an integration test pins it with more tied rows than the requested limit.
+    * *Status*: `PROPOSED`
+  * `WI-0094` | `P2` | **Reconcile the agent identities' capabilities with the read-only tool surface**
+    * *Description*: Every default agent identity in `PiqAgentIdentities` holds `Analytics.Execute`, which is the capability that persists an `OpportunityMetricAssessment` — a score write. The guardrail (`WI-0032`) refuses that write at the tool boundary, so nothing can reach it today, but the identity layer still authorizes what the rule forbids. Two answers are honest: narrow the agent capabilities to reads plus `Agent.Execute`, or keep the grant and record why the tool boundary, not the capability, is the enforcement point.
+    * *Acceptance Criteria*: Either an agent principal can no longer exercise a score-writing capability, or a recorded decision states the boundary and a test proves that an agent token cannot reach the write route.
     * *Status*: `PROPOSED`
 
 ---

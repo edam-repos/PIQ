@@ -1,3 +1,4 @@
+using PIQ.AgentEngine.Guardrails;
 using PIQ.AgentEngine.Model;
 
 namespace PIQ.UnitTests.Agents;
@@ -49,5 +50,42 @@ internal sealed class RecordingAgentModelClient : IAgentModelClient
         Requests.Add(request);
 
         return _answer(request, cancellationToken);
+    }
+}
+
+/// <summary>
+/// A tool a test registers under a name of its choosing — including a name the guardrail should never allow to run — and
+/// which counts how often it was reached.
+/// </summary>
+internal sealed class StubReadTool : IAgentReadTool
+{
+    private readonly Func<AgentToolCall, AgentToolResult> _answer;
+
+    public StubReadTool(string name, Func<AgentToolCall, AgentToolResult>? answer = null)
+    {
+        Name = name;
+        _answer = answer ?? (call => AgentToolResult.Answered(
+            call,
+            [$"{name} read one recorded row"],
+            AgentGuardrail.EvidenceFingerprint(name, [$"{name} read one recorded row"])));
+    }
+
+    /// <inheritdoc />
+    public string Name { get; }
+
+    /// <inheritdoc />
+    public string Description => "a test tool";
+
+    /// <summary>How many times the tool was actually reached.</summary>
+    public int Calls { get; private set; }
+
+    /// <inheritdoc />
+    public ValueTask<AgentToolResult> ReadAsync(
+        AgentToolCall call,
+        CancellationToken cancellationToken = default)
+    {
+        Calls++;
+
+        return ValueTask.FromResult(_answer(call));
     }
 }

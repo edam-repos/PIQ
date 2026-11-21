@@ -63,16 +63,18 @@ public sealed class EventMetadataQueryTests : IClassFixture<PiqWebApplicationFac
             Assert.False(string.IsNullOrWhiteSpace(row.Payload.GetProperty("fingerprint").GetString()));
 
             // The class filter and the containment filter answer the same row, through different predicates: the first
-            // is a column comparison, the second is the GIN-indexed `@>` containment.
+            // is a column comparison, the second is the GIN-indexed `@>` containment. Both are combined with the
+            // opportunity so the claim is about the predicates rather than about which tied timestamp reached the first
+            // page — ordering among identical `EventTimestamp` values has no tie-breaker yet (WI-0093).
             var byClass = await analyst.GetFromJsonAsync<List<EventMetadataModel>>(
-                $"/api/events/metadata?eventType=IndustryEvent&take=50",
+                $"/api/events/metadata?opportunityId={opportunityId}&eventType=IndustryEvent&take=50",
                 Options);
 
             Assert.NotNull(byClass);
             Assert.Contains(byClass!, candidate => candidate.Id == row.Id);
 
             var byContainment = await analyst.GetFromJsonAsync<List<EventMetadataModel>>(
-                "/api/events/metadata?contains=" + Uri.EscapeDataString("{\"eventClass\":\"IndustryEvent\"}") + "&take=50",
+                $"/api/events/metadata?opportunityId={opportunityId}&contains=" + Uri.EscapeDataString("{\"eventClass\":\"IndustryEvent\"}") + "&take=50",
                 Options);
 
             Assert.NotNull(byContainment);
