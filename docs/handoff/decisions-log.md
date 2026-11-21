@@ -1454,6 +1454,41 @@ record is history: the routes record and read, and there is no update, because a
 teaches nothing; a correction is a new record. An `OpportunityId` may name a row that no longer exists, which is the
 intended state rather than a dangling reference — the symbol travels with the record so it can still be found.
 
+### DEC-060 — The variance engine judges the variance the platform recorded, and its calibration is a new fact in the memory
+
+*Date*: 2026-11-21 (WAVE-1.5) · *Status*: Accepted
+
+**Context.** `WI-0034` asks for an engine that compares actual outcomes against original expectations and "generates
+post-mortem learning metrics to calibrate future confidence scores". Two questions had to be answered before the code:
+what number is being judged, and whether calibrating writes a score. `DEC-054` had already made the recorded outcome
+history — a retry is a no-op and a different value is refused — and `DEC-041`/`DEC-042` had already established that the
+analytics own the numbers.
+
+**Decision.** `ForecastVarianceCalculator` reads the expectations the platform recorded and, for the resolved ones, the
+`Variance` **as recorded** — it never recomputes it, because an engine that recalculates the number it judges can
+disagree with the row on file without saying so. It reports: how many expectations exist, how many are resolved, how many
+carry a non-zero expectation and can therefore carry a percentage; the mean absolute miss, the signed bias and the worst
+miss; realised accuracy as `100 − mean absolute miss`, floored at zero; and, when the stored confidence is supplied,
+the calibration gap against a ten-point band with the verdict `OverConfident`, `UnderConfident`, `Calibrated` or
+`Uncalibrated`. Unresolved expectations are not misses, and an expectation of zero is resolved but excluded from the
+percentage arithmetic. Calibration does not touch `OpportunityMetrics.ConfidenceScore`, a thesis health score or any past
+assessment: it records a Digital Investment Memory learning log (`MemoryRecordKind.OutcomeNarrative`, `DEC-059`) whose
+narrative carries the arithmetic and the confidence the record would support next time, and whose evidence fingerprint is
+the analysis's own.
+
+**Rationale.** A score that the thing measuring it can edit is not a measurement — it is an opinion with a version number
+that nobody can audit. Recording the proposal as a new row keeps every past confidence readable and makes the lesson
+searchable, which is what "institutional learning" means once the memory exists. Reporting the signed bias beside the
+absolute miss is what keeps "we were wrong by 5 %" apart from "we were consistently 5 % high": one is noise, the other is
+a systematic error worth correcting next cycle.
+
+**Consequences.** The loop is advisory and stays that way until a decision says otherwise: nothing automatically applies
+the suggested confidence to the next assessment, because that would be a versioned calibration trail and an explicit
+change to how a score is formed. The analysis is live on `GET /api/opportunities/{id}/forecast-variance` and records
+nothing; `POST …/forecast-variance/calibration` records the learning log and answers `409` when nothing recorded can be
+judged, because filling the memory with "we cannot tell yet" would defeat it.
+
+
 
 
 

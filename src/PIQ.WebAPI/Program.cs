@@ -127,6 +127,9 @@ app.MapPiqEventIntelligenceEndpoints();
 // down, searched together with the facts it indexed.
 app.MapPiqMemoryEndpoints();
 
+// Forecasting variance (WAVE-1.5, WI-0034): what the recorded forecasts got right, recorded as a learning log.
+app.MapPiqForecastVarianceEndpoints();
+
 var search = app.MapGroup("/api/search").WithTags("Search");
 
 search.MapGet("/", async (
@@ -240,4 +243,5 @@ public sealed record AgentExecutionRequest(PiqAgentRole AgentRole, string Object
 
 /// <summary>Marker type used by integration tests to boot the Web API host.</summary>
 public partial class Program;
+
 

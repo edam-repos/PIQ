@@ -110,7 +110,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.2` | Data Ingestion Gateway & Free-Tier Connectors | `EPIC-103`, `EPIC-104` | 9 (+4 discovered) | `DONE` |
 | **Stage 1** | `WAVE-1.3` | Canonical Opportunity Repository & Thesis Engine | `EPIC-105`, `EPIC-106` | 5 | `DONE` |
 | **Stage 1** | `WAVE-1.4` | Multi-Factor Analytics & Expectation Governance | `EPIC-107`, `EPIC-108` | 6 (+12 discovered) | `DONE` |
-| **Stage 1** | `WAVE-1.5` | Microsoft Agent Framework & Digital Memory | `EPIC-109`, `EPIC-110` | 5 | `IN PROGRESS` |
+| **Stage 1** | `WAVE-1.5` | Microsoft Agent Framework & Digital Memory | `EPIC-109`, `EPIC-110` | 5 (+4 discovered) | `DONE` |
 | **Stage 1** | `WAVE-1.6` | Blazor WASM Presentation Layer & Workbenches | `EPIC-111`, `EPIC-112`, `EPIC-113` | 9 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.7` | Containerized Solution Environment & Relational Catalog | `EPIC-114` | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.8` | Hardening & Test-Debt Closure | `EPIC-115` | 5 | `DONE` |
@@ -453,7 +453,7 @@ Every Work-Item transitions through the following auditable states:
 ### Wave 1.5: Microsoft Agent Framework Engine & Digital Investment Memory (`WAVE-1.5`)
 *Session Context*: `Session: Stage-1-Wave-1.5`  
 *Focus*: Microsoft Agent Framework C# orchestration, 8 specialized C# agents, AI guardrail enforcement, in-process Channels messaging, and Digital Investment Memory (DIM) indexing/variance analysis.  
-*Wave Status*: `IN PROGRESS` — `WI-0030` … `WI-0033` are `DONE`; `WI-0034` remains. No package is added while `DEC-046` is open.
+*Wave Status*: `DONE` — `WI-0030` … `WI-0034` complete and validated (2026-11-21). No package was added: `DEC-046` keeps the agent runtime an open, reversible decision. Closure record: `docs/handoff/Wave-1-5.md`.
 
 #### EPIC-109: Microsoft Agent Framework Engine & Multi-Agent Framework (MAF)
 * **FEAT-1091: Agent Engine Infrastructure & C# Agent Roles**
@@ -491,7 +491,8 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0034` | `P2` | **Implement Forecasting Variance Analysis Engine**
     * *Description*: Build variance engine comparing actual investment outcomes against original expectations, generating post-mortem learning metrics to calibrate future confidence scores.
     * *Acceptance Criteria*: Quantifies forecast accuracy and updates institutional learning logs in DIM.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `ForecastVarianceCalculator` (pure) reads the expectations on file and the `Variance` **as recorded** — never recomputed, or the engine would judge a number nobody recorded (`DEC-060`) — and reports counts, the mean absolute miss, the signed bias, the worst miss, realised accuracy (`100 − mean absolute miss`, floored at zero), the calibration gap against a ten-point band and a verdict (`OverConfident`/`UnderConfident`/`Calibrated`/`Uncalibrated`); unresolved expectations are not misses and a zero expectation carries no percentage. `ForecastVarianceService` + two routes: `GET /api/opportunities/{id}/forecast-variance` (`Analytics.Execute`, records nothing) and `POST …/forecast-variance/calibration` (`Analytics.Execute`), which writes the analysis into the Digital Investment Memory as an `OutcomeNarrative` learning log (`DEC-059`) and answers `404` for an unknown opportunity and `409` when nothing recorded can be judged. Nothing writes `OpportunityMetrics`, a thesis score or an expectation: the suggested confidence is a proposal about the next expectation, recorded as a new fact. `ForecastVarianceCalculatorTests` (10) pin the not-assessable cases (no expectation, none resolved, only zero expectations), the 110 → 104 arithmetic (5.45 % miss, 94.55 % accurate, −5.45 % bias), the separation of bias from absolute miss, the zero-expectation exclusion, both calibration verdicts, the ten-point band, fingerprint stability without the clock, and that the calculator mutates none of the rows it reads. `ForecastVarianceTests` (2) prove over HTTP that a recorded expectation plus its outcome produce the analysis (5.45 / −5.45 / 94.55 / 94.55), that calibrating answers `201` and the learning log is then found by a memory search with `MemoryRecord` as its source, that an opportunity with no expectation answers `409` with its reason, and that an unauthenticated caller is refused.
+    * *Status*: `DONE`
   * `WI-0091` | `P3` | **Bound how many agent turns a role may run per interval**
     * *Description*: The bounded channel bounds a queue's *size*, not its *throughput*: a producer that is drained as fast as it writes can keep a role answering forever, and once a real model sits behind `IAgentModelClient` every one of those turns is billed. Nothing today limits turns per minute, per opportunity or per caller.
     * *Acceptance Criteria*: A role's turn rate is bounded by a configured budget, a turn refused for that reason is recorded with its own outcome, and a test proves the refusal without a live model.

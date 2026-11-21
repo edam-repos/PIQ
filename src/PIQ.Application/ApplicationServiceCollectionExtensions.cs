@@ -40,8 +40,10 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IPerformanceAttributionService, PerformanceAttributionService>();
         services.TryAddScoped<IEventImpactService, EventImpactService>();
         services.TryAddScoped<IMemoryService, MemoryService>();
+        services.TryAddScoped<IForecastVarianceService, ForecastVarianceService>();
 
         return services;
     }
 }
+
 
