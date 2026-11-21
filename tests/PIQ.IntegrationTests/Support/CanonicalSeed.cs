@@ -108,6 +108,56 @@ internal static class CanonicalSeed
                 CancellationToken.None);
     }
 
+    /// <summary>
+    /// Ingests one FRED observation through the single write path, the way the macro connector delivers it: a series
+    /// identifier names the payload and each observation carries a date and a value. Two opportunities ingesting the
+    /// same observation is the case that used to record nothing for the second one (WI-0079).
+    /// </summary>
+    /// <param name="factory">Host with the production ingestion wiring.</param>
+    /// <param name="opportunityId">Opportunity the observation is filed against.</param>
+    /// <param name="seriesId">FRED series identifier, as the provider names it.</param>
+    /// <param name="observationDate">Date the observation refers to.</param>
+    /// <param name="value">Recorded value, as the provider publishes it (a string, not a number).</param>
+    /// <returns>What the ingestion wrote.</returns>
+    public static async Task<IngestionResult> IngestMacroObservationAsync(
+        PiqWebApplicationFactory factory,
+        Guid opportunityId,
+        string seriesId,
+        DateOnly observationDate,
+        string value)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(seriesId);
+        ArgumentNullException.ThrowIfNull(value);
+
+        using var scope = factory.Services.CreateScope();
+        var ingestion = scope.ServiceProvider.GetRequiredService<ICanonicalIngestionService>();
+
+        var payload = new ProviderResponse
+        {
+            ProviderId = "fred",
+            Category = DataCategory.Macroeconomic,
+            Format = ProviderPayloadFormat.Json,
+            Dataset = ProviderDatasets.FredObservations,
+            Symbol = seriesId,
+            Payload = $$"""
+                {
+                  "observations": [
+                    { "date": "{{observationDate:yyyy-MM-dd}}", "value": "{{value}}" }
+                  ]
+                }
+                """,
+            Provenance = new ProviderProvenance(
+                "fred",
+                "fred-observations-v1",
+                "fred-public-domain-2026-11",
+                DateTimeOffset.UtcNow,
+                "integration-test"),
+        };
+
+        return await ingestion
+            .IngestAsync(new IngestionRequest(payload, opportunityId), CancellationToken.None);
+    }
     private static ProviderResponse ChartSeriesPayload(
         string symbol,
         IReadOnlyList<decimal> closes,

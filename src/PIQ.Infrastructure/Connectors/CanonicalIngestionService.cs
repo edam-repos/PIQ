@@ -310,9 +310,17 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
         {
             var date = DateOnly.FromDateTime(industryEvent.EventDate);
 
+            // A macro observation is the same fact for every company exposed to it, but the canonical record is an
+            // owned row of one opportunity and the ingestion record's fingerprint is unique across the whole database.
+            // Keying by series and date alone therefore let the first opportunity's row suppress every later
+            // opportunity's identical observation, silently and with no warning (WI-0079). The owner belongs in the
+            // key because the record, not the observation, is what is being identified. Corporate events do not need
+            // this: their symbol is the opportunity's own ticker.
             Add(
                 nameof(IndustryEvent),
-                string.Create(CultureInfo.InvariantCulture, $"{symbol}|{date:yyyy-MM-dd}|{industryEvent.Title}"),
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{opportunityId:N}|{symbol}|{date:yyyy-MM-dd}|{industryEvent.Title}"),
                 date,
                 industryEvent,
                 string.Join('|', industryEvent.EventType, industryEvent.Title, industryEvent.Summary,
