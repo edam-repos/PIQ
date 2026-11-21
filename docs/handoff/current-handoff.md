@@ -2,14 +2,16 @@
 
 *Single entry point for resuming work. Updated at the end of every session.*
 
+**Commit practice.** The agent commits its own verified work as part of each increment — build 0/0, both suites green, seam passing, and a message naming the work item (`DEC-048`, `AGENTS.md` §4). `git push`, history rewrites and schema drops still need a human decision. If `git status` is dirty at a handoff, treat that as a defect in the handoff, not as pending approval.
+
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-1-Wave-1.4` |
-| **Wave range covered** | `WAVE-1.4` — one wave, six work items (`WI-0024` … `WI-0029`) |
-| **Work-item range** | `WI-0024` … `WI-0029` |
-| **Wave status** | `DONE` — `WAVE-1.4` closed 2026-11-16; `WAVE-1.5`, `WAVE-1.6` still ahead |
-| **Last updated** | 2026-11-16 |
-| **Completed in this session** | `WI-0024` MOIF 7-dimension scoring · `WI-0025` composite intelligence persisted · `WI-0026` expectation governance & scenarios · `WI-0027` total return attribution · `WI-0028` event ingestion with `jsonb` metadata · `WI-0029` event impact scoring & recalibration |
+| **Session** | `Session: Stage-1-Wave-1.4-Refinement` |
+| **Wave range covered** | `WAVE-1.4` — six work items (`WI-0024` … `WI-0029`), then a refinement closing its recorded gap `WI-0085` |
+| **Work-item range** | `WI-0024` … `WI-0029`, refinement `WI-0085`, `WI-0086` |
+| **Wave status** | `DONE` — `WAVE-1.4` closed 2026-11-16 and refined 2026-11-21; `WAVE-1.5`, `WAVE-1.6` still ahead |
+| **Last updated** | 2026-11-21 |
+| **Completed in this session** | `WI-0024` MOIF 7-dimension scoring · `WI-0025` composite intelligence persisted · `WI-0026` expectation governance & scenarios · `WI-0027` total return attribution · `WI-0028` event ingestion with `jsonb` metadata · `WI-0029` event impact scoring & recalibration · `WI-0085` measured event impact · `WI-0086` industry event route |
 | **Next work item** | `WI-0030` (`PROPOSED` → set `READY`) — in a **new** session (`Session: Stage-1-Wave-1.5`); open with `docs/handoff/Wave-1-5-Kickoff.md` |
 
 ---
@@ -24,9 +26,11 @@
 | `WI-0027` | Total return attribution | `DONE` | `PerformanceAttributionCalculator` resolves the strategy from the recorded contracts, measures capital gain on `Close` (never `AdjustedClose`), prices premium from recorded mids, sums recorded dividends and returns parts that reconcile by construction; `SharpeRatio` is `null` when undefined (`DEC-044`). `PerformanceAttributionRepository`/service record one row per measurement date, so re-attribution replaces the session. `PerformanceAttributionCalculatorTests` (13) + `PerformanceAttributionTests` (4) |
 | `WI-0028` | Event ingestion + `jsonb` metadata | `DONE` | `EventMetadataFactory` + `CanonicalIngestionService` write one PostgreSQL `EventMetadataEntry` per corporate (`Filing`) and industry (`Macroeconomic`) event, identity `DeterministicGuid("event-metadata|" + ingestion fingerprint)` so a replay updates instead of duplicating (`DEC-043`). `EventMetadataIngestionTests` (3) |
 | `WI-0029` | Event impact scoring & recalibration | `DONE` | `EventImpactCalculator` (classification precedence, 25-point material band, 40-point notification threshold, assumption matching) + `EventScoreAdjustmentCalculator` (opportunity −magnitude/4 / risk +magnitude/4 / confidence −magnitude/4; positive mirrored at /8) + `EventImpactService` running resolve → assess → classify → recompute through `IOpportunityMetricsService`, recording the deltas beside the composite (`DEC-041`). Routes `POST /api/events/{id}/recalibrate`, `GET /api/opportunities/{id}/recalibrations`, `GET /api/notifications`, `POST /api/notifications/{id}/read`. `EventImpactCalculatorTests` (19) + `EventScoreAdjustmentCalculatorTests` (10) + `EventIntelligenceEndpointTests` (1) + `EventRecalibrationTests` (6) + `NotificationEndpointTests` (2) |
+| `WI-0085` | Event impact measured from recorded evidence | `DONE` | `EventReactionMeasurer` (pure): 60-session baseline (20 minimum), 5-session reaction window, baseline drift subtracted, 2 points per percent of abnormal return, capped at one 25-point band (`DEC-047`). `EventImpactService.MeasureReactionAsync` measures only when all three recorded impacts are zero, carries the measurement into the recalibration rationale, and leaves industry events unmeasured by design. `EventReactionMeasurerTests` (8) + `EventReactionMeasurementTests` (2) — the latter ingests 70 quiet sessions and a ten-percent fall, records a filing exactly as the SEC reader would, and drives magnitude 80 and a `Critical` notification over HTTP with no test-written impact. |
+| `WI-0086` | Industry event addressed by its own key | `DONE` | `POST /api/events/industry/{eventId:int}/recalibrate` (`Analytics.Execute`) wired to `RecalibrateIndustryEventAsync`; the corporate route points at it instead of promising a `404`. `EventIntelligenceEndpointTests` asserts all five routes and capabilities from endpoint metadata; `IndustryEventRouteTests` recalibrates a recorded `Regulatory` event over HTTP — magnitude 0, recorded `Negative` kept, no adjustments, no notification — and proves both `404`s. Identity unification stayed open as `WI-0088`. |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-1.4` section). Wave closure:
-`docs/handoff/Wave-1-4.md`. Decisions taken: `DEC-035` … `DEC-046` in `docs/handoff/decisions-log.md`.
+`docs/handoff/Wave-1-4.md`. Decisions taken: `DEC-035` … `DEC-047` in `docs/handoff/decisions-log.md`.
 
 ## 2. Verification Commands
 
@@ -38,8 +42,8 @@ dotnet build PIQ.slnx -c Release                 # 0 warnings, 0 errors         
 # silently reports a stale assembly's totals.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Unit          # 255 passed / 0 failed → verified
-pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Integration   # 82 passed / 0 failed → verified
+pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Unit          # 263 passed / 0 failed → verified
+pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Integration   # 85 passed / 0 failed → verified
 
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj   # Development: scheduler on, local dev tokens enabled
 pwsh -File tools/Verify-SessionSeam.ps1                 # 7 checks passed, exit 0
@@ -131,11 +135,14 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
   a second POST for the same measurement date **replaces** the row instead of appending.
 - `SharpeRatio: null` means the window never dispersed enough to define one; it is not zero, and a client must not
   render it as `0.00`.
-- `POST /api/events/{id}/recalibrate` with `isIndustryEvent=true` answers **404** — an `IndustryEvent` is keyed by
-  `int` today (`WI-0086`), so a `Guid` cannot name one. Use the service path
-  (`IEventImpactService.RecalibrateIndustryEventAsync`) until that item lands.
-- An **immaterial** event (magnitude 0, or a neutral classification) still records a recalibration with all three
-  adjustments zero and no notification. Absence of a notification is the design, not a missed alert.
+- The two event tables have two routes because they really do have two keys: `POST /api/events/{id:guid}/recalibrate`
+  for a corporate event and `POST /api/events/industry/{id:int}/recalibrate` for an industry one. Each answers **404**
+  for an identity belonging to the other table — that is the guard, not a missing feature (`WI-0086`). Unifying the
+  identity is `WI-0088`.
+- An **immaterial** event (nothing measured, or a neutral classification) still records a recalibration with all three
+  adjustments zero and no notification. A filing that records no movement is measured from the sessions around it
+  (`DEC-047`), so "nothing moved" now means the reaction was measured as flat — or that it could not be measured yet,
+  which the recalibration says in words instead of implying a considered zero.
 - `GET /api/notifications` returns **every** notification in the system: there is no recipient column yet
   (`WI-0087`). Acknowledging needs `Opportunity.Update`, so an `analyst` can read the list and is refused the ack.
 - `POST /api/agents/execute` still answers **501** — the agent engine is `WAVE-1.5`.
@@ -154,7 +161,7 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
    seam and a deterministic stub), then `WI-0032` (**guardrail first**: an agent surface that cannot express a score
    write), `WI-0031` (the eight roles over that surface), `WI-0033` (DIM indexing, not copying — `DEC-045`) and
    `WI-0034` (forecast variance). `DEC-046` gates the runtime: no package until a human records the decision.
-2. **Carry-over candidates** — `WI-0071`–`WI-0074` (`WAVE-1.2`), `WI-0079`–`WI-0087` (this wave; `WI-0079` and
+2. **Carry-over candidates** — `WI-0071`–`WI-0074` (`WAVE-1.2`), `WI-0079`–`WI-0084`, `WI-0087` and `WI-0088` (this wave; `WI-0079` and
    `WI-0085` are the two that block production behaviour, not comfort) and the older `WI-0041`–`WI-0043`.
 3. **Deferred, not scheduled** — a real Entra ID tenant (`DEC-017`) and the PIQ 07 §6 stock-price prediction request
    (`WI-0068`), which contradicts the platform's non-goal and needs a Level-1 decision.
@@ -165,7 +172,7 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
 | :--- | :--- | :--- |
 | `dotnet test` cannot start the VSTest host (`Win32Exception (5)` at `SetParentProcessExitCallback`) | Gate numbers come from an out-of-repo in-process runner | `WI-0073` promotes it to `tools/Run-PiqTests.ps1`. It runs **Debug** output — build Debug or get stale totals — and its `-Filter` is a no-op |
 | A score can be recomputed over thin evidence and look authoritative | A 2-dimension composite reads like a 7-dimension one | `AvailableDimensionCount` and the rationale are stored with every assessment; the scorecard marks unavailable dimensions with their reason |
-| Nothing ingested can reach the notification threshold | The visible-alert half of event intelligence is unreachable in production | `WI-0085` (record a measured impact at ingestion); integration tests record impacts directly and say so |
+| The measured reaction and the composite read the same closes | One event can influence both the composite and its recorded delta | The delta is capped at one material band, every part is recorded, and `DEC-047` names the interaction as a future decision to narrow |
 | Macro ingestion fingerprints are not opportunity-scoped | A second opportunity silently records nothing | `WI-0079`, priority `P1`; observed live during this wave |
 | Notifications have no recipient | Every user sees every notification | `WI-0087`; single-tenant scope would need a recorded decision instead |
 | Expectations cannot be recorded through the API | Governance reads a record only a fixture creates | `WI-0081`; the engine is complete and awaits one submission path |
@@ -176,7 +183,7 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
 | `dotnet-ef` 10.0.11 vs runtime 10.0.15 | Benign tooling warning; future scaffold drift | `dotnet tool update --global dotnet-ef` (machine-level, deliberately manual) |
 | A scaffolded non-nullable string defaults to `""` | An enum-backed column would be unreadable | Check every scaffolded default by hand (`WAVE-1.3` set `LifecycleState`; this wave bounded `Strategy`) |
 | An owned collection's `<type>Id` is its key (`DEC-031`) | An owned row added with a pre-set key fails to save | Reconcile by identity; let the model mint new ids |
-| `IndustryEvents` has no declared key, so EF made it `int IDENTITY` | The `Guid`-shaped event route cannot address an industry event | `WI-0086`; the service exposes an `int` path until then |
+| An industry event's `int` identity does not match its metadata row's `Guid` | One identifier cannot reach both stores for the same event | Both are reachable today through their own routes; `WI-0088` proposes the shared key |
 | No real Entra ID tenant | Production SSO unverified | The mocked Entra issuer exercises routing, validation and capability authorization (`DEC-017`) |
 | `TradeBars.[Open]`/`[High]`/`[Close]` are T-SQL keywords | Hand-written SQL fails without brackets | EF Core quotes them; documented in `PIQ-05-Canonical-Data-Model.md` §5 |
 | Edam is patched in place (`DEC-014`) | An upstream upgrade drops streaming and the runner fixes | Re-apply the recorded edits or upstream them; the catalog suite is the check |
@@ -189,5 +196,5 @@ opportunity-scoped — `P1`), `WI-0080` (no HTTP reader for the `jsonb` event me
 `ExpectationRecord`), `WI-0082` (no option-chain or dividend ingestion, so premium and dividend attribution is
 fixture-only), `WI-0083` (a stored scenario assessment cannot name its measure), `WI-0084` (a zero anchor collapses the
 dispersion floor), `WI-0085` (no connector records a measured event impact — `P1`), `WI-0086` (`IndustryEvent` needs a
-`Guid` key) and `WI-0087` (notifications have no recipient). Still open from earlier waves: `WI-0071`–`WI-0074`,
+`Guid` key) and `WI-0087` (notifications have no recipient) and `WI-0088` (one identity for an industry event across both stores) — `WI-0085` and `WI-0086` were delivered by the refinement session. Still open from earlier waves: `WI-0071`–`WI-0074`,
 `WI-0041`–`WI-0043`. See `docs/backlog/backlog-index.md`.

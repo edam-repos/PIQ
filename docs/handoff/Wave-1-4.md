@@ -106,6 +106,40 @@ analysed), `WI-0084` (a zero anchor collapses the dispersion floor), `WI-0085` (
 impact, so the notification threshold is unreachable from live ingestion), `WI-0086` (`IndustryEvent` is keyed by
 `int`, so the `Guid`-shaped recalibration route cannot address one) and `WI-0087` (a notification has no recipient).
 
+## Refinement (`Session: Stage-1-Wave-1.4-Refinement`, 2026-11-21)
+
+The wave closed with two of its own discoveries still open. **`WI-0085`:** no connector records a measured event impact,
+so nothing the platform ingested could reach the notification threshold, and only a fixture writing impacts directly
+could prove that half of `WI-0029`. That gap is closed without letting anything invent an opinion about what an event
+means:
+
+- **`EventReactionMeasurer`** (pure) measures the reaction an event's date divides the recorded sessions into: a
+  sixty-session baseline (twenty minimum), a five-session reaction window, the baseline's mean daily drift subtracted
+  from the raw move, two points per percent of abnormal return against a 12.5 % full band, capped at one band
+  (`DEC-047`).
+- **`EventImpactService.MeasureReactionAsync`** applies it only when all three recorded impacts are zero — a recorded
+  movement is evidence and always wins — and carries the measurement into the recalibration's rationale, so the row
+  says whether the numbers were recorded or measured. Industry events stay unmeasured by design: a macro observation's
+  effect is on the sector, and one ticker's move after it is at least as likely to be that company's own news.
+- **`IEventRecalibrationRepository.GetReactionBarsAsync`** reads only the bounded window around the event date.
+
+- **`WI-0086`:** an industry event was unreachable over HTTP at all — its table is keyed by `int IDENTITY`
+  while the recalibration surface is `Guid`-shaped, so the corporate route could only answer `404`. The two tables now
+  have a route each: `POST /api/events/industry/{id:int}/recalibrate` runs the same pipeline for an industry event,
+  and the corporate route's summary says which route addresses which key. `EventIntelligenceEndpointTests` asserts
+  all five routes from endpoint metadata; `IndustryEventRouteTests` recalibrates a recorded `Regulatory` event over
+  HTTP — magnitude 0, the recorded `Negative` kept, no adjustments, no notification — and proves both `404`s. The
+  deeper identity unification is `PROPOSED` as `WI-0088`.
+
+Gate at the refinement's close: `dotnet build PIQ.slnx -c Release` **0 warnings, 0 errors**; unit **263 passed /
+0 failed**; integration **85 passed / 0 failed**; seam **7 checks passed, exit 0**. `EventReactionMeasurerTests` (8) pin
+the refusals and the arithmetic; `EventReactionMeasurementTests` (2) prove the whole path — ingested bars, a filing
+recorded exactly as the SEC reader records one, and a `Critical` notification at magnitude 80 — with no test-written
+impact. Claim-by-claim evidence: `docs/validation/validation-index.md` § *Refinement · `WI-0085`, `WI-0086`*.
+
+The eight discoveries that remain stay `PROPOSED`; `WI-0085` and `WI-0086` are `DONE` in the backlog, each with its
+acceptance criteria rewritten to describe what was actually built.
+
 ## Next
 
 `Session: Stage-1-Wave-1.5` — wave range `WAVE-1.5` · item range `WI-0030` … `WI-0034` · next item `WI-0030`

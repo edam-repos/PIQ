@@ -553,5 +553,26 @@ both stores.
 `WI-0079` (macro fingerprints are not opportunity-scoped, so a second opportunity records nothing),
 `WI-0080` (event metadata has no HTTP reader), `WI-0081` (no write path for `ExpectationRecord`),
 `WI-0082` (no option-chain or dividend ingestion, so premium and dividend attribution is fixture-only),
-`WI-0083` (the stored scenario assessment cannot name its measure) and `WI-0084` (a zero anchor collapses the
-dispersion floor). All six are `PROPOSED` rows in the backlog; none was folded into this wave.
+`WI-0083` (the stored scenario assessment cannot name its measure), `WI-0084` (a zero anchor collapses the
+dispersion floor), `WI-0085` (no connector records a measured event impact, so the notification path was unreachable
+from live ingestion), `WI-0086` (`IndustryEvent` is keyed by `int`, so it cannot be addressed by the `Guid`-shaped
+route) and `WI-0087` (a notification has no recipient). All nine were logged `PROPOSED` rather than folded into this
+wave; `WI-0085` was then delivered by the refinement session below, and the other eight remain `PROPOSED`.
+
+### Refinement · `WI-0085`, `WI-0086` — measured impact and an addressable industry event (validated 2026-11-21)
+
+Session `Session: Stage-1-Wave-1.4-Refinement`. The wave closed with event intelligence able to move scores and tell a
+person about it, yet nothing the platform ingested could ever reach the notification threshold: the SEC reader
+records every filing as `Unclassified` with zero movement and the FRED reader records none. The refinement closed that
+gap without letting anything invent an opinion — the impact is measured from the sessions the record already holds.
+Gate at close: `dotnet build PIQ.slnx -c Release` **0 warnings, 0 errors**; unit **263 passed / 0 failed**; integration
+**85 passed / 0 failed**; seam **7 checks passed, exit 0**.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A recorded impact is never replaced; one that was not recorded is measured from the recorded closes | `EventImpactService.MeasureReactionAsync` returns the recorded signal untouched when any of the three impacts is non-zero, and otherwise measures `EventReactionMeasurer` over `GetReactionBarsAsync` (`DEC-047`). `EventReactionMeasurerTests.ANegativeReaction…` and `APositiveReaction…` pin −10 % → −20 / +20 / −20 and +10 % → +20 / −20 / +20; `TheBaselineDrift_IsSubtractedFromTheRawMove` pins a flat window over a half-percent-a-session baseline at exactly one point of decline. |
+| An event that cannot be measured says so instead of reporting zero | `WithoutAMonthOfSessions_IsNotMeasuredAndNamesTheShortfall` (10 baseline sessions, 20 required) and `WithoutASessionOnOrAfterTheEvent…` both return `IsMeasured = false` with empty evidence and a rationale naming the gap; `EventReactionMeasurementTests.AnEventWithNoRecordedReactionAndNoSessionsAfterIt…` proves the recalibration then records magnitude 0, `Neutral`, no notification, and a rationale that says the reaction could not be measured. |
+| A measured movement is bounded, so a crash cannot be counted as several bands of event impact | `AMoveLargerThanOneBand_IsCappedAtTheBand`: a 40 % fall (−40 % abnormal, 80 points of the scale) is reported as exactly ±25. |
+| The movement reaches the notification path from ingested rows alone | `EventReactionMeasurementTests.AnUnclassifiedEvent_WhoseReactionWasMeasured…` ingests 70 quiet sessions at 100 followed by a ten-percent fall, records a filing exactly as the SEC reader would (`Unclassified`, no impacts), recalibrates over HTTP and reads back magnitude 80, `Strong Negative`, `RequiresNotification`, `−20 / +20 / −20` and one unread `Critical` notification whose `RecalibrationId` names the recalibration. No test writes an impact. |
+| The row explains where its magnitude came from | The recalibration's rationale carries the measurement's own sentence — the entry and exit closes, the baseline drift, the abnormal move and the points — so `measured rather than recorded` and `abnormal move is -10` are asserted on the stored row, not inferred from the response. |
+| An industry event is reachable over HTTP by the identity its table actually has | `POST /api/events/industry/{eventId:int}/recalibrate` (`Analytics.Execute`) is wired to the existing `RecalibrateIndustryEventAsync`, and the corporate route's summary names it instead of promising a `404` (`WI-0086`). `EventIntelligenceEndpointTests` asserts all five routes, their verbs and their capabilities from endpoint metadata; `IndustryEventRouteTests` recalibrates a recorded `Regulatory` event over HTTP and reads back magnitude 0, the recorded `Negative` kept as evidence, `RequiresNotification` false, all three adjustments 0 and **no** notification, then proves the corporate route still answers `404` for that row and this route answers `404` for an identity that does not exist. |

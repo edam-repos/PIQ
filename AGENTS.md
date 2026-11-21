@@ -61,7 +61,7 @@ When instructions or specifications conflict, lower-numbered levels prevail:
 
 ### 4. Human-AI Collaboration & Guardrails
 
-* **Autonomous Action**: The agent MAY act autonomously on backlog items within approved architecture that are fully reversible.
+* **Autonomous Action**: The agent MAY act autonomously on backlog items within approved architecture that are fully reversible. **Committing the agent's own verified work is pre-authorized** (human lead, 2026-11-21, `DEC-048`): a normal commit is reversible and reviewing it after the fact is cheaper than stalling delivery on a signature. The agent commits at the end of each increment, with a message that names the work item. `git push`, history rewrites, branch deletion and every item in the sign-off list below remain outside that authorization.
 * **Mandatory Human Approval**: The agent MUST stop and obtain explicit human sign-off before:
   * Destructive actions (schema drops, data deletion, git history rewrites).
   * Altering scope, baseline technology stack, or approved solution architecture.

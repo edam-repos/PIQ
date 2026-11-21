@@ -1085,3 +1085,61 @@ and keeps the test suite honest, because a suite that needs a network call is a 
 **Consequences.** `WI-0030` is delivered against the seam and is proven with the stub; swapping in a real runtime later
 is an adapter plus a configuration key. Any future agent feature that cannot be expressed through the seam is a signal
 that the seam is wrong, not that the package is needed.
+
+### DEC-047 — An event that records no movement has its movement measured from the sessions it already has
+
+*Date*: 2026-11-21 (WAVE-1.4 refinement) · *Status*: Accepted
+
+**Context.** `WI-0029` decides whether an event is material from the three impact points recorded on it, and
+`WI-0085` found that no connector records any: the SEC filings reader writes `Unclassified` with zero movement and the
+FRED reader records none at all. Event intelligence therefore worked end to end and could never fire in production —
+the notification threshold was unreachable, and only a test fixture writing impacts directly could prove the path.
+
+**Decision.** When a corporate event records no measured movement, the recalibration measures one from the sessions
+already in the system of record (`EventReactionMeasurer`, `WI-0085`): the baseline is the last sixty sessions before
+the event date (at least twenty are required), the reaction window is the first five sessions on or after it, the
+baseline's mean daily drift is subtracted from the window's raw return, and the abnormal return is worth two points
+per percent — a 12.5 % abnormal move is one full 25-point material band — capped at that one band. The confidence and
+expectation movements take the sign of the abnormal return and the risk movement mirrors it. A recorded impact always
+wins: a derived movement never overwrites one the connector or an analyst recorded. When the reaction cannot be
+measured, the recalibration records that it could not and why, which is a different fact from recording zero.
+Industry and macro events are not measured this way: their effect is on a sector, and one ticker's move after a rate
+decision is at least as likely to be that company's own news.
+
+**Rationale.** A connector cannot measure what an event did to a score; the market can, and the closes are already in
+the record. Measuring keeps `AGENTS.md` §2 intact — the number is arithmetic over recorded evidence, reproducible from
+the same rows, and it makes no claim about what the event *meant*. The alternative, letting the AI layer or a
+hand-tuned table assign the impact, would have put an opinion into the score. The band cap is what keeps the
+measurement honest: a stock that halves on a restatement is an event whose effect the composite already reflects, not
+five bands of event impact.
+
+**Consequences.** A filing can now be material without anyone measuring it by hand, so the notification path is
+reachable from ingested evidence. The measurement is a snapshot: re-running the recalibration after more sessions
+arrive records a new row with a new magnitude, exactly as re-assessing a thesis records a new assessment. Because the
+composite reads the same closes, one event's reaction can influence both the composite and the event delta; that
+interaction is bounded by the one-band cap, every part of it is recorded, and a future decision may narrow it by
+excluding the reaction window from the composite.
+
+### DEC-048 — The agent commits its own verified work; a signature is not the gate
+
+*Date*: 2026-11-21 · *Status*: Accepted (human lead)
+
+**Context.** Every wave of this project has closed with its work uncommitted, its gate numbers quoted from a working
+tree, and a "not committed" caveat in the handoff. The delivery loop therefore ended at *review me later*, and the
+record on disk was only ever as good as the next session's diligence — a `git status` full of `M` and `??` was the
+normal state at every wave boundary.
+
+**Decision.** Committing the agent's own verified work is pre-authorized and is part of the increment, not a request:
+the agent commits when the build is 0/0, both suites are green and the seam passes, with a message that names the work
+item. `AGENTS.md` §4 records the exception; §4's sign-off list is otherwise unchanged, which means `git push`, history
+rewrites, branch deletion, schema drops and data deletion still need a human decision.
+
+**Rationale.** A commit is reversible, reviewable after the fact and cheap to amend; asking permission for it trades a
+reversible act for a stalled session, and the person who would sign it is the same person who would review the diff.
+The risk a commit carries is *unreviewed* code on a branch, not lost work — and the working tree already carried that
+risk, unrecorded, for the whole session.
+
+**Consequences.** Each increment ends with a commit and a clean tree, so the handoff's "verified" numbers name a real
+revision. The agent must still be able to say what it committed: messages name the work item and the decision, and a
+commit containing unrelated work is a defect to report rather than a convenience to hide. Pushing remains a separate,
+human-directed action — nothing leaves this machine without being asked.
