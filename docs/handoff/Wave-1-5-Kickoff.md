@@ -2,7 +2,7 @@
 
 **Session**: `Session: Stage-1-Wave-1.5` — one wave, one session (`AGENTS.md` §7).
 **Wave**: `WAVE-1.5` · **Items**: `WI-0030` … `WI-0034` · **Entry item**: `WI-0030` (`PROPOSED` → set `READY` when you open).
-**Predecessor**: `docs/handoff/Wave-1-4.md` (`WAVE-1.4` closed 2026-11-16 with six items `DONE`; its three production-blocking gaps — `WI-0079`, `WI-0085` and `WI-0086` — were closed by a refinement on 2026-11-21).
+**Predecessor**: `docs/handoff/Wave-1-4.md` (`WAVE-1.4` closed 2026-11-16 with six items `DONE`; its production-blocking gaps — `WI-0073`, `WI-0079`, `WI-0085` and `WI-0086` — were closed by a refinement on 2026-11-21).
 
 ## 1. Open the session like this
 
@@ -34,7 +34,7 @@ Declare the session in your first answer: `Session: Stage-1-Wave-1.5` · wave ra
 | `WI-0034` | Forecasting variance analysis engine | `PROPOSED` | Outcome vs original expectation, quantified forecast accuracy, calibration input to future confidence. |
 
 Out of scope, and not to be absorbed: `WAVE-1.6` (`WI-0035`+, the Blazor WASM client) and every `PROPOSED`
-discovery logged by `WAVE-1.4` (`WI-0079` … `WI-0088`, of which `WI-0079`, `WI-0085` and `WI-0086` are now `DONE`). Log new findings as `PROPOSED` items, never as prose here.
+discovery logged by `WAVE-1.4` (`WI-0079` … `WI-0088`, of which `WI-0073`, `WI-0079`, `WI-0085` and `WI-0086` are now `DONE`). Log new findings as `PROPOSED` items, never as prose here.
 
 ## 3. What already exists — do not rebuild it
 
@@ -109,12 +109,12 @@ Everything the agents are supposed to *explain* is already computed, stored and 
 dotnet build PIQ.slnx -c Release
 
 # Test suites. `dotnet test` CANNOT run in this session (Win32Exception (5) in the VSTest host, WI-0073).
-# Build Debug first: the runner executes tests/<Suite>/bin/Debug/net10.0 and will silently report a stale
+# Build Debug first: the runner executes tests/<Suite>/bin/Debug/net10.0 and will report a stale
 # assembly's totals if you only built Release.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Unit          # 263 passed / 0 failed at the WAVE-1.4 refinement close
-pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Integration   # 87 passed / 0 failed at the WAVE-1.4 refinement close
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 263 passed / 0 failed at the WAVE-1.4 refinement close
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 87 passed / 0 failed at the WAVE-1.4 refinement close
 
 # Schema. The design-time factory defaults to Windows integrated security on localhost,1433 — do NOT pass a
 # sa password: the local system of record accepts no SQL login, and `Login failed for user 'sa'` is the symptom.

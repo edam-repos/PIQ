@@ -108,7 +108,7 @@ impact, so the notification threshold is unreachable from live ingestion), `WI-0
 
 ## Refinement (`Session: Stage-1-Wave-1.4-Refinement`, 2026-11-21)
 
-The wave closed with three of its own discoveries still open. **`WI-0085`:** no connector records a measured event impact,
+The wave closed with four of its own discoveries still open. **`WI-0085`:** no connector records a measured event impact,
 so nothing the platform ingested could reach the notification threshold, and only a fixture writing impacts directly
 could prove that half of `WI-0029`. That gap is closed without letting anything invent an opinion about what an event
 means:
@@ -123,6 +123,11 @@ means:
   effect is on the sector, and one ticker's move after it is at least as likely to be that company's own news.
 - **`IEventRecalibrationRepository.GetReactionBarsAsync`** reads only the bounded window around the event date.
 
+- **`WI-0073`:** the runner that produces every number in this record lived in `%TEMP%`, so a clean clone had no way to
+  run the suites at all and no recorded number could be reproduced. It is repository code now —
+  `tools/piq-test-runner/` plus `tools/Run-PiqTests.ps1` — deliberately outside `PIQ.slnx`, with a real `-Filter`, a
+  refusal to run a suite that was not built for the configuration asked for, and the assembly's build time in the
+  summary (`DEC-050`).
 - **`WI-0079`:** a macro observation ingested for a second opportunity recorded nothing at all — silently, with the
   run reporting a complete ingestion — because the industry event's fingerprint was built from the series and the
   date but not from its owner, and `ConnectorIngestionRecords.Fingerprint` is unique. An industry event's natural key
@@ -144,8 +149,8 @@ recorded exactly as the SEC reader records one, and a `Critical` notification at
 impact. Claim-by-claim evidence: `docs/validation/validation-index.md` § *Refinement · `WI-0079`, `WI-0085`,
 `WI-0086`*.
 
-The seven discoveries that remain stay `PROPOSED`; `WI-0079`, `WI-0085` and `WI-0086` are `DONE` in the backlog, each with
-its acceptance criteria rewritten to describe what was actually built.
+The seven discoveries that remain stay `PROPOSED`; `WI-0073`, `WI-0079`, `WI-0085` and `WI-0086` are `DONE` in the backlog,
+each with its acceptance criteria rewritten to describe what was actually built.
 
 ## Next
 

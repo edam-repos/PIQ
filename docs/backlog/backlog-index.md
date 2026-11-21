@@ -263,10 +263,11 @@ Every Work-Item transitions through the following auditable states:
     * *Note*: `PROPOSED` — a durability design (outbox versus reconciliation job) belongs to the wave that owns the repository services (`WAVE-1.3`).
     * *Status*: `PROPOSED`
   * `WI-0073` | `P2` | **Run both suites without the VSTest host**
-    * *Description*: In a restricted session `dotnet test` cannot start the test host (`Win32Exception (5)` at `DefaultEngineInvoker.SetParentProcessExitCallback`), so the gate numbers are produced by an in-process reflection runner kept outside the repository. Verified evidence therefore depends on an artifact nobody else can reproduce.
-    * *Acceptance Criteria*: `tools/Run-PiqTests.ps1` publishes a suite, runs it in-process, prints `passed=`, `failed=` and `skipped=` counts and propagates the exit code; `README.md` documents both entry points; `dotnet test` remains the default where the host can start.
-    * *Note*: `PROPOSED` — the runner is delivery tooling, not platform code, so it needs its own item instead of riding inside a connector wave.
-    * *Status*: `PROPOSED`
+    * *Description*: In a restricted session `dotnet test` cannot start the test host (`Win32Exception (5)` at `DefaultEngineInvoker.SetParentProcessExitCallback`), so the gate numbers were produced by an in-process reflection runner kept outside the repository — verified evidence that depended on an artifact nobody else could reproduce.
+    * *Acceptance Criteria*: `tools/Run-PiqTests.ps1` builds the runner if needed, runs the suite in-process, prints `passed=`, `failed=` and `skipped=` counts with the assembly build time, accepts a real `-Filter`, and exits non-zero on a failure — from a clean clone, with nothing outside the repository.
+    * *Evidence*: `tools/piq-test-runner/` (`Program.cs` + `Piq.TestRunner.csproj`) and `tools/Run-PiqTests.ps1` are repository-owned; the script resolves the repository root from its own location, builds the runner on demand, loads `.env` without overwriting the ambient environment, copies the native SQL client beside the output, and refuses a suite that has not been built for the configuration asked for (`DEC-050`). The runner is absent from `PIQ.slnx` on purpose, so the gate tool never rides on the solution build. It builds clean under the repository analyzers (0 warnings, `TreatWarningsAsErrors`) with no exemption. A `-Filter` run now reports what it excluded — `-Filter MacroIngestionSharingTests` runs 2 of 87 and says `excluded 85` — which retires the old no-op filter. Verified from the new location: unit **263 passed / 0 failed**, integration **87 passed / 0 failed**, seam **7 checks passed**.
+    * *Note*: delivery tooling, not platform code; `dotnet test` remains unusable in this environment, so this script is the supported gate.
+    * *Status*: `DONE`
   * `WI-0074` | `P2` | **Give provider payloads their own artifact category**
     * *Description*: `ContentArtifactCategory` offers `Filing`, `Transcript`, `ResearchReport` and `Other`, so every raw connector payload (market-data JSON, news JSON, filings index XML) is archived as `Other`. Provenance payloads cannot be listed or purged apart from research material, which weakens both retention and audit.
     * *Acceptance Criteria*: A dedicated category exists for provider payloads; ingestion, purge and the catalogue tests use it; existing `Other` artifacts are re-labelled or explicitly grandfathered.
@@ -908,4 +909,3 @@ Edam providers for the buffering).
     * *Acceptance Criteria*: The runbook states the position, the cost of switching, and the steps; no code or DSN changes are made.
     * *Status*: `DONE`
     * *Evidence*: `docs/architecture/PIQ-04-Container-Environment.md` §7 (position + switch procedure); `DEC-012` unchanged.
-

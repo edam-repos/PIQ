@@ -1172,3 +1172,30 @@ still a replay. Because identity changed, an opportunity that ingested macro dat
 one additional row when it next ingests the same observation: dev data only, and preferable to a rule that silently
 drops facts. Any future shared-series table (`WI-0088` territory) would revisit this, since a shared row would then be
 the thing identified.
+
+### DEC-050 — The gate tool lives in the repository, and the solution does not build it
+
+*Date*: 2026-11-21 (WAVE-1.4 refinement) · *Status*: Accepted
+
+**Context.** `dotnet test` cannot start the VSTest host in this environment (`Win32Exception (5)` at
+`SetParentProcessExitCallback`), so the gate numbers were produced by a small in-process reflection runner that I kept
+in `%TEMP%`. Every handoff then quoted numbers that depended on a folder outside version control: a temp cleanup, a
+different machine or a fresh clone left the suites unrunnable, and nobody could reproduce a claim already made.
+
+**Decision.** The runner is repository code — `tools/piq-test-runner/` (the invoker and its project) and
+`tools/Run-PiqTests.ps1` (the entry point). It is deliberately **not** in `PIQ.slnx`: the solution builds the platform,
+and a tool that runs the tests should not be built by the build it is judging. The script resolves the repository root
+from its own location, builds the runner on demand, loads `.env` without overwriting the ambient environment, copies
+the native SQL client beside the output, refuses a suite that has not been built in the configuration asked for, and
+passes a real `-Filter` (the old one was silently ignored).
+
+**Rationale.** The evidence rule in `AGENTS.md` §9 is not "tests passed somewhere"; it is "the gate can be reproduced".
+A tool outside the repository makes every recorded number unverifiable in a way no reviewer would notice. Keeping it
+out of the solution keeps the shipped build's contract clean — a developer tool does not belong to the platform — while
+`tools/` is exactly where `/tools/Verify-SessionSeam.ps1` already lives.
+
+**Consequences.** A clean clone can run both suites (`pwsh -File tools/Run-PiqTests.ps1 -Suite Unit`). The runner builds
+under the repository's analyzers with no exemption, so it cannot rot into unbuildable code. It still executes the
+*built* suite rather than rebuilding it, so the script refuses to run when the suite is missing and prints the
+assembly's build timestamp — a stale run is visible instead of silent. `dotnet test` remains unusable here; the day it
+works, this tool retires and the script becomes a thin wrapper.

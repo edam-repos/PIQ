@@ -37,13 +37,13 @@ Full evidence record: `docs/validation/validation-index.md` (`WAVE-1.4` section)
 ```powershell
 dotnet build PIQ.slnx -c Release                 # 0 warnings, 0 errors                    → verified 2026-11-16
 
-# `dotnet test` CANNOT start the VSTest host in this session (Win32Exception (5), WI-0073). The supported gate is
-# the out-of-repo in-process runner; it executes tests/<Suite>/bin/Debug/net10.0, so BUILD DEBUG FIRST or it
-# silently reports a stale assembly's totals.
+# `dotnet test` CANNOT start the VSTest host in this session (Win32Exception (5), and no configuration changes
+# that). The supported gate is the in-process runner in tools/ (`WI-0073`, `DEC-050`). It executes
+# tests/<Suite>/bin/Debug/net10.0, so BUILD DEBUG FIRST or it reports a stale assembly — the summary prints the
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Unit          # 263 passed / 0 failed → verified
-pwsh -File "$env:TEMP\piq-test-runner\Run-PiqSuite.ps1" -Suite Integration   # 87 passed / 0 failed → verified
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 263 passed / 0 failed → verified
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 87 passed / 0 failed → verified
 
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj   # Development: scheduler on, local dev tokens enabled
 pwsh -File tools/Verify-SessionSeam.ps1                 # 7 checks passed, exit 0
@@ -170,7 +170,7 @@ docs/handoff/            Wave-1-1 … Wave-1-4.md closures, Wave-1-7/1-10/1-11/1
 
 | Risk | Impact | Mitigation |
 | :--- | :--- | :--- |
-| `dotnet test` cannot start the VSTest host (`Win32Exception (5)` at `SetParentProcessExitCallback`) | Gate numbers come from an out-of-repo in-process runner | `WI-0073` promotes it to `tools/Run-PiqTests.ps1`. It runs **Debug** output — build Debug or get stale totals — and its `-Filter` is a no-op |
+| `dotnet test` cannot start the VSTest host (`Win32Exception (5)` at `SetParentProcessExitCallback`) | Gate numbers come from the in-process runner in `tools/` | `tools/Run-PiqTests.ps1` is repository-owned, builds the runner on demand and passes a real `-Filter`; it still runs **Debug** output, so build Debug or get stale totals — the summary prints the assembly build time |
 | A score can be recomputed over thin evidence and look authoritative | A 2-dimension composite reads like a 7-dimension one | `AvailableDimensionCount` and the rationale are stored with every assessment; the scorecard marks unavailable dimensions with their reason |
 | The measured reaction and the composite read the same closes | One event can influence both the composite and its recorded delta | The delta is capped at one material band, every part is recorded, and `DEC-047` names the interaction as a future decision to narrow |
 | Industry-event identity changed with `DEC-049` | An opportunity that ingested macro data before the change records one extra row on its next ingest of the same observation | Dev data only; the alternative was a key that silently dropped facts. Any shared-series table (`WI-0088`) would revisit it |
@@ -198,4 +198,4 @@ Still `PROPOSED`: `WI-0080` (no HTTP reader for the `jsonb` event metadata), `WI
 fixture-only — `P1` in effect), `WI-0083` (a stored scenario assessment cannot name its measure), `WI-0084` (a zero
 anchor collapses the dispersion floor), `WI-0087` (notifications have no recipient) and `WI-0088` (one identity for an
 industry event across both stores).
-Still open from earlier waves: `WI-0071`–`WI-0074` (`P1` quote instant and cross-store consistency among them) and `WI-0041`–`WI-0043`. See `docs/backlog/backlog-index.md`.
+Still open from earlier waves: `WI-0071`–`WI-0072` (`P1` quote instant and cross-store consistency), `WI-0074` (a dedicated artifact category for provider payloads) and `WI-0041`–`WI-0043` (security identities and ACLs). `WI-0073` was delivered by the refinement session. See `docs/backlog/backlog-index.md`.
