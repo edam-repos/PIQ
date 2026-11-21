@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PIQ.Application.Analytics;
 using PIQ.Application.Financials;
+using PIQ.Application.Memory;
 using PIQ.Application.Opportunities;
 using PIQ.Application.Search;
 using PIQ.Application.Thesis;
@@ -38,7 +39,9 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IEventMetadataQueryService, EventMetadataQueryService>();
         services.TryAddScoped<IPerformanceAttributionService, PerformanceAttributionService>();
         services.TryAddScoped<IEventImpactService, EventImpactService>();
+        services.TryAddScoped<IMemoryService, MemoryService>();
 
         return services;
     }
 }
+

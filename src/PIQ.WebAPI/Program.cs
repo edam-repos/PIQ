@@ -123,6 +123,10 @@ app.MapPiqAttributionEndpoints();
 app.MapPiqExpectationEndpoints();
 app.MapPiqEventIntelligenceEndpoints();
 
+// Digital Investment Memory (WAVE-1.5, WI-0033): the post-mortems, lessons and outcome narratives the platform writes
+// down, searched together with the facts it indexed.
+app.MapPiqMemoryEndpoints();
+
 var search = app.MapGroup("/api/search").WithTags("Search");
 
 search.MapGet("/", async (
@@ -236,3 +240,4 @@ public sealed record AgentExecutionRequest(PiqAgentRole AgentRole, string Object
 
 /// <summary>Marker type used by integration tests to boot the Web API host.</summary>
 public partial class Program;
+

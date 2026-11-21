@@ -1420,5 +1420,40 @@ toolbox and the guardrail runner scoped too, which the host resolves per request
 assessment and says so when there is none: attaching an explanation to a live calculation would produce a paragraph no
 later reader could tie to a row.
 
+### DEC-059 — The memory stores what has no other home, and one query ranks that beside the facts
+
+*Date*: 2026-11-21 (WAVE-1.5) · *Status*: Accepted
+
+**Context.** `WI-0033` asks for a repository that accumulates historical opportunities, original assumptions, events,
+outcomes, post-mortems and lessons, searchable through PostgreSQL `tsvector`. Five of those six already live in SQL Server
+with their provenance and are already reachable by identity, and `DEC-045` had already decided that the memory indexes
+facts rather than copying them. What remained was the sixth — the interpretation a person writes down — and the question
+of what a search actually returns.
+
+**Decision.** A PostgreSQL table `memory_records` holds only what has no other home: post-mortems, lessons learned and
+outcome narratives, with kind, an optional opportunity identifier, the symbol, title, narrative, the fingerprints of the
+facts the narrative explains, the author and the two instants (occurred, recorded). Its `SearchVector` is generated from
+title (weight A) and narrative (weight B). One function, `piq_search_memory`, ranks those records **and** the indexed
+documents in a single `UNION`, returning an identifier, a source kind, a highlighted snippet, a rank, the opportunity and
+the instant. `PostgreSqlMemoryRepository` returns those as `MemorySearchResult` — a projection, never a copy of the fact —
+so a caller loads the live row from the store that owns it. `OpportunityId` is nullable on purpose: deleting an
+opportunity removes its indexed projections and leaves the lesson attached to the identifier, because a lesson outlives
+the position that taught it. A record that names neither an opportunity nor a symbol is refused (nobody could find it
+again), and a record dated after the instant it was recorded is refused: that is a forecast, and the platform keeps no
+forecast here.
+
+**Rationale.** "Have we seen something like this before" is answered by ranking both halves together — a lesson the
+platform wrote and a filing it ingested are competing answers to the same question. Returning identifiers rather than
+rows is what keeps the single source of truth intact: the search can never be the place a stale number is read from, and
+a fact that moves in SQL Server is never contradicted by a copy in PostgreSQL. Storing only the interpretation is the
+narrowest possible reading of `DEC-045` that still makes the memory worth having.
+
+**Consequences.** The table and the function ship in the versioned SQL script (`DEC-008`), so an environment must re-apply
+`init_postgres_tsvector.sql` before it can store a lesson — the same step the search projection already needs. A memory
+record is history: the routes record and read, and there is no update, because a lesson that can be quietly rewritten
+teaches nothing; a correction is a new record. An `OpportunityId` may name a row that no longer exists, which is the
+intended state rather than a dangling reference — the symbol travels with the record so it can still be found.
+
+
 
 

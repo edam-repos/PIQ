@@ -5,10 +5,12 @@
 --
 --  Purpose
 --    Store the searchable projection of news, SEC filings and earnings
---    transcripts with native `tsvector` full-text search, and semi-structured
---    event metadata as `JSONB`. SQL Server remains the system of record (see
---    PIQ-05-Canonical-Data-Model.md); this database only holds derived,
---    re-buildable search data, so it is never the authority for a fact.
+--    transcripts with native `tsvector` full-text search, semi-structured event
+--    metadata as `JSONB`, and the Digital Investment Memory records that have no
+--    home in the relational system of record (WAVE-1.5, WI-0033). SQL Server
+--    remains the system of record (see PIQ-05-Canonical-Data-Model.md); this
+--    database holds derived, re-buildable search data and the memory records
+--    themselves, so it is never the authority for a canonical fact.
 --
 --  Idempotent: safe to run repeatedly (`CREATE ... IF NOT EXISTS`).
 --  Usage:
@@ -151,5 +153,136 @@ $$;
 
 COMMENT ON FUNCTION piq_search_documents(text, integer, varchar, uuid) IS
     'Ranked full-text search over knowledge_search with <mark>-highlighted body fragments.';
+
+-- ---------------------------------------------------------------------------
+-- 4. Digital Investment Memory records (WAVE-1.5, WI-0033)
+--    What has no home in the system of record: post-mortems, lessons learned and
+--    outcome narratives. The facts they are about are indexed, never copied, so
+--    this table holds the interpretation and only the identifiers and
+--    fingerprints of the facts (DEC-045). "OpportunityId" is deliberately
+--    nullable: a lesson outlives the position that taught it.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS memory_records (
+    "Id"                   uuid         PRIMARY KEY,
+    "Kind"                 varchar(32)  NOT NULL,
+    "OpportunityId"        uuid         NULL,
+    "Symbol"               varchar(32)  NOT NULL DEFAULT '',
+    "Title"                text         NOT NULL DEFAULT '',
+    "Narrative"            text         NOT NULL DEFAULT '',
+    "EvidenceFingerprints" jsonb        NOT NULL DEFAULT '[]'::jsonb,
+    "Author"               varchar(128) NOT NULL DEFAULT '',
+    "OccurredAt"           timestamptz  NOT NULL DEFAULT now(),
+    "RecordedAt"           timestamptz  NOT NULL DEFAULT now(),
+
+    -- Derived, always-correct search vector. Title is weighted above the narrative
+    -- for the same reason a headline outranks a paragraph. The expression stays
+    -- IMMUTABLE through the explicit 'english' regconfig.
+    "SearchVector"         tsvector     GENERATED ALWAYS AS (
+        setweight(to_tsvector('english', coalesce("Title", '')),     'A') ||
+        setweight(to_tsvector('english', coalesce("Narrative", '')), 'B')
+    ) STORED,
+
+    CONSTRAINT ck_memory_records_kind
+        CHECK ("Kind" IN ('PostMortem', 'Lesson', 'OutcomeNarrative')),
+    CONSTRAINT ck_memory_records_citations_is_array
+        CHECK (jsonb_typeof("EvidenceFingerprints") = 'array'),
+    CONSTRAINT ck_memory_records_occurred_at
+        CHECK ("OccurredAt" > '1900-01-01')
+);
+
+COMMENT ON TABLE memory_records IS
+    'Digital Investment Memory: post-mortems, lessons learned and outcome narratives indexed by tsvector (WI-0033).';
+COMMENT ON COLUMN memory_records."EvidenceFingerprints" IS
+    'Fingerprints of the recorded facts the narrative explains, so a lesson points at the number it is about (DEC-036).';
+COMMENT ON COLUMN memory_records."SearchVector" IS
+    'Generated tsvector: title weight A, narrative weight B. GIN-indexed.';
+
+CREATE INDEX IF NOT EXISTS ix_memory_records_vector
+    ON memory_records USING gin ("SearchVector");
+
+CREATE INDEX IF NOT EXISTS ix_memory_records_opportunity_occurred
+    ON memory_records ("OpportunityId", "OccurredAt" DESC);
+
+CREATE INDEX IF NOT EXISTS ix_memory_records_kind_occurred
+    ON memory_records ("Kind", "OccurredAt" DESC);
+
+-- Ranked memory search over what the platform stores and what it indexes. One query answers "have we
+-- seen something like this before": the lessons the platform wrote down and the facts it recorded,
+-- ranked together, each hit carrying the identifier of the row that owns it (DEC-045).
+DROP FUNCTION IF EXISTS piq_search_memory(text, integer, uuid, varchar);
+
+CREATE OR REPLACE FUNCTION piq_search_memory(
+    p_query text,
+    p_limit integer DEFAULT 20,
+    p_opportunity_id uuid DEFAULT '00000000-0000-0000-0000-000000000000',
+    p_kind varchar DEFAULT '')
+RETURNS TABLE (
+    "Id"            uuid,
+    "Source"        varchar,
+    "Title"         text,
+    "Snippet"       text,
+    "Rank"          real,
+    "OpportunityId" uuid,
+    "OccurredAt"    timestamptz)
+LANGUAGE sql
+STABLE
+AS $$
+    WITH parsed AS (
+        SELECT websearch_to_tsquery('english', p_query) AS query
+    ),
+    hits AS (
+        SELECT records."Id",
+               'MemoryRecord'::varchar AS "Source",
+               records."Title",
+               ts_headline(
+                   'english',
+                   records."Narrative",
+                   parsed.query,
+                   'StartSel=<mark>, StopSel=</mark>, MaxWords=36, MinWords=10, ShortWord=3, MaxFragments=2'
+               ) AS "Snippet",
+               ts_rank(records."SearchVector", parsed.query) AS "Rank",
+               records."OpportunityId",
+               records."OccurredAt"
+        FROM memory_records AS records
+        CROSS JOIN parsed
+        WHERE records."SearchVector" @@ parsed.query
+          AND (p_kind = '' OR records."Kind" = p_kind)
+          AND (p_opportunity_id = '00000000-0000-0000-0000-000000000000'::uuid OR records."OpportunityId" = p_opportunity_id)
+
+        UNION ALL
+
+        SELECT documents."Id",
+               'IndexedDocument'::varchar AS "Source",
+               documents."Title",
+               ts_headline(
+                   'english',
+                   documents."Body",
+                   parsed.query,
+                   'StartSel=<mark>, StopSel=</mark>, MaxWords=36, MinWords=10, ShortWord=3, MaxFragments=2'
+               ) AS "Snippet",
+               ts_rank(documents."SearchVector", parsed.query) AS "Rank",
+               documents."OpportunityId",
+               documents."PublishedAt" AS "OccurredAt"
+        FROM knowledge_search AS documents
+        CROSS JOIN parsed
+        WHERE documents."SearchVector" @@ parsed.query
+          -- A document is not a kind of memory record: asking for a kind excludes the other store.
+          AND p_kind = ''
+          AND (p_opportunity_id = '00000000-0000-0000-0000-000000000000'::uuid OR documents."OpportunityId" = p_opportunity_id)
+    )
+    SELECT hits."Id",
+           hits."Source",
+           hits."Title",
+           hits."Snippet",
+           hits."Rank",
+           hits."OpportunityId",
+           hits."OccurredAt"
+    FROM hits
+    ORDER BY hits."Rank" DESC, hits."OccurredAt" DESC, hits."Id"
+    LIMIT LEAST(coalesce(p_limit, 20), 200);
+$$;
+
+COMMENT ON FUNCTION piq_search_memory(text, integer, uuid, varchar) IS
+    'Ranked Digital Investment Memory search over memory_records and knowledge_search (WI-0033).';
 
 COMMIT;

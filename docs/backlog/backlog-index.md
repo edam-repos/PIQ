@@ -453,7 +453,7 @@ Every Work-Item transitions through the following auditable states:
 ### Wave 1.5: Microsoft Agent Framework Engine & Digital Investment Memory (`WAVE-1.5`)
 *Session Context*: `Session: Stage-1-Wave-1.5`  
 *Focus*: Microsoft Agent Framework C# orchestration, 8 specialized C# agents, AI guardrail enforcement, in-process Channels messaging, and Digital Investment Memory (DIM) indexing/variance analysis.  
-*Wave Status*: `IN PROGRESS` — `WI-0030`, `WI-0031` and `WI-0032` are `DONE`; `WI-0033` and `WI-0034` remain. No package is added while `DEC-046` is open.
+*Wave Status*: `IN PROGRESS` — `WI-0030` … `WI-0033` are `DONE`; `WI-0034` remains. No package is added while `DEC-046` is open.
 
 #### EPIC-109: Microsoft Agent Framework Engine & Multi-Agent Framework (MAF)
 * **FEAT-1091: Agent Engine Infrastructure & C# Agent Roles**
@@ -486,7 +486,8 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0033` | `P1` | **Implement Digital Investment Memory Repository**
     * *Description*: Build Digital Investment Memory repository in `PIQ.Infrastructure` accumulating historical opportunities, original thesis assumptions, events, outcomes, post-mortems, and lessons learned.
     * *Acceptance Criteria*: Historical investment records persist permanently and support semantic full-text search via PostgreSQL `tsvector`.
-    * *Status*: `PROPOSED`
+    * *Evidence*: The memory stores only what has no home elsewhere — post-mortems, lessons learned and outcome narratives — in a PostgreSQL `memory_records` table with a generated `SearchVector` (title weight A, narrative weight B) and the fingerprints of the facts the narrative explains; one function `piq_search_memory` ranks those records **and** the indexed facts in a single `UNION`, so "have we seen something like this before" is answered across both halves (`DEC-059`, `DEC-045`). `PostgreSqlMemoryRepository` + `MemoryService` + three routes: `POST /api/memory/records` (`Thesis.Modify`, author from the canonical principal), `GET /api/memory/records/{id}` and `GET /api/memory/search?q=&opportunityId=&kind=&take=` (`Opportunity.Read`). `MemoryRecordRules` (pure) refuse a record with no title, no narrative, no opportunity and no symbol, more than 20 citations, an undefined kind, or a date after the instant it was recorded. `MemoryRecordRulesTests` (9) pin those refusals and the normalisation (symbol upper-cased, title and narrative trimmed, citations de-duplicated, blank author recorded as `unattributed`, omitted occurrence defaulting to the recording instant). `MemoryRecordTests` (3) prove against both stores that a recorded lesson is created, read back by identity and found by `tsvector` with a `<mark>` snippet and a non-zero rank, that a `kind` filter excludes it, that it **outlives the opportunity that taught it** after the opportunity is deleted, and that an `analyst` is refused the write while a blank title is refused with its reason.
+    * *Status*: `DONE`
   * `WI-0034` | `P2` | **Implement Forecasting Variance Analysis Engine**
     * *Description*: Build variance engine comparing actual investment outcomes against original expectations, generating post-mortem learning metrics to calibrate future confidence scores.
     * *Acceptance Criteria*: Quantifies forecast accuracy and updates institutional learning logs in DIM.

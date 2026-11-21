@@ -48,6 +48,11 @@ public static class SearchServiceCollectionExtensions
         services.AddScoped<IKnowledgeSearchRepository, PostgreSqlKnowledgeSearchRepository>();
         services.AddScoped<IEventMetadataRepository, PostgreSqlEventMetadataRepository>();
 
+        // Digital Investment Memory (WI-0033): the records that have no home in the system of record, searched
+        // together with the indexed facts through tsvector (DEC-045).
+        services.AddScoped<IMemoryRepository, PostgreSqlMemoryRepository>();
+
         return services;
     }
 }
+
