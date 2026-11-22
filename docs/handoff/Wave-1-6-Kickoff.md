@@ -92,8 +92,10 @@ The API is complete enough to power every zone. Bind to these, and read the note
 4. **Absences are values.** `null` Sharpe, `payloadParsed: false`, `IsAssessable: false`, empty search results with a
    note, `AvailableDimensionCount` — each has a rendering that says so. A blank tile is a lie by omission.
 5. **No secrets in the client.** The WASM bundle is public: no API key, no connection string, no token issued at build
-   time. The client signs in the way `POST /api/security/login` (Development) or Entra ID (production) already allow, and
-   carries the bearer token in memory.
+   time. The client signs in the way `POST /api/security/development-token` (Development) or Entra ID (production) already
+   allow, and carries the bearer token in memory. *(Corrected 2026-11-22: this brief originally named
+   `/api/security/login`, which does not exist — `SecurityEndpoints.cs` exposes `/development-token`. The session followed
+   the code and recorded the correction in `DEC-062`.)*
 6. **CORS is not configured.** `Program.cs` maps no CORS policy, so a WASM client on another origin cannot call the API
    today. Adding one is a security configuration change and needs the §4 sign-off; decide its shape (allowed origins from
    configuration, credentials, exposed headers) before the first fetch.

@@ -1,8 +1,7 @@
-﻿@page "/"
+@page "/"
 @page "/opportunities"
 @implements IDisposable
 @inject PiqApiClient Api
-@inject PiqSessionState Session
 
 <PageTitle>PIQ · Opportunities</PageTitle>
 
@@ -94,6 +93,13 @@ else
 @code {
     private PiqResult<OpportunityPage>? result;
     private bool loading;
+
+    /// <summary>
+    /// The session the shell cascades (<c>WI-0045</c>). It is a cascading parameter rather than another injection so
+    /// the page cannot pick up a second, differently-scoped container: there is exactly one per shell.
+    /// </summary>
+    [CascadingParameter]
+    public PiqSessionState Session { get; set; } = default!;
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
