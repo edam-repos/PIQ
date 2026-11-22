@@ -1,0 +1,35 @@
+﻿@inherits LayoutComponentBase
+@inject PiqSessionState Session
+
+<CascadingValue Value="Session" IsFixed="true">
+    <div class="piq-shell">
+        <PiqTopAppBar OnToggleNavigation="ToggleNavigation"
+                      OnToggleAgentDrawer="ToggleAgentDrawer" />
+
+        <div class="piq-workspace">
+            <PiqNavDrawer IsOpen="navigationOpen" OnNavigated="CloseNavigation" />
+
+            <main class="piq-main">
+                <PiqBreadcrumbs />
+                <article class="piq-content">
+                    @Body
+                </article>
+            </main>
+        </div>
+
+        <PiqAgentDrawer IsOpen="drawerOpen" OnClose="CloseAgentDrawer" />
+    </div>
+</CascadingValue>
+
+@code {
+    private bool navigationOpen = true;
+    private bool drawerOpen;
+
+    private void ToggleNavigation() => navigationOpen = !navigationOpen;
+
+    private void CloseNavigation() => navigationOpen = false;
+
+    private void ToggleAgentDrawer() => drawerOpen = !drawerOpen;
+
+    private void CloseAgentDrawer() => drawerOpen = false;
+}

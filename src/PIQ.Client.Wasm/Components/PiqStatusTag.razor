@@ -1,0 +1,21 @@
+﻿@using PIQ.Client.Shared
+
+<span class="piq-status @(Tone is null ? null : PiqScoreScale.CssClass(Tone.Value))">
+    <span class="piq-status-label">@Label</span>
+    <span class="piq-status-value">@Value</span>
+</span>
+
+@code {
+    /// <summary>What the value classifies, for example "Lifecycle".</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The recorded value, or <c>null</c> when the platform recorded none.</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>Optional tone, used when the state itself carries a health meaning.</summary>
+    [Parameter]
+    public PiqScoreTone? Tone { get; set; }
+}

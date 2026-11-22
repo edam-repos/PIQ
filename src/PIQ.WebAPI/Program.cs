@@ -57,6 +57,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 // local development issuers, and one capability-based authorization policy per platform capability.
 builder.Services.AddPiqSecurity(builder.Configuration);
 
+// The WASM client runs on its own origin during development, so the host needs a policy to permit that call.
+// The origins come from PIQ:Cors:AllowedOrigins, there is no wildcard and no credential (DEC-062).
+builder.Services.AddPiqClientCors(builder.Configuration);
+
 // Relational system of record: EF Core 10 with the canonical opportunity mappings.
 builder.Services.AddPiqSqlServerPersistence(builder.Configuration);
 
@@ -99,6 +103,11 @@ app.UseExceptionHandler();
 // Application token validation must precede authentication so no caller reaches identity resolution or
 // business functions without a valid platform credential (PIQ 06, §3.1).
 app.UseRouting();
+
+// CORS runs before the application-token checkpoint: a browser preflight carries no credential by design, so
+// the policy must answer it rather than the gateway refusing it (DEC-062).
+app.UseCors(PiqCorsOptions.PolicyName);
+
 app.UsePiqSecurity();
 
 app.MapGet("/health", (IHostEnvironment environment) => Results.Ok(new
@@ -186,6 +195,20 @@ using (var scope = app.Services.CreateScope())
         agentOptions.TurnTimeoutSeconds,
         agentOptions.TemperatureCeiling);
 }
+
+// A deployment that serves the client from an origin the policy does not name fails in the browser as a network
+// error rather than a 403, so the boundary is reported at startup instead of being discovered in the dev tools
+// (DEC-062). An empty list is the safe default: no cross-origin caller is allowed.
+var corsOptions = builder.Configuration.GetSection(PiqCorsOptions.SectionName).Get<PiqCorsOptions>()
+                  ?? new PiqCorsOptions();
+
+app.Logger.LogInformation(
+    "Client CORS policy '{Policy}' allows {Count} origin(s): {Origins}",
+    PiqCorsOptions.PolicyName,
+    corsOptions.AllowedOrigins.Count,
+    corsOptions.AllowedOrigins.Count == 0
+        ? "none — a cross-origin browser client will be refused"
+        : string.Join(", ", corsOptions.AllowedOrigins));
 
 if (schedulingOptions.Enabled)
 {

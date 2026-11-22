@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/PIQ.AgentEngine/PIQ.AgentEngine.csproj" />
     <Project Path="src/PIQ.Application/PIQ.Application.csproj" />
+    <Project Path="src/PIQ.Client.Shared/PIQ.Client.Shared.csproj" />
     <Project Path="src/PIQ.Client.Wasm/PIQ.Client.Wasm.csproj" />
     <Project Path="src/PIQ.Domain/PIQ.Domain.csproj" />
     <Project Path="src/PIQ.Infrastructure/PIQ.Infrastructure.csproj" />

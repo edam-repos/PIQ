@@ -1488,7 +1488,81 @@ change to how a score is formed. The analysis is live on `GET /api/opportunities
 nothing; `POST …/forecast-variance/calibration` records the learning log and answers `409` when nothing recorded can be
 judged, because filling the memory with "we cannot tell yet" would defeat it.
 
+### DEC-061 — `WAVE-1.6` ships the package-free client arm; the presentation stack stays an open procurement decision
 
+*Date*: 2026-11-22 (WAVE-1.6) · *Status*: Accepted (human lead, session open)
 
+**Context.** Every item in `WAVE-1.6` as backlogged needs new external packages — MudBlazor, the Tailwind toolchain,
+ApexCharts for Blazor, TradingView Lightweight Charts, Plotly, Mermaid, and bUnit if components are to be tested. `AGENTS.md`
+§4 makes a package with licensing, security or platform impact a mandatory human sign-off, and `DEC-046` had already set the
+precedent: an item's title naming a library is not an authorization to add it. The wave also arrived with nine items, and
+`AGENTS.md` §7 forbids stretching one session across them.
+
+**Decision.** No package is added in `WAVE-1.6`. The wave delivers the package-free arm — a hand-written shell bound to the
+live API, the Category B components as typed Razor over the client's own dark palette, and the client's pure presentation
+logic in a package-free `PIQ.Client.Shared` library so the score thresholds are genuinely unit-tested. The scope of the
+session is **three items**: `WI-0035` (shell), `WI-0059` (Category B) and `WI-0045` (state container and disposal). The
+six package-dependent items are re-scoped out of this session into four new waves —
+`WAVE-1.17` (the six-zone dashboard, `WI-0036`), `WAVE-1.18` (ApexCharts + TradingView, `WI-0037`, and Plotly, `WI-0038`),
+`WAVE-1.19` (Mermaid, `WI-0039`) and `WAVE-1.20` (workbenches `WI-0040` and `WI-0044`). The presentation stack itself
+(MudBlazor version, Tailwind toolchain, each chart library, bUnit) remains unapproved and needs its own recorded decision
+when a session actually executes those waves. The agent drawer ships as a frame with an explicit empty state: no route
+exposes a recorded `AgentTurnRecord` (`POST /api/agents/execute` is `501` until `WI-0092`), so the feed arrives with that
+item (`WI-0095`) and no endpoint is invented.
+
+**Rationale.** The value of the wave is a client that renders recorded facts, and that value does not depend on which
+component library draws the border: the hard constraints — no client-side analytic number, enums as names, every absence
+visible as an absence, no secret in the bundle — are provable with no package at all. Approving five libraries at once to
+spend a two-item session would also invert the procurement question: the licence, the version on .NET 10 and the Node
+toolchain are cheapest to review when the wave that needs them is the wave being opened.
+
+**Consequences.** `WI-0059`'s acceptance criterion "the components appear in the primary dashboard zones 1, 2 and 4" cannot
+be met while `WI-0036` is deferred; it is amended to a preview page rendered from the same typed components, and the
+dashboard criterion returns with `WAVE-1.17`. `PIQ.Client.Shared` is a new package-free project in `PIQ.slnx`, referenced by
+the client and by `PIQ.UnitTests` — that reference is what makes the thresholds testable without bUnit. Component rendering
+is not browser-automated in this session (no browser instrument exists), so the evidence is the zero-warning build, unit
+facts over the shared library and integration facts over the same routes the client calls; that limit is recorded rather
+than papered over. A later wave that approves bUnit adds rendering assertions, not new claims.
+
+### DEC-062 — The WASM client reaches the API through a configured origin allow-list, and signs in with a typed-in development token
+
+*Date*: 2026-11-22 (WAVE-1.6) · *Status*: Accepted (human lead, session open)
+
+**Context.** `PIQ.WebAPI` maps no CORS policy, and `UsePiqSecurity` requires a bearer token on every business route. A Blazor
+WASM client served from `http://localhost:5002` calling `http://localhost:5100` therefore fails twice — the preflight is
+refused, and even a permitted request would be `401`. Adding a CORS policy is a security configuration change under
+`AGENTS.md` §4; changing the host so the API serves the client would be a larger architectural step and would change how
+the client is run (`project-specifications.md` §8.4).
+
+**Decision.** The API gains a named policy fed by configuration (`PIQ:Cors:AllowedOrigins`), resolved at resolution time the
+way every other PIQ key is (`DEC-004`, `DEC-011`). Development lists exactly `http://localhost:5002`; any other environment
+lists nothing, so an unconfigured host allows no cross-origin caller rather than all of them. The policy allows any header
+and any method — the client sends `Authorization` and `Content-Type` and needs `OPTIONS` — and **does not** allow
+credentials: the token is a bearer value, no cookie is used, so `AllowCredentials` would widen the boundary for no gain. No
+wildcard origin is ever valid. The client obtains its token from `POST /api/security/development-token` with a user name and
+password typed at run time (the route the code actually exposes; the kickoff's `/api/security/login` was wrong), keeps it in
+memory only — never in `localStorage`, never in `wwwroot/appsettings.json` — and production remains Entra ID.
+
+**Rationale.** An allow-list is the narrowest policy that lets the two processes the developer actually runs talk to each
+other, and configuration is what keeps the boundary deployable: the same assembly ships to an environment that allows
+nothing. Refusing credentials is what makes the policy auditable — a credentialed wildcard is the classic CORS defect, and
+this policy cannot express one. Keeping the token in memory matches the bundle's public nature (`AGENTS.md` §4, §8): the
+WASM payload is downloadable, so anything compiled into it is published.
+
+**Consequences.** A deployment that hosts the client on another origin must add that origin to `PIQ:Cors:AllowedOrigins`, and
+a missing entry looks like a network failure in the browser dev tools, which is why the policy is logged at startup. A
+refresh of the browser tab drops the token and the analyst signs in again; that is the intended cost of not persisting a
+credential in a downloadable application. The development-token route stays Development-only (`Authentication:LocalDevelopment`),
+so the production path is unchanged and no new authentication mechanism is introduced.
+
+**Addendum — the second credential (`WI-0035`, same day).** Implementing the sign-in exposed a second checkpoint the decision
+above had not accounted for: `PIQ:Security:RequireApplicationToken` is `true` in Development too, so the gateway demands a
+per-request application token *as well as* the bearer token, and the development-token route itself is behind that
+checkpoint. A WASM bundle cannot hold that token (constraint 5), so the client's sign-in form asks for it as a **typed**
+credential alongside the user name and password, keeps it in the same in-memory store, and sends it as
+`X-PIQ-Application-Token`. The checkpoint is left exactly as it is: no security configuration was weakened to make the
+browser work, and the test host still proves an uncredentialed request is refused even from an allowed origin. How a
+*production* browser client should obtain an application credential (a BFF, or a gateway that distinguishes the two token
+kinds) is a real open question, logged as `WI-0097` rather than answered by widening this policy.
 
 

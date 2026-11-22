@@ -1,0 +1,79 @@
+﻿@implements IDisposable
+@inject NavigationManager Navigation
+
+<nav class="piq-breadcrumbs" aria-label="Breadcrumb">
+    @foreach (var crumb in Trail)
+    {
+        <span class="piq-crumb">
+            @if (crumb.Href is null)
+            {
+                <span class="piq-crumb-current" aria-current="page">@crumb.Label</span>
+            }
+            else
+            {
+                <a class="piq-crumb-link" href="@crumb.Href">@crumb.Label</a>
+                <span class="piq-crumb-separator" aria-hidden="true">/</span>
+            }
+        </span>
+    }
+</nav>
+
+@code {
+    private string relativePath = string.Empty;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        relativePath = Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    /// <summary>
+    /// Stops listening when the component is torn down. A navigation handler that outlives its component is the
+    /// classic WASM leak <c>WI-0045</c> asks about: the component is gone, the handler is not, and the next navigation
+    /// re-renders something the renderer no longer owns.
+    /// </summary>
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        relativePath = Navigation.ToBaseRelativePath(args.Location);
+        StateHasChanged();
+    }
+
+    private IReadOnlyList<Breadcrumb> Trail
+    {
+        get
+        {
+            var trail = new List<Breadcrumb> { new("Opportunities", string.Empty) };
+            var segments = relativePath
+                .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            if (segments.Length == 0)
+            {
+                return trail;
+            }
+
+            var path = string.Empty;
+
+            foreach (var segment in segments)
+            {
+                path = string.IsNullOrEmpty(path) ? segment : $"{path}/{segment}";
+
+                // A canonical opportunity identifier is not a word, so the trail names the thing it identifies.
+                var label = Guid.TryParse(segment, out _)
+                    ? "Opportunity"
+                    : segment.Replace('-', ' ');
+
+                trail.Add(new Breadcrumb(label, path));
+            }
+
+            // The last crumb is the page the reader is on; it is not a link.
+            trail[^1] = trail[^1] with { Href = null };
+
+            return trail;
+        }
+    }
+
+    private sealed record Breadcrumb(string Label, string? Href);
+}

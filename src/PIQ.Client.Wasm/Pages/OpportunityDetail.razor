@@ -1,0 +1,123 @@
+@page "/opportunities/{OpportunityId:guid}"
+@implements IDisposable
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+
+<PageTitle>@(item is null ? "PIQ · Opportunity" : $"PIQ · {item.Symbol}")</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to read this opportunity.</p>
+    </div>
+}
+else if (loading)
+{
+    <p class="piq-muted">Reading the recorded opportunity…</p>
+}
+else if (problem is not null)
+{
+    <div class="piq-callout piq-callout-error"><p>@problem</p></div>
+}
+else if (item is { } opportunity)
+{
+    <header class="piq-detail-header">
+        <div>
+            <h1>@opportunity.Symbol</h1>
+            <p class="piq-muted">@opportunity.CompanyName · @opportunity.Exchange</p>
+        </div>
+        <div class="piq-detail-tags">
+            <PiqStatusTag Label="Asset class" Value="Equity" />
+            <PiqStatusTag Label="Sector" Value="@opportunity.Sector" />
+            <PiqStatusTag Label="Lifecycle" Value="@opportunity.Thesis.LifecycleState.ToString()" />
+        </div>
+    </header>
+
+    <section class="piq-panel">
+        <h2>Living thesis</h2>
+        <p class="piq-thesis">@opportunity.Thesis.ThesisStatement</p>
+
+        <div class="piq-gauge-row">
+            <PiqHealthGauge Label="Thesis health" Score="opportunity.Thesis.ThesisHealthScore" />
+            <PiqHealthGauge Label="Confidence" Score="opportunity.Thesis.ConfidenceScore" />
+            <PiqHealthGauge Label="Predictability" Score="opportunity.Thesis.PredictabilityScore" />
+        </div>
+
+        <div class="piq-detail-facts">
+            <PiqStatusTag Label="Assumptions" Value="@opportunity.Thesis.AssumptionCount.ToString(CultureInfo.InvariantCulture)" />
+            <PiqStatusTag Label="Risks" Value="@opportunity.Thesis.RiskCount.ToString(CultureInfo.InvariantCulture)" />
+            <PiqStatusTag Label="Catalysts" Value="@opportunity.Thesis.CatalystCount.ToString(CultureInfo.InvariantCulture)" />
+        </div>
+
+        <p class="piq-muted">
+            @if (opportunity.Thesis.LastHealthAssessmentAt is { } assessedAt)
+            {
+                <text>Last health assessment recorded @assessedAt.ToString("u", CultureInfo.InvariantCulture).</text>
+            }
+            else
+            {
+                <span class="piq-absent">No health assessment has been recorded for this thesis.</span>
+            }
+            @if (opportunity.Thesis.RequiresHumanReview)
+            {
+                <strong class="piq-review"> A human decision is required.</strong>
+            }
+        </p>
+    </section>
+}
+
+@code {
+    private OpportunitySummary? item;
+    private string? problem;
+    private bool loading;
+
+    /// <summary>Canonical opportunity identifier from the route.</summary>
+    [Parameter]
+    public Guid OpportunityId { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>Stops listening when the page is torn down (WI-0045).</summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        try
+        {
+            var read = await Api.GetOpportunityAsync(OpportunityId);
+
+            if (read.IsSuccess && read.Value is { } recorded)
+            {
+                item = recorded;
+                problem = null;
+                Session.SelectOpportunity(recorded.OpportunityId, recorded.Symbol);
+            }
+            else
+            {
+                item = null;
+                problem = read.ProblemDetail ?? "The platform answered without an opportunity.";
+            }
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

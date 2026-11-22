@@ -1,0 +1,218 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace PIQ.Client.Shared;
+
+/// <summary>Headers the platform's gateway reads. Mirrors the API's constants; the wire, not the assembly, is shared.</summary>
+public static class PiqClientHeaders
+{
+    /// <summary>Platform application token header (<c>PIQ 06</c> §3.1).</summary>
+    public const string ApplicationToken = "X-PIQ-Application-Token";
+}
+
+/// <summary>
+/// The client's only path to the platform. It binds the recorded read models, turns every failure into a value with
+/// a reason, and carries both credentials the gateway requires: the application token and the bearer token issued at
+/// sign-in. Nothing here computes an analytic number — the payload is rendered as received (<c>DEC-035</c>).
+/// </summary>
+public sealed class PiqApiClient
+{
+    private readonly HttpClient _http;
+    private readonly PiqCredentials _credentials;
+
+    /// <summary>Creates the client.</summary>
+    /// <param name="http">HTTP client whose base address is the API's origin.</param>
+    /// <param name="credentials">Credentials for the current tab.</param>
+    public PiqApiClient(HttpClient http, PiqCredentials credentials)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(credentials);
+
+        _http = http;
+        _credentials = credentials;
+    }
+
+    /// <summary>
+    /// Exchanges typed credentials for a bearer token at <c>POST /api/security/development-token</c>. The credentials
+    /// are typed at sign-in and never compiled into the bundle; production signs in through Entra ID.
+    /// </summary>
+    /// <param name="applicationToken">Platform application token, typed by the developer.</param>
+    /// <param name="userName">Local user name.</param>
+    /// <param name="password">Local user password.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The signed-in principal, or the reason sign-in failed.</returns>
+    public async Task<PiqResult<SignedInPrincipal>> SignInAsync(
+        string applicationToken,
+        string userName,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(applicationToken))
+        {
+            return PiqResult<SignedInPrincipal>.Failure(0, "Enter the platform application token; it is not stored in this client.");
+        }
+
+        if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(password))
+        {
+            return PiqResult<SignedInPrincipal>.Failure(0, "Enter a user name and password.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/security/development-token");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, applicationToken);
+        request.Content = JsonContent.Create(
+            new DevelopmentTokenRequest(userName, password),
+            options: PiqClientJson.Options);
+
+        return await SendAsync<DevelopmentTokenBody, SignedInPrincipal>(
+                request,
+                (int statusCode, DevelopmentTokenBody body) =>
+                {
+                    _credentials.Remember(applicationToken, body.AccessToken, body.Name, body.Capabilities ?? Array.Empty<string>());
+                    return PiqResult<SignedInPrincipal>.Success(
+                        new SignedInPrincipal(body.Name, body.PrincipalType, body.Capabilities ?? Array.Empty<string>()),
+                        statusCode);
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Reads one page of canonical opportunities, exactly as the API recorded them.</summary>
+    /// <param name="skip">Rows to skip.</param>
+    /// <param name="take">Rows to ask for.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The page, or the reason it could not be read.</returns>
+    public Task<PiqResult<OpportunityPage>> GetOpportunitiesAsync(
+        int skip = 0,
+        int take = 50,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<OpportunityPage>(
+            $"api/opportunities?skip={skip}&take={take}",
+            cancellationToken);
+
+    /// <summary>Reads one recorded opportunity.</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The opportunity, or the reason it could not be read.</returns>
+    public Task<PiqResult<OpportunitySummary>> GetOpportunityAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<OpportunitySummary>(
+            $"api/opportunities/{opportunityId}",
+            cancellationToken);
+
+    private async Task<PiqResult<T>> SendSignedInAsync<T>(string path, CancellationToken cancellationToken)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<T>.Failure(0, "Not signed in. Sign in to read what the platform recorded.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<T, T>(request, (statusCode, body) => PiqResult<T>.Success(body, statusCode), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<PiqResult<TResult>> SendAsync<TBody, TResult>(
+        HttpRequestMessage request,
+        Func<int, TBody, PiqResult<TResult>> onSuccess,
+        CancellationToken cancellationToken)
+    {
+        HttpResponseMessage response;
+
+        try
+        {
+            response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            // A browser reports a refused origin as a network error, which is why the CORS decision is a decision
+            // about whether the client can reach the API at all (DEC-062). Say so instead of "unknown error".
+            return PiqResult<TResult>.Failure(0, $"The API could not be reached ({exception.Message}). Check that it is running and that this origin is allowed.");
+        }
+
+        using (response)
+        {
+            var status = (int)response.StatusCode;
+            var payload = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var reason = response.StatusCode == HttpStatusCode.Unauthorized
+                    ? "The platform refused the credentials. Sign in again."
+                    : ReadProblem(payload);
+
+                return PiqResult<TResult>.Failure(status, reason);
+            }
+
+            try
+            {
+                var body = JsonSerializer.Deserialize<TBody>(payload, PiqClientJson.Options);
+
+                return body is null
+                    ? PiqResult<TResult>.Failure(status, "The platform answered with no body.")
+                    : onSuccess(status, body);
+            }
+            catch (JsonException exception)
+            {
+                return PiqResult<TResult>.Failure(status, $"The platform's answer was not JSON this client understands ({exception.Message}).");
+            }
+        }
+    }
+
+    private static string ReadProblem(string payload)
+    {
+        if (string.IsNullOrWhiteSpace(payload))
+        {
+            return "The platform refused the request without saying why.";
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            var root = document.RootElement;
+            var title = root.TryGetProperty("title", out var titleElement) ? titleElement.GetString() : null;
+            var detail = root.TryGetProperty("detail", out var detailElement) ? detailElement.GetString() : null;
+
+            return (title, detail) switch
+            {
+                (null, null) => "The platform refused the request without saying why.",
+                (not null, null) => title!,
+                (null, not null) => detail!,
+                _ => $"{title}: {detail}",
+            };
+        }
+        catch (JsonException)
+        {
+            return "The platform refused the request with a body this client could not read.";
+        }
+    }
+
+    /// <summary>Request body for development token issuance, matching the API's contract.</summary>
+    private sealed record DevelopmentTokenRequest(string UserName, string Password);
+
+    /// <summary>Response body of development token issuance, matching the API's contract.</summary>
+    private sealed record DevelopmentTokenBody(
+        string AccessToken,
+        string TokenType,
+        int ExpiresIn,
+        Guid PrincipalId,
+        string Name,
+        string PrincipalType,
+        string TenantId,
+        string Subscription,
+        string? AgentRole,
+        IReadOnlyList<string>? Capabilities);
+}
+
+/// <summary>Who the platform says is signed in, and what it granted them.</summary>
+/// <param name="Name">Principal name.</param>
+/// <param name="PrincipalType">Principal type the platform reported.</param>
+/// <param name="Capabilities">Capabilities the platform granted.</param>
+public sealed record SignedInPrincipal(
+    string Name,
+    string PrincipalType,
+    IReadOnlyList<string> Capabilities);

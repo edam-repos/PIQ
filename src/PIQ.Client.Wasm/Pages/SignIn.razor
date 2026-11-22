@@ -1,0 +1,87 @@
+﻿@page "/signin"
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+@inject NavigationManager Navigation
+
+<PageTitle>PIQ · Sign in</PageTitle>
+
+<h1>Sign in</h1>
+<p class="piq-lede">
+    The platform gateway requires two credentials: the application token that identifies this application, and a user
+    identity. Both are typed here and kept in memory for this tab only — nothing is written to the bundle or to browser
+    storage, and a refresh signs you out (<code>DEC-062</code>).
+</p>
+
+<form class="piq-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <label class="piq-field">
+        <span>Application token</span>
+        <input type="password" autocomplete="off" @bind="applicationToken" />
+    </label>
+
+    <label class="piq-field">
+        <span>User name</span>
+        <input type="text" autocomplete="username" @bind="userName" />
+    </label>
+
+    <label class="piq-field">
+        <span>Password</span>
+        <input type="password" autocomplete="current-password" @bind="password" />
+    </label>
+
+    <button type="submit" class="piq-button piq-button-primary" disabled="@submitting">
+        @(submitting ? "Signing in…" : "Sign in")
+    </button>
+</form>
+
+@if (problem is not null)
+{
+    <div class="piq-callout piq-callout-error">
+        <p>@problem</p>
+    </div>
+}
+
+<p class="piq-muted">
+    Development identities come from the repository's <code>.env</code> (the same file the API reads); production signs
+    in through Entra ID. The application token is <code>PIQ_LOCAL_DEV_APPLICATION_TOKEN</code> — it is never shipped to
+    the browser.
+</p>
+
+@code {
+    private string applicationToken = string.Empty;
+    private string userName = string.Empty;
+    private string password = string.Empty;
+    private bool submitting;
+    private string? problem;
+
+    private async Task SubmitAsync()
+    {
+        if (submitting)
+        {
+            return;
+        }
+
+        submitting = true;
+        problem = null;
+
+        try
+        {
+            var signedIn = await Api.SignInAsync(applicationToken, userName, password);
+
+            if (signedIn.IsSuccess)
+            {
+                // The container owns the selection; a sign-in starts a new session with nothing selected.
+                Session.SelectOpportunity(null);
+
+                password = string.Empty;
+                Navigation.NavigateTo(string.Empty);
+                return;
+            }
+
+            problem = signedIn.ProblemDetail;
+        }
+        finally
+        {
+            submitting = false;
+        }
+    }
+}

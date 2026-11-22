@@ -111,7 +111,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.3` | Canonical Opportunity Repository & Thesis Engine | `EPIC-105`, `EPIC-106` | 5 | `DONE` |
 | **Stage 1** | `WAVE-1.4` | Multi-Factor Analytics & Expectation Governance | `EPIC-107`, `EPIC-108` | 6 (+12 discovered) | `DONE` |
 | **Stage 1** | `WAVE-1.5` | Microsoft Agent Framework & Digital Memory | `EPIC-109`, `EPIC-110` | 5 (+4 discovered) | `DONE` |
-| **Stage 1** | `WAVE-1.6` | Blazor WASM Presentation Layer & Workbenches | `EPIC-111`, `EPIC-112`, `EPIC-113` | 9 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.6` | Blazor WASM Presentation Layer (package-free shell, Category B, client state) | `EPIC-111`, `EPIC-113` | 3 (6 re-scoped) | `DONE` |
 | **Stage 1** | `WAVE-1.7` | Containerized Solution Environment & Relational Catalog | `EPIC-114` | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.8` | Hardening & Test-Debt Closure | `EPIC-115` | 5 | `DONE` |
 | **Stage 1** | `WAVE-1.9` | Catalog Erasure & Streaming Storage | — | 2 | `DONE` |
@@ -122,6 +122,10 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.14` | Test Entry Point & Specification Coverage | `EPIC-103` | 4 (2 `PROPOSED`) | `DONE` |
 | **Stage 1** | `WAVE-1.15` | Session Readiness for `WAVE-1.2` | — | 1 | `DONE` |
 | **Stage 1** | `WAVE-1.16` | Session Seam Contract (one wave = one session, enforced) | — | 1 | `DONE` |
+| **Stage 1** | `WAVE-1.17` | Primary Dashboard Six Zones (needs the Category B components) | `EPIC-111` | 1 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.18` | Charting Stack: ApexCharts, TradingView, Plotly | `EPIC-112` | 2 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.19` | Mermaid: Thesis Trees & Event Flow | `EPIC-112` | 1 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.20` | Analyst Workbenches 1–4 | `EPIC-113` | 2 | `PROPOSED` |
 | **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
@@ -514,38 +518,59 @@ Every Work-Item transitions through the following auditable states:
 
 ### Wave 1.6: Blazor WASM Presentation Layer & Analyst Workbenches (`WAVE-1.6`)
 *Session Context*: `Session: Stage-1-Wave-1.6`  
-*Focus*: Blazor WASM client shell, MudBlazor components, Tailwind CSS styling, PIQ 08 4-Category UI Component Taxonomy, 6-zone Primary Dashboard, 4 specialized analyst workbenches, ApexCharts / TradingView / Plotly / Mermaid visualization engines, and WASM state management.
+*Session extent*: wave range `WAVE-1.6` · item range `WI-0035`, `WI-0059`, `WI-0045` (three of the nine backlogged items). The
+other six were re-scoped to `WAVE-1.17` … `WAVE-1.20` on day one, because every one of them needs a package that has not been
+approved (`DEC-061`, the same gate `DEC-046` set for the agent runtime).  
+*Focus*: the package-free Blazor WASM client — shell, navigation and a page bound to the live API, the PIQ 08 Category B
+display components, and the client state container.
+*Wave Status*: `DONE` — opened 2026-11-22 and closed the same day with three items (`WI-0035`, `WI-0059`, `WI-0045`)
+`DONE`; decisions `DEC-061` (packages/extent) and `DEC-062` (CORS and sign-in) were recorded before the first component.
+Closure record: `docs/handoff/Wave-1-6.md`; evidence: `docs/validation/validation-index.md` § `WAVE-1.6`. Discoveries
+`WI-0095` … `WI-0098` logged `PROPOSED`.
+
+*What this wave does **not** contain*: MudBlazor, the Tailwind toolchain, ApexCharts, TradingView Lightweight Charts, Plotly,
+Mermaid and bUnit. The shell is hand-written Razor over the client's own dark palette, the Category B components are typed
+Razor with the thresholds living in the package-free `PIQ.Client.Shared` library, and every deferred item keeps its id and
+its place in the epics below with a `Re-scoped` note pointing at its new wave.
 
 #### EPIC-111: Client Application UI Framework & Category A Shell Layouts
 * **FEAT-1111: MudBlazor & Tailwind WASM Client Shell (Category A Components)**
   * `WI-0035` | `P1` | **Build Blazor WASM Application Shell & Navigation Layout (Category A)**
     * *Description*: Build the Blazor WebAssembly client shell in `PIQ.Client.Wasm` adopting the PIQ 08 Category A component taxonomy: `PiqMainLayout`, `PiqTopAppBar`, `PiqNavDrawer`, `PiqBreadcrumbs`, and the slide-out `PiqAgentDrawer` for AI reasoning summaries. Configure the MudBlazor theme provider, dark-mode analyst palette, and Tailwind CSS utility classes.
     * *Acceptance Criteria*: WASM client loads natively in browser with dark-mode theme, responsive navigation drawer, sliding agent drawer, and 0 runtime errors.
-    * *Status*: `PROPOSED`
+    * *Note*: Promoted to `READY` on session open (2026-11-22), executed under `DEC-061`/`DEC-062`.
+    * *Evidence*: `PiqMainLayout`, `PiqTopAppBar`, `PiqNavDrawer` (toggles; overlay below 901 px), `PiqBreadcrumbs`, `PiqAgentDrawer` (slide-out, `aria-hidden` when closed) and a dark palette in `wwwroot/css/app.css`; the template pages and the vendored Bootstrap distribution are removed. The default page lists real rows from `GET /api/opportunities` through `PiqApiClient`, with an explicit empty state and an explicit failure state; the detail page reads one recorded opportunity. `PiqApiClientTests.ASignedInClientSendsBothCredentialsToTheOpportunityRoute` pins the route and both credentials; `ClientCorsTests.ARealReadFromTheConfiguredOriginCarriesTheAllowanceAndTheRecordedPage` pins the response shape against a real ingested opportunity over the real host. Served over HTTP: `/` **200**, `css/app.css` **200**, `appsettings.json` **200**, `_framework/PIQ.Client.Shared.wasm` **200**. The drawer has no feed on purpose: `POST /api/agents/execute` is `501` and nothing lists recorded turns (`WI-0095`), so it renders an empty state naming that fact. **Limit:** no browser instrument exists in the session, so "0 runtime errors" rests on the zero-warning build plus the deserialization facts, not a rendered page (`WI-0096`). Suite **375 unit / 109 integration**, Release **0 warnings / 0 errors**.
+    * *Status*: `DONE`
   * `WI-0036` | `P1` | **Build Primary Opportunity Intelligence & Expectation Governance Dashboard**
     * *Description*: Construct the 6-zone primary dashboard: (Zone 1) Opportunity & Expectation Summary Banner, (Zone 2) Living Thesis & Assumption Monitor, (Zone 3) Real-Time Technical Quote & Volume Panel, (Zone 4) Multi-Factor Intelligence Radar, (Zone 5) Corporate & Macro Event Timeline, (Zone 6) Slide-out AI Agent Reasoning Panel.
     * *Acceptance Criteria*: Primary dashboard renders all 6 zones responsively with dynamic data bindings to canonical `OpportunityItem` models.
+    * *Note*: **Re-scoped to `WAVE-1.17`** (`DEC-061`). Zone 3 (quote/volume) and Zone 4 (MOIF radar) need the charting stack, so the dashboard cannot be an honest deliverable before `WAVE-1.18` has agreed a library; it stays `PROPOSED` here rather than half-built.
     * *Status*: `PROPOSED`
 
 * **FEAT-1112: Data Display, Metrics & Status Indicators (Category B)**
   * `WI-0059` | `P2` | **Build Category B Data Display, Metric & Status Components**
     * *Description*: Implement the PIQ 08 Category B components as typed Razor components over MudBlazor: `PiqScoreBadge` (0–100 `MudChip`, green ≥ 75, amber 50–74, red < 50), `PiqMetricTile` (label, primary value, YoY change, trend sparkline), `PiqHealthGauge` (`MudProgressCircular` for Thesis Health Score and confidence), and `PiqStatusTag` (asset class, strategy type, thesis lifecycle state).
-    * *Acceptance Criteria*: Each component renders from strongly typed parameters only — no inline threshold literals in views — threshold colours are unit-tested at the boundaries (49/50, 74/75), and the components appear in the primary dashboard zones 1, 2 and 4.
-    * *Status*: `PROPOSED`
+    * *Acceptance Criteria*: Each component renders from strongly typed parameters only — no inline threshold literals in views — threshold colours are unit-tested at the boundaries (49/50, 74/75), and the components are shown on a preview page bound to a real opportunity (the dashboard placement moves with `WI-0036` to `WAVE-1.17`, `DEC-061`).
+    * *Evidence*: `PiqScoreBadge`, `PiqMetricTile`, `PiqHealthGauge` and `PiqStatusTag` take `decimal?`/`string?` parameters; the tone, the CSS class and the label come from `PiqScoreScale` in the package-free `PIQ.Client.Shared`, so the thresholds exist once (`HealthyFloor = 75`, `CautionFloor = 50`) and no view holds a literal. `PiqScoreScaleTests` (12 facts) pin 0/49/49.99 → `Critical`, 50/62/74/74.99 → `Caution`, 75/100 → `Healthy`, `null` → `Unknown` (never `Critical`), four distinct classes and labels, and the two floors. `/components` renders all four from the first recorded opportunity and renders the absence (`—`, "Not recorded", "No series recorded") when a value is missing. `PiqClientContractTests` proves the recorded values are read exactly as stored.
+    * *Status*: `DONE`
 
 #### EPIC-112: Integrated Data Visualization Engines & Dual Charting Stack
 * **FEAT-1121: Dual Charting Stack & Multi-Library Visual Analytics (Category C)**
   * `WI-0037` | `P1` | **Integrate Dual Charting Stack: ApexCharts for Blazor & TradingView Lightweight Charts**
     * *Description*: Implement the Category C charting engine combining ApexCharts for Blazor (operational dashboards, KPI series, return attribution breakdowns) and TradingView Lightweight Charts (real-time candlesticks, volume profile, moving averages) inside the `PiqPriceChart` component.
     * *Acceptance Criteria*: Renders responsive candlestick price series with volume bars and return attribution charts within WASM views.
+    * *Note*: **Re-scoped to `WAVE-1.18`** (`DEC-061`). ApexCharts and TradingView are unapproved packages; the wave that
+      executes this is the wave that records their approval.
     * *Status*: `PROPOSED`
   * `WI-0038` | `P2` | **Integrate Plotly for Blazor (Advanced Analytical & Risk Surfaces)**
     * *Description*: Integrate Plotly for Blazor to render 3D option volatility surfaces, multi-factor correlation matrices, portfolio risk heatmaps, and Monte Carlo scenario distribution curves.
     * *Acceptance Criteria*: Interactive Plotly surfaces render volatility skew, Greeks exposure heatmaps, and scenario distribution curves.
+    * *Note*: **Re-scoped to `WAVE-1.18`** (`DEC-061`), sharing the charting approval with `WI-0037`.
     * *Status*: `PROPOSED`
   * `WI-0039` | `P2` | **Integrate Mermaid for Blazor (Living Thesis Trees & Flowcharts)**
     * *Description*: Integrate the Mermaid rendering engine for dynamic living-thesis assumption trees with colour-coded health nodes (green = valid, yellow = strained, red = invalidated) and event-to-expectation flowcharts.
     * *Acceptance Criteria*: Mermaid renders interactive, zoomable thesis dependency trees with dynamic state updates.
+    * *Note*: **Re-scoped to `WAVE-1.19`** (`DEC-061`).
     * *Status*: `PROPOSED`
 
 #### EPIC-113: Specialized Analyst Workbenches & Client State Management
@@ -553,17 +578,20 @@ Every Work-Item transitions through the following auditable states:
   * `WI-0040` | `P1` | **Build Specialized Analyst Workbench 1: Living Thesis & Expectation Workbench**
     * *Description*: Construct Workbench 1 integrating the `ThesisStatement` editor, assumption health meters, `ExpectationRecord` scenario builder (bull/base/bear confidence vs. predictability), event impact timeline, and `PiqAgentDrawer` explanations.
     * *Acceptance Criteria*: Analysts can author, edit, monitor, and challenge living investment theses within a single integrated Blazor page.
+    * *Note*: **Re-scoped to `WAVE-1.20`** (`DEC-061`). Depends on the shell (`WI-0035`), the Category B components (`WI-0059`) and the Mermaid trees (`WI-0039`).
     * *Status*: `PROPOSED`
   * `WI-0044` | `P2` | **Build Specialized Analyst Workbenches 2, 3 & 4 (Explorer, Risk and Memory)**
     * *Description*: Construct Workbench 2 (Multi-Factor Opportunity Explorer with `MudDataGrid` screening), Workbench 3 (Multi-Domain Risk & Volatility Explorer with options Greeks and scenario stress-testing), and Workbench 4 (Digital Investment Memory & Analogue Explorer with PostgreSQL `tsvector` search, post-mortem logs, and `Edam.Data.Catalog` document viewer).
     * *Acceptance Criteria*: Workbenches render specialized analytical controls, data grids, and memory search capabilities smoothly in WASM.
     * *Note*: Arrived as `WI-0041` in backlog revision 2.0; renumbered to protect the `FEAT-1013` security item already holding that ID.
+    * *Note*: **Re-scoped to `WAVE-1.20`** (`DEC-061`). The memory workbench's search surface is ready (`GET /api/memory/search`), the grid and the catalogue viewer are the parts that need the component/charting stack.
     * *Status*: `PROPOSED`
   * `WI-0045` | `P2` | **Implement Client State Container, Parameter Cascading & WASM Memory Hygiene**
     * *Description*: Implement the `AppStateContainer` for centralized client state, cascading parameters for the security context, async parameter binding protocols, and strict `IDisposable` memory management for JS interop and chart event subscriptions.
     * *Acceptance Criteria*: UI transitions between workbenches without memory leaks, stale state, or unhandled WASM exceptions.
     * *Note*: Arrived as `WI-0042` in backlog revision 2.0; renumbered to protect the `FEAT-1013` security item already holding that ID.
-    * *Status*: `PROPOSED`
+    * *Evidence*: `PiqSessionState` (package-free, `IDisposable`) holds the credentials, the selected opportunity and one `Changed` event; `PiqMainLayout` cascades it once (`<CascadingValue Value="Session" IsFixed="true">`); `PiqBreadcrumbs` and every page subscribe to `Navigation.LocationChanged`/`Session.Changed` and unsubscribe in `Dispose`. A disposed container forgets the credentials and stops publishing, so the classic WASM leak — a handler outliving its component — cannot re-render a released renderer. `PiqSessionStateTests` (4) pin it: one event per selection, sign-out clears both the selection and the token, a disposed container holds no token and publishes nothing, and a credential change reaches the container. The JS-interop disposal clause is dormant: this wave ships no JS interop, so there is nothing to release (`WAVE-1.18`'s chart components inherit the same discipline).
+    * *Status*: `DONE`
 
 ---
 
@@ -635,14 +663,18 @@ Business Goal (IIM Platform)
       ├── WAVE-1.5: Microsoft Agent Framework & Digital Memory
       │    ├── EPIC-109: Agent Engine & 8 C# Agents (FEAT-1091 -> WI-0030..WI-0032)
       │    └── EPIC-110: Digital Investment Memory (FEAT-1101 -> WI-0033..WI-0034)
-      ├── WAVE-1.6: Blazor WASM Presentation & Workbenches
-      │    ├── EPIC-111: Category A/B WASM Shell, Layouts & Data Display (FEAT-1111 -> WI-0035..WI-0036; FEAT-1112 -> WI-0059)
-      │    ├── EPIC-112: Dual Charting & Visualization Engines (FEAT-1121 -> WI-0037..WI-0039)
-      │    └── EPIC-113: Analyst Workbenches & Client State (FEAT-1131 -> WI-0040, WI-0044..WI-0045)
-      └── WAVE-1.7: Solution Container Group & Relational Catalog (before WAVE-1.2)
-           └── EPIC-114: Solution Containers & Catalog Persistence (FEAT-1141 -> WI-0046..WI-0048)
-      └── WAVE-1.8: Hardening & Test-Debt Closure (before WAVE-1.2)
-           └── EPIC-115: Catalog & Developer-Loop Hardening (FEAT-1151 -> WI-0049..WI-0053)
+      ├── WAVE-1.6: Blazor WASM Presentation Layer (package-free arm, `DEC-061`)
+      │    ├── EPIC-111: Category A Shell, Layout & Navigation (FEAT-1111 -> WI-0035)
+      │    ├── EPIC-111: Category B Data Display (FEAT-1112 -> WI-0059)
+      │    └── EPIC-113: Client State & Disposal (FEAT-1131 -> WI-0045)
+      ├── WAVE-1.7: Solution Container Group & Relational Catalog (before WAVE-1.2)
+      │    └── EPIC-114: Solution Containers & Catalog Persistence (FEAT-1141 -> WI-0046..WI-0048)
+      ├── WAVE-1.8: Hardening & Test-Debt Closure (before WAVE-1.2)
+      │    └── EPIC-115: Catalog & Developer-Loop Hardening (FEAT-1151 -> WI-0049..WI-0053)
+      ├── WAVE-1.17: Primary Dashboard Six Zones (EPIC-111 -> WI-0036)
+      ├── WAVE-1.18: Charting Stack — ApexCharts, TradingView, Plotly (EPIC-112 -> WI-0037, WI-0038)
+      ├── WAVE-1.19: Mermaid Thesis Trees & Event Flow (EPIC-112 -> WI-0039)
+      └── WAVE-1.20: Analyst Workbenches 1–4 (EPIC-113 -> WI-0040, WI-0044)
 ```
 
 ---
@@ -943,3 +975,74 @@ Edam providers for the buffering).
     * *Acceptance Criteria*: The runbook states the position, the cost of switching, and the steps; no code or DSN changes are made.
     * *Status*: `DONE`
     * *Evidence*: `docs/architecture/PIQ-04-Container-Environment.md` §7 (position + switch procedure); `DEC-012` unchanged.
+
+---
+
+#### Discovery logged by `WAVE-1.6`, not absorbed
+
+* `WI-0095` | `P2` | **Give the agent drawer a recorded explanation to read**
+    * *Description*: `WI-0035` ships the slide-out agent drawer as a frame with an empty state, because no route exposes a recorded `AgentTurnRecord`: `POST /api/agents/execute` answers `501` (`WI-0092` is the hosted loop) and nothing lists the turns the executor already writes. The drawer therefore has no feed it is allowed to show.
+    * *Acceptance Criteria*: A read route returns recorded turns (role, outcome, evidence fingerprint, request/response digests, opportunity) for an opportunity, the drawer renders them with the `EvidenceFingerprint` each explanation is attached to (`DEC-036`), and the empty state remains when nothing is recorded.
+    * *Status*: `PROPOSED`
+
+* `WI-0096` | `P3` | **Prove the client renders, not only that it compiles**
+    * *Description*: `WAVE-1.6` has no browser instrument and no `bUnit`, so its evidence is the build, unit facts over `PIQ.Client.Shared` and integration facts over the routes the client calls. Nothing asserts that a component renders the absence it was given rather than a blank tile.
+    * *Acceptance Criteria*: Component rendering is asserted in the suite (a component-test package, approved by decision) for at least the Category B components and the drawer's empty state, and the suite runs without a browser.
+    * *Status*: `PROPOSED`
+
+* `WI-0097` | `P2` | **Decide how a production browser client obtains a platform application credential**
+    * *Description*: `WAVE-1.6`'s client signs in with the application token typed by the analyst, because `PIQ:Security:RequireApplicationToken` is `true` in every environment and a WASM bundle cannot hold a shared secret (`DEC-062` addendum). That is acceptable for the development loop and wrong for a deployed analyst: the application credential is a shared secret, and the browser is a public client. The alternatives are a backend-for-frontend that holds it, a gateway that separates the application credential from the user identity, or Entra ID client credentials — each is an architecture and security decision, not a client change.
+    * *Acceptance Criteria*: A recorded decision names the production mechanism, the application token no longer has to be typed by an analyst in a deployed environment, and a test proves a browser client that holds no application secret can still be authenticated through the approved mechanism.
+    * *Status*: `PROPOSED`
+
+* `WI-0098` | `P3` | **Pin the SDK the gate runs on**
+    * *Description*: The repository has no `global.json`, and two SDKs are installed (`10.0.404`, `11.0.100`); `dotnet build` resolves the newest, so the "zero-warning Release build" that gates every wave runs on whichever SDK the machine happens to have. `WAVE-1.6` built and passed on **11.0.100** while earlier wave records say **10.0.404** — the same command, a different compiler and analyzer set.
+    * *Acceptance Criteria*: A `global.json` pins the SDK band the solution is validated on; `dotnet --version` from the repository root reports the pinned version; the gate is re-run and recorded once against the pin.
+    * *Status*: `PROPOSED`
+
+* `WI-0099` | `P1` | **Expose the recorded bar series the quote panel must draw**
+    * *Description*: Zone 3 of `WI-0036` is a real-time technical quote and volume panel, and `GET /api/opportunities/{id}` returns the aggregate but no bar series: `TradeBars` are recorded and the technical dimension reads them, yet **no route serves them**. `WAVE-1.18` cannot draw a candlestick from data it cannot fetch, and the client must not reach the database. Found while writing the `WAVE-1.17` seed.
+    * *Acceptance Criteria*: A read route returns the recorded daily bars for an opportunity (trading date, open, high, low, close, volume), ordered deterministically with a page limit; an opportunity with no recorded bars answers an empty series **with a note** rather than an error; an integration test pins the order, the emptiness and the capability the route requires.
+    * *Status*: `PROPOSED`
+
+---
+
+### Wave 1.17: Primary Dashboard Six Zones (`WAVE-1.17`)
+
+*Session Context*: `Session: Stage-1-Wave-1.17` · *Scheduled*: after `WAVE-1.6` closes
+*Focus*: `WI-0036` — the six zones (summary banner, living-thesis monitor, quote/volume panel, MOIF radar, event timeline, agent
+reasoning panel) composed from the Category B components `WAVE-1.6` delivered and the charting libraries `WAVE-1.18` approves.
+*Sequencing*: Zone 3 and Zone 4 draw recorded series, so the charting decision lands before this wave builds those zones — or the
+wave states which zones ship without a chart and why. Zone 6 depends on `WI-0095` (a recorded turn to read) and keeps the
+empty state until it exists.
+*Entry*: `WI-0036` (`PROPOSED` → `READY` on open). *Wave Status*: `PROPOSED`.
+
+### Wave 1.18: Charting Stack — ApexCharts, TradingView, Plotly (`WAVE-1.18`)
+
+*Session Context*: `Session: Stage-1-Wave-1.18`
+*Focus*: `WI-0037` (`PiqPriceChart`: candlesticks, volume, moving averages, return attribution) and `WI-0038` (volatility
+surfaces, correlation matrices, risk heatmaps, scenario distributions).
+*Day-one decision*: the package approval itself — ApexCharts for Blazor, TradingView Lightweight Charts (JS interop) and Plotly,
+with their versions, licences and the JS-interop disposal contract (`WI-0045` established the disposal discipline;
+`PIQ.Client.Shared` holds the DTOs). No component is written before that decision is recorded, exactly as `DEC-061` required here.
+*Entry*: `WI-0037` (`PROPOSED`). *Wave Status*: `PROPOSED`.
+
+### Wave 1.19: Mermaid — Thesis Trees & Event Flow (`WAVE-1.19`)
+
+*Session Context*: `Session: Stage-1-Wave-1.19`
+*Focus*: `WI-0039` — living-thesis assumption trees with health-coloured nodes and event-to-expectation flowcharts, rendered from
+recorded assumption health rather than a client-side judgement. The health colouring reuses the `PIQ.Client.Shared` threshold
+rules delivered in `WAVE-1.6`, so there is one answer to "what colour is 74".
+*Day-one decision*: Mermaid package approval.
+*Entry*: `WI-0039` (`PROPOSED`). *Wave Status*: `PROPOSED`.
+
+### Wave 1.20: Analyst Workbenches 1–4 (`WAVE-1.20`)
+
+*Session Context*: `Session: Stage-1-Wave-1.20` · *Grouping reason*: `WI-0040` and `WI-0044` are the same act — composing the
+shell, the Category B components and the approved charts into four screens — and splitting them would open two sessions that
+both begin by reading the same three waves' output.
+*Focus*: Workbench 1 (`WI-0040`: thesis editor, assumption meters, scenario builder, event timeline, agent explanations) and
+Workbenches 2–4 (`WI-0044`: screening grid, options/Greeks explorer, memory and analogue search with the catalogue viewer).
+*Day-one decision*: the component-system approval (MudBlazor or an equivalent) if `WAVE-1.6`'s package-free arm still stands, plus
+`WI-0096` (a render-assertion route) if it has not landed.
+*Entry*: `WI-0040` (`PROPOSED`). *Wave Status*: `PROPOSED`.

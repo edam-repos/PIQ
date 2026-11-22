@@ -1,0 +1,115 @@
+@using System.Globalization
+
+<section class="piq-tile">
+    <h3 class="piq-tile-label">@Label</h3>
+
+    <p class="piq-tile-value">
+        @if (Value is null)
+        {
+            <span class="piq-absent">Not recorded</span>
+        }
+        else
+        {
+            @Value.Value.ToString(Format, CultureInfo.InvariantCulture)
+        }
+    </p>
+
+    <p class="piq-tile-change">
+        @if (ChangePercent is null)
+        {
+            <span class="piq-absent">Change not recorded</span>
+        }
+        else
+        {
+            <span class="@ChangeClass">@ChangeText</span>
+            <span class="piq-tile-change-caption">@ChangeCaption</span>
+        }
+    </p>
+
+    @if (Trend is { Count: > 1 })
+    {
+        <svg class="piq-sparkline" viewBox="0 0 100 28" preserveAspectRatio="none" role="img"
+             aria-label="@($"{Label}: {Trend.Count} recorded points")">
+            <polyline points="@SparklinePoints" />
+        </svg>
+    }
+    else
+    {
+        <p class="piq-absent piq-sparkline-absent">No series recorded</p>
+    }
+</section>
+
+@code {
+    private string ChangeText => ChangePercent is null
+        ? string.Empty
+        : ChangePercent.Value.ToString("+0.#;-0.#;0", CultureInfo.InvariantCulture) + " %";
+
+    private string ChangeClass => ChangePercent is null
+        ? "piq-change"
+        : ChangePercent.Value switch
+        {
+            > 0m => "piq-change piq-change-up",
+            < 0m => "piq-change piq-change-down",
+            _ => "piq-change",
+        };
+
+    /// <summary>
+    /// The recorded series as a polyline. The points are scaled from the values the platform recorded; no value is
+    /// smoothed, rebased or otherwise recomputed (DEC-035).
+    /// </summary>
+    private string SparklinePoints
+    {
+        get
+        {
+            if (Trend is not { Count: > 1 })
+            {
+                return string.Empty;
+            }
+
+            var minimum = Trend.Min();
+            var maximum = Trend.Max();
+            var span = maximum - minimum;
+            var step = 100d / (Trend.Count - 1);
+            var points = new List<string>(Trend.Count);
+
+            for (var index = 0; index < Trend.Count; index++)
+            {
+                var value = Trend[index];
+                var y = span == 0m
+                    ? 14d
+                    : 26d - (double)((value - minimum) / span) * 24d;
+
+                points.Add(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{(index * step):0.##},{y:0.##}"));
+            }
+
+            return string.Join(' ', points);
+        }
+    }
+
+    /// <summary>What the tile measures.</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The primary recorded value, or <c>null</c> when nothing was recorded.</summary>
+    [Parameter]
+    public decimal? Value { get; set; }
+
+    /// <summary>Format applied to the recorded value; presentation only, never a threshold.</summary>
+    [Parameter]
+    public string Format { get; set; } = "0.#";
+
+    /// <summary>Recorded year-over-year change, or <c>null</c> when the platform recorded none.</summary>
+    [Parameter]
+    public decimal? ChangePercent { get; set; }
+
+    /// <summary>What the change compares against, for example "vs FY2024".</summary>
+    [Parameter]
+    public string? ChangeCaption { get; set; }
+
+    /// <summary>The recorded series the sparkline draws, oldest first.</summary>
+    [Parameter]
+    public IReadOnlyList<decimal>? Trend { get; set; }
+}

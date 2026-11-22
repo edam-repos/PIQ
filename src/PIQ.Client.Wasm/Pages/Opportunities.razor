@@ -1,0 +1,134 @@
+﻿@page "/"
+@page "/opportunities"
+@implements IDisposable
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+
+<PageTitle>PIQ · Opportunities</PageTitle>
+
+<h1>Opportunity intelligence</h1>
+<p class="piq-lede">
+    Every row below is a canonical opportunity the platform recorded. Nothing on this page is computed here: the
+    scores, the lifecycle state and the counts are the values the API returned, and an absent value is shown as absent.
+</p>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>
+            Not signed in. The platform refuses anonymous reads, so this page cannot show you anything until it has a
+            bearer token.
+        </p>
+        <p><a class="piq-button" href="signin">Sign in</a></p>
+    </div>
+}
+else if (loading)
+{
+    <p class="piq-muted">Reading recorded opportunities…</p>
+}
+else if (result is null)
+{
+    <p class="piq-muted">No request has been made yet.</p>
+}
+else if (!result.IsSuccess)
+{
+    <div class="piq-callout piq-callout-error">
+        <p>@result.ProblemDetail</p>
+        <p class="piq-muted">The platform answered @result.StatusCode.</p>
+    </div>
+}
+else if (result.Value is not { } recorded)
+{
+    <div class="piq-callout piq-callout-error"><p>The platform answered without a page of opportunities.</p></div>
+}
+else if (recorded.TotalCount == 0)
+{
+    <div class="piq-callout">
+        <p>
+            The platform recorded no opportunity matching this query. An empty result is a fact, not a guess: the
+            connectors that populate this list are the ingestion path (<code>WAVE-1.2</code>), and this page will show
+            what they record.
+        </p>
+    </div>
+}
+else
+{
+    <p class="piq-muted">
+        Showing @recorded.Items.Count of @recorded.TotalCount recorded
+        opportunit@(recorded.TotalCount == 1 ? "y" : "ies").
+    </p>
+
+    <div class="piq-table-wrap">
+        <table class="piq-table">
+            <thead>
+                <tr>
+                    <th scope="col">Symbol</th>
+                    <th scope="col">Company</th>
+                    <th scope="col">Sector</th>
+                    <th scope="col">Thesis health</th>
+                    <th scope="col">Confidence</th>
+                    <th scope="col">Lifecycle</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in recorded.Items)
+                {
+                    <tr>
+                        <td>
+                            <a href="@($"opportunities/{item.OpportunityId}")">@item.Symbol</a>
+                        </td>
+                        <td>@item.CompanyName</td>
+                        <td>@item.Sector</td>
+                        <td><PiqScoreBadge Label="Thesis health" Score="item.Thesis.ThesisHealthScore" /></td>
+                        <td><PiqScoreBadge Label="Confidence" Score="item.Thesis.ConfidenceScore" /></td>
+                        <td>
+                            <PiqStatusTag Label="Lifecycle" Value="@item.Thesis.LifecycleState.ToString()" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private PiqResult<OpportunityPage>? result;
+    private bool loading;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>
+    /// Stops listening when the component is torn down. Without this the session container keeps a handler for a
+    /// component the renderer has already released (WI-0045).
+    /// </summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        try
+        {
+            result = await Api.GetOpportunitiesAsync(0, 50);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

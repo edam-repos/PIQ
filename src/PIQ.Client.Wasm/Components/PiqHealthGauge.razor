@@ -1,0 +1,54 @@
+﻿@using System.Globalization
+@using PIQ.Client.Shared
+
+<div class="piq-gauge @PiqScoreScale.CssClass(Tone)">
+    <svg class="piq-gauge-ring" viewBox="0 0 120 120" role="img" aria-label="@AriaLabel">
+        <circle class="piq-gauge-track" cx="60" cy="60" r="52" />
+        @if (Score is not null)
+        {
+            <circle class="piq-gauge-arc" cx="60" cy="60" r="52"
+                    stroke-dasharray="@DashArray" transform="rotate(-90 60 60)" />
+        }
+    </svg>
+
+    <div class="piq-gauge-center">
+        <strong>@Value</strong>
+        <span>@Caption</span>
+    </div>
+</div>
+
+@code {
+    private PiqScoreTone Tone => PiqScoreScale.ToneFor(Score);
+
+    private string Value => Score is null
+        ? "—"
+        : Score.Value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private string Caption => Score is null ? "Not recorded" : Label;
+
+    private string AriaLabel => Score is null
+        ? $"{Label}: not recorded"
+        : $"{Label}: {Value} of 100, {PiqScoreScale.Label(Tone)}";
+
+    // The arc is geometry over the recorded value, not a second opinion about it: the number in the centre is the
+    // value the platform stored (DEC-035).
+    private string DashArray
+    {
+        get
+        {
+            const double circumference = 2 * Math.PI * 52;
+            var filled = (double)Math.Clamp(Score ?? 0m, 0m, 100m) / 100d * circumference;
+
+            return string.Create(CultureInfo.InvariantCulture, $"{filled:0.##} {circumference:0.##}");
+        }
+    }
+
+    /// <summary>What the gauge measures, for example "Thesis health".</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The score exactly as the platform recorded it, or <c>null</c> when none was recorded.</summary>
+    [Parameter]
+    public decimal? Score { get; set; }
+}

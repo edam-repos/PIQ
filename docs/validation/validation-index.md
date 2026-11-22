@@ -642,3 +642,74 @@ is about predicates, not pagination) and `WI-0094` (agent identities still hold 
 boundary refuses but the identity layer authorizes). The wave closure record is `docs/handoff/Wave-1-5.md`; the next
 session's seed is `docs/handoff/Wave-1-6-Kickoff.md`.
 
+
+---
+
+## WAVE-1.6 · `WI-0035`, `WI-0059`, `WI-0045` (validated 2026-11-22)
+
+**Environment.** .NET SDK **11.0.100** (`dotnet --version`; 10.0.404 is also installed and no `global.json` pins either —
+recorded as `WI-0098`) · Windows · `PIQ.slnx` · SQL Server 2025 on `localhost,1433` · compose group `piq-postgres` +
+`piq-catalog-mssql` healthy.
+
+**Scope.** The wave was **re-scoped on day one** before any code: no package was approved, so it delivered the
+package-free arm (`DEC-061`) — three items, not nine. The other six (`WI-0036`, `WI-0037`, `WI-0038`, `WI-0039`,
+`WI-0040`, `WI-0044`) are `PROPOSED` in `WAVE-1.17` … `WAVE-1.20`, each with its dependency named.
+
+### Build gate
+
+| Command | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release` | Build succeeded — **0 warnings, 0 errors** |
+| `dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug` | Build succeeded — 0 warnings, 0 errors |
+| `dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug` | Build succeeded — 0 warnings, 0 errors |
+
+The Release gate needs named pipes: under the confined sandbox MSBuild fails as `MSB3883 … \\.\pipe\LOCAL\dotnet_…` and
+reports "0 errors" with no project output. The numbers above were taken with pipe access, as `WAVE-1.6` §8 trap 1 requires.
+
+### Test gate
+
+| Suite | Result |
+| :--- | :--- |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **375 passed / 0 failed / 0 skipped** (347 at the wave's open; +28 client facts) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **109 passed / 0 failed / 0 skipped** (105 at the wave's open; +4 CORS facts) |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0035` | WASM client loads in a browser with dark-mode theme, responsive navigation drawer, sliding agent drawer, 0 runtime errors | Shell implemented: `PiqMainLayout`, `PiqTopAppBar`, `PiqNavDrawer` (toggles; overlay under 901 px), `PiqBreadcrumbs`, `PiqAgentDrawer` (transform-based slide, `aria-hidden` when closed), dark palette in `wwwroot/css/app.css`. **Load fact, verified over HTTP:** `dotnet run --project src/PIQ.Client.Wasm` serves `/` **200** with `<title>PIQ · Investment Intelligence</title>`, `css/app.css` **200** (13 310 bytes, `--piq-bg` present), `appsettings.json` **200**, `_framework/PIQ.Client.Shared.wasm` **200**. **Honest limit:** there is no browser instrument in this session, so "0 runtime errors" is supported by the zero-warning build and the deserialization facts below, not by a rendered page; `WI-0096` records the gap. |
+| `WI-0035` | The shell binds recorded data rather than fixtures | `GET /api/opportunities` is the page's only source (`Pages/Opportunities.razor` → `PiqApiClient.GetOpportunitiesAsync`); `PiqApiClientTests.ASignedInClientSendsBothCredentialsToTheOpportunityRoute` pins the route and the two credentials, `ClientCorsTests.ARealReadFromTheConfiguredOriginCarriesTheAllowanceAndTheRecordedPage` pins the response shape (`totalCount`, `items[0].symbol`) against a real ingested opportunity. No fixture, sample or seed value exists in the client. |
+| `WI-0035` | The agent drawer exists and does not invent an endpoint | `Shared/PiqAgentDrawer.razor` renders the frame and an explicit empty state naming `501` and `WI-0095`; no client code calls `/api/agents/execute`. `grep` for that route in `src/PIQ.Client.*` returns nothing. |
+| `WI-0059` | Typed parameters only; no inline threshold literals in views | The four components (`PiqScoreBadge`, `PiqMetricTile`, `PiqHealthGauge`, `PiqStatusTag`) take `decimal?`/`string?` parameters and ask `PiqScoreScale` for the tone and the CSS class. Thresholds exist once, as `PiqScoreScale.HealthyFloor = 75` and `CautionFloor = 50`, in the package-free `PIQ.Client.Shared`. |
+| `WI-0059` | Threshold colours unit-tested at 49/50 and 74/75 | `PiqScoreScaleTests` (12 facts): the theory pins 0/49/49.99 → `Critical`, 50/62/74/74.99 → `Caution`, 75/100 → `Healthy`; `AnAbsentScoreIsUnknownRatherThanCritical` pins `null` → `Unknown`; `EachToneCarriesItsOwnClassAndLabel` proves the four tones map to four distinct classes and labels; `TheFloorsAreTheOnesTheItemStates` pins 75/50. |
+| `WI-0059` | Components shown from a real opportunity (criterion amended from "dashboard zones 1, 2 and 4", `DEC-061`) | `Pages/CategoryBComponents.razor` (`/components`) renders all four over the first recorded opportunity, and renders the absence state (`Score="noScore"`, `ChangePercent="noChange"`) rather than a zero when nothing is recorded. |
+| `WI-0045` | Central state container, cascading security context, no leaks | `PiqSessionState` (package-free, disposable) owns the credentials, the selected opportunity and the `Changed` event; `PiqMainLayout` cascades it once (`<CascadingValue Value="Session" IsFixed="true">`); every page and `PiqBreadcrumbs` subscribes and **unsubscribes** in `Dispose`. `PiqSessionStateTests` (4) prove one event per selection, sign-out clears both, a disposed container holds no token and publishes nothing, and a credential change reaches the container. |
+
+### Behavioural evidence (integration host, Development environment)
+
+| Scenario | Expected | Observed |
+| :--- | :--- | :--- |
+| `OPTIONS /api/opportunities` from `http://localhost:5002` with `Access-Control-Request-*` | Policy answers the preflight, echoes the origin, no credentials | **204**, `Access-Control-Allow-Origin: http://localhost:5002`, no `Access-Control-Allow-Credentials` |
+| Same preflight from `http://attacker.example` | Not echoed | No `Access-Control-Allow-Origin` header |
+| Authenticated `GET /api/opportunities?symbol=…` from the client origin | **200** + allowance + the recorded page | 200, origin echoed, `totalCount = 1`, `items[0].symbol` = the ingested ticker |
+| `GET /api/opportunities` from the allowed origin with **no** application token | **401** + allowance | 401 with the origin echoed: CORS is a boundary, not an exemption |
+
+### Constraint evidence
+
+| Claim | Evidence |
+| :--- | :--- |
+| Enums travel as names, and the client reads them that way | The API registers `JsonStringEnumConverter`; the client's `PiqClientJson` registers `JsonStringEnumConverter(allowIntegerValues: false)` so a numeric enum is **refused** rather than defaulted to the member at that index. `PiqClientContractTests.TheLifecycleStateArrivesAsAName` reads `"Monitored"` into `ThesisLifecycleState.Monitored`; `ANumberWhereANameBelongsIsRefusedRatherThanSilentlyDefaulted` proves `"lifecycleState": 2` throws `JsonException`; `TheClientSpeaksTheSameJsonDialectAsTheApi` pins the camelCase, case-insensitive dialect. |
+| Every absence is visible as an absence | `PiqScoreScale.ToneFor(null) == Unknown` and `NotEqual(Critical)`; `PiqScoreBadge`/`PiqHealthGauge` render `—` and "Not recorded" for a null score; `PiqMetricTile` says "Change not recorded" / "No series recorded"; `Opportunities.razor` renders a named empty state for `totalCount == 0`; `ClientCorsTests` and `PiqResult` keep a failure as a value carrying its reason. `PiqClientContractTests.AnAbsentAssessmentStaysAbsent` pins `lastHealthAssessmentAt: null` surviving deserialization. (`SharpeRatio` null rendering belongs to the attribution surface, which moved with `WI-0037` to `WAVE-1.18`; it is not claimed here.) |
+| The client never computes an analytic number | The client's only arithmetic is presentation geometry — the SVG arc length in `PiqHealthGauge` and the sparkline coordinates in `PiqMetricTile` — over values it was handed; `PIQ.Client.Shared` exposes no scoring, averaging, ranking or adjustment function, and no page adds two recorded numbers. The scores displayed are the API's `ThesisHealthScore`, `ConfidenceScore` and `PredictabilityScore` verbatim (`PiqClientContractTests.ARecordedScoreIsReadExactlyAsThePlatformStoredIt`: 81.5 / 64.0 / 49.0 read back unchanged). |
+| No secret in the WASM bundle | After a Release build, all **428** files under `src/PIQ.Client.Wasm/bin/Release/net10.0/wwwroot` were scanned for each of the nine non-trivial `.env` values; **0 hits**. `wwwroot/appsettings.json` holds one key, `PiqApi:BaseAddress`. The two credentials are typed at sign-in, kept in `PiqCredentials` (memory only), and sent as headers. |
+| The app token checkpoint was not weakened to make the browser work | `RequireApplicationToken` remains `true` in `appsettings.json` **and** `appsettings.Development.json`; the client asks for the application token at sign-in (`DEC-062` addendum) and `ClientCorsTests.TheApplicationTokenCheckpointStillRefusesARequestThatCarriesNoCredential` proves an uncredentialed request from an allowed origin is still `401`. |
+| The client's origin boundary is configuration, not code | `AddPiqClientCors` reads `PIQ:Cors:AllowedOrigins`, trims and de-duplicates it, allows any header/method, and never calls `AllowCredentials`; an empty list leaves the policy with no origin. `appsettings.json` ships `[]`; `appsettings.Development.json` lists `http://localhost:5002`; `Program.cs` logs the allowed origins at startup. |
+
+### Discoveries logged, not absorbed
+
+`WI-0095` (no read route for recorded agent turns, so the drawer has a frame and an empty state), `WI-0096` (no
+component-render assertion without a browser or a component-test package), `WI-0097` (a deployed browser client cannot
+keep holding a shared application token, so the production mechanism is an open architecture/security decision) and
+`WI-0098` (no `global.json`, so the SDK the gate runs on drifts with the machine — this session built with 11.0.100 while
+the earlier wave records 10.0.404).

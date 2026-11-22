@@ -1,0 +1,28 @@
+﻿@using System.Globalization
+@using PIQ.Client.Shared
+
+<span class="piq-badge @PiqScoreScale.CssClass(Tone)" title="@Tooltip">
+    <span class="piq-badge-label">@Label</span>
+    <span class="piq-badge-value">@Value</span>
+</span>
+
+@code {
+    private PiqScoreTone Tone => PiqScoreScale.ToneFor(Score);
+
+    private string Value => Score is null
+        ? "—"
+        : Score.Value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private string Tooltip => Score is null
+        ? $"{Label}: no score recorded"
+        : $"{Label}: {PiqScoreScale.Label(Tone)}";
+
+    /// <summary>What the score measures, for example "Thesis health".</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The score exactly as the platform recorded it, or <c>null</c> when none was recorded.</summary>
+    [Parameter]
+    public decimal? Score { get; set; }
+}

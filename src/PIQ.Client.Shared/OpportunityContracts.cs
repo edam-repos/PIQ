@@ -1,0 +1,88 @@
+using PIQ.Domain.Models;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace PIQ.Client.Shared;
+
+/// <summary>
+/// The JSON dialect the API speaks, reproduced for the client. Enums travel as names over the wire
+/// (<c>JsonStringEnumConverter</c> in the API's <c>Program.cs</c>), so the client reads them the same way or every
+/// value lands on the default member and every filter silently selects nothing (WAVE-1.6 constraint 3).
+/// </summary>
+public static class PiqClientJson
+{
+    /// <summary>Options for every response the client deserializes.</summary>
+    public static JsonSerializerOptions Options { get; } = Create();
+
+    private static JsonSerializerOptions Create()
+    {
+        // JsonSerializerDefaults.Web gives the camelCase property names and case-insensitive matching the API
+        // produces; the enum converter is what makes "Monitored" a ThesisLifecycleState rather than a zero. Integers
+        // are refused on purpose: the API serializes names, so a number here means the dialect drifted, and defaulting
+        // it to the member at index N would be a silently wrong lifecycle state.
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        return options;
+    }
+}
+
+/// <summary>
+/// One page of canonical opportunities, exactly as <c>GET /api/opportunities</c> returns it. The client binds this
+/// shape and renders it; it never re-derives a count or a score (<c>DEC-035</c>, <c>DEC-042</c>).
+/// </summary>
+/// <param name="Items">Summaries in symbol order.</param>
+/// <param name="TotalCount">Total opportunities matching the filter, ignoring paging.</param>
+/// <param name="Skip">Rows the page started at.</param>
+/// <param name="Take">Rows the page asked for.</param>
+public sealed record OpportunityPage(
+    IReadOnlyList<OpportunitySummary> Items,
+    int TotalCount,
+    int Skip,
+    int Take);
+
+/// <summary>One recorded opportunity as the API projects it.</summary>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Authoritative ticker symbol.</param>
+/// <param name="CompanyName">Registered company name.</param>
+/// <param name="Exchange">Listing exchange.</param>
+/// <param name="Sector">Sector classification.</param>
+/// <param name="Industry">Industry classification.</param>
+/// <param name="IsActive">Whether the security is still actively tracked.</param>
+/// <param name="Thesis">Summary of the living thesis.</param>
+public sealed record OpportunitySummary(
+    Guid OpportunityId,
+    string Symbol,
+    string CompanyName,
+    string Exchange,
+    string Sector,
+    string Industry,
+    bool IsActive,
+    ThesisSummary Thesis);
+
+/// <summary>
+/// The recorded thesis figures, shown as recorded. <see cref="LifecycleState"/> arrives as a name, and every score
+/// here is the value the platform stored — the client has no path to compute one (<c>DEC-035</c>).
+/// </summary>
+/// <param name="ThesisId">Thesis identifier.</param>
+/// <param name="ThesisStatement">Narrative investment rationale.</param>
+/// <param name="ConfidenceScore">Depth of supporting evidence (0-100).</param>
+/// <param name="PredictabilityScore">Stability of the operating environment (0-100).</param>
+/// <param name="ThesisHealthScore">Whether the recorded assumptions are holding (0-100).</param>
+/// <param name="LifecycleState">Current lifecycle state, as a name.</param>
+/// <param name="RequiresHumanReview">Whether the last assessment demands a human decision.</param>
+/// <param name="AssumptionCount">Assumptions recorded.</param>
+/// <param name="RiskCount">Risk factors recorded.</param>
+/// <param name="CatalystCount">Catalysts recorded.</param>
+/// <param name="LastHealthAssessmentAt">Instant of the last health assessment, when one was recorded.</param>
+public sealed record ThesisSummary(
+    Guid ThesisId,
+    string ThesisStatement,
+    decimal ConfidenceScore,
+    decimal PredictabilityScore,
+    decimal ThesisHealthScore,
+    ThesisLifecycleState LifecycleState,
+    bool RequiresHumanReview,
+    int AssumptionCount,
+    int RiskCount,
+    int CatalystCount,
+    DateTime? LastHealthAssessmentAt);

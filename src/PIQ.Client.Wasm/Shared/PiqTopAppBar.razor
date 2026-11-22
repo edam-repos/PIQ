@@ -1,0 +1,51 @@
+@inject PiqSessionState Session
+@inject NavigationManager Navigation
+
+<header class="piq-topbar">
+    <button type="button" class="piq-icon-button" title="Toggle navigation" @onclick="OnToggleNavigation">
+        <span aria-hidden="true">&#9776;</span>
+        <span class="piq-visually-hidden">Toggle navigation</span>
+    </button>
+
+    <a class="piq-brand" href="">
+        <span class="piq-brand-mark">PIQ</span>
+        <span class="piq-brand-text">Investment Intelligence</span>
+    </a>
+
+    <div class="piq-topbar-actions">
+        <span class="piq-session">@SessionLabel</span>
+
+        @if (Session.Credentials.IsSignedIn)
+        {
+            <button type="button" class="piq-button" @onclick="SignOut">Sign out</button>
+        }
+        else
+        {
+            <a class="piq-button" href="signin">Sign in</a>
+        }
+
+        <button type="button" class="piq-button piq-button-agent" @onclick="OnToggleAgentDrawer">
+            Agent reasoning
+        </button>
+    </div>
+</header>
+
+@code {
+    /// <summary>Raised when the analyst asks for the navigation drawer to open or close.</summary>
+    [Parameter]
+    public EventCallback OnToggleNavigation { get; set; }
+
+    /// <summary>Raised when the analyst asks for the agent drawing drawer to open or close.</summary>
+    [Parameter]
+    public EventCallback OnToggleAgentDrawer { get; set; }
+
+    private string SessionLabel => Session.Credentials.IsSignedIn
+        ? $"Signed in as {Session.Credentials.DisplayName}"
+        : "Not signed in";
+
+    private void SignOut()
+    {
+        Session.SignOut();
+        Navigation.NavigateTo(string.Empty);
+    }
+}
