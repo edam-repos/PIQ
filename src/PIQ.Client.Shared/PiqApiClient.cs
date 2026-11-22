@@ -101,6 +101,123 @@ public sealed class PiqApiClient
             $"api/opportunities/{opportunityId}",
             cancellationToken);
 
+    /// <summary>Reads the scores an opportunity currently holds and the last assessment that explains them.</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded scores and assessment, or the reason they could not be read.</returns>
+    public Task<PiqResult<OpportunityMetricsState>> GetMetricsAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<OpportunityMetricsState>(
+            $"api/opportunities/{opportunityId}/metrics",
+            cancellationToken);
+
+    /// <summary>
+    /// Reads the live scorecard: the seven sub-scores, the composite and the platform's count of dimensions it could
+    /// score. Nothing is recorded by asking.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The scorecard, or the reason it could not be read.</returns>
+    public Task<PiqResult<OpportunityScorecard>> GetScorecardAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<OpportunityScorecard>(
+            $"api/opportunities/{opportunityId}/metrics/dimensions",
+            cancellationToken);
+
+    /// <summary>Reads the living thesis of an opportunity, with its assumptions, risks, catalysts and assessments.</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The thesis, or the reason it could not be read.</returns>
+    public Task<PiqResult<RecordedThesis>> GetThesisAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<RecordedThesis>(
+            $"api/thesis/{opportunityId}",
+            cancellationToken);
+
+    /// <summary>Reads the recorded expectations of an opportunity and the latest assessment they supported.</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The expectation state, or the reason it could not be read.</returns>
+    public Task<PiqResult<ExpectationGovernanceState>> GetExpectationsAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<ExpectationGovernanceState>(
+            $"api/opportunities/{opportunityId}/expectations",
+            cancellationToken);
+
+    /// <summary>Reads the recorded event metadata of an opportunity, newest first.</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="take">Maximum rows to ask for.</param>
+    /// <param name="eventType">Restricts the read to one recorded event class, when supplied.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded rows, or the reason they could not be read.</returns>
+    public Task<PiqResult<IReadOnlyList<RecordedEventMetadata>>> GetEventMetadataAsync(
+        Guid opportunityId,
+        int take = 100,
+        string? eventType = null,
+        CancellationToken cancellationToken = default)
+    {
+        var path = $"api/events/metadata?opportunityId={opportunityId}&take={take}";
+
+        if (!string.IsNullOrWhiteSpace(eventType))
+        {
+            path += "&eventType=" + Uri.EscapeDataString(eventType);
+        }
+
+        return SendSignedInAsync<IReadOnlyList<RecordedEventMetadata>>(path, cancellationToken);
+    }
+
+    /// <summary>Reads the recorded recalibrations of an opportunity, newest first.</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="take">Maximum rows to ask for.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded recalibrations, or the reason they could not be read.</returns>
+    public Task<PiqResult<IReadOnlyList<RecordedRecalibration>>> GetRecalibrationsAsync(
+        Guid opportunityId,
+        int take = 20,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<IReadOnlyList<RecordedRecalibration>>(
+            $"api/opportunities/{opportunityId}/recalibrations?take={take}",
+            cancellationToken);
+
+    /// <summary>
+    /// Reads the notifications recorded for one opportunity. The filter is the platform's (<c>DEC-067</c>): paging a
+    /// global list and discarding other opportunities' rows in the browser would report "none" whenever the window
+    /// happened to be full of them.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="take">Maximum rows to ask for.</param>
+    /// <param name="unreadOnly">Whether acknowledged notifications are excluded.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded notifications, or the reason they could not be read.</returns>
+    public Task<PiqResult<IReadOnlyList<RecordedNotification>>> GetNotificationsAsync(
+        Guid opportunityId,
+        int take = 20,
+        bool unreadOnly = false,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<IReadOnlyList<RecordedNotification>>(
+            $"api/notifications?opportunityId={opportunityId}&take={take}&unreadOnly={(unreadOnly ? "true" : "false")}",
+            cancellationToken);
+
+    /// <summary>
+    /// Reads the recorded daily bars of an opportunity (<c>WI-0099</c>): the sessions ingestion stored, oldest first,
+    /// limited to the most recent <paramref name="take"/> and reported with the total recorded.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="take">Maximum sessions to ask for.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded series, or the reason it could not be read.</returns>
+    public Task<PiqResult<OpportunityBarSeries>> GetBarsAsync(
+        Guid opportunityId,
+        int take = 250,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<OpportunityBarSeries>(
+            $"api/opportunities/{opportunityId}/bars?take={take}",
+            cancellationToken);
+
     private async Task<PiqResult<T>> SendSignedInAsync<T>(string path, CancellationToken cancellationToken)
     {
         if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))

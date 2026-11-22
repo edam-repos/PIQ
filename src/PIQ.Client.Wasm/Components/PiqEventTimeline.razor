@@ -1,0 +1,77 @@
+@*
+    Zone 5 of the six-zone dashboard (WI-0036): the corporate and macro event timeline. It merges the three recorded
+    surfaces the platform serves — event metadata, score recalibrations and notifications — through PiqTimeline, whose
+    ordering is deterministic and unit-tested, and it says so when one of the three reads failed instead of hiding it.
+*@
+
+<div class="piq-timeline-sources">
+    <span class="piq-timeline-source @(Events is null ? "is-absent" : null)">
+        <strong>Event metadata</strong>: @Describe(Events?.Count)
+    </span>
+    <span class="piq-timeline-source @(Recalibrations is null ? "is-absent" : null)">
+        <strong>Recalibrations</strong>: @Describe(Recalibrations?.Count)
+    </span>
+    <span class="piq-timeline-source @(Notifications is null ? "is-absent" : null)">
+        <strong>Notifications</strong>: @Describe(Notifications?.Count)
+    </span>
+</div>
+
+@if (Entries.Count == 0)
+{
+    <p class="piq-absent">
+        No event, recalibration or notification is recorded for this opportunity. An empty timeline is a recorded
+        absence: the event ingestion path and the recalibration pipeline write here, and neither has yet.
+    </p>
+}
+else
+{
+    <ol class="piq-timeline">
+        @foreach (var entry in Entries)
+        {
+            <li class="piq-timeline-entry">
+                <div class="piq-timeline-when">
+                    <time datetime="@entry.OccurredAt.ToString("O", CultureInfo.InvariantCulture)">
+                        @entry.OccurredAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                    </time>
+                    <span class="piq-timeline-kind">@entry.Kind</span>
+                </div>
+                <div class="piq-timeline-body">
+                    <h3>@entry.Title</h3>
+                    <p>@entry.Detail</p>
+                    @if (entry.Source is { Length: > 0 } source)
+                    {
+                        <p class="piq-muted piq-timeline-source-line">Recorded by @source</p>
+                    }
+                </div>
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    private IReadOnlyList<PiqTimelineEntry> Entries =>
+        PiqTimeline.Build(Events, Recalibrations, Notifications, Take);
+
+    private static string Describe(int? rows) => rows switch
+    {
+        null => "could not be read",
+        1 => "1 recorded row",
+        _ => $"{rows} recorded rows",
+    };
+
+    /// <summary>Recorded event-metadata rows, or <c>null</c> when that read failed.</summary>
+    [Parameter]
+    public IReadOnlyList<RecordedEventMetadata>? Events { get; set; }
+
+    /// <summary>Recorded score recalibrations, or <c>null</c> when that read failed.</summary>
+    [Parameter]
+    public IReadOnlyList<RecordedRecalibration>? Recalibrations { get; set; }
+
+    /// <summary>Recorded notifications, or <c>null</c> when that read failed.</summary>
+    [Parameter]
+    public IReadOnlyList<RecordedNotification>? Notifications { get; set; }
+
+    /// <summary>Raised by a caller that wants a longer or shorter timeline than the default.</summary>
+    [Parameter]
+    public int Take { get; set; } = 40;
+}

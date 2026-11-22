@@ -30,6 +30,7 @@ else if (item is { } opportunity)
             <PiqStatusTag Label="Asset class" Value="Equity" />
             <PiqStatusTag Label="Sector" Value="@opportunity.Sector" />
             <PiqStatusTag Label="Lifecycle" Value="@opportunity.Thesis.LifecycleState.ToString()" />
+            <a class="piq-button" href="@($"dashboard/{opportunity.OpportunityId}")">Six-zone dashboard</a>
         </div>
     </header>
 

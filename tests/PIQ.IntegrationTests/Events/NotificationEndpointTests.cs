@@ -117,6 +117,49 @@ public sealed class NotificationEndpointTests : IClassFixture<PiqWebApplicationF
         Assert.Contains(read.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden });
     }
 
+    [Fact]
+    public async Task TheListCanBeScopedToOneOpportunitySoTheDashboardReadsWhatItClaimsToRead()
+    {
+        var firstSymbol = CanonicalSeed.NewSymbol();
+        var secondSymbol = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var firstId = await CanonicalSeed.CreateOpportunityAsync(_factory, firstSymbol);
+            var secondId = await CanonicalSeed.CreateOpportunityAsync(_factory, secondSymbol);
+
+            var firstNotification = await RecordNotificationAsync(firstId, "Critical");
+            var secondNotification = await RecordNotificationAsync(secondId, "Attention");
+
+            using var client = await CanonicalSeed.CreateAuthenticatedClientAsync(
+                _factory,
+                PiqWebApplicationFactory.AnalystUserName,
+                PiqWebApplicationFactory.AnalystPassword);
+
+            var scoped = await client.GetFromJsonAsync<List<UserNotificationModel>>(
+                $"/api/notifications?opportunityId={firstId}&take=50",
+                Options);
+
+            Assert.NotNull(scoped);
+            Assert.Contains(scoped!, row => row.NotificationId == firstNotification);
+            Assert.DoesNotContain(scoped!, row => row.NotificationId == secondNotification);
+            Assert.All(scoped!, row => Assert.Equal(firstId, row.OpportunityId));
+
+            // An opportunity with nothing recorded is an empty list, not the other opportunity's row.
+            var otherScope = await client.GetFromJsonAsync<List<UserNotificationModel>>(
+                $"/api/notifications?opportunityId={Guid.NewGuid()}&take=50",
+                Options);
+
+            Assert.NotNull(otherScope);
+            Assert.Empty(otherScope!);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, firstSymbol);
+            await CanonicalSeed.DeleteAsync(_factory, secondSymbol);
+        }
+    }
+
     private async Task<Guid> RecordNotificationAsync(Guid opportunityId, string severity)
     {
         using var scope = _factory.Services.CreateScope();

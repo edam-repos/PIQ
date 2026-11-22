@@ -1565,4 +1565,138 @@ browser work, and the test host still proves an uncredentialed request is refuse
 *production* browser client should obtain an application credential (a BFF, or a gateway that distinguishes the two token
 kinds) is a real open question, logged as `WI-0097` rather than answered by widening this policy.
 
+### DEC-063 — `WAVE-1.17` draws its chart zones as hand-written SVG; the charting stack stays unapproved until `WAVE-1.18`
+
+*Date*: 2026-11-22 (WAVE-1.17) · *Status*: Accepted (human lead, session open)
+
+**Context.** `WI-0036` names six zones and two of them look like chart work: Zone 4 (multi-factor intelligence radar) and
+Zone 3 (quote and volume). `AGENTS.md` §8's baseline names ApexCharts, TradingView Lightweight Charts and Plotly, and the
+backlog item's title names none of them — but `DEC-046` and `DEC-061` already settled what a title is worth: an item that
+mentions a library is not an authorisation to add one, because a package with licensing, security or platform impact needs
+a human sign-off (`AGENTS.md` §4). `WAVE-1.6` faced the same question with seven packages and delivered the package-free
+arm; `WAVE-1.18` is the wave that exists to approve and integrate the charting stack.
+
+**Decision.** No package is added in `WAVE-1.17`. Zone 4 is drawn as a hand-written SVG radar over the seven recorded
+sub-scores: seven axes at fixed angles, one vertex per *recorded* sub-score, and a dimension the evidence could not score
+is a **gap with its recorded reason** rather than a vertex at the centre. Zone 3 is drawn as a hand-written SVG price line
+and volume strip over the recorded bars (see `DEC-064`). ApexCharts, TradingView, Plotly and Mermaid remain unapproved;
+`WI-0037`, `WI-0038` and `WI-0039` keep their `WAVE-1.18` / `WAVE-1.19` scope.
+
+**Rationale.** A radar is geometry over numbers that are already recorded: the angle is the dimension's position in the
+platform's own order and the radius is the recorded sub-score mapped linearly into the canvas. Nothing in that needs a
+charting library, and nothing in it computes an analytic number — which is the constraint a library would not have
+relieved (`DEC-035`, `DEC-042`). Delaying the zones until a library is approved would delay the *dashboard* to protect the
+*dependencies*, when the dashboard's value is that it shows what the platform recorded.
+
+**Consequences.** The radar and the price panel are PIQ's own SVG and therefore PIQ's own accessibility, scaling and
+disposal obligations; the geometry is a pure function in the package-free `PIQ.Client.Shared` library so it is unit-tested
+without a browser (`DEC-066`). `WAVE-1.18` still owns the approved chart components (`PiqPriceChart` and the analytical
+surfaces), and it is free to replace PIQ's SVG with a library behind the same recorded inputs. The dashboard does not
+become the place a library is chosen.
+
+### DEC-064 — Zone 3 reads a new recorded-bars route and reports the latest recorded close, not a live quote
+
+*Date*: 2026-11-22 (WAVE-1.17) · *Status*: Accepted (human lead, session open)
+
+**Context.** Zone 3 is "real-time technical quote and volume", and no route served `TradeBars` at all: the table is
+recorded, the technical and historical dimensions read it, and `WI-0099` logged the gap while the `WAVE-1.17` seed was
+written. Nothing in the platform holds a live quote — `MarketStatistics` carries `PreviousClose`, `Bid` and `Ask` but no
+quote instant (`WI-0071`), which is why `DEC-038` made "current price" mean *the close of the latest recorded bar*.
+
+**Decision.** `WAVE-1.17` builds `WI-0099` here: `GET /api/opportunities/{opportunityId}/bars` returns the recorded daily
+bars (trading date, open, high, low, close, volume) ordered by trading date, with a `take` page limit applied to the most
+recent sessions and the total recorded count beside them, so a caller can tell "the last 40 bars of 400" from "40 bars".
+An opportunity with no recorded bar answers an **empty series with a note**, not an error, and an unknown opportunity
+answers `404` like every other opportunity-scoped read. Zone 3 draws that series and labels its headline value the
+**latest recorded close**, with the session it belongs to, rather than a quote.
+
+**Rationale.** Building the route here is what makes the zone honest: the alternative — an empty state naming a missing
+route — leaves the panel unable to show the one price record the platform actually holds, and `WAVE-1.18` would then have
+to build both the route and the chart before it could draw a candlestick. The route is a read over an existing table with
+an existing `(OpportunityId, TradingDate)` unique index, so it adds no migration and no write path.
+
+**Consequences.** `WAVE-1.18` inherits a served series instead of owing one. The zone's copy says "recorded" everywhere and
+names the last session it read, because a panel titled "real-time" would be a claim the platform cannot support
+(`DEC-038`); `WI-0071` remains the item that would give the platform a quote instant. The route is a read capability
+(`Opportunity.Read`) and is pinned by a test for its order, its page limit, its empty-series answer and its refusal.
+
+### DEC-065 — Zone 6 keeps its empty state; `WI-0095` is re-scoped onto the durable sink and the runner it actually needs
+
+*Date*: 2026-11-22 (WAVE-1.17) · *Status*: Accepted (human lead, session open)
+
+**Context.** Zone 6 is the slide-out agent reasoning panel, and the drawer shipped in `WAVE-1.6` already renders a frame
+and an explicit empty state. Reading the source narrows the gap: `AgentTurnRecord` is written only to
+`InMemoryAgentTurnAuditSink`, whose own documentation says it "is not a claim that turns are persisted"; nothing in
+`PIQ.WebAPI` enumerates turns; and `POST /api/agents/execute` answers `501`, so the host process records no turn at all.
+A read route added on top of that would answer `[]` forever and would lose every row on restart — "recorded turns" is a
+word that shape cannot honour.
+
+**Decision.** `WAVE-1.17` does not build the turn route. The drawer keeps the empty state that names the gap, and the
+dashboard's Zone 6 card names it too, with the same facts. `WI-0095` is amended in `backlog-index.md` to state its real
+prerequisites — a durable turn sink (the Digital Investment Memory, per `DEC-045`) and the runner that actually executes
+turns (`WI-0092`) — so the item is not picked up again as "a small read route".
+
+**Rationale.** `DEC-036` and `DEC-057` forbid presenting an explanation without the recorded fact it explains, and an
+in-process queue is not a recorded fact. Making turns durable is a storage decision (PostgreSQL writer, identity, retention)
+and running turns is a runtime decision (`DEC-046` gates the model runtime, `WI-0092` the loop); packing either into a
+dashboard wave would be the scope stretch `AGENTS.md` §7 forbids.
+
+**Consequences.** Zone 6 ships as a real zone with an honest absence, and the wave's claim is narrower than its title:
+the panel exists, the feed does not. `WI-0095` keeps `P2` and gains the dependency chain, so the wave that takes it knows
+it is taking a storage and runtime item, not a controller action.
+
+### DEC-066 — `WAVE-1.17`'s render evidence is the build, unit facts over the SVG geometry, and host facts over the routes
+
+*Date*: 2026-11-22 (WAVE-1.17) · *Status*: Accepted (human lead, session open)
+
+**Context.** `WI-0096` records that this project cannot assert that a component *renders*: no browser instrument exists in
+the session and no component-test package is approved, so `WAVE-1.6`'s evidence was the zero-warning build plus unit facts
+over `PIQ.Client.Shared` plus integration facts over the routes the client calls. A six-zone dashboard makes that limit
+more uncomfortable, because the thing being claimed is visual.
+
+**Decision.** No component-test package is added in this wave. Instead the parts of the rendering that can be *proven*
+without a renderer are moved into the package-free `PIQ.Client.Shared` library as pure functions — radar vertex
+coordinates, the gap an unavailable dimension leaves, the linear map from a recorded value to a canvas coordinate, the
+volume strip's heights, the polyline a series produces — and unit-tested there, including the empty and single-value
+cases. The validation record states plainly that the evidence is build + unit + host facts, and `WI-0096` stays `PROPOSED`
+with bUnit and a browser harness named as its two routes.
+
+**Rationale.** `DEC-061` established that the honest answer to "we cannot render it" is a recorded limit, not a package
+adopted mid-wave to make a claim look stronger. Geometry in a pure function is genuinely testable: a radar vertex for a
+recorded 56 at dimension index 2 is arithmetic a test can pin, and that is where the mistakes in a hand-drawn chart
+actually live. What remains unproven — that the markup reaches the DOM — is exactly what `WI-0096` is for.
+
+**Consequences.** The wave's tests grow in `PIQ.Client.Shared`, not in a new test project. If `WI-0036`'s acceptance
+criterion is read as "prove the six zones render", this wave cannot meet it and does not claim to; the criterion it meets
+is that every zone is bound to a recorded route, that every absence is rendered as a named absence in code a reader can
+inspect, and that the geometry is proven. A later wave that approves bUnit adds rendering assertions, not new claims.
+
+### DEC-067 — The dashboard's zones read opportunity-scoped surfaces, so the notification route gains a filter and the scorecard carries its recorded count
+
+*Date*: 2026-11-22 (WAVE-1.17) · *Status*: Accepted (human lead, session open)
+
+**Context.** Two of the dashboard's zones wanted to do platform work in the browser. Zone 5 reads
+`GET /api/notifications`, which returned a global page ordered unread-first: filtering that page by `opportunityId` in the
+client would silently show "none" whenever other opportunities filled the window, which is the class of dishonesty the
+binding constraints forbid. Zone 4 must keep `AvailableDimensionCount` visible because a two-dimension composite is not a
+seven-dimension one (`DEC-036`), and the scorecard projection did not carry the count at all — the client would have had to
+count `IsAvailable` flags, duplicating arithmetic the platform already performs in `MoifScorecard.AvailableCount`.
+
+**Decision.** Two additive read-surface changes, both recorded here because they touch routes rather than zones.
+`GET /api/notifications` accepts an optional `opportunityId` and filters in the store, so the zone reads what it claims to
+read. `OpportunityScorecardModel` and the recorded-assessment model each expose `AvailableDimensionCount`, projected from
+the platform's own count (`composite.Scorecard.AvailableCount`, and the column the assessment row already stores), so the
+client renders the count instead of deriving it.
+
+**Rationale.** Both are the same principle from opposite sides: a number or a filter that the platform owns belongs on the
+platform's side of the wire. Neither adds a migration, neither changes a write path, and both are additive — an existing
+caller that omits the filter or ignores the field behaves exactly as before.
+
+**Consequences.** The notification route's tests gain the scoped case: a notification for another opportunity is not
+returned when the filter is supplied. The scorecard's tests pin that the count equals the number of `IsAvailable`
+dimensions *and* equals the count stored on the assessment, so the two surfaces cannot drift. The client's contract tests
+read both fields and prove the client never computes either.
+
+
+
 

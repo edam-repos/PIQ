@@ -60,6 +60,12 @@ public sealed class OpportunityMetricsTests : IClassFixture<PiqWebApplicationFac
             Assert.Equal(7, assessment.Dimensions.Count);
             Assert.Equal(64, assessment.EvidenceFingerprint.Length);
 
+            // The count the platform recorded is the count of dimensions it could score — the dashboard shows this
+            // number instead of tallying the flags itself (DEC-067).
+            Assert.Equal(
+                assessment.Dimensions.Where(dimension => dimension.IsAvailable).Count(),
+                assessment.AvailableDimensionCount);
+
             // The technical series scores, and the two dimensions nobody recorded say so instead of scoring zero.
             Assert.True(assessment.Dimensions.Single(dimension => dimension.Dimension == MoifDimension.TechnicalConfirmation).IsAvailable);
             Assert.False(assessment.Dimensions.Single(dimension => dimension.Dimension == MoifDimension.ContractQuality).IsAvailable);
@@ -168,6 +174,12 @@ public sealed class OpportunityMetricsTests : IClassFixture<PiqWebApplicationFac
             Assert.Equal(
                 Enum.GetValues<MoifDimension>().OrderBy(dimension => dimension),
                 scorecard.Dimensions.Select(dimension => dimension.Dimension).OrderBy(dimension => dimension));
+
+            // The live scorecard carries the platform's own count, so a radar can say "5 of 7" without counting.
+            Assert.Equal(
+                scorecard.Dimensions.Where(dimension => dimension.IsAvailable).Count(),
+                scorecard.AvailableDimensionCount);
+            Assert.True(scorecard.AvailableDimensionCount is > 0 and < 7);
 
             // A live score is a question, not a conclusion: no assessment row may exist afterwards.
             var state = await client.GetFromJsonAsync<OpportunityMetricsStateModel>(

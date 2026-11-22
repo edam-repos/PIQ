@@ -393,7 +393,7 @@ public sealed class EventRecalibrationTests : IClassFixture<PiqWebApplicationFac
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventImpactService>();
 
-        return await service.GetNotificationsAsync(unreadOnly, 100, CancellationToken.None);
+        return await service.GetNotificationsAsync(unreadOnly, 100, opportunityId: null, CancellationToken.None);
     }
 
     private async Task<UserNotificationModel?> MarkNotificationReadAsync(Guid notificationId)

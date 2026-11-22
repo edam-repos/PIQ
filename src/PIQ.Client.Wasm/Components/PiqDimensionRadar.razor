@@ -1,0 +1,215 @@
+@using System.Net
+@using System.Text
+
+@*
+    Zone 4 of the six-zone dashboard (WI-0036): the MOIF radar, drawn as SVG over the seven recorded sub-scores.
+    No package and no computed number: each vertex is a recorded sub-score at its recorded angle (DEC-035, DEC-063),
+    and a dimension the evidence could not score is a gap in the outline with its recorded reason beside it.
+
+    The axis labels are emitted through MarkupString because Razor reserves the literal <text> tag as its own markup
+    pseudo-element (RZ1023), so an SVG <text> element cannot be written directly in a component.
+*@
+
+@if (Dimensions is null)
+{
+    <p class="piq-absent">No scorecard has been read for this opportunity.</p>
+}
+else if (Dimensions.Count == 0)
+{
+    <p class="piq-absent">
+        The platform reported no MOIF dimension for this opportunity, so there is nothing to plot and no zero to
+        invent in its place.
+    </p>
+}
+else
+{
+    <svg class="piq-radar-canvas" viewBox="0 0 320 320" role="img" aria-label="@AriaLabel">
+        @foreach (var fraction in RingFractions)
+        {
+            <polygon class="piq-radar-ring"
+                     points="@PiqRadarGeometry.ToPoints(PiqRadarGeometry.Ring(Dimensions.Count, Center, Center, Radius * fraction))" />
+        }
+
+        @foreach (var index in Enumerable.Range(0, Dimensions.Count))
+        {
+            var axis = PiqRadarGeometry.AxisEnd(index, Dimensions.Count, Center, Center, Radius);
+
+            <line class="piq-radar-axis" x1="@N(Center)" y1="@N(Center)" x2="@N(axis.X)" y2="@N(axis.Y)" />
+        }
+
+        @foreach (var run in Runs)
+        {
+            @if (run.Count == 1)
+            {
+                var single = Vertices[run[0]];
+
+                <circle class="piq-radar-vertex @ToneClass(run[0])" cx="@N(single.X)" cy="@N(single.Y)" r="3.5" />
+            }
+            else
+            {
+                <polyline class="piq-radar-outline"
+                          points="@PiqRadarGeometry.ToPoints(run.Select(index => Vertices[index]).ToArray())" />
+            }
+        }
+
+        @foreach (var index in AvailableIndexes)
+        {
+            var vertex = Vertices[index];
+
+            <circle class="piq-radar-vertex @ToneClass(index)" cx="@N(vertex.X)" cy="@N(vertex.Y)" r="3.5" />
+        }
+
+        @LabelLayer
+    </svg>
+
+    <p class="piq-muted">
+        @AvailableText
+        @if (Unavailable.Count > 0)
+        {
+            <span>
+                The composite is not a seven-dimension composite: a gap below is a dimension the recorded evidence could
+                not score, not a dimension that scored zero.
+            </span>
+        }
+    </p>
+
+    @if (Unavailable.Count > 0)
+    {
+        <h3 class="piq-radar-gaps-title">Dimensions not scored</h3>
+        <ul class="piq-radar-gaps">
+            @foreach (var gap in Unavailable)
+            {
+                <li>
+                    <strong>@PiqDimensionLabels.Label(gap.Dimension)</strong>
+                    <span class="piq-absent">— not scored: @gap.Rationale</span>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private const double Center = 160d;
+    private const double Radius = 104d;
+    private const double LabelRadius = 136d;
+
+    private static readonly IReadOnlyList<double> RingFractions = [0.25d, 0.5d, 0.75d, 1d];
+
+    private IReadOnlyList<IReadOnlyList<int>> Runs =>
+        PiqRadarGeometry.AvailableRuns(Dimensions!.Select(dimension => dimension.IsAvailable).ToArray());
+
+    private IReadOnlyList<int> AvailableIndexes
+    {
+        get
+        {
+            var dimensions = Dimensions!;
+
+            return Enumerable.Range(0, dimensions.Count)
+                .Where(index => dimensions[index].IsAvailable)
+                .ToArray();
+        }
+    }
+
+    private IReadOnlyList<PiqPoint> Vertices
+    {
+        get
+        {
+            var dimensions = Dimensions!;
+            var axes = PiqRadarGeometry.Ring(dimensions.Count, Center, Center, Radius);
+
+            return axes
+                .Select((axis, index) => dimensions[index].IsAvailable
+                    ? PiqRadarGeometry.Vertex(index, dimensions.Count, dimensions[index].Score, Center, Center, Radius)
+                    : axis)
+                .ToArray();
+        }
+    }
+
+    private IReadOnlyList<MoifDimensionScore> Unavailable =>
+        Dimensions!.Where(dimension => !dimension.IsAvailable).ToArray();
+
+    /// <summary>The axis captions and recorded values, escaped and emitted as one SVG fragment.</summary>
+    private MarkupString LabelLayer
+    {
+        get
+        {
+            var dimensions = Dimensions!;
+            var markup = new StringBuilder();
+
+            for (var index = 0; index < dimensions.Count; index++)
+            {
+                var dimension = dimensions[index];
+                var anchor = PiqRadarGeometry.OnCircle(
+                    Center,
+                    Center,
+                    LabelRadius,
+                    PiqRadarGeometry.AngleDegrees(index, dimensions.Count));
+
+                var anchorName = TextAnchor(anchor.X);
+                var cssClass = dimension.IsAvailable ? "piq-radar-label" : "piq-radar-label is-absent";
+
+                markup.Append(
+                    CultureInfo.InvariantCulture,
+                    $"<text class=\"{cssClass}\" x=\"{anchor.X:0.##}\" y=\"{anchor.Y:0.##}\" text-anchor=\"{anchorName}\">{WebUtility.HtmlEncode(PiqDimensionLabels.ShortLabel(dimension.Dimension))}</text>");
+
+                if (dimension.IsAvailable)
+                {
+                    markup.Append(
+                        CultureInfo.InvariantCulture,
+                        $"<text class=\"piq-radar-value\" x=\"{anchor.X:0.##}\" y=\"{anchor.Y + 12:0.##}\" text-anchor=\"{anchorName}\">{dimension.Score.ToString("0.#", CultureInfo.InvariantCulture)}</text>");
+                }
+            }
+
+            return new MarkupString(markup.ToString());
+        }
+    }
+
+    private string AvailableText
+    {
+        get
+        {
+            var dimensions = Dimensions!;
+            var scored = dimensions.Where(dimension => dimension.IsAvailable).Count();
+            var recorded = AvailableDimensionCount ?? scored;
+
+            return recorded == 1
+                ? $"1 of {dimensions.Count} dimensions was scored from recorded evidence."
+                : $"{recorded} of {dimensions.Count} dimensions were scored from recorded evidence.";
+        }
+    }
+
+    private string AriaLabel =>
+        $"Multi-factor intelligence radar: {Dimensions?.Where(dimension => dimension.IsAvailable).Count() ?? 0} of " +
+        $"{Dimensions?.Count ?? 0} dimensions scored from recorded evidence.";
+
+    private string ToneClass(int index)
+    {
+        var dimensions = Dimensions!;
+
+        return dimensions[index].IsAvailable
+            ? PiqScoreScale.CssClass(PiqScoreScale.ToneFor(dimensions[index].Score))
+            : PiqScoreScale.CssClass(PiqScoreTone.Unknown);
+    }
+
+    private static string TextAnchor(double x) => x switch
+    {
+        < Center - 1d => "end",
+        > Center + 1d => "start",
+        _ => "middle",
+    };
+
+    private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The seven recorded sub-scores, in the platform's dimension order; <c>null</c> until a scorecard has been read.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<MoifDimensionScore>? Dimensions { get; set; }
+
+    /// <summary>
+    /// The platform's own count of dimensions it could score, drawn as recorded rather than tallied here
+    /// (<c>DEC-067</c>). When omitted the radar falls back to counting the flags it was given, over the same vertices.
+    /// </summary>
+    [Parameter]
+    public int? AvailableDimensionCount { get; set; }
+}

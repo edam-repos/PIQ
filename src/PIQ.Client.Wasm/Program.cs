@@ -16,9 +16,11 @@ builder.Services.AddScoped(_ => new HttpClient
     BaseAddress = new Uri(apiBaseAddress, UriKind.Absolute),
 });
 
-// One credential store and one session container per tab, both in memory: a refresh drops the token by design.
+// One credential store and one session container per tab, both in memory: a refresh drops the token by design. The
+// drawer state is per shell too, so a page can ask for the agent panel without a static or a JS round trip.
 builder.Services.AddScoped<PiqCredentials>();
 builder.Services.AddScoped<PiqSessionState>();
+builder.Services.AddScoped<PiqAgentDrawerState>();
 builder.Services.AddScoped<PiqApiClient>();
 
 await builder.Build().RunAsync();

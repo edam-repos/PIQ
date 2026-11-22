@@ -165,6 +165,7 @@ public sealed class EventRecalibrationRepository : IEventRecalibrationRepository
     public async Task<IReadOnlyList<UserNotification>> GetNotificationsAsync(
         bool unreadOnly,
         int take = 20,
+        Guid? opportunityId = null,
         CancellationToken cancellationToken = default)
     {
         var limit = Math.Clamp(take, 1, 200);
@@ -173,6 +174,11 @@ public sealed class EventRecalibrationRepository : IEventRecalibrationRepository
         if (unreadOnly)
         {
             query = query.Where(notification => !notification.IsRead);
+        }
+
+        if (opportunityId is { } scoped)
+        {
+            query = query.Where(notification => notification.OpportunityId == scoped);
         }
 
         return await query

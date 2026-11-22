@@ -1,4 +1,4 @@
-﻿@inject PiqSessionState Session
+@inject PiqSessionState Session
 
 <aside class="piq-drawer @(IsOpen ? "is-open" : null)" aria-hidden="@(!IsOpen)" aria-label="Agent reasoning">
     <header class="piq-drawer-header">
@@ -17,9 +17,10 @@
 
         <p class="piq-empty">
             No agent explanation is recorded for this view. The drawer reads the turns the agent engine wrote, each
-            attached to the evidence fingerprint it explains, and the platform does not expose that read yet: the
-            execution route answers <code>501</code> until the hosted loop lands, and no route lists recorded turns
-            (<code>WI-0095</code>). Showing a written summary here without that route would invent a source of numbers.
+            attached to the evidence fingerprint it explains, and the platform does not expose that read yet: recorded
+            turns live only in an in-process sink that does not survive a restart, the execution route answers
+            <code>501</code> until the hosted loop lands, and no route lists them (<code>WI-0095</code>,
+            <code>DEC-065</code>). Showing a written summary here without that route would invent a source of numbers.
         </p>
     </div>
 </aside>

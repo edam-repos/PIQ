@@ -142,6 +142,74 @@ public sealed class PiqApiClientTests
         Assert.Equal(0, handler.Calls);
     }
 
+    [Fact]
+    public async Task TheBarRouteIsTheOneTheQuotePanelReadsAndItCarriesBothCredentials()
+    {
+        const string series = """
+            { "opportunityId": "0f8fad5b-d9cb-469f-a165-70867728950e", "symbol": "PIQX", "totalRecordedBars": 0,
+              "bars": [], "note": "No daily bar is recorded for this opportunity." }
+            """;
+
+        var handler = new RecordingHandler(series);
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+
+        var opportunityId = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+        var result = await client.GetBarsAsync(opportunityId, take: 120);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value!.Bars);
+        Assert.NotNull(result.Value.Note);
+
+        var request = handler.LastRequest;
+        Assert.NotNull(request);
+        Assert.Equal(
+            $"/api/opportunities/{opportunityId}/bars?take=120",
+            request!.RequestUri!.PathAndQuery);
+        Assert.Equal("app-token", request.Headers.GetValues(PiqClientHeaders.ApplicationToken).Single());
+        Assert.Equal("bearer-token", request.Headers.Authorization?.Parameter);
+    }
+
+    [Fact]
+    public async Task TheNotificationReadIsScopedToTheOpportunityItNames()
+    {
+        var handler = new RecordingHandler("[]");
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+
+        var opportunityId = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+        await client.GetNotificationsAsync(opportunityId, take: 10);
+
+        var request = handler.LastRequest;
+        Assert.NotNull(request);
+        Assert.Equal(
+            $"/api/notifications?opportunityId={opportunityId}&take=10&unreadOnly=false",
+            request!.RequestUri!.PathAndQuery);
+    }
+
+    [Fact]
+    public async Task TheDashboardRoutesAreTheOnesTheApiMaps()
+    {
+        var handler = new RecordingHandler("[]");
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+
+        var opportunityId = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+
+        await client.GetEventMetadataAsync(opportunityId, take: 25, eventType: "CorporateEvent");
+        Assert.Equal(
+            $"/api/events/metadata?opportunityId={opportunityId}&take=25&eventType=CorporateEvent",
+            handler.LastRequest!.RequestUri!.PathAndQuery);
+
+        await client.GetRecalibrationsAsync(opportunityId, take: 12);
+        Assert.Equal(
+            $"/api/opportunities/{opportunityId}/recalibrations?take=12",
+            handler.LastRequest!.RequestUri!.PathAndQuery);
+    }
+
     private sealed class RecordingHandler : HttpMessageHandler
     {
         private readonly string _payload;

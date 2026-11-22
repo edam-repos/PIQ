@@ -51,11 +51,13 @@ public interface IEventImpactService
     /// <summary>Reads the notifications a person can see, unread first and newest first.</summary>
     /// <param name="unreadOnly">Whether acknowledged notifications are excluded.</param>
     /// <param name="take">Maximum rows to return.</param>
+    /// <param name="opportunityId">When supplied, only notifications concerning that opportunity are returned.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The recorded notifications.</returns>
     Task<IReadOnlyList<UserNotificationModel>> GetNotificationsAsync(
         bool unreadOnly = false,
         int take = 20,
+        Guid? opportunityId = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

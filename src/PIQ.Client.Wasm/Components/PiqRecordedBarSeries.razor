@@ -1,0 +1,102 @@
+@*
+    Zone 3 of the six-zone dashboard (WI-0036): the recorded price and volume panel, drawn as SVG over the bars the
+    platform actually ingested (WI-0099, DEC-064). It is titled "recorded", not "real-time": the headline value is the
+    close of the last recorded session, which is what DEC-038 makes the platform's current price.
+*@
+
+@if (Series is null)
+{
+    <p class="piq-absent">No bar series has been read for this opportunity.</p>
+}
+else if (Series.Bars.Count == 0)
+{
+    <p class="piq-absent">
+        @(Series.Note ?? "No daily bar is recorded for this opportunity.")
+    </p>
+}
+else
+{
+    var latest = Series.Bars[^1];
+    var first = Series.Bars[0];
+
+    <div class="piq-quote-headline">
+        <div>
+            <span class="piq-tile-label">Latest recorded close</span>
+            <p class="piq-quote-value">@latest.Close.ToString("0.##", CultureInfo.InvariantCulture)</p>
+            <p class="piq-muted">
+                Session @latest.TradingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) for
+                <strong>@Series.Symbol</strong>. This is the close of the last recorded session, not a live quote
+                (<code>DEC-038</code>).
+            </p>
+        </div>
+        <dl class="piq-quote-facts">
+            <div>
+                <dt>Open</dt>
+                <dd>@latest.Open.ToString("0.##", CultureInfo.InvariantCulture)</dd>
+            </div>
+            <div>
+                <dt>High</dt>
+                <dd>@latest.High.ToString("0.##", CultureInfo.InvariantCulture)</dd>
+            </div>
+            <div>
+                <dt>Low</dt>
+                <dd>@latest.Low.ToString("0.##", CultureInfo.InvariantCulture)</dd>
+            </div>
+            <div>
+                <dt>Volume</dt>
+                <dd>@latest.Volume.ToString("N0", CultureInfo.InvariantCulture)</dd>
+            </div>
+        </dl>
+    </div>
+
+    <svg class="piq-price-canvas" viewBox="0 0 320 120" preserveAspectRatio="none" role="img"
+         aria-label="@($"Recorded closing prices for {Series.Symbol}: {Series.Bars.Count} sessions from {first.TradingDate:yyyy-MM-dd} to {latest.TradingDate:yyyy-MM-dd}")">
+        <polyline class="piq-price-line" points="@PricePoints" />
+    </svg>
+
+    <svg class="piq-volume-canvas" viewBox="0 0 320 48" preserveAspectRatio="none" role="img"
+         aria-label="@($"Recorded volume for {Series.Symbol}: {Series.Bars.Count} sessions, highest {PeakVolume:N0}")">
+        @foreach (var bar in VolumeBars)
+        {
+            <rect class="piq-volume-bar" x="@N(bar.X)" y="@N(bar.Y)" width="@N(bar.Width)" height="@N(bar.Height)" />
+        }
+    </svg>
+
+    <p class="piq-muted">
+        @Series.Bars.Count recorded session@(Series.Bars.Count == 1 ? string.Empty : "s") in this page of
+        @Series.TotalRecordedBars held for @Series.Symbol, from
+        @first.TradingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) to
+        @latest.TradingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture).
+        @if (Series.TotalRecordedBars > Series.Bars.Count)
+        {
+            <span>The panel shows the most recent window; the platform holds the rest.</span>
+        }
+    </p>
+}
+
+@code {
+    private const double CanvasWidth = 320d;
+    private const double PriceHeight = 120d;
+    private const double VolumeHeight = 48d;
+
+    private IReadOnlyList<decimal> Closes =>
+        Series is null ? [] : Series.Bars.Select(bar => bar.Close).ToArray();
+
+    private string PricePoints =>
+        PiqSeriesGeometry.ToPoints(PiqSeriesGeometry.Line(Closes, CanvasWidth, PriceHeight, padding: 6d));
+
+    private IReadOnlyList<PiqBar> VolumeBars =>
+        Series is null
+            ? []
+            : PiqSeriesGeometry.VolumeBars(Series.Bars.Select(bar => bar.Volume).ToArray(), CanvasWidth, VolumeHeight);
+
+    private long PeakVolume => Series is null || Series.Bars.Count == 0
+        ? 0
+        : Series.Bars.Max(bar => bar.Volume);
+
+    private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>The recorded series as the read route returned it, or <c>null</c> until one has been read.</summary>
+    [Parameter]
+    public OpportunityBarSeries? Series { get; set; }
+}

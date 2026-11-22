@@ -302,10 +302,11 @@ public sealed class EventImpactService : IEventImpactService
     public async Task<IReadOnlyList<UserNotificationModel>> GetNotificationsAsync(
         bool unreadOnly = false,
         int take = 20,
+        Guid? opportunityId = null,
         CancellationToken cancellationToken = default)
     {
         var notifications = await _recalibrations
-            .GetNotificationsAsync(unreadOnly, take, cancellationToken)
+            .GetNotificationsAsync(unreadOnly, take, opportunityId, cancellationToken)
             .ConfigureAwait(false);
 
         return notifications.Select(ToModel).ToArray();

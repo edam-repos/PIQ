@@ -132,6 +132,10 @@ app.MapPiqAttributionEndpoints();
 app.MapPiqExpectationEndpoints();
 app.MapPiqEventIntelligenceEndpoints();
 
+// Recorded daily bars (WAVE-1.17, WI-0099): the series the dashboard's quote and volume panel draws, and the one
+// WAVE-1.18's candlestick chart will read. A read over TradeBars; no migration and no write path.
+app.MapPiqBarSeriesEndpoints();
+
 // Digital Investment Memory (WAVE-1.5, WI-0033): the post-mortems, lessons and outcome narratives the platform writes
 // down, searched together with the facts it indexed.
 app.MapPiqMemoryEndpoints();

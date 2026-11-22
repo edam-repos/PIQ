@@ -67,6 +67,7 @@ else
                     <th scope="col">Thesis health</th>
                     <th scope="col">Confidence</th>
                     <th scope="col">Lifecycle</th>
+                    <th scope="col">Dashboard</th>
                 </tr>
             </thead>
             <tbody>
@@ -82,6 +83,9 @@ else
                         <td><PiqScoreBadge Label="Confidence" Score="item.Thesis.ConfidenceScore" /></td>
                         <td>
                             <PiqStatusTag Label="Lifecycle" Value="@item.Thesis.LifecycleState.ToString()" />
+                        </td>
+                        <td>
+                            <a href="@($"dashboard/{item.OpportunityId}")">Six zones</a>
                         </td>
                     </tr>
                 }

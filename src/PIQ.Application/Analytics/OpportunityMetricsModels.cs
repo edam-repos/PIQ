@@ -19,6 +19,7 @@ public sealed record MoifDimensionScoreModel(
 /// <param name="OpportunityId">Canonical opportunity identifier.</param>
 /// <param name="Symbol">Ticker the opportunity is filed under.</param>
 /// <param name="IsAssessable">Whether any dimension could be scored.</param>
+/// <param name="AvailableDimensionCount">How many of the seven dimensions the recorded evidence could score.</param>
 /// <param name="OpportunityScore">Aggregated opportunity quality 0–100.</param>
 /// <param name="RiskScore">Measured downside 0–100, where higher is riskier.</param>
 /// <param name="ConfidenceScore">Evidence depth 0–100.</param>
@@ -31,6 +32,7 @@ public sealed record OpportunityScorecardModel(
     Guid OpportunityId,
     string Symbol,
     bool IsAssessable,
+    int AvailableDimensionCount,
     decimal OpportunityScore,
     decimal RiskScore,
     decimal ConfidenceScore,
@@ -45,6 +47,7 @@ public sealed record OpportunityScorecardModel(
 /// <param name="OpportunityId">Canonical opportunity identifier.</param>
 /// <param name="CalculatedAt">Instant the calculation was recorded (UTC).</param>
 /// <param name="IsAssessable">Whether any dimension could be scored.</param>
+/// <param name="AvailableDimensionCount">How many of the seven dimensions the evidence could score when this row was recorded.</param>
 /// <param name="OpportunityScore">Opportunity score in force after the calculation.</param>
 /// <param name="RiskScore">Risk score in force (higher is riskier).</param>
 /// <param name="ConfidenceScore">Confidence score in force.</param>
@@ -63,6 +66,7 @@ public sealed record OpportunityMetricsModel(
     Guid OpportunityId,
     DateTime CalculatedAt,
     bool IsAssessable,
+    int AvailableDimensionCount,
     decimal OpportunityScore,
     decimal RiskScore,
     decimal ConfidenceScore,

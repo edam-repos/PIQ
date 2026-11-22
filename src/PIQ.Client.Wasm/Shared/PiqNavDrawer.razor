@@ -1,4 +1,4 @@
-﻿<nav class="piq-nav @(IsOpen ? "is-open" : null)" aria-label="Primary navigation">
+<nav class="piq-nav @(IsOpen ? "is-open" : null)" aria-label="Primary navigation">
     <NavLink class="piq-nav-link" href="" Match="NavLinkMatch.All" @onclick="NotifyNavigated">
         Opportunities
     </NavLink>
@@ -10,9 +10,10 @@
     </NavLink>
 
     <p class="piq-nav-note">
-        Charting (<code>WI-0037</code>–<code>WI-0039</code>), the six-zone dashboard (<code>WI-0036</code>) and the four
-        analyst workbenches (<code>WI-0040</code>, <code>WI-0044</code>) are re-scoped to <code>WAVE-1.17</code>–<code>WAVE-1.20</code>
-        because they need packages this wave was not approved to add (<code>DEC-061</code>).
+        The six-zone dashboard (<code>WI-0036</code>) is live from an opportunity row: its radar and price panel are
+        hand-written SVG over recorded values (<code>DEC-063</code>), so no charting package was needed. Charting
+        (<code>WI-0037</code>–<code>WI-0039</code>) and the four analyst workbenches (<code>WI-0040</code>,
+        <code>WI-0044</code>) keep their <code>WAVE-1.18</code>–<code>WAVE-1.20</code> scope (<code>DEC-061</code>).
     </p>
 </nav>
 

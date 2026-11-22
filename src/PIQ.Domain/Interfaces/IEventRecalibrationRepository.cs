@@ -97,11 +97,17 @@ public interface IEventRecalibrationRepository
     /// </summary>
     /// <param name="unreadOnly">Whether acknowledged notifications are excluded.</param>
     /// <param name="take">Maximum rows to return.</param>
+    /// <param name="opportunityId">
+    /// When supplied, only notifications concerning that opportunity are returned. The filter belongs here rather than
+    /// in a caller that would otherwise page a global list and drop rows it did not recognise: filtering after the page
+    /// limit can report "none" while a matching row sits outside the window (<c>DEC-067</c>).
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The recorded notifications.</returns>
     Task<IReadOnlyList<UserNotification>> GetNotificationsAsync(
         bool unreadOnly,
         int take = 20,
+        Guid? opportunityId = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>Loads a notification for change tracking so a person's acknowledgement can be recorded on it.</summary>

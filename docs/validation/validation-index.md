@@ -713,3 +713,83 @@ component-render assertion without a browser or a component-test package), `WI-0
 keep holding a shared application token, so the production mechanism is an open architecture/security decision) and
 `WI-0098` (no `global.json`, so the SDK the gate runs on drifts with the machine — this session built with 11.0.100 while
 the earlier wave records 10.0.404).
+
+---
+
+## WAVE-1.17 · `WI-0036`, `WI-0099` (validated 2026-11-22)
+
+**Environment.** .NET SDK **11.0.100** (`dotnet --version`; 10.0.404 is also installed and no `global.json` pins either —
+`WI-0098`) · Windows · `PIQ.slnx` · SQL Server 2025 on `localhost,1433` · compose group `piq-postgres` (5432) and
+`piq-catalog-mssql` (1434) reported **healthy**.
+
+**Scope.** Two items, both `DONE`: `WI-0036` (the six-zone dashboard) and `WI-0099` (the recorded-bars read route, built
+here by `DEC-064`). The wave opened with five decisions before the first component (`DEC-063` … `DEC-067`):
+no charting package was approved, so zones 3 and 4 are hand-written SVG over recorded values (`DEC-063`); Zone 3's route
+was built rather than deferred (`DEC-064`); Zone 6 keeps its empty state because a turn route needs a durable sink and a
+runner (`DEC-065`); render evidence stays build + unit + host facts (`DEC-066`); and the two opportunity-scoped read
+surfaces (a notification filter, the recorded dimension count) moved to the platform's side of the wire (`DEC-067`).
+
+### Build gate
+
+| Command | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --no-restore` | Build succeeded — **0 warnings, 0 errors** |
+| `dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug` | Build succeeded — 0 warnings, 0 errors |
+| `dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug` | Build succeeded — 0 warnings, 0 errors |
+
+The Release gate needs named pipes: run inside the confined sandbox, MSBuild reported `MSBuild server unavailable` and then
+`Build FAILED … 0 Error(s)` with no project output — the `WAVE-1.6` §8 trap 1 recurrence. The numbers above are from the same
+command run where the MSBuild/Roslyn servers can open a pipe.
+
+### Test gate
+
+| Suite | Result |
+| :--- | :--- |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **409 passed / 0 failed / 0 skipped** (375 at the wave's open; +34 facts: 15 radar, 8 series, 7 timeline, 3 drawer state, 1 api-route — the contract additions ride in the existing `PiqClientContractTests`) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **115 passed / 0 failed / 0 skipped** (109 at the wave's open; +5 bars-route facts, +1 scoped-notification fact) |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0036` | The six zones render responsively with dynamic data bindings to canonical models | `Pages/Dashboard.razor` renders one `<section>` per zone over recorded reads: `GET /api/opportunities/{id}`, `…/metrics`, `…/expectations`, `/api/thesis/{opportunityId}`, `GET …/bars`, `GET …/metrics/dimensions`, `/api/events/metadata`, `…/recalibrations`, `/api/notifications?opportunityId=`. Responsiveness is CSS (`grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr))`, single column under 900 px), not a claim about a rendered page. **Honest limit:** there is no browser instrument in this session (`WI-0096`), so "renders" rests on the zero-warning build, the geometry facts and the host facts below. |
+| `WI-0036` | Zone 3 is the recorded quote and volume panel | `PiqRecordedBarSeries` plots the recorded closes as an SVG polyline and the recorded volumes as bars (`PiqSeriesGeometry`), heads the panel with the **latest recorded close and the session it belongs to**, and states that it is not a live quote (`DEC-038`). With no bars it renders the platform's own note instead of an axis. |
+| `WI-0036` | Zone 4 keeps absence visible and never computes a sub-score | `PiqDimensionRadar` plots a vertex only where `IsAvailable` is true; an unavailable dimension breaks the outline into a second run and is listed with its recorded `Rationale`. `PiqRadarGeometryTests.AMissingDimensionBreaksTheOutlineInsteadOfClosingThroughTheCentre` and `ADimensionThatCannotBeScoredContributesNoOutlineAtAll` pin it. The platform's `AvailableDimensionCount` is displayed as recorded (`DEC-067`). |
+| `WI-0036` | Zone 5 is a recorded event timeline | `PiqTimeline` merges event metadata, recalibrations and notifications newest-first with a deterministic tie-break; `PiqTimelineTests.AnUnparsedPayloadIsReportedAsUnparsedRatherThanSummarised` proves an unreadable payload is never summarised; per-source states say "could not be read" rather than vanishing. |
+| `WI-0036` | Zone 6 is the slide-out reasoning panel, without an invented feed | `PiqAgentDrawerState` (package-free, disposal-tested by `PiqAgentDrawerStateTests`) lets the zone open the existing `PiqAgentDrawer`; the drawer keeps its empty state naming `501`, the in-process sink and `WI-0095` (`DEC-065`). No client code calls `POST /api/agents/execute`. |
+| `WI-0099` | A read route returns recorded bars, ordered deterministically with a page limit | `GET /api/opportunities/{opportunityId}/bars?take=` → `OpportunityBarRouteTests.TheRouteReturnsTheMostRecentSessionsOldestFirstAndReportsTheTotalItHolds`: page of 3 from 7 recorded sessions, closes `[103, 104, 105]`, ascending `TradingDate`, last session 2025-12-05. |
+| `WI-0099` | An opportunity with no recorded bars answers an empty series **with a note**, not an error | `OpportunityBarRouteTests.AnOpportunityWithNoRecordedBarAnswersAnEmptySeriesWithANoteRatherThanAnError`: **200**, `bars: []`, `totalRecordedBars: 0`, `note` == `OpportunityBarService.NoBarsRecordedNote`. |
+| `WI-0099` | The order, the emptiness and the capability are pinned | `AnUnknownOpportunityIsReportedAsNotFound` (**404**) and `TheRouteRequiresTheOpportunityReadCapability` (**401** with the application token but no bearer token) complete the set. |
+
+### Behavioural evidence (host facts, Development environment)
+
+| Scenario | Expected | Observed (2026-11-22) |
+| :--- | :--- | :--- |
+| `dotnet run --project src/PIQ.Client.Wasm --no-build --urls http://localhost:5002` then `GET /` | The shell is served | **200** (3 801 bytes, `<title>PIQ · Investment Intelligence</title>`) |
+| `GET /dashboard/{opportunityId}` (a deep link, not an in-app navigation) | The SPA fallback answers the shell | **200** (3 801 bytes) — the client router can resolve a dashboard URL directly |
+| `GET /opportunities/{opportunityId}`, `GET /components` | Shell | **200** (3 801 bytes) each |
+| `GET /css/app.css` | The palette, including the new dashboard styles | **200** (19 022 bytes; was 13 310 bytes before this wave) |
+| `GET /appsettings.json`, `GET /_framework/PIQ.Client.Shared.wasm` | Configuration only; the shared library | **200** (66 bytes; 122 645 bytes) |
+| Secret scan of the published bundle | No `.env` value reaches the browser | **428 files** searched for each of the **9** non-trivial `.env` values → **0 hits** |
+
+### Constraint evidence
+
+| Claim | Evidence |
+| :--- | :--- |
+| A radar vertex is a recorded sub-score at its recorded angle, never a client average | `PiqRadarGeometry.Vertex` maps `score / 100 × radius` at `AngleDegrees(index, count)`; `PiqRadarGeometryTests.ARecordedScoreSetsTheRadiusAndAFullScoreReachesTheOuterRing` and `TheFirstDimensionPointsStraightUpAndTheSeventhIsEvenlySpacedFromIt` pin the map. No averaging, weighting or normalisation function exists in `PIQ.Client.Shared`; the composite shown beside the radar is `OpportunityScorecard.OpportunityScore`, read verbatim. |
+| An unavailable dimension is a state, not a zero, and `AvailableDimensionCount` stays visible | The radar plots no vertex for `IsAvailable = false` (`AMissingDimensionBreaksTheOutline…`), lists its recorded reason, and captions the platform's count. The count itself is now projected by the API (`DEC-067`) and pinned twice: `OpportunityMetricsTests.ScoringDimensions_AnswersWithoutRecordingAnAssessment` (scorecard) and `AssessingAnOpportunity_PersistsTheScoresAndTheEvidenceThatProducedThem` (recorded assessment) assert it equals the number of available dimensions. `PiqClientContractTests.ANumberWhereANameBelongsIsRefused…` keeps the enum dialect honest. |
+| Enums travel as names | New contracts reuse the platform's `ThesisLifecycleState` and `MoifDimension`; `PiqClientContractTests.AnUnscoredDimensionKeepsItsReasonAndThePlatformCountIsNotRetalliedHere` reads `"ContractQuality"` as a name and `ARecordedThesisReadsItsAssumptionsAndItsAssessment` reads `"Monitored"`. `PiqClientJson` still refuses integer enums. |
+| Every absence is visible as an absence | Zone 1: `null` `ThesisHealthScore` → `PiqScoreBadge` "—"; no assessment row → "no assessment row explains them yet". Zone 2: `404` → "no living thesis is recorded"; `IsAssessable = false` → the unassessable sentence, never a zero. Zone 3: empty series → the platform's note. Zone 4: gaps with reasons. Zone 5: an empty timeline is a named absence; an unparsed payload says so. |
+| The client renders recorded numbers and computes none | The only new arithmetic is geometry: `PiqRadarGeometry` (angle, radius, clamping) and `PiqSeriesGeometry` (linear map, bar heights) — both documented as geometry and unit-tested. No page adds, averages or re-bases a recorded value; Zone 1's band values and Zone 4's composite are printed as received. |
+| The notification filter belongs to the platform (`DEC-067`) | `NotificationEndpointTests.TheListCanBeScopedToOneOpportunitySoTheDashboardReadsWhatItClaimsToRead` records one notification on each of two opportunities and proves the scoped read returns only the named one (and an unknown scope returns an empty list). |
+| No package was added | `git diff` for this wave touches no `.csproj` package reference: `PIQ.slnx` and the project files are unchanged; every new client type is package-free Razor/`PIQ.Client.Shared`. |
+| No migration was added | The bars route reads `TradeBars` and its existing `IX_TradeBars_OpportunityId_TradingDate` index; the two projection fields read columns that already exist. SQL Server stays **47 tables / 7 migrations**. |
+
+### Discoveries logged, not absorbed
+
+`WI-0100` — `PiqSessionState.SelectOpportunity` publishes on every call, so `OpportunityDetail.razor` (which selects what
+it loaded while subscribed to `Changed`) issues an unbounded sequence of reads; found while wiring Zone 6, not fixed here
+and not absorbed. `WI-0101` — the client bundle publishes the canonical domain assembly (`PIQ.Domain.*.wasm`, **326 933**
+bytes / 117 297 gzipped, plus an 83 900-byte `.pdb`) so two enums can travel as names. Both stay `PROPOSED` in
+`backlog-index.md`.

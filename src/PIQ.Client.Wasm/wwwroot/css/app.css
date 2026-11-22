@@ -720,3 +720,311 @@ code {
 .validation-message {
     color: var(--piq-critical);
 }
+
+/* Six-zone dashboard (WI-0036). One grid, two columns where there is room; the wide zones take both. */
+.piq-dashboard-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.piq-dashboard-header h1 {
+    margin-bottom: 0.15rem;
+}
+
+.piq-zones {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+.piq-zone-wide {
+    grid-column: 1 / -1;
+}
+
+.piq-zone {
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+    padding: 1rem 1.15rem;
+    min-width: 0;
+}
+
+.piq-zone-header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    border-bottom: 1px solid var(--piq-border);
+    padding-bottom: 0.6rem;
+    margin-bottom: 0.9rem;
+}
+
+.piq-zone-header h2 {
+    margin: 0;
+}
+
+.piq-zone-number {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    border: 1px solid var(--piq-border);
+    color: var(--piq-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.piq-zone-subheading {
+    color: var(--piq-muted);
+    letter-spacing: 0.04em;
+    margin: 1.1rem 0 0.5rem 0;
+    text-transform: uppercase;
+}
+
+.piq-cell-wrap {
+    white-space: normal !important;
+    min-width: 16rem;
+}
+
+.piq-plain-list {
+    list-style: none;
+    margin: 0 0 0.75rem 0;
+    padding: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.piq-plain-list li {
+    border-bottom: 1px solid var(--piq-border);
+    padding: 0.4rem 0;
+}
+
+.piq-plain-list li:last-child {
+    border-bottom: none;
+}
+
+/* Zone 4: the MOIF radar, geometry over recorded sub-scores (DEC-063). */
+.piq-radar-canvas {
+    display: block;
+    height: auto;
+    margin: 0 auto;
+    max-width: 22rem;
+    overflow: visible;
+    width: 100%;
+}
+
+.piq-radar-ring {
+    fill: none;
+    stroke: var(--piq-border);
+    stroke-width: 1;
+}
+
+.piq-radar-axis {
+    stroke: var(--piq-border);
+    stroke-dasharray: 2 3;
+    stroke-width: 1;
+}
+
+.piq-radar-outline {
+    fill: rgba(76, 154, 255, 0.16);
+    stroke: var(--piq-accent);
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+    vector-effect: non-scaling-stroke;
+}
+
+.piq-radar-vertex {
+    fill: var(--piq-tone, var(--piq-unknown));
+    stroke: var(--piq-surface);
+    stroke-width: 1;
+}
+
+.piq-radar-label {
+    fill: var(--piq-text);
+    font-size: 7.5px;
+}
+
+.piq-radar-label.is-absent {
+    fill: var(--piq-muted);
+    font-style: italic;
+}
+
+.piq-radar-value {
+    fill: var(--piq-muted);
+    font-size: 7px;
+    font-variant-numeric: tabular-nums;
+}
+
+.piq-radar-gaps-title {
+    color: var(--piq-muted);
+    letter-spacing: 0.04em;
+    margin: 0.5rem 0 0.35rem 0;
+    text-transform: uppercase;
+}
+
+.piq-radar-gaps {
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+/* Zone 3: the recorded price and volume panel. */
+.piq-quote-headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1.5rem;
+    justify-content: space-between;
+}
+
+.piq-quote-value {
+    font-size: 1.9rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    margin: 0.2rem 0 0.3rem 0;
+}
+
+.piq-quote-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    margin: 0;
+}
+
+.piq-quote-facts dt {
+    color: var(--piq-muted);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.piq-quote-facts dd {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    margin: 0.15rem 0 0 0;
+}
+
+.piq-price-canvas {
+    display: block;
+    height: 8rem;
+    margin-top: 1rem;
+    width: 100%;
+}
+
+.piq-price-line {
+    fill: none;
+    stroke: var(--piq-accent);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+}
+
+.piq-volume-canvas {
+    display: block;
+    height: 3rem;
+    margin-top: 0.35rem;
+    width: 100%;
+}
+
+.piq-volume-bar {
+    fill: rgba(76, 154, 255, 0.45);
+}
+
+.piq-band-row {
+    display: grid;
+    gap: 0.85rem;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+}
+
+.piq-band {
+    background: var(--piq-surface-2);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+    padding: 0.6rem 0.8rem;
+}
+
+.piq-band p {
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    margin: 0.25rem 0 0 0;
+}
+
+/* Zone 5: the recorded event timeline. */
+.piq-timeline-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    font-size: 0.8rem;
+    margin-bottom: 0.9rem;
+}
+
+.piq-timeline-source.is-absent {
+    color: var(--piq-caution);
+    font-style: italic;
+}
+
+.piq-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.piq-timeline-entry {
+    border-left: 2px solid var(--piq-border);
+    display: flex;
+    gap: 1rem;
+    padding: 0.55rem 0 0.55rem 0.9rem;
+}
+
+.piq-timeline-when {
+    color: var(--piq-muted);
+    display: flex;
+    flex: 0 0 9.5rem;
+    flex-direction: column;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    gap: 0.15rem;
+}
+
+.piq-timeline-kind {
+    color: var(--piq-accent);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.piq-timeline-body h3 {
+    font-size: 0.92rem;
+    margin: 0 0 0.2rem 0;
+}
+
+.piq-timeline-body p {
+    margin: 0 0 0.2rem 0;
+}
+
+.piq-timeline-source-line {
+    font-size: 0.78rem;
+}
+
+@media (max-width: 900px) {
+    .piq-zones {
+        grid-template-columns: 1fr;
+    }
+
+    .piq-timeline-entry {
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .piq-timeline-when {
+        flex: none;
+        flex-direction: row;
+        gap: 0.6rem;
+    }
+}

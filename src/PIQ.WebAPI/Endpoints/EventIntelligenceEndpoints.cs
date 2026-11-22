@@ -133,12 +133,13 @@ public static class EventIntelligenceEndpoints
 
         notifications.MapGet("/", async (
                 bool? unreadOnly,
+                Guid? opportunityId,
                 int? take,
                 IEventImpactService service,
                 CancellationToken cancellationToken) =>
             {
                 var recorded = await service
-                    .GetNotificationsAsync(unreadOnly ?? false, take ?? 20, cancellationToken)
+                    .GetNotificationsAsync(unreadOnly ?? false, take ?? 20, opportunityId, cancellationToken)
                     .ConfigureAwait(false);
 
                 return Results.Ok(recorded);
@@ -147,7 +148,8 @@ public static class EventIntelligenceEndpoints
             .WithName("GetNotifications")
             .WithSummary(
                 "Reads the notifications a person can see, unread first and newest first; pass unreadOnly=true to " +
-                "exclude what has already been acknowledged. Requires the Opportunity.Read capability.");
+                "exclude what has already been acknowledged, or opportunityId to read one opportunity's notifications. " +
+                "Requires the Opportunity.Read capability.");
 
         notifications.MapPost("/{notificationId:guid}/read", async (
                 Guid notificationId,

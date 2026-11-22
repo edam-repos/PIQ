@@ -1,0 +1,542 @@
+@page "/dashboard/{OpportunityId:guid}"
+@implements IDisposable
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+@inject PiqAgentDrawerState Drawer
+
+@*
+    WI-0036: the six-zone primary dashboard. Every zone binds one or more recorded routes and renders what the
+    platform stored — no zone derives a score, an average or a band (DEC-035, DEC-042), and every absence is rendered
+    as a named absence (DEC-044). Zones 3 and 4 are hand-written SVG over recorded values because no charting package
+    was approved (DEC-063); zone 6 is the slide-out drawer with its recorded-feed gap named (DEC-065).
+*@
+
+<PageTitle>@(opportunity is null ? "PIQ · Dashboard" : $"PIQ · {opportunity.Symbol} dashboard")</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to read this dashboard.</p>
+    </div>
+}
+else if (loading)
+{
+    <p class="piq-muted">Reading the six recorded surfaces this dashboard binds…</p>
+}
+else
+{
+    <header class="piq-dashboard-header">
+        <div>
+            <h1>@(opportunity?.Symbol ?? "Opportunity dashboard")</h1>
+            <p class="piq-muted">
+                @if (opportunity is { } named)
+                {
+                    <text>@named.CompanyName · @named.Exchange · @named.Sector</text>
+                }
+                else
+                {
+                    <text>The opportunity could not be read; each zone reports the surface it binds.</text>
+                }
+            </p>
+        </div>
+        <div class="piq-detail-tags">
+            @if (opportunity is { } tagged)
+            {
+                <PiqStatusTag Label="Lifecycle" Value="@tagged.Thesis.LifecycleState.ToString()" />
+                <PiqStatusTag Label="Industry" Value="@tagged.Industry" />
+            }
+            <a class="piq-button" href="@($"opportunities/{OpportunityId}")">Recorded opportunity</a>
+        </div>
+    </header>
+
+    <div class="piq-zones">
+        <section class="piq-zone" aria-labelledby="piq-zone-1">
+            <header class="piq-zone-header">
+                <span class="piq-zone-number" aria-hidden="true">1</span>
+                <h2 id="piq-zone-1">Opportunity &amp; expectation summary</h2>
+            </header>
+
+            @if (opportunity is not { } summary)
+            {
+                <p class="piq-absent">@(opportunityProblem ?? "The opportunity could not be read.")</p>
+            }
+            else
+            {
+                <div class="piq-detail-facts">
+                    <PiqScoreBadge Label="Thesis health" Score="summary.Thesis.ThesisHealthScore" />
+                    <PiqScoreBadge Label="Confidence" Score="summary.Thesis.ConfidenceScore" />
+                    <PiqScoreBadge Label="Predictability" Score="summary.Thesis.PredictabilityScore" />
+                    <PiqStatusTag Label="Assumptions" Value="@summary.Thesis.AssumptionCount.ToString(CultureInfo.InvariantCulture)" />
+                </div>
+
+                @if (summary.Thesis.RequiresHumanReview)
+                {
+                    <p class="piq-review"><strong>A human decision is required on this thesis.</strong></p>
+                }
+
+                @if (metrics is { } recordedMetrics)
+                {
+                    <div class="piq-tile-row">
+                        <PiqMetricTile Label="Opportunity score" Value="recordedMetrics.Metrics.OpportunityScore" />
+                        <PiqMetricTile Label="Risk score" Value="recordedMetrics.Metrics.RiskScore" />
+                        <PiqMetricTile Label="Knowledge completeness" Value="recordedMetrics.Metrics.KnowledgeCompletenessScore" />
+                        <PiqMetricTile Label="Portfolio impact" Value="recordedMetrics.Metrics.PortfolioImpactScore" />
+                    </div>
+
+                    <p class="piq-muted">
+                        @if (recordedMetrics.LatestAssessment is { } assessment)
+                        {
+                            <text>
+                                Scores as recorded by the assessment calculated
+                                @assessment.CalculatedAt.ToString("u", CultureInfo.InvariantCulture) over
+                                @assessment.AvailableDimensionCount of 7 available dimensions, evidence fingerprint
+                                <code>@assessment.EvidenceFingerprint[..12]</code>.
+                            </text>
+                        }
+                        else
+                        {
+                            <span class="piq-absent">
+                                The aggregate holds stored scores but no assessment row explains them yet.
+                            </span>
+                        }
+                    </p>
+                }
+                else
+                {
+                    <p class="piq-absent">@(metricsProblem ?? "The recorded scores could not be read.")</p>
+                }
+
+                @if (expectations is { } recordedExpectations)
+                {
+                    @if (recordedExpectations.LatestAssessment is { } scenario)
+                    {
+                        <h3 class="piq-zone-subheading">Recorded expectation assessment</h3>
+                        <p class="piq-muted">
+                            @scenario.ExpectationType, recorded @scenario.CalculatedAt.ToString("u", CultureInfo.InvariantCulture),
+                            from @scenario.ExpectationCount recorded expectation@(scenario.ExpectationCount == 1 ? string.Empty : "s")
+                            (@scenario.ResolvedCount resolved).
+                        </p>
+
+                        @if (scenario.IsAssessable && scenario.Base is { } baseValue)
+                        {
+                            <div class="piq-band-row">
+                                <div class="piq-band">
+                                    <span class="piq-tile-label">Bear</span>
+                                    <p>@Band(scenario.Bear)</p>
+                                </div>
+                                <div class="piq-band">
+                                    <span class="piq-tile-label">Base</span>
+                                    <p>@Band(baseValue)</p>
+                                </div>
+                                <div class="piq-band">
+                                    <span class="piq-tile-label">Bull</span>
+                                    <p>@Band(scenario.Bull)</p>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="piq-absent">
+                                Not assessable: the recorded expectations could not support a range. @scenario.Rationale
+                            </p>
+                        }
+
+                        <p class="piq-muted">@scenario.Rationale</p>
+                    }
+                    else
+                    {
+                        <p class="piq-absent">
+                            No expectation assessment is recorded for this opportunity, so no scenario band is shown.
+                            @recordedExpectations.Expectations.Count recorded
+                            expectation@(recordedExpectations.Expectations.Count == 1 ? string.Empty : "s") exist without one.
+                        </p>
+                    }
+                }
+                else
+                {
+                    <p class="piq-absent">@(expectationsProblem ?? "The recorded expectations could not be read.")</p>
+                }
+            }
+        </section>
+
+        <section class="piq-zone" aria-labelledby="piq-zone-2">
+            <header class="piq-zone-header">
+                <span class="piq-zone-number" aria-hidden="true">2</span>
+                <h2 id="piq-zone-2">Living thesis &amp; assumption monitor</h2>
+            </header>
+
+            @if (thesis is { } recordedThesis)
+            {
+                <p class="piq-thesis">@recordedThesis.ThesisStatement</p>
+
+                <div class="piq-gauge-row">
+                    <PiqHealthGauge Label="Thesis health" Score="recordedThesis.ThesisHealthScore" />
+                    <PiqHealthGauge Label="Confidence" Score="recordedThesis.ConfidenceScore" />
+                    <PiqHealthGauge Label="Predictability" Score="recordedThesis.PredictabilityScore" />
+                </div>
+
+                @if (recordedThesis.LatestAssessment is { } health)
+                {
+                    <p class="piq-muted">
+                        @if (health.IsAssessable)
+                        {
+                            <text>
+                                Last assessment @health.AssessedAt.ToString("u", CultureInfo.InvariantCulture):
+                                @health.ValidatedCount validated, @health.ChallengedCount challenged,
+                                @health.ContradictedCount contradicted, @health.UnverifiedCount unverified of
+                                @health.AssumptionCount assumption@(health.AssumptionCount == 1 ? string.Empty : "s"),
+                                over evidence fingerprint <code>@health.EvidenceFingerprint[..12]</code>.
+                            </text>
+                        }
+                        else
+                        {
+                            <span class="piq-absent">
+                                The thesis is not assessable: the assessment recorded no assumption to evaluate, so the
+                                health score is not a measured zero.
+                            </span>
+                        }
+                    </p>
+                }
+                else
+                {
+                    <p class="piq-absent">No health assessment is recorded for this thesis.</p>
+                }
+
+                <p class="piq-muted">
+                    Lifecycle <strong>@recordedThesis.LifecycleState</strong>.
+                    @if (recordedThesis.Transitions.Count > 0)
+                    {
+                        <span>
+                            Last transition @recordedThesis.Transitions[^1].OccurredAt.ToString("u", CultureInfo.InvariantCulture)
+                            by @recordedThesis.Transitions[^1].ActorName: @recordedThesis.Transitions[^1].Reason
+                        </span>
+                    }
+                </p>
+
+                @if (recordedThesis.Assumptions.Count == 0)
+                {
+                    <p class="piq-absent">
+                        No assumption is recorded. The health score cannot be computed from nothing, which is why the
+                        platform reports the thesis as unassessable rather than healthy.
+                    </p>
+                }
+                else
+                {
+                    <div class="piq-table-wrap">
+                        <table class="piq-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Assumption</th>
+                                    <th scope="col">Validation</th>
+                                    <th scope="col">Confidence</th>
+                                    <th scope="col">Last evaluated</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var assumption in recordedThesis.Assumptions)
+                                {
+                                    <tr>
+                                        <td class="piq-cell-wrap">@assumption.Statement</td>
+                                        <td><PiqStatusTag Label="Status" Value="@assumption.ValidationStatus" /></td>
+                                        <td><PiqScoreBadge Label="Confidence" Score="assumption.ConfidenceScore" /></td>
+                                        <td>
+                                            @if (assumption.LastEvaluatedDate is { } evaluated)
+                                            {
+                                                @evaluated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                                            }
+                                            else
+                                            {
+                                                <span class="piq-absent">Not evaluated</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                @if (recordedThesis.Risks.Count > 0)
+                {
+                    <h3 class="piq-zone-subheading">Recorded risks</h3>
+                    <ul class="piq-plain-list">
+                        @foreach (var risk in recordedThesis.Risks)
+                        {
+                            <li>
+                                <strong>@risk.Name</strong> (@risk.Severity, @risk.ProbabilityPercent.ToString("0.#", CultureInfo.InvariantCulture)%):
+                                @risk.Description
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (recordedThesis.Catalysts.Count > 0)
+                {
+                    <h3 class="piq-zone-subheading">Recorded catalysts</h3>
+                    <ul class="piq-plain-list">
+                        @foreach (var catalyst in recordedThesis.Catalysts)
+                        {
+                            <li>
+                                <strong>@catalyst.Name</strong> (@catalyst.PotentialImpact@(catalyst.ExpectedDate is { } expected ? ", expected " + expected.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : string.Empty)):
+                                @catalyst.Description
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+            else
+            {
+                <p class="piq-absent">@(thesisProblem ?? "The living thesis could not be read.")</p>
+            }
+        </section>
+
+        <section class="piq-zone piq-zone-wide" aria-labelledby="piq-zone-3">
+            <header class="piq-zone-header">
+                <span class="piq-zone-number" aria-hidden="true">3</span>
+                <h2 id="piq-zone-3">Recorded technical quote &amp; volume</h2>
+            </header>
+
+            @if (bars is null)
+            {
+                <p class="piq-absent">@(barsProblem ?? "The recorded bar series could not be read.")</p>
+            }
+            else
+            {
+                <PiqRecordedBarSeries Series="bars" />
+            }
+        </section>
+
+        <section class="piq-zone" aria-labelledby="piq-zone-4">
+            <header class="piq-zone-header">
+                <span class="piq-zone-number" aria-hidden="true">4</span>
+                <h2 id="piq-zone-4">Multi-factor intelligence radar</h2>
+            </header>
+
+            @if (scorecard is { } recordedScorecard)
+            {
+                <PiqDimensionRadar Dimensions="recordedScorecard.Dimensions"
+                                   AvailableDimensionCount="recordedScorecard.AvailableDimensionCount" />
+
+                <h3 class="piq-zone-subheading">Composite as recorded</h3>
+                <div class="piq-sample-row">
+                    <PiqScoreBadge Label="Opportunity" Score="recordedScorecard.OpportunityScore" />
+                    <PiqScoreBadge Label="Risk" Score="recordedScorecard.RiskScore" />
+                    <PiqScoreBadge Label="Confidence" Score="recordedScorecard.ConfidenceScore" />
+                    <PiqScoreBadge Label="Predictability" Score="recordedScorecard.PredictabilityScore" />
+                    <PiqScoreBadge Label="Event sensitivity" Score="recordedScorecard.EventSensitivityScore" />
+                    <PiqScoreBadge Label="Thesis health" Score="recordedScorecard.ThesisHealthScore" />
+                </div>
+                <p class="piq-muted">
+                    Over @recordedScorecard.AvailableDimensionCount of 7 available dimensions.
+                    @if (!recordedScorecard.IsAssessable)
+                    {
+                        <span class="piq-absent">The composite is not assessable: no dimension could be scored.</span>
+                    }
+                    @recordedScorecard.Rationale
+                </p>
+            }
+            else
+            {
+                <p class="piq-absent">@(scorecardProblem ?? "The scorecard could not be read.")</p>
+            }
+        </section>
+
+        <section class="piq-zone piq-zone-wide" aria-labelledby="piq-zone-5">
+            <header class="piq-zone-header">
+                <span class="piq-zone-number" aria-hidden="true">5</span>
+                <h2 id="piq-zone-5">Corporate &amp; macro event timeline</h2>
+            </header>
+
+            <PiqEventTimeline Events="events" Recalibrations="recalibrations" Notifications="notifications" />
+
+            @if (eventsProblem is not null || recalibrationsProblem is not null || notificationsProblem is not null)
+            {
+                <ul class="piq-plain-list piq-muted">
+                    @if (eventsProblem is not null)
+                    {
+                        <li>Event metadata: @eventsProblem</li>
+                    }
+                    @if (recalibrationsProblem is not null)
+                    {
+                        <li>Recalibrations: @recalibrationsProblem</li>
+                    }
+                    @if (notificationsProblem is not null)
+                    {
+                        <li>Notifications: @notificationsProblem</li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="piq-zone" aria-labelledby="piq-zone-6">
+            <header class="piq-zone-header">
+                <span class="piq-zone-number" aria-hidden="true">6</span>
+                <h2 id="piq-zone-6">Agent reasoning panel</h2>
+            </header>
+
+            <p class="piq-muted">
+                The slide-out panel renders the turns the agent engine recorded, each with the evidence fingerprint the
+                explanation is attached to. The platform does not expose that read yet: recorded turns live only in an
+                in-process sink that does not survive a restart, the execution route answers <code>501</code>, and no
+                route lists them.
+            </p>
+            <p>
+                <button type="button" class="piq-button piq-button-agent" @onclick="OpenAgentDrawer">
+                    Open the agent reasoning panel
+                </button>
+            </p>
+            <p class="piq-absent">
+                The panel will show an empty state, not a written summary (<code>WI-0095</code>, <code>DEC-065</code>):
+                inventing an explanation is the one thing this zone may not do.
+            </p>
+        </section>
+    </div>
+}
+
+@code {
+    private bool loading;
+
+    private OpportunitySummary? opportunity;
+    private string? opportunityProblem;
+
+    private OpportunityMetricsState? metrics;
+    private string? metricsProblem;
+
+    private OpportunityScorecard? scorecard;
+    private string? scorecardProblem;
+
+    private RecordedThesis? thesis;
+    private string? thesisProblem;
+
+    private ExpectationGovernanceState? expectations;
+    private string? expectationsProblem;
+
+    private IReadOnlyList<RecordedEventMetadata>? events;
+    private string? eventsProblem;
+
+    private IReadOnlyList<RecordedRecalibration>? recalibrations;
+    private string? recalibrationsProblem;
+
+    private IReadOnlyList<RecordedNotification>? notifications;
+    private string? notificationsProblem;
+
+    private OpportunityBarSeries? bars;
+    private string? barsProblem;
+
+    /// <summary>Canonical opportunity identifier from the route.</summary>
+    [Parameter]
+    public Guid OpportunityId { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>Stops listening when the page is torn down (WI-0045).</summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        try
+        {
+            var opportunityRead = Api.GetOpportunityAsync(OpportunityId);
+            var metricsRead = Api.GetMetricsAsync(OpportunityId);
+            var scorecardRead = Api.GetScorecardAsync(OpportunityId);
+            var thesisRead = Api.GetThesisAsync(OpportunityId);
+            var expectationsRead = Api.GetExpectationsAsync(OpportunityId);
+            var eventsRead = Api.GetEventMetadataAsync(OpportunityId);
+            var recalibrationsRead = Api.GetRecalibrationsAsync(OpportunityId);
+            var notificationsRead = Api.GetNotificationsAsync(OpportunityId);
+            var barsRead = Api.GetBarsAsync(OpportunityId);
+
+            // One failing route must not blank the dashboard: each zone reports its own surface, which is why the
+            // reads are held separately instead of being awaited into a single failure.
+            await Task.WhenAll(
+                opportunityRead,
+                metricsRead,
+                scorecardRead,
+                thesisRead,
+                expectationsRead,
+                eventsRead,
+                recalibrationsRead,
+                notificationsRead,
+                barsRead);
+
+            var opportunityResult = await opportunityRead;
+            opportunity = opportunityResult.Value;
+            opportunityProblem = Problem(opportunityResult);
+
+            var metricsResult = await metricsRead;
+            metrics = metricsResult.Value;
+            metricsProblem = Problem(metricsResult);
+
+            var scorecardResult = await scorecardRead;
+            scorecard = scorecardResult.Value;
+            scorecardProblem = Problem(scorecardResult);
+
+            var thesisResult = await thesisRead;
+            thesis = thesisResult.Value;
+            thesisProblem = thesisResult.IsSuccess
+                ? null
+                : thesisResult.StatusCode == 404
+                    ? "No living thesis is recorded for this opportunity. The thesis framework writes one when an analyst submits it."
+                    : Problem(thesisResult);
+
+            var expectationsResult = await expectationsRead;
+            expectations = expectationsResult.Value;
+            expectationsProblem = Problem(expectationsResult);
+
+            var eventsResult = await eventsRead;
+            events = eventsResult.Value;
+            eventsProblem = Problem(eventsResult);
+
+            var recalibrationsResult = await recalibrationsRead;
+            recalibrations = recalibrationsResult.Value;
+            recalibrationsProblem = Problem(recalibrationsResult);
+
+            var notificationsResult = await notificationsRead;
+            notifications = notificationsResult.Value;
+            notificationsProblem = Problem(notificationsResult);
+
+            var barsResult = await barsRead;
+            bars = barsResult.Value;
+            barsProblem = Problem(barsResult);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void OpenAgentDrawer()
+    {
+        if (opportunity is { } recorded)
+        {
+            Session.SelectOpportunity(recorded.OpportunityId, recorded.Symbol);
+        }
+
+        Drawer.Open();
+    }
+
+    private static string? Problem<T>(PiqResult<T> result) => result.IsSuccess
+        ? null
+        : result.ProblemDetail ?? $"The platform answered {result.StatusCode} without saying why.";
+
+    private static string Band(decimal? value) => value is { } recorded
+        ? recorded.ToString("0.##", CultureInfo.InvariantCulture)
+        : "Not recorded";
+}

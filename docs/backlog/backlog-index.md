@@ -122,7 +122,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.14` | Test Entry Point & Specification Coverage | `EPIC-103` | 4 (2 `PROPOSED`) | `DONE` |
 | **Stage 1** | `WAVE-1.15` | Session Readiness for `WAVE-1.2` | — | 1 | `DONE` |
 | **Stage 1** | `WAVE-1.16` | Session Seam Contract (one wave = one session, enforced) | — | 1 | `DONE` |
-| **Stage 1** | `WAVE-1.17` | Primary Dashboard Six Zones (needs the Category B components) | `EPIC-111` | 1 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.17` | Primary Dashboard Six Zones (hand-written SVG; no package, `DEC-063`) | `EPIC-111` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.18` | Charting Stack: ApexCharts, TradingView, Plotly | `EPIC-112` | 2 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.19` | Mermaid: Thesis Trees & Event Flow | `EPIC-112` | 1 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.20` | Analyst Workbenches 1–4 | `EPIC-113` | 2 | `PROPOSED` |
@@ -544,8 +544,17 @@ its place in the epics below with a `Re-scoped` note pointing at its new wave.
   * `WI-0036` | `P1` | **Build Primary Opportunity Intelligence & Expectation Governance Dashboard**
     * *Description*: Construct the 6-zone primary dashboard: (Zone 1) Opportunity & Expectation Summary Banner, (Zone 2) Living Thesis & Assumption Monitor, (Zone 3) Real-Time Technical Quote & Volume Panel, (Zone 4) Multi-Factor Intelligence Radar, (Zone 5) Corporate & Macro Event Timeline, (Zone 6) Slide-out AI Agent Reasoning Panel.
     * *Acceptance Criteria*: Primary dashboard renders all 6 zones responsively with dynamic data bindings to canonical `OpportunityItem` models.
-    * *Note*: **Re-scoped to `WAVE-1.17`** (`DEC-061`). Zone 3 (quote/volume) and Zone 4 (MOIF radar) need the charting stack, so the dashboard cannot be an honest deliverable before `WAVE-1.18` has agreed a library; it stays `PROPOSED` here rather than half-built.
-    * *Status*: `PROPOSED`
+    * *Note*: **Re-scoped to `WAVE-1.17`** (`DEC-061`). Readiness was re-assessed at that wave's open (`DEC-063` … `DEC-067`): zones 1, 2 and 5 were ready; Zone 3 was blocked on a bars route (`WI-0099`), which `WAVE-1.17` builds (`DEC-064`); Zone 4 needed no package, because a radar is geometry over recorded sub-scores (`DEC-063`); Zone 6 keeps its empty state until a durable turn store exists (`DEC-065`).
+    * *Status*: `DONE` (WAVE-1.17, 2026-11-22)
+    * *Evidence*: **Six zones on `Pages/Dashboard.razor`** (`/dashboard/{opportunityId:guid}`), each bound to a recorded route and each carrying its own loading, failure and absence state — one failing surface does not blank the others.
+      **Zone 1** (`/api/opportunities/{id}`, `…/metrics`, `…/expectations`): recorded thesis badges, lifecycle, the four stored composite scores as tiles, and the latest recorded assessment's `AvailableDimensionCount` and evidence fingerprint; the expectation banner shows the recorded anchor and bear/base/bull values, and says "not assessable" with the platform's rationale when the record could not support a range (`DEC-042`).
+      **Zone 2** (`/api/thesis/{opportunityId}`): the thesis statement, the three gauges, the assumption table (recorded `ValidationStatus` + confidence), recorded risks and catalysts, the latest health assessment with its fingerprint, and an explicit "not assessable" line when `IsAssessable` is false — never a zero (`DEC-044`). A `404` is rendered as "no living thesis is recorded", not as a failure.
+      **Zone 3** (`GET …/bars`, `WI-0099`): `Components/PiqRecordedBarSeries.razor` draws the recorded closes and volumes as hand-written SVG, heads the panel with the **latest recorded close and its session** (not a live quote, `DEC-038`), and renders the platform's own note when no session is recorded.
+      **Zone 4** (`GET …/metrics/dimensions`): `Components/PiqDimensionRadar.razor` plots one vertex per **recorded** sub-score at its recorded angle; an unavailable dimension breaks the outline into a separate run (no vertex at the centre) and is listed with its recorded `Rationale`; the platform's `AvailableDimensionCount` is displayed ("5 of 7 dimensions were scored"). The composite badges beside it are the API's numbers.
+      **Zone 5** (`/api/events/metadata`, `…/recalibrations`, `/api/notifications?opportunityId=`): `Components/PiqEventTimeline.razor` merges the three recorded surfaces newest-first through the unit-tested `PiqTimeline`, names an unparsed payload as unparsed, and reports per-source failures.
+      **Zone 6**: the slide-out `PiqAgentDrawer` is now openable from the zone (new `PiqAgentDrawerState`, package-free and disposal-tested) and keeps the recorded-feed gap named (`WI-0095`, `DEC-065`).
+      **Geometry is proven without a browser** (`DEC-066`): `PiqRadarGeometry` and `PiqSeriesGeometry` live in `PIQ.Client.Shared` and are pinned by `PiqRadarGeometryTests` (7 facts) and `PiqSeriesGeometryTests` (8 facts) — recorded angle, recorded radius, gap runs, clamp, empty/single/flat series, proportional volume. Contracts read the API's real shapes (`PiqClientContractTests`, +6 facts).
+      **Served**: `/` **200**, `css/app.css` **200** (19 022 bytes), `appsettings.json` **200**, deep link `/dashboard/{id}` **200** (SPA fallback), `_framework/PIQ.Client.Shared.wasm` **200**. **Limit** (unchanged, `WI-0096`): no browser instrument, so "the zones render" rests on the build, the geometry facts and the host facts — not on a rendered page.
 
 * **FEAT-1112: Data Display, Metrics & Status Indicators (Category B)**
   * `WI-0059` | `P2` | **Build Category B Data Display, Metric & Status Components**
@@ -671,7 +680,7 @@ Business Goal (IIM Platform)
       │    └── EPIC-114: Solution Containers & Catalog Persistence (FEAT-1141 -> WI-0046..WI-0048)
       ├── WAVE-1.8: Hardening & Test-Debt Closure (before WAVE-1.2)
       │    └── EPIC-115: Catalog & Developer-Loop Hardening (FEAT-1151 -> WI-0049..WI-0053)
-      ├── WAVE-1.17: Primary Dashboard Six Zones (EPIC-111 -> WI-0036)
+      ├── WAVE-1.17: Primary Dashboard Six Zones (EPIC-111 -> WI-0036; WI-0099 bars route)
       ├── WAVE-1.18: Charting Stack — ApexCharts, TradingView, Plotly (EPIC-112 -> WI-0037, WI-0038)
       ├── WAVE-1.19: Mermaid Thesis Trees & Event Flow (EPIC-112 -> WI-0039)
       └── WAVE-1.20: Analyst Workbenches 1–4 (EPIC-113 -> WI-0040, WI-0044)
@@ -982,7 +991,8 @@ Edam providers for the buffering).
 
 * `WI-0095` | `P2` | **Give the agent drawer a recorded explanation to read**
     * *Description*: `WI-0035` ships the slide-out agent drawer as a frame with an empty state, because no route exposes a recorded `AgentTurnRecord`: `POST /api/agents/execute` answers `501` (`WI-0092` is the hosted loop) and nothing lists the turns the executor already writes. The drawer therefore has no feed it is allowed to show.
-    * *Acceptance Criteria*: A read route returns recorded turns (role, outcome, evidence fingerprint, request/response digests, opportunity) for an opportunity, the drawer renders them with the `EvidenceFingerprint` each explanation is attached to (`DEC-036`), and the empty state remains when nothing is recorded.
+    * *Amended at `WAVE-1.17` open* (`DEC-065`): a read route alone cannot satisfy this item. `AgentTurnRecord` is written only to `InMemoryAgentTurnAuditSink`, which is explicitly not a persistence claim, and the host process records no turn at all while the execute route answers `501`. The item's real prerequisites are **a durable turn sink** (the Digital Investment Memory, `DEC-045`) **and the runner that executes turns** (`WI-0092`); read it as a storage-plus-runtime item, not a controller action.
+    * *Acceptance Criteria*: A durable store holds every turn (surviving a host restart), a read route returns recorded turns (role, outcome, evidence fingerprint, request/response digests, opportunity) for an opportunity, the drawer renders them with the `EvidenceFingerprint` each explanation is attached to (`DEC-036`), and the empty state remains when nothing is recorded.
     * *Status*: `PROPOSED`
 
 * `WI-0096` | `P3` | **Prove the client renders, not only that it compiles**
@@ -1003,6 +1013,22 @@ Edam providers for the buffering).
 * `WI-0099` | `P1` | **Expose the recorded bar series the quote panel must draw**
     * *Description*: Zone 3 of `WI-0036` is a real-time technical quote and volume panel, and `GET /api/opportunities/{id}` returns the aggregate but no bar series: `TradeBars` are recorded and the technical dimension reads them, yet **no route serves them**. `WAVE-1.18` cannot draw a candlestick from data it cannot fetch, and the client must not reach the database. Found while writing the `WAVE-1.17` seed.
     * *Acceptance Criteria*: A read route returns the recorded daily bars for an opportunity (trading date, open, high, low, close, volume), ordered deterministically with a page limit; an opportunity with no recorded bars answers an empty series **with a note** rather than an error; an integration test pins the order, the emptiness and the capability the route requires.
+    * *Note*: **Built inside `WAVE-1.17`** (`DEC-064`) because Zone 3 cannot read a series that no route serves and `WAVE-1.18` would otherwise owe both the route and the chart.
+    * *Status*: `DONE` (WAVE-1.17, 2026-11-22)
+    * *Evidence*: `IOpportunityBarRepository` / `OpportunityBarRepository` read the most recent `take` sessions (newest-first then reversed) over the existing `IX_TradeBars_OpportunityId_TradingDate` index, plus the total recorded count; `OpportunityBarService` projects them and supplies `NoBarsRecordedNote` for an empty series; `GET /api/opportunities/{opportunityId}/bars?take=` (`Opportunity.Read`) answers `404` for an unknown opportunity. Page size defaults to 250 and is clamped to 1…2000. **No migration** (the table and its unique index already exist) and no write path. Integration `OpportunityBarRouteTests` (5 facts against the real system of record, bars ingested through `CanonicalSeed.IngestBarsAsync`): the newest window is returned oldest-first with `TotalRecordedBars = 7` for a page of 3, a series that fits is returned whole with no note, an opportunity with no recorded session answers **200** with an empty list, a total of 0 and the platform's note, an unknown identifier answers **404**, and an uncredentialed caller is refused **401**. Client `GetBarsAsync` pinned by `PiqApiClientTests.TheBarRouteIsTheOneTheQuotePanelReadsAndItCarriesBothCredentials`.
+
+---
+
+#### Discoveries logged by `WAVE-1.17`, not absorbed
+
+* `WI-0100` | `P2` | **A page that selects what it loaded reloads forever**
+    * *Description*: `PiqSessionState.SelectOpportunity` assigns the selection and raises `Changed` on every call, changed or not. `Pages/OpportunityDetail.razor` subscribes to `Changed`, loads an opportunity, and then selects the one it just read — so each successful load schedules another one, and the page issues an unbounded sequence of reads for as long as it is open. Found while building `WI-0036`'s Zone 6, which needed the same selection: the dashboard selects only when the analyst opens the drawer, so it does not trigger the loop, but the existing detail page still does. No test caught it because nothing in the suite renders a component and asserts how often it calls the API (`WI-0096`).
+    * *Acceptance Criteria*: `SelectOpportunity` publishes only when the selection actually changes (identifier **and** symbol), a repeated identical selection publishes nothing, a unit test pins one event per real change and none for a repeat, and the pages that select what they loaded are audited.
+    * *Status*: `PROPOSED`
+
+* `WI-0101` | `P3` | **The client bundle carries the canonical domain assembly so two enums can travel as names**
+    * *Description*: `PIQ.Client.Shared` references `PIQ.Domain` so `ThesisLifecycleState` and `MoifDimension` are the platform's own enums rather than a second copy. The consequence is visible in the published bundle: `PIQ.Domain.*.wasm` is **326 933 bytes** (117 297 gzipped) of the 428 files the client serves, plus an **83 900-byte** `.pdb` — the whole canonical model is downloadable so a browser can name two vocabularies. It is not a secret leak (`DEC-062`'s scan is clean), but it is dead weight and it couples a client contract to a domain change.
+    * *Acceptance Criteria*: Either the client declares its own name-matched enums and the `PIQ.Domain` reference is dropped from `PIQ.Client.Shared`, or a recorded decision states why the domain assembly is published; the recorded bundle sizes are re-measured and the secret scan stays clean.
     * *Status*: `PROPOSED`
 
 ---
@@ -1010,12 +1036,20 @@ Edam providers for the buffering).
 ### Wave 1.17: Primary Dashboard Six Zones (`WAVE-1.17`)
 
 *Session Context*: `Session: Stage-1-Wave-1.17` · *Scheduled*: after `WAVE-1.6` closes
+*Session extent*: wave range `WAVE-1.17` · item range `WI-0036`, `WI-0099` (two items). `WI-0099` is inside the boundary on
+the day-one decision (`DEC-064`): Zone 3 cannot read a series that no route serves, and the route is a read over an
+existing table. `WI-0095` was considered for the same treatment and left out on the same day (`DEC-065`), because it needs
+a durable turn store and a runner — a different wave's work.
 *Focus*: `WI-0036` — the six zones (summary banner, living-thesis monitor, quote/volume panel, MOIF radar, event timeline, agent
-reasoning panel) composed from the Category B components `WAVE-1.6` delivered and the charting libraries `WAVE-1.18` approves.
-*Sequencing*: Zone 3 and Zone 4 draw recorded series, so the charting decision lands before this wave builds those zones — or the
-wave states which zones ship without a chart and why. Zone 6 depends on `WI-0095` (a recorded turn to read) and keeps the
-empty state until it exists.
-*Entry*: `WI-0036` (`PROPOSED` → `READY` on open). *Wave Status*: `PROPOSED`.
+reasoning panel) composed from the Category B components `WAVE-1.6` delivered, drawn as hand-written SVG over recorded
+values (`DEC-063`) because no charting package was approved, plus `WI-0099` (the recorded-bars read route, `DEC-064`).
+*Sequencing*: the day-one decisions are `DEC-063` … `DEC-067`, recorded before the first component. Zone 6 keeps the
+`WAVE-1.6` empty state until a durable turn store exists (`DEC-065`).
+*Entry*: `WI-0036` (`READY` 2026-11-22). *Wave Status*: `DONE` — opened and closed 2026-11-22 with `WI-0036` and `WI-0099`
+`DONE`; decisions `DEC-063` (no package, hand-written SVG), `DEC-064` (the bars route), `DEC-065` (`WI-0095` re-scoped),
+`DEC-066` (render evidence) and `DEC-067` (the two opportunity-scoped read surfaces) were recorded before the first
+component. Closure record: `docs/handoff/Wave-1-17.md`; evidence: `docs/validation/validation-index.md` § `WAVE-1.17`;
+discoveries `WI-0100`, `WI-0101` logged `PROPOSED`.
 
 ### Wave 1.18: Charting Stack — ApexCharts, TradingView, Plotly (`WAVE-1.18`)
 
