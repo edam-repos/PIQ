@@ -745,7 +745,7 @@ command run where the MSBuild/Roslyn servers can open a pipe.
 
 | Suite | Result |
 | :--- | :--- |
-| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **409 passed / 0 failed / 0 skipped** (375 at the wave's open; +34 facts: 15 radar, 8 series, 7 timeline, 3 drawer state, 1 api-route — the contract additions ride in the existing `PiqClientContractTests`) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **409 passed / 0 failed / 0 skipped** (375 at the wave's open; +34 facts: 7 radar geometry, 8 series geometry, 7 timeline, 3 drawer state, 3 API-route pins, 6 contract reads) |
 | `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **115 passed / 0 failed / 0 skipped** (109 at the wave's open; +5 bars-route facts, +1 scoped-notification fact) |
 | `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
 
