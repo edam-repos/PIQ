@@ -5,6 +5,14 @@
 `WI-0045` · **Entry item**: `WI-0035` (`PROPOSED` → set `READY` when you open).
 **Predecessor**: `docs/handoff/Wave-1-5.md` (`WAVE-1.5` closed 2026-11-21 with five items `DONE` and four discoveries
 logged: `WI-0091` … `WI-0094`).
+**Baseline handed over (2026-11-21, verified)**: tree clean at `d41d8b1` · `dotnet build PIQ.slnx -c Release` **0 warnings,
+0 errors** · unit **347 passed / 0 failed** · integration **105 passed / 0 failed** · seam **7 checks passed** · SQL Server
+**47 tables / 7 migrations** (this wave adds no migration) · PostgreSQL script re-applied (`memory_records`,
+`piq_search_memory` present). Nothing is uncommitted and nothing is pushed: the branch is local.
+
+**Read this first, then declare the session and set the entry item `READY`.** This brief is the whole seed — do not rely
+on the predecessor session's memory, and do not re-open `WAVE-1.5`; if it needs more, that is a
+`Session: Stage-1-Wave-1.5-Refinement` with this file as one of its inputs.
 
 ## 1. Open the session like this
 
