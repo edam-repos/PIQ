@@ -28,6 +28,9 @@
     <ProjectReference Include="..\PIQ.Infrastructure\PIQ.Infrastructure.csproj" />
     <ProjectReference Include="..\PIQ.Application\PIQ.Application.csproj" />
     <ProjectReference Include="..\PIQ.AgentEngine\PIQ.AgentEngine.csproj" />
+    <!-- The broker transport (WAVE-2.1, DEC-096). The composition root names this project and its registration
+         extension; no application or agent code references MassTransit (DEC-099). -->
+    <ProjectReference Include="..\PIQ.Messaging.RabbitMq\PIQ.Messaging.RabbitMq.csproj" />
   </ItemGroup>
 
 </Project>

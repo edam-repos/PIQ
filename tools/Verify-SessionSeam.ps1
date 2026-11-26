@@ -95,12 +95,21 @@ Test-Seam 'documentation links resolve' {
 #    claims to be. A refinement session (`Stage-<X>-Wave-<a>.<b>-Refinement`, the name AGENTS.md §7 prescribes for
 #    closing a wave's recorded gaps) is a session of its own and therefore a row of its own.
 Test-Seam 'session history is ordered and the handoff matches its newest row' {
-    $rows = [regex]::Matches($history, '(?m)^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*`Session: Stage-(\d+)-Wave-(\d+)\.(\d+)(?:-Refinement)?`') |
-        ForEach-Object { [pscustomobject]@{
-            Session = $_.Value -replace '^\|[^|]*\|\s*`Session: ([^`]+)`.*$', '$1'
-            Date    = [datetime]::ParseExact($_.Groups[1].Value, 'yyyy-MM-dd', $null)
-            Key     = '{0}.{1}.{2}' -f $_.Groups[2].Value, $_.Groups[3].Value, $_.Groups[4].Value
-        } }
+    $rows = [regex]::Matches($history, '(?m)^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*`Session: Stage-(\d+)-Wave-(\d+)\.(\d+)(?:\.\.(\d+)\.(\d+))?(?:-Refinement)?`') |
+        ForEach-Object {
+            # A grouped range (`Stage-2-Wave-2.1..2.2`, AGENTS.md §7) names two waves in one session id; the key keeps
+            # the whole range so two grouped sessions cannot be mistaken for one.
+            $key = '{0}.{1}.{2}' -f $_.Groups[2].Value, $_.Groups[3].Value, $_.Groups[4].Value
+            if ($_.Groups[5].Value) {
+                $key += '..{0}.{1}' -f $_.Groups[5].Value, $_.Groups[6].Value
+            }
+
+            [pscustomobject]@{
+                Session = $_.Value -replace '^\|[^|]*\|\s*`Session: ([^`]+)`.*$', '$1'
+                Date    = [datetime]::ParseExact($_.Groups[1].Value, 'yyyy-MM-dd', $null)
+                Key     = $key
+            }
+        }
 
     if ($rows.Count -eq 0) { 'handoff-history.md has no session rows'; return }
 

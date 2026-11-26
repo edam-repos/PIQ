@@ -128,7 +128,9 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.20` | Analyst Workbenches 1–4 | `EPIC-113` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.21` | Hardening & Cost Closure (delivered 2026-11-26; `DEC-073`) | — | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.22` | Chart Completion: the recorded moving-average line (`DEC-073`) | `EPIC-112` | 1 | `DONE` |
-| **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `PROPOSED` (authorized: `WAVE-2.1..2.2`) |
+| **Stage 2** | `WAVE-2.1` | Distributed Message Bus Infrastructure | `EPIC-201` | 7 | `DONE` |
+| **Stage 2** | `WAVE-2.2` | Multi-Agent Collaboration Pipelines | `EPIC-202` | 4 | `DONE` |
+| **Stage 2** | `WAVE-2.3–2.4` | Historical Backtesting & Portfolio Risk Analytics | `EPIC-203`, `EPIC-204` | 5 (not analysed) | `DEFERRED` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
 ---
@@ -721,8 +723,8 @@ its place in the epics below with a `Re-scoped` note pointing at its new wave.
 
 | Wave ID | Epic ID | Epic Title | Focus Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `WAVE-2.1` | `EPIC-201` | Distributed Message Bus Infrastructure | Integrate **MassTransit** paired with **RabbitMQ** for high-volume inter-agent messaging queues. | `PROPOSED` |
-| `WAVE-2.2` | `EPIC-202` | Multi-Agent Collaboration Pipelines | Implement cross-agent negotiation workflows and automated multi-agent consensus protocols. | `PROPOSED` |
+| `WAVE-2.1` | `EPIC-201` | Distributed Message Bus Infrastructure | Integrate **MassTransit** paired with **RabbitMQ** for high-volume inter-agent messaging queues. | `DONE` |
+| `WAVE-2.2` | `EPIC-202` | Multi-Agent Collaboration Pipelines | Implement cross-agent negotiation workflows and automated multi-agent consensus protocols. | `DONE` |
 | `WAVE-2.3` | `EPIC-203` | Historical Backtesting Engine | Build historical backtesting engine validating strategy setups against 10+ years of EOD data. | `DEFERRED` |
 | `WAVE-2.4` | `EPIC-204` | Multi-Domain Portfolio Risk Analytics | Implement portfolio-level correlation heatmaps, sector concentration alerts, and Greeks exposure analysis. | `DEFERRED` |
 
@@ -731,13 +733,122 @@ neighbours and each grouped here rather than at the end:
 
 | Session | Waves | Why grouped | Status |
 | :--- | :--- | :--- | :--- |
-| `Session: Stage-2-Wave-2.1..2.2` | `WAVE-2.1`, `WAVE-2.2` | The bus exists for the pipelines: one architecture decision (transport, envelope, security) covers both | **authorized to open** — seed `docs/handoff/Wave-2-1-2-2-Kickoff.md` |
+| `Session: Stage-2-Wave-2.1..2.2` | `WAVE-2.1`, `WAVE-2.2` | The bus exists for the pipelines: one architecture decision (transport, envelope, security) covers both | **closed 2026-11-26** — both waves `DONE`; closure `docs/handoff/Wave-2-1-2-2.md` |
 | `Session: Stage-2-Wave-2.3..2.4` | `WAVE-2.3`, `WAVE-2.4` | Both consume recorded history; independently shippable, so the session may split if `2.3` outgrows its budget | `DEFERRED` |
 
-**No work items exist for either wave.** Stage 2 has only the table above, so the first group's session **opens with the
-analysis** that turns `EPIC-201`/`EPIC-202` into work items with acceptance criteria (`PROPOSED` → `ANALYZED`), allocating from
-**`WI-0116`** in one block. When that analysis writes the `### Wave 2.1`/`### Wave 2.2` sections it must add their per-wave
-master-table rows in the same edit, or `tools/Verify-SessionSeam.ps1` check 4 fails on a section with no row.
+**The item block exists (`WI-0116`–`WI-0126`, `DEC-095`).** Stage 2's first group opened by turning `EPIC-201`/`EPIC-202` into
+eleven work items in one block, plus one discovery. The next group (`Stage-2-Wave-2.3..2.4`) allocates from **`WI-0128`**
+and cannot collide. The two wave sections below carry their master-table rows, their acceptance criteria and their evidence.
+
+**Discovered, not executed — `WI-0127`** | `P3` | **The integration host's scheduler override is applied after
+`AddPiqScheduling` reads it**. `PiqWebApplicationFactory` sets `PIQ:Scheduling:Enabled=false`, but `AddPiqScheduling` reads
+`builder.Configuration` at **registration** time, before the factory's in-memory source is composed — so every integration
+host registers Hangfire and starts a job server, and the base factory's comment ("a test host must not start a job server")
+is not what the code does. `WAVE-2.1` confirmed it while proving the bus (the filtered run started Hangfire). The fix is to
+resolve `SchedulingOptions` lazily, or to register the scheduler from a resolved options object; it changes production
+registration, so it is its own item. *Status*: `PROPOSED`.
+
+### Wave 2.1: Distributed Message Bus Infrastructure (`WAVE-2.1`)
+
+*Session Context*: `Session: Stage-2-Wave-2.1..2.2` — grouped range with `WAVE-2.2` (`DEC-095`, `AGENTS.md` §7).
+*Grouping reason*: the bus exists for the pipelines. One architecture decision — transport, envelope, identity, delivery
+guarantees — covers both waves, and splitting them would open two sessions that both begin by deciding the same five things.
+*Focus*: a distributed inter-agent transport behind a PIQ-owned contract, replacing neither the in-process channels nor the
+turn executor, and provable without a broker for the deterministic path.
+*Wave Status*: `DONE` — opened and closed 2026-11-26 with `WI-0116`…`WI-0122` `DONE`; six decisions recorded before the
+first edit (`DEC-096` MassTransit 8.5.7 Apache-2.0, `DEC-097` coexistence and at-least-once, `DEC-098` the compose broker
+and a fixed test namespace, `DEC-099` the envelope as the whole contract, `DEC-100` the pump versus `WI-0092`, and
+`DEC-101` in `WAVE-2.2`). **One package, one compose service, no migration, no route change.** Release **0 warnings / 0
+errors**; unit **570 passed / 0 failed** (+41); integration **125 passed / 0 failed** (+4); seam **7 checks passed, exit
+0**; publish **232 files / 46 052 928 B** (file count unchanged, no client package); secret scan **232 files × 10 values
+→ 0 hits**; broker **`piq-rabbitmq` healthy on 5672**. Evidence: `docs/validation/validation-index.md` § `WAVE-2.1..2.2`;
+closure record: `docs/handoff/Wave-2-1-2-2.md`.
+
+#### EPIC-201: Distributed Message Bus Infrastructure
+* **FEAT-2011: Agent Message Bus Contract and Transport Boundary**
+  * `WI-0116` | `P1` | **Define the PIQ-owned agent message bus contract over the existing envelope**
+    * *Description*: Declare `IAgentMessageBus` in `PIQ.AgentEngine` — `PublishAsync`, a per-`(role, kind)` `SubscribeAsync`, the transport name and an availability reason — with `AgentBusOptions` (`PIQ:Agents:Bus`: transport, queue prefix, dedupe window) and a bounded `AgentMessageLedger`. Ship `InProcessAgentMessageBus` as the default adapter over `IAgentChannelRouter`, so the same publisher/subscriber code runs with or without a broker and the two-queue (inbox/replies) topology survives. No broker type appears in this project.
+    * *Acceptance Criteria*: `PIQ.AgentEngine` declares the contract, the options and the ledger and references no broker package; the in-process adapter publishes and subscribes both envelope kinds; a repeated `MessageId` is admitted once within the ledger window; `PIQ:Agents:Bus:Transport` accepts `inprocess` (default) and `rabbitmq`, and an unknown value fails composition with a named error; unit facts pin the round trip, the duplicate and the ledger's eviction.
+    * *Status*: `DONE`
+  * `WI-0117` | `P1` | **Implement the broker transport — MassTransit 8.5.7 over RabbitMQ — behind the PIQ contract**
+    * *Description*: A new `PIQ.Messaging.RabbitMq` project references `MassTransit` **8.5.7** and `MassTransit.RabbitMQ` **8.5.7** (both Apache-2.0, `DEC-096`) and implements `IAgentMessageBus`. The wire contract is a PIQ-owned record carrying every envelope field with role and message kind as **names**, not numbers; `AgentMessageEnvelope.Restore` verifies the content-derived `MessageId` on receive so a tampered or replayed identity is refused. The bus starts lazily, reports the reason when it cannot start, and is stopped and disposed with the host.
+    * *Acceptance Criteria*: the package is pinned and its licence is quoted in `DEC-096`; no MassTransit type is referenced outside `PIQ.Messaging.RabbitMq` (the composition root in `PIQ.WebAPI` names only the extension method); a codec fact round-trips every field and rejects a tampered id, an unknown role and a malformed kind; the bus's `DisposeAsync` stops it and ends every subscriber.
+    * *Status*: `DONE`
+  * `WI-0118` | `P1` | **Put the broker in the container group with credentials only in `.env`**
+    * *Description*: Add `rabbitmq` to `compose.yaml` — pinned image, healthcheck, the `piq` network, a named volume, and `RABBITMQ_DEFAULT_USER` / `RABBITMQ_DEFAULT_PASS` / `RABBITMQ_DEFAULT_VHOST` read from the git-ignored `.env`. `.env.example` carries placeholders and a comment, never a value. No credential is compiled in, logged or published.
+    * *Acceptance Criteria*: `docker compose up -d` reports the broker healthy beside `postgres` and `catalog-mssql`; the image tag is an exact patch (`rabbitmq:4.1.8-alpine`); `.env.example` names every variable with no value; the secret scan over the publish stays at 0 hits; `docs/architecture/PIQ-04-Container-Environment.md` describes the service and the runbook.
+    * *Status*: `DONE`
+  * `WI-0119` | `P1` | **Pin the delivery semantics: duplicate recognition, backpressure and endpoint disposal**
+    * *Description*: The broker changes what "delivered once" means, so the platform states its contract: **at-least-once**, with a content-derived `MessageId` admitted once per process window; a full subscription waits rather than drops; and a stopped host consumes nothing.
+    * *Acceptance Criteria*: an integration fact publishes the same envelope twice and the subscriber yields it once; a full subscription applies backpressure instead of dropping; disposing the host stops the bus and completes every subscription; the contract and the limits are written in `DEC-097` and the architecture document.
+    * *Status*: `DONE`
+  * `WI-0120` | `P1` | **Prove one round trip through the broker with the guardrail and the audit row intact**
+    * *Description*: An integration fact sends a request from one role to another over the compose RabbitMQ, consumes it through the bus turn pump, executes the turn through `AgentTurnExecutor`, publishes the reply and consumes it at the sender. The same host's tool surface is still exactly the five read tools, and a write-shaped call is refused.
+    * *Acceptance Criteria*: the round trip completes with the correlation, evidence fingerprint and reply text preserved; exactly one audit row is recorded for the turn; `OpportunityMetrics.Assess` and `Analytics.Execute` are refused by `GuardrailedAgentToolRunner` in the same host; a missing broker fails the fact with the `docker compose up -d` instruction rather than passing silently.
+    * *Status*: `DONE`
+  * `WI-0121` | `P2` | **`/api/agents/execute` tells the truth about why it is `501`**
+    * *Description*: The route's detail still claims that role contracts (`WI-0031`) and the guardrail (`WI-0032`) do not exist; both landed in `WAVE-1.5`. Replace it with the real reason — nothing runs a role's turn loop in the host (`WI-0092`), turns are not durable (`WI-0095`) and no rate budget exists (`WI-0091`) — and log the configured bus transport at startup, without a credential.
+    * *Acceptance Criteria*: the `501` detail names `WI-0092`/`WI-0095`/`WI-0091` and no longer names `WI-0031`/`WI-0032`; the startup log reports transport, queue prefix and lazy-connect behaviour; an integration fact pins the detail text.
+    * *Status*: `DONE`
+  * `WI-0122` | `P1` | **Build the bus turn pump — the loop a hosted service will drive, with `WI-0092` left where it is**
+    * *Description*: `AgentBusTurnPump.RunAsync(role)` drains one role's bus subscription, runs each request through the same `AgentTurnExecutor` and publishes the reply. It is a sequence, not a hosted service: a host or a test drives it, and no turn loop starts by itself. `WI-0092` (the hosted loop) stays `PROPOSED` and is not pulled into this group (`DEC-100`).
+    * *Acceptance Criteria*: one request published through the bus produces exactly one audit row and one reply when a pump is driven for the recipient role; cancellation ends the pump between turns; no hosted service registration starts a pump; the decision that `WI-0092` stays out is recorded in `DEC-100`.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.AgentEngine/Bus/AgentBusTurnPump.cs`; **2 cases** in `AgentBusTurnPumpTests` (one bus request → one audit row and one reply with the preserved `MessageId`/`Fingerprint`; a cancelled token ends the pump with `OperationCanceledException`); no hosted-service registration in `AddPiqAgentEngine`; `DEC-100` records the boundary. Used by the broker negotiation fact (two pumps).
+
+**Acceptance evidence (`WAVE-2.1`)**
+
+| WI | Evidence |
+| :--- | :--- |
+| `WI-0116` | `src/PIQ.AgentEngine/Bus/` — `IAgentMessageBus`, `AgentBusOptions`, `AgentMessageLedger`, `InProcessAgentMessageBus`; `PIQ.AgentEngine.csproj` lists no broker package; **18 cases** in `AgentMessageBusTests` (both kinds, replies queue, duplicate admitted once, ledger eviction, transport parse/default, unknown transport, queue naming, options bounds, in-process state) |
+| `WI-0117` | `src/PIQ.Messaging.RabbitMq/` — `MassTransitAgentMessageBus`, `AgentBusWireEnvelope`, `AgentBusWireCodec`, `RabbitMqBusOptions`, registration; MassTransit 8.5.7 + `MassTransit.RabbitMQ` 8.5.7 pinned; **9 cases** in `AgentBusWireCodecTests` (round trip, names on the wire, tampered identity, numeric role, unknown version, self-addressed, response without text, closed property set); the licence is quoted from the manifests in `DEC-096` |
+| `WI-0118` | `compose.yaml` `rabbitmq` (`rabbitmq:4.1.8-alpine`, healthcheck, 5672, `piq_rabbitmq`); `.env.example` placeholders; `docker compose ps` → `piq-rabbitmq` **healthy**; secret scan **232 files → 0 hits**; `docs/architecture/PIQ-04-Container-Environment.md` §1–§3 |
+| `WI-0119` | Duplicate admitted once in `AgentMessageBusTests` and in `RabbitMqAgentBusHostTests.TheSameEnvelopeDeliveredTwiceIsAdmittedOnceOverTheBroker`; bounded `Wait` channels in both transports; `DisposeAsync` completes and stops; `DEC-097` + `PIQ-02-Agent-Message-Bus.md` §6 |
+| `WI-0120` | `RabbitMqAgentBusHostTests.ARequestCrossesTheBrokerAndComesBackAsARecordedTurn` passed: one completed `AgentTurnRecord`, reply fingerprints preserved, `Analytics.Execute` refused, toolbox = five read tools; `ABusWithoutABroker…` proves the `docker compose up -d` / `RABBITMQ_DEFAULT_*` reason |
+| `WI-0121` | `Program.cs` detail names `WI-0092`/`WI-0095`/`WI-0091` and no stale ids; `SecurityPipelineTests.ExecuteAgent_WithAgentExecuteCapability_PassesAuthorization` asserts it; startup log reports transport, prefix, duplicate window, lazy connect |
+| `WI-0122` | See the item evidence above; `DEC-100` |
+
+### Wave 2.2: Multi-Agent Collaboration Pipelines (`WAVE-2.2`)
+
+*Session Context*: `Session: Stage-2-Wave-2.1..2.2` — grouped range with `WAVE-2.1` (`DEC-095`).
+*Grouping reason*: recorded above — the pipelines consume the transport's envelope, identity and delivery guarantees; a second
+session would re-decide them.
+*Focus*: a cross-agent negotiation protocol that spans at least two roles and produces a recorded, auditable outcome — without
+letting a model's prose become a platform fact.
+*Wave Status*: `DONE` — opened and closed 2026-11-26 with `WI-0123`…`WI-0126` `DONE`; `DEC-101` records that consensus is
+evidence reconciliation over two rounds, not a vote parsed from prose. Release **0 warnings / 0 errors**; unit **570
+passed / 0 failed**; integration **125 passed / 0 failed**, including a two-role `Consensus` over the compose broker with
+two pumps and two recorded turn rows. Evidence: `docs/validation/validation-index.md` § `WAVE-2.1..2.2`; closure record:
+`docs/handoff/Wave-2-1-2-2.md`.
+
+#### EPIC-202: Multi-Agent Collaboration Pipelines
+* **FEAT-2021: Cross-Agent Negotiation and Consensus**
+  * `WI-0123` | `P2` | **Define the collaboration request, participant and outcome contracts**
+    * *Description*: A collaboration request names the initiator, at least two distinct participants, the question, the recorded evidence fingerprint it is about, the quorum and a maximum of two rounds. The outcome records one entry per participant — the rounds it took, whether it answered, the evidence it attached and its reply — plus the consensus status, the dissent and a content-derived fingerprint with no clock in it.
+    * *Acceptance Criteria*: a request with fewer than two participants, a repeated participant, the initiator among the participants, a blank question or a blank evidence fingerprint is refused with a named reason; the outcome's fingerprint is stable across two runs of the same facts and changes when a reply changes; no field in the contracts can carry a score, a target or an order.
+    * *Status*: `DONE`
+  * `WI-0124` | `P2` | **Implement the two-round evidence reconciliation protocol**
+    * *Description*: Round one publishes the request to every participant and collects the replies addressed to the initiator. A participant is **grounded** when its reply is attached to the requested recorded evidence and carries a non-empty explanation. Round two challenges every participant that is not grounded with the majority evidence fingerprint and records the answer. The status is `Consensus` when every participant is grounded, `QuorumOnly` when at least the quorum is, and `NoQuorum` otherwise.
+    * *Acceptance Criteria*: a grounded reply is accepted in round one and never challenged; an ungrounded or missing reply is challenged once and its second answer decides; the status is `Consensus`, `QuorumOnly` and `NoQuorum` in three separate facts; the protocol never reads a number out of the prose and never turns a sentence into an agreement (`DEC-101`).
+    * *Status*: `DONE`
+  * `WI-0125` | `P2` | **Record the collaboration outcome through an audit sink**
+    * *Description*: `IAgentCollaborationAuditSink` receives the outcome and `InMemoryAgentCollaborationAuditSink` keeps it, the same seam pattern as the turn audit row. The outcome is recorded even when it is `NoQuorum`, because a failed negotiation is a fact the platform must be able to show.
+    * *Acceptance Criteria*: every completed negotiation writes exactly one outcome row; the row carries the status, the rounds, each participant's grounding and the evidence fingerprint; a failed or cancelled negotiation is not recorded as a consensus; the sink is registered once in `AddPiqAgentEngine`.
+    * *Status*: `DONE`
+  * `WI-0126` | `P2` | **Prove the pipeline end to end through the broker and through the in-process bus**
+    * *Description*: An integration fact runs one negotiation over the compose RabbitMQ with a pump per participant role, and a unit fact runs the same protocol over the in-process bus; the deterministic in-process path must keep working when no broker is present.
+    * *Acceptance Criteria*: the broker fact records at least two turns and one `Consensus` outcome whose participants are the roles that answered; the in-process fact produces the same status with no broker; the existing eight agent test files still pass unchanged; the negotiation's correlation reaches every turn audit row.
+    * *Status*: `DONE`
+    * *Evidence*: `RabbitMqAgentBusHostTests.ATwoRoleNegotiationReachesConsensusOverTheBroker` passed — two pumps, `Consensus`, 2 grounded participants, 1 recorded outcome, 2 completed turn rows for the correlation; the unit facts run the same protocol over `InProcessAgentMessageBus`; the eight pre-existing agent test files are unchanged and green.
+
+**Acceptance evidence (`WAVE-2.2`)**
+
+| WI | Evidence |
+| :--- | :--- |
+| `WI-0123` | `AgentCollaborationRequest`/`AgentCollaborationParticipant`/`AgentCollaborationOutcome`; **8 cases** in `AgentCollaborationTests` for the six validation failures, participant sorting and fingerprint stability; no write/score/stance field |
+| `WI-0124` | `AgentCollaborationCoordinator`; facts: consensus in one round, round-two recovery, `QuorumOnly` at quorum 1, `NoQuorum` at quorum 2; `DEC-101` records that prose is never parsed |
+| `WI-0125` | `IAgentCollaborationAuditSink` + `InMemoryAgentCollaborationAuditSink` registered once; every completed negotiation records exactly one outcome; a cancelled negotiation records zero |
+| `WI-0126` | Broker negotiation passed (2 pumps, `Consensus`, 2 turn rows, 1 outcome); in-process consensus fact; eight pre-existing agent files unchanged |
 
 ---
 
@@ -793,6 +904,9 @@ Business Goal (IIM Platform)
       ├── WAVE-1.18: Charting Stack — ApexCharts, TradingView, Plotly (EPIC-112 -> WI-0037, WI-0038; option-chain route)
       ├── WAVE-1.19: Mermaid Thesis Trees & Event Flow (EPIC-112 -> WI-0039)
       └── WAVE-1.20: Analyst Workbenches 1–4 (EPIC-113 -> WI-0040, WI-0044)
+ └── Stage 2: Advanced Intelligence Roadmap
+      ├── WAVE-2.1: Distributed Message Bus (EPIC-201, FEAT-2011 -> WI-0116..WI-0122)
+      └── WAVE-2.2: Multi-Agent Collaboration Pipelines (EPIC-202, FEAT-2021 -> WI-0123..WI-0126)
 ```
 
 ---
@@ -1341,3 +1455,32 @@ day-one decisions recorded before the first edit (`DEC-078` recomputed on read w
 existing bars read, `DEC-082` the interop grows an argument rather than an export). No package, no migration, no new
 route. Closure record: `docs/handoff/Wave-1-22.md`; evidence: `docs/validation/validation-index.md` § `WAVE-1.22`;
 successor seed: `docs/handoff/Wave-1-19-Kickoff.md` (regenerated with this wave's numbers); discovery `WI-0108` logged `PROPOSED` (the stale migration count across the validation index and the forward baseline).
+
+### Wave 2.1: Distributed Message Bus Infrastructure (`WAVE-2.1`) — closed 2026-11-26
+
+*Session Context*: `Session: Stage-2-Wave-2.1..2.2` — grouped with `WAVE-2.2` because the bus exists for the pipelines and
+one architecture decision (transport, envelope, identity, delivery) covers both (`DEC-095`).
+*Focus*: a PIQ-owned `IAgentMessageBus`; the MassTransit 8.5.7/RabbitMQ transport behind it; the broker in the compose
+group; at-least-once delivery with a bounded duplicate window; one proven broker round trip with the guardrail and the
+audit row intact; `AgentBusTurnPump` as the loop a hosted service will drive; and the truthful `501`.
+*Entry*: `WI-0116` (`READY` 2026-11-26, created by this session's analysis).
+*Wave Status*: `DONE` — `WI-0116`…`WI-0122` `DONE`; `DEC-096`…`DEC-100` recorded before the code. One package
+(`MassTransit` 8.5.7 + `MassTransit.RabbitMQ` 8.5.7, Apache-2.0, `DEC-096`), one compose service
+(`rabbitmq:4.1.8-alpine`), no migration, no route. Release **0 warnings / 0 errors**; unit **570 passed / 0 failed**;
+integration **125 passed / 0 failed**; seam **7 checks passed, exit 0**; publish **232 files / 46 052 928 B**; secret scan
+**0 hits**; broker healthy. Closure record: `docs/handoff/Wave-2-1-2-2.md`; evidence:
+`docs/validation/validation-index.md` § `WAVE-2.1..2.2`; discovery `WI-0127` logged `PROPOSED` (the test host's scheduler
+override is composed after `AddPiqScheduling` reads it).
+
+### Wave 2.2: Multi-Agent Collaboration Pipelines (`WAVE-2.2`) — closed 2026-11-26
+
+*Session Context*: `Session: Stage-2-Wave-2.1..2.2` — grouped with `WAVE-2.1`; a second session would re-decide the
+transport, envelope and delivery guarantees (`DEC-095`).
+*Focus*: a cross-agent negotiation protocol that spans at least two roles and records an auditable outcome — the
+two-round evidence reconciliation (`DEC-101`), its contracts, its audit sink and its proof through the broker and the
+in-process bus.
+*Entry*: `WI-0123` (`READY` 2026-11-26, created by this session's analysis).
+*Wave Status*: `DONE` — `WI-0123`…`WI-0126` `DONE`. No package beyond `WAVE-2.1`'s. Release **0 warnings / 0 errors**;
+unit **570 passed / 0 failed**; integration **125 passed / 0 failed** (the broker negotiation records `Consensus`, two
+turn rows and one outcome). Closure record: `docs/handoff/Wave-2-1-2-2.md`; evidence:
+`docs/validation/validation-index.md` § `WAVE-2.1..2.2`; successor seed: `docs/handoff/Wave-2-3-2-4-Kickoff.md`.

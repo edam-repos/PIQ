@@ -2433,3 +2433,168 @@ how `DEC-061`'s procurement question stayed open for three waves.
 handoff and history row, and a kickoff for the next group. A group that outgrows its budget splits mid-session and says so
 (`AGENTS.md` §7), which is why `2.3..2.4` is the first candidate for a split. `WI-0116` is reserved as the start of the Stage-2
 item block.
+
+### DEC-096 — MassTransit 8.5.7 (Apache-2.0) with the RabbitMQ transport is the agent bus; MassTransit 9 is declined on its licence
+
+*Date*: 2026-11-26 (WAVE-2.1) · *Status*: Accepted — taken at session open on the human lead's authorization to open
+`WAVE-2.1..2.2` (`DEC-095`), with the package facts recorded for the `AGENTS.md` §4 sign-off; reversible by removing one
+project reference and one compose service
+
+**Context.** `EPIC-201` names MassTransit and RabbitMQ, and `DEC-046`/`DEC-061` settled that a title is not an
+authorization. MassTransit's licensing changed at the 9.x line: `MassTransit` **9.3.0** carries no SPDX expression, only
+`licenseUrl https://massient.com/license`, and its copyright reads "Massient, Inc." — a commercial licence under a
+different vendor. **8.5.7** carries `<license type="expression">Apache-2.0</license>` in its own manifest and ships a
+first-class `net10.0` target. The transport package `MassTransit.RabbitMQ` **8.5.7** is Apache-2.0 too, and pulls
+`RabbitMQ.Client` **7.2.0**, whose manifest offers `Apache-2.0 OR MPL-2.0` (PIQ takes Apache-2.0). The broker image is
+`rabbitmq:4.1.8-alpine` (RabbitMQ server is MPL-2.0).
+
+**Decision.** The agent bus uses **`MassTransit` 8.5.7** and **`MassTransit.RabbitMQ` 8.5.7**, both pinned exactly, in a
+new `PIQ.Messaging.RabbitMq` project that implements the PIQ-owned `IAgentMessageBus`. MassTransit 9 is **declined** for
+this wave: a commercial licence is a procurement decision with a cost and a contract, not a version bump, and nothing this
+wave needs exists only in 9.x. Delivery is NuGet from nuget.org, plus the pinned compose image; disposal is
+`StopAsync` + `DisposeAsync` on the bus, plus the container's own singleton disposal.
+
+**Rationale.** The bus is a transport, and the platform's value is not in which broker library carries an envelope. The
+8.x line is the last Apache-2.0 line, targets .NET 10, and is the version whose licence can actually be read from the
+package the build restores. Pinning the patch and recording the transitive client's licence keeps the dependency
+reviewable; choosing 9.x would have required a commercial agreement this session cannot sign. The abstraction is the
+durable part: `MassTransitAgentMessageBus` is one class behind one interface, so replacing it is a project, not a rewrite.
+
+**Consequences.** `PIQ.AgentEngine` and every consumer name only `IAgentMessageBus`; `MassTransit` appears in
+`PIQ.Messaging.RabbitMq` and nowhere else (the composition root names the registration extension). Upgrading to the 9.x
+line later is a recorded procurement decision and a one-project change. The package sign-off `AGENTS.md` §4 requires is
+recorded here as pending human ratification; the change is reversible without touching an application write path.
+
+### DEC-097 — The bus coexists with the in-process channels; delivery is at-least-once with a bounded duplicate window
+
+*Date*: 2026-11-26 (WAVE-2.1) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** Phase 1's `System.Threading.Channels` transport is delivered and unit-tested: `AgentChannelRouter` owns a
+bounded inbox and a bounded replies queue per role, and the eight agent test files are written against it. A broker
+changes the delivery semantics the router was written for — a message can arrive twice, and a consumer that dies after
+handling but before acknowledging sees it again. The kickoff names the failure to design out: a second delivery path that
+silently bypasses the guardrails.
+
+**Decision.** The bus **coexists** with the channels; it does not replace them. `PIQ:Agents:Bus:Transport` selects
+`inprocess` (the default) or `rabbitmq`, and both implementations satisfy the same `IAgentMessageBus`, so the publisher,
+the pump and the collaboration coordinator are transport-independent. The broker does not get its own turn path: a
+bus-delivered request is executed by the same `AgentTurnExecutor`, which is the only place a model is consulted and the
+only place an audit row is written, and tools are reachable only through `GuardrailedAgentToolRunner`. Delivery is
+**at-least-once**; the platform admits a content-derived `MessageId` once per process within a bounded ledger window
+(`PIQ:Agents:Bus:DedupeWindow`, default 4096). The ledger is not a distributed exactly-once claim and this decision does
+not make one: beyond the window a redelivery runs again and writes a second audit row with the same correlation, which is
+visible rather than hidden.
+
+**Rationale.** Replacing the channels would break the premise of eight test files and the deterministic path that runs
+without Docker; wrapping them would leave one transport untested. Two implementations of one interface is the shape the
+connectors already use for providers (`AGENTS.md` §8, priority 5), and it keeps "which transport" a configuration fact.
+The dedupe window is the honest half of exactly-once: it catches the broker's ordinary duplicate within a process, and it
+does not pretend to solve the distributed case.
+
+**Consequences.** `InProcessAgentMessageBus` decorates `IAgentChannelRouter` and applies the same ledger, so a duplicate
+fact is written once for either transport. A future durable idempotency store is a separate item if the platform ever
+needs it; no table, no migration and no distributed lock ships here.
+
+### DEC-098 — The broker is the compose group's, and a suite that cannot reach it fails loudly
+
+*Date*: 2026-11-26 (WAVE-2.1) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** The integration suite already requires the compose group (PostgreSQL, the catalog MSSQL instance). The
+alternatives were a Testcontainers-style package — a second package decision, and a Docker-socket dependency the suite
+does not otherwise have — or the compose broker the developer already starts. A suite that silently passes because
+nothing was listening is worse than one that fails, which the kickoff states plainly.
+
+**Decision.** Bus facts run against the **compose broker**, on `localhost:5672` with the credentials in the git-ignored
+`.env`. No Testcontainers package is added. The integration host sets `PIQ:Agents:Bus:Transport=rabbitmq` and a fixed
+test queue prefix (`piq.agent.tests`); the broker facts catch an unreachable broker and fail with the
+`docker compose up -d` instruction and the underlying reason, exactly as the catalog facts do. The queues are **durable**
+with a fixed test namespace, and every fact consumes what it publishes. Autodelete and non-durable receive endpoints are
+not available here: MassTransit 8.5.7 + RabbitMQ.Client 7.2.0 fail every later send with a disposed channel when a
+receive endpoint is non-durable or auto-deleted, so a per-run prefix would leave sixteen queues behind on every run while
+a fixed namespace reuses them. That constraint is recorded in the architecture document, not worked around silently.
+
+**Rationale.** Consistency is the argument: the suite already fails when PostgreSQL or the catalog is absent, and the
+broker is now part of the same solution group. Testcontainers would add a package, a socket mount and a second lifecycle
+to manage, to reach a container the compose file already defines. Failing loudly is the only honest gate: a skipped bus
+fact would let the wave claim a round trip it never made.
+
+**Consequences.** `docker compose up -d` is a prerequisite for the full integration suite, documented in the README, the
+handoff and the architecture document. Production defaults to `inprocess`, so a host without a broker still starts and
+answers; only a host configured for `rabbitmq` attempts a connection, and it does so on first use, not at startup.
+
+### DEC-099 — The envelope is the whole bus contract: names on the wire, identity verified on receive, no tool and no credential
+
+*Date*: 2026-11-26 (WAVE-2.1) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** HTTP carries the application token plus the bearer pair and a capability check; a broker message carries
+neither. The kickoff asks what an envelope must assert and where it is validated, and the trap list warns that Newtonsoft
+and System.Text.Json can disagree about an agent role's name. The guardrail must still refuse a score write on the bus
+path (`DEC-046`, `WI-0094`).
+
+**Decision.** The bus contract is the existing `AgentMessageEnvelope` and nothing more: `MessageId`, `CorrelationId`,
+`Sender`, `Recipient`, `Kind`, `Input`, `EvidenceFingerprint`, `OpportunityId`, `Text`. Role and kind cross the wire as
+**names** (the enum member names), mapped explicitly by a PIQ-owned codec, so no serializer setting can change the wire
+shape and an unknown name is refused rather than guessed. On receive, `AgentMessageEnvelope.Restore` recomputes the
+content-derived `MessageId` and refuses a mismatch, an empty correlation, two equal roles, a blank input or an undefined
+kind. **No credential travels on the bus** and no broker credential is read from the envelope: the broker connection is
+host configuration from `.env`, and the application token/bearer pair never leaves HTTP. **No tool name, capability or
+write field exists on the envelope** — a message cannot express a tool call, so the bus cannot become a second path to
+one. The turn's authority is the role's contract, read from `IAgentRoleCatalog` by the executor, not from the message.
+
+**Rationale.** Identity that is derived from content is verifiable by the receiver; identity assigned by a broker is not.
+Keeping the envelope closed is what makes "the bus does not bypass the guardrail" structural rather than a promise: there
+is no field to carry a write. The serializer decision is made by not depending on a serializer's enum policy at all.
+
+**Consequences.** A wire-compatibility break is a contract change and needs a version field (the codec carries `Version`
+= 1 and refuses an unknown value). `AgentMessageEnvelope`'s public property set is pinned by a unit fact, so adding a
+write-shaped field to it becomes a test failure rather than a quiet widening of the bus contract.
+
+### DEC-100 — The pump is `AgentBusTurnPump`, driven explicitly; `WI-0092` is not pulled into this group
+
+*Date*: 2026-11-26 (WAVE-2.2) · *Status*: Accepted (taken at session start for the group, before the first bus edit)
+
+**Context.** Nothing runs a role's turn loop in the host: `POST /api/agents/execute` answers `501`, `WI-0092` is the
+hosted loop, `WI-0095` the durable turn store and `WI-0091` the rate budget. A bus with no pump never demonstrates
+anything; the kickoff asks whether to pull `WI-0092` in (the `DEC-064` precedent) or prove the bus through a test host.
+
+**Decision.** Neither extreme. This group delivers **`AgentBusTurnPump`**, a cancellable sequence that drains one role's
+bus subscription, executes each request through the same `AgentTurnExecutor` and publishes the reply — the loop `WI-0092`
+will host. It does **not** register a hosted service, so no turn loop starts by itself in the API, and `WI-0092` stays
+`PROPOSED` with its durability (`WI-0095`) and rate (`WI-0091`) dependencies named. The bus and the pipelines are proven
+by driving pumps in the integration host and in the unit facts.
+
+**Rationale.** Pulling `WI-0092` in would mean deciding hosted lifetime, per-role concurrency, durable turn identity and a
+rate budget inside a wave whose subject is the transport — three of those are their own items. Leaving the bus unpumped
+would make the wave's central claim untestable. A sequence is the common denominator: a test can drive two pumps, and a
+future hosted service can drive the same method without changing the pump.
+
+**Consequences.** The `501` route keeps telling the truth (`WI-0121`). The pump is the only new loop and it is opt-in; a
+host configured for `rabbitmq` still runs no turn until something drives a pump, which the startup log states.
+
+### DEC-101 — Consensus is evidence reconciliation over two rounds; no model's prose is parsed into an agreement
+
+*Date*: 2026-11-26 (WAVE-2.2) · *Status*: Accepted (taken at session start for the group, before the first collaboration edit)
+
+**Context.** `EPIC-202` asks for "cross-agent negotiation workflows and automated multi-agent consensus protocols". The
+platform's non-goal is explicit: analytics determine facts, AI explains meaning. A consensus that parsed a stance out of
+an agent's sentence would turn prose into a platform conclusion — the fabrication the guardrail and `DEC-046` exist to
+prevent — and the deterministic stub's text is a placeholder, so any semantic judgement would be a judgement about the
+stub.
+
+**Decision.** A negotiation is a **two-round evidence reconciliation**, not a vote on opinions. Each participant is asked
+to explain the same recorded fact, carrying its evidence fingerprint. A participant is **grounded** when its reply is
+attached to that fingerprint and carries an explanation; round two challenges each ungrounded participant once with the
+majority evidence fingerprint. The outcome is `Consensus` (every participant grounded), `QuorumOnly` (at least the
+declared quorum), or `NoQuorum`, and it is recorded with each participant's rounds, grounding, evidence and reply, plus a
+content-derived fingerprint. The coordinator never reads a number or a stance out of the prose; the prose is recorded as
+the agent's explanation.
+
+**Rationale.** "Did every consulted role answer about the same recorded evidence?" is a question the platform can answer
+without judging language, and it is the question that matters before a human reads the explanations. It also makes a
+disagreement visible as a fact — a participant that never grounded is named — instead of averaging two sentences into a
+confidence no one can audit. A semantic vote becomes possible only when a runtime with structured output is approved, and
+that is `DEC-046`'s decision, not this wave's.
+
+**Consequences.** The deterministic stub grounds every participant, so the broker fact records `Consensus`; dissent and
+`QuorumOnly`/`NoQuorum` are pinned by unit facts with a bus double that returns a tampered evidence fingerprint or no
+reply. The consensus status is advisory: no route and no score depends on it, and no capability is granted by it.

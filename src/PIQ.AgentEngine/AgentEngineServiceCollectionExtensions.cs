@@ -2,7 +2,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PIQ.AgentEngine.Audit;
+using PIQ.AgentEngine.Bus;
 using PIQ.AgentEngine.Channels;
+using PIQ.AgentEngine.Collaboration;
 using PIQ.AgentEngine.Guardrails;
 using PIQ.AgentEngine.Model;
 using PIQ.AgentEngine.Roles;
@@ -45,12 +47,26 @@ public static class AgentEngineServiceCollectionExtensions
         services.TryAddSingleton<IAgentModelClient, DeterministicAgentModelClient>();
 
         services.TryAddSingleton<IAgentTurnAuditSink, InMemoryAgentTurnAuditSink>();
+        services.TryAddSingleton<IAgentCollaborationAuditSink, InMemoryAgentCollaborationAuditSink>();
 
         services.TryAddSingleton<IAgentChannelRouter>(provider =>
             new AgentChannelRouter(provider.GetRequiredService<AgentOptions>().ChannelCapacity));
 
+        // The message bus (WAVE-2.1): a PIQ-owned contract whose default implementation is the in-process channels.
+        // A host configured for RabbitMQ replaces exactly this registration with the broker transport (DEC-096,
+        // DEC-097); nothing above this line knows which one it got.
+        services.TryAddSingleton(serviceProvider => CreateBusOptions(serviceProvider.GetRequiredService<IConfiguration>()));
+        services.TryAddSingleton(serviceProvider =>
+            new AgentMessageLedger(serviceProvider.GetRequiredService<AgentBusOptions>().DedupeWindow));
+        services.TryAddSingleton<IAgentMessageBus>(provider =>
+            new InProcessAgentMessageBus(
+                provider.GetRequiredService<IAgentChannelRouter>(),
+                provider.GetRequiredService<AgentMessageLedger>()));
+
         services.TryAddSingleton<AgentTurnExecutor>();
         services.TryAddSingleton<AgentTurnDispatcher>();
+        services.TryAddSingleton<AgentBusTurnPump>();
+        services.TryAddSingleton<AgentCollaborationCoordinator>();
 
         // The eight role contracts (WI-0031): the instruction and the tool set each role runs under. Singleton, so two
         // turns of one role can never see two different prompts.
@@ -105,6 +121,16 @@ public static class AgentEngineServiceCollectionExtensions
                 $"{AgentOptions.SectionName}:TurnTimeoutSeconds must not be negative: 0 means the caller's token is the only bound.");
         }
 
+        var collaborationTimeoutSeconds = section.GetValue(
+            "CollaborationTimeoutSeconds",
+            defaults.CollaborationTimeoutSeconds);
+
+        if (collaborationTimeoutSeconds < 0)
+        {
+            throw new InvalidOperationException(
+                $"{AgentOptions.SectionName}:CollaborationTimeoutSeconds must not be negative: 0 means only the caller's token bounds a negotiation round.");
+        }
+
         var ceiling = section.GetValue("TemperatureCeiling", defaults.TemperatureCeiling);
         EnsureNotNegative(ceiling, $"{AgentOptions.SectionName}:TemperatureCeiling");
 
@@ -137,8 +163,52 @@ public static class AgentEngineServiceCollectionExtensions
             ModelClientId = section["ModelClient"] ?? defaults.ModelClientId,
             ChannelCapacity = capacity,
             TurnTimeoutSeconds = timeoutSeconds,
+            CollaborationTimeoutSeconds = collaborationTimeoutSeconds,
             TemperatureCeiling = ceiling,
             RoleTemperatureCeilings = roleCeilings,
+        };
+    }
+
+    /// <summary>
+    /// Reads <c>PIQ:Agents:Bus</c> into <see cref="AgentBusOptions"/>, refusing a transport nobody implements, a queue
+    /// prefix that is not a broker-safe name, or a duplicate window that remembers nothing.
+    /// </summary>
+    /// <param name="configuration">Application configuration.</param>
+    /// <returns>The bound bus options.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="configuration"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The transport name is unknown, the queue prefix is blank or unsafe, or the duplicate window is not positive.
+    /// </exception>
+    public static AgentBusOptions CreateBusOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var section = configuration.GetSection(AgentBusOptions.SectionName);
+        var defaults = new AgentBusOptions();
+
+        var transport = AgentBusOptions.ParseTransport(section["Transport"]);
+        var queuePrefix = section["QueuePrefix"] ?? defaults.QueuePrefix;
+
+        if (string.IsNullOrWhiteSpace(queuePrefix) ||
+            queuePrefix.Length > 100 ||
+            queuePrefix.Any(character => !(char.IsAsciiLetterOrDigit(character) || character is '.' or '-' or '_')))
+        {
+            throw new InvalidOperationException(
+                $"{AgentBusOptions.SectionName}:QueuePrefix must be 1-100 characters of letters, digits, '.', '-' or '_' so it is a valid broker queue name.");
+        }
+
+        var dedupeWindow = section.GetValue("DedupeWindow", defaults.DedupeWindow);
+        if (dedupeWindow <= 0)
+        {
+            throw new InvalidOperationException(
+                $"{AgentBusOptions.SectionName}:DedupeWindow must be positive: a window of zero would admit every redelivery as a new envelope.");
+        }
+
+        return new AgentBusOptions
+        {
+            Transport = transport,
+            QueuePrefix = queuePrefix,
+            DedupeWindow = dedupeWindow,
         };
     }
 

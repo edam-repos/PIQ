@@ -32,6 +32,9 @@ public sealed class AgentOptions
     /// <summary>The platform's temperature ceiling; a role may lower it, never raise it.</summary>
     public const decimal DefaultTemperatureCeiling = 0.2m;
 
+    /// <summary>How long one negotiation round may wait for its participants before the silent ones are ungrounded.</summary>
+    public const int DefaultCollaborationTimeoutSeconds = 30;
+
     /// <summary>Whether the engine answers turns at all.</summary>
     public bool Enabled { get; init; }
 
@@ -46,6 +49,9 @@ public sealed class AgentOptions
 
     /// <summary>Turn timeout, in seconds.</summary>
     public int TurnTimeoutSeconds { get; init; } = DefaultTurnTimeoutSeconds;
+
+    /// <summary>How long one negotiation round waits for its participants, from <c>PIQ:Agents:CollaborationTimeoutSeconds</c>.</summary>
+    public int CollaborationTimeoutSeconds { get; init; } = DefaultCollaborationTimeoutSeconds;
 
     /// <summary>Temperature ceiling applied to every role that does not name a stricter one.</summary>
     public decimal TemperatureCeiling { get; init; } = DefaultTemperatureCeiling;

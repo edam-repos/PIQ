@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using PIQ.AgentEngine;
+using PIQ.AgentEngine.Bus;
 using PIQ.Application;
 using PIQ.Application.Scheduling;
 using PIQ.Domain.Connectors;
@@ -11,6 +12,7 @@ using PIQ.Infrastructure.Configuration;
 using PIQ.Infrastructure.Connectors;
 using PIQ.Infrastructure.Persistence;
 using PIQ.Infrastructure.Search;
+using PIQ.Messaging.RabbitMq;
 using PIQ.WebAPI.Contracts;
 using PIQ.WebAPI.Endpoints;
 using PIQ.WebAPI.Scheduling;
@@ -44,6 +46,7 @@ EnvironmentPlaceholders.ApplyOptionalTo(
         "ApiKeys:Finnhub",
         "ApiKeys:Fred",
         "PIQ:Connectors:Sec:UserAgent",
+        "PIQ:Agents:Bus:RabbitMq:Password",
     ]);
 
 builder.Services.AddOpenApi();
@@ -72,6 +75,15 @@ builder.Services.AddPiqApplication();
 // bounded replies queue per role, the turn executor and its audit sink. No package and no network: the runtime is a
 // procurement decision that has not been made (DEC-046). PIQ:Agents:Enabled gates every turn.
 builder.Services.AddPiqAgentEngine(builder.Configuration);
+
+// Agent message bus (WAVE-2.1, DEC-096/DEC-097): the transport is configuration. The default is the in-process
+// channels; a host configured for RabbitMQ replaces that one registration with the broker transport, behind the same
+// PIQ-owned contract. Nothing connects until the first publish or subscription, so a broker that is down never stops
+// the API and a host with no broker still answers.
+if (AgentBusOptions.ParseTransport(builder.Configuration["PIQ:Agents:Bus:Transport"]) == AgentBusTransport.RabbitMq)
+{
+    builder.Services.AddPiqRabbitMqAgentBus(builder.Configuration);
+}
 
 // Search & metadata engine: PostgreSQL tsvector full-text search and JSONB event payloads.
 builder.Services.AddPiqPostgreSqlSearch(builder.Configuration);
@@ -180,8 +192,8 @@ search.MapGet("/", async (
     .WithSummary("Ranked full-text search over news, filings and transcripts. Requires the Opportunity.Read capability.");
 
 app.MapPost("/api/agents/execute", (AgentExecutionRequest request) => Results.Problem(
-        title: "Agent roles not implemented",
-        detail: "The in-process agent engine is wired (WI-0030: model seam, bounded per-role channels, turn executor, audit row), but no role contract exists until WI-0031 and the guardrail that refuses a score write until WI-0032. PIQ:Agents:Enabled also gates every turn. Authorization for Agent.Execute was evaluated before this response.",
+        title: "Agent roles are wired but no turn loop runs in the host",
+        detail: "The agent engine is composed (model seam with its deterministic stub, the PIQ-owned message bus, the turn executor and its audit row, the role contracts and the guardrail), but nothing drives a role's inbox in the host: the hosted turn loop is WI-0092, durable turns are WI-0095 and a per-role rate budget is WI-0091. PIQ:Agents:Enabled also gates every turn, and the bus is configured by PIQ:Agents:Bus:Transport. Authorization for Agent.Execute was evaluated before this response.",
         statusCode: StatusCodes.Status501NotImplemented))
     .RequireAuthorization(PiqCapabilities.AgentExecute)
     .WithTags("Agents")
@@ -193,6 +205,8 @@ app.MapPost("/api/agents/execute", (AgentExecutionRequest request) => Results.Pr
 using (var scope = app.Services.CreateScope())
 {
     var agentOptions = scope.ServiceProvider.GetRequiredService<AgentOptions>();
+    var busOptions = scope.ServiceProvider.GetRequiredService<AgentBusOptions>();
+    var bus = scope.ServiceProvider.GetRequiredService<IAgentMessageBus>();
 
     app.Logger.LogInformation(
         "Agent engine {State}: model client {ModelClient}, {Roles} role queue(s) of {Capacity}, turn timeout {Timeout}s, temperature ceiling {Ceiling}",
@@ -202,6 +216,20 @@ using (var scope = app.Services.CreateScope())
         agentOptions.ChannelCapacity,
         agentOptions.TurnTimeoutSeconds,
         agentOptions.TemperatureCeiling);
+
+    // The transport is a configuration fact, reported rather than discovered when the first message vanishes. The
+    // queue prefix and the lazy-connect behaviour are named; no broker credential is ever logged.
+    app.Logger.LogInformation(
+        "Agent message bus {Transport} (configured {Configured}), queue prefix {QueuePrefix}, duplicate window {DedupeWindow}; {State}",
+        bus.TransportName,
+        busOptions.Transport,
+        busOptions.QueuePrefix,
+        busOptions.DedupeWindow,
+        bus.IsStarted
+            ? "connected"
+            : string.IsNullOrEmpty(bus.UnavailableReason)
+                ? "connects on first publish or subscription"
+                : bus.UnavailableReason);
 }
 
 // A deployment that serves the client from an origin the policy does not name fails in the browser as a network

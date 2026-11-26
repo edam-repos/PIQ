@@ -1452,3 +1452,93 @@ carries a credential; the memory workbench keeps the application token in memory
 * **The system of record was empty during the host checks.** The integration suite seeds and cleans its own data, so the live
   pages rendered their absence states; the populated path is evidenced by the projections' unit facts and the routes'
   integration facts.
+
+---
+
+## WAVE-2.1..2.2 · Work Items `WI-0116` – `WI-0126` (validated 2026-11-26)
+
+**Session**: `Session: Stage-2-Wave-2.1..2.2` — grouped range of 2 waves (`WAVE-2.1` bus, `WAVE-2.2` collaboration
+pipelines), authorized by `DEC-095`. **Environment**: .NET SDK **11.0.100** (`DEC-077`) · Windows · `PIQ.slnx` · compose
+group with `rabbitmq:4.1.8-alpine` healthy on 5672.
+
+### Build gate
+
+| Command | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **Build succeeded — 0 warnings, 0 errors** |
+| `dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug` | 0 warnings, 0 errors |
+| `dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug` | 0 warnings, 0 errors |
+
+### Test gate
+
+| Suite | Before | After | Delta |
+| :--- | :--- | :--- | :--- |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | 529 passed / 0 failed | **570 passed / 0 failed** | **+41** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | 121 passed / 0 failed | **125 passed / 0 failed** | **+4** |
+| Total | 650 | **695 passed, 0 failed, 0 skipped** | +45 |
+
+The eight pre-existing agent test files are unchanged and green: the deterministic in-process path still runs with no
+broker.
+
+### Container and secret gate
+
+| Check | Result |
+| :--- | :--- |
+| `docker compose up -d` | `piq-postgres` healthy, `piq-catalog-mssql` healthy, **`piq-rabbitmq` healthy** (5672) |
+| Broker users/vhost | user `piq` (administrator) on vhost `piq`; credentials only in the git-ignored `.env` |
+| `compose.yaml` image | **`rabbitmq:4.1.8-alpine`**, exact patch; healthcheck `rabbitmq-diagnostics -q ping`; volume `piq_rabbitmq` |
+| `.env.example` | carries `RABBITMQ_DEFAULT_USER` / `RABBITMQ_DEFAULT_PASS` / `RABBITMQ_DEFAULT_VHOST` with **placeholders only** |
+| Client publish | **232 files / 46 052 928 B (43.92 MB)**; file count unchanged, no client package added this wave |
+| Secret scan over the publish | **232 files × 10 non-trivial `.env` values → 0 hits** (the RabbitMQ password included) |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0116` | Contract, options, bounded ledger and in-process adapter exist; no broker package in `PIQ.AgentEngine`; duplicate admitted once; unknown transport fails with a named error | `src/PIQ.AgentEngine/Bus/` (`IAgentMessageBus`, `AgentBusOptions`, `AgentMessageLedger`, `InProcessAgentMessageBus`). **18 cases** in `AgentMessageBusTests`: request delivery, replies queued on the replies queue and not the inbox, duplicate admitted once, ledger eviction at capacity, zero-capacity refusal, transport parse/default theory (6), unknown transport message, queue naming per role/kind, unusable bus values theory (4), in-process state. `PIQ.AgentEngine.csproj` lists no broker package |
+| `WI-0117` | MassTransit 8.5.7 pinned with licence recorded; broker types only in the transport project; codec round-trips every field and refuses a tampered id, unknown role, unknown version; disposal stops the bus | `src/PIQ.Messaging.RabbitMq/` (`MassTransitAgentMessageBus`, `AgentBusWireEnvelope`, `AgentBusWireCodec`, `RabbitMqBusOptions`, registration); `PIQ.AgentEngine.csproj` and `PIQ.Application` reference no MassTransit type (only `PIQ.Messaging.RabbitMq` does). **9 cases** in `AgentBusWireCodecTests`: request/reply round trip, roles and kinds as names, tampered identity, numeric role name, unknown version, self-addressed message, response without text, and the envelope's closed property set. `DEC-096` quotes the licence from the package manifests |
+| `WI-0118` | Broker in the container group with a pinned image, healthcheck and credentials only in `.env`; runbook documented | `compose.yaml` (`rabbitmq`, `piq_rabbitmq`, port 5672, healthcheck), `.env.example`, `docs/architecture/PIQ-04-Container-Environment.md` §1–§3, this session's `docker compose ps` above; secret scan 0 hits |
+| `WI-0119` | Duplicate recognised; full subscription applies backpressure; disposal completes subscriptions; limits recorded | Ledger and both transports share `AgentMessageLedger`; duplicate facts in `AgentMessageBusTests` (in-process) and `RabbitMqAgentBusHostTests.TheSameEnvelopeDeliveredTwiceIsAdmittedOnceOverTheBroker` (broker); bounded channel with `BoundedChannelFullMode.Wait` in both transports; `DisposeAsync` completes the channels and stops the bus; `DEC-097` and `PIQ-02-Agent-Message-Bus.md` §6 record the limits |
+| `WI-0120` | One broker round trip proven with one audit row and the guardrail intact; broker absent fails loudly | `RabbitMqAgentBusHostTests.ARequestCrossesTheBrokerAndComesBackAsARecordedTurn` **passed**: request published → consumed → executed → reply published → consumed, correlation/evidence/text/fingerprint preserved, exactly one `AgentTurnRecord` for the correlation, and the same host refuses `Analytics.Execute` while its toolbox is the five read tools. `ABusWithoutABrokerSaysWhatToRunRatherThanPassingSilently` proves the named `docker compose up -d` / `RABBITMQ_DEFAULT_*` reason |
+| `WI-0121` | `501` detail names the real gap; startup log reports transport without a credential | `Program.cs` detail names `WI-0092`/`WI-0095`/`WI-0091` and no `WI-0031`/`WI-0032`; `SecurityPipelineTests.ExecuteAgent_WithAgentExecuteCapability_PassesAuthorization` asserts the detail (`501` + `WI-0092`/`WI-0095`/`WI-0091`, no stale ids); startup log reports transport, queue prefix, duplicate window and lazy-connect state |
+| `WI-0122` | The pump runs one role's bus inbox through the executor and publishes the reply; no hosted service; cancellation ends it | `AgentBusTurnPump`; **2 cases** in `AgentBusTurnPumpTests` (one request → one audit row + one reply with preserved fingerprints; a cancelled token ends the pump). `DEC-100` records that `WI-0092`/`WI-0095`/`WI-0091` stay `PROPOSED` and no hosted service is registered |
+| `WI-0123` | Request/participant/outcome contracts validate their inputs and fingerprint content without a clock; no write field | `AgentCollaborationRequest`, `AgentCollaborationParticipant`, `AgentCollaborationOutcome`; **8 cases** across `AgentCollaborationTests`: one participant refused, initiator among participants refused, repeated participant refused, blank evidence refused, more than two rounds refused, quorum above the participant count refused, participants sorted, outcome fingerprint stable/changed with content. No field can carry a score, stance, target or order |
+| `WI-0124` | Two rounds: grounded answers accepted, ungrounded/missing challenged once, statuses `Consensus`/`QuorumOnly`/`NoQuorum`, no prose parsed | `AgentCollaborationCoordinator`; facts `TwoRolesThatAnswerAboutTheRecordedEvidenceReachConsensus` (round 1), `AnUngroundedAnswerIsChallengedOnceAndRecoveryEndsInConsensus` (round 2 recovery), `AnAnswerThatNeverGroundsDecidesTheOutcomeByTheQuorum` theory (2 cases: `QuorumOnly` at quorum 1, `NoQuorum` at quorum 2), plus the protocol's bounds. `DEC-101` records the rule |
+| `WI-0125` | Every completed negotiation writes one outcome; a cancelled one is not recorded; the row carries status, rounds, grounding and fingerprint | `IAgentCollaborationAuditSink` + `InMemoryAgentCollaborationAuditSink`, registered once in `AddPiqAgentEngine`; consensus and quorum facts assert exactly one recorded outcome; `ACancelledNegotiationIsNotRecordedAsAnOutcome` asserts zero outcomes and zero turn rows |
+| `WI-0126` | Broker end to end with two pumps; in-process path still works; correlation on every turn row | `RabbitMqAgentBusHostTests.ATwoRoleNegotiationReachesConsensusOverTheBroker` **passed**: two pumps, `Consensus`, two completed turn rows for the correlation, one recorded outcome. The unit facts run the same protocol over the in-process bus; the eight pre-existing agent files are unchanged and green |
+
+### Broker facts (measured)
+
+| Fact | Result |
+| :--- | :--- |
+| Round trip through the compose broker | **passed** — request and reply preserved (`MessageId`, `CorrelationId`, `EvidenceFingerprint`, `Fingerprint`) |
+| Audit row on the bus path | **1** completed `AgentTurnRecord` for the correlation; role `ThesisGuardian`, sender `OpportunityAnalyst` |
+| Guardrail on the bus host | `Analytics.Execute` **refused** with `Analytics determine facts`; `IAgentToolbox.ToolNames` = the five read tools |
+| Redelivery of one envelope | **admitted once** over the broker; the second read times out with no message |
+| Two-role negotiation | **`Consensus`**, 2 participants grounded, 2 round-one replies, 1 recorded outcome, 2 turn rows |
+| Broker absent (port 5679, 1 s bound) | `InvalidOperationException` naming `docker compose up -d` and `RABBITMQ_DEFAULT_*`; `IsStarted == false`; a reason is reported |
+| Queue state after the run | the 16 `piq.agent.tests.*` queues exist, **all with 0 messages** |
+| Transport constraint | durable, non-exclusive, non-auto-delete is the only topology MassTransit 8.5.7 + RabbitMQ.Client 7.2.0 can declare on the send path; non-durable/auto-delete/exclusive endpoints fail every later send with `ObjectDisposedException: SemaphoreSlim` (bisected in a throwaway host, recorded in `PIQ-02-Agent-Message-Bus.md` §11) |
+
+### 41 new unit facts
+
+| File | Cases | What they pin |
+| :--- | :--- | :--- |
+| `AgentMessageBusTests` | **18** | publish/subscribe both kinds over the in-process bus; replies never land on an inbox; duplicate `MessageId` admitted once; bounded ledger eviction; transport parse/default theory; unknown transport is a named defect; queue naming; options bounds theory; in-process availability |
+| `AgentBusWireCodecTests` | **9** | every envelope field survives the wire; roles/kinds as names; tampered identity refused; numeric role refused; unknown version refused; self-addressed message refused; response without text refused; the envelope's public property set is the documented closed set |
+| `AgentBusTurnPumpTests` | **2** | one bus request → one audit row + one reply with preserved fingerprints; cancellation ends the pump |
+| `AgentCollaborationTests` | **12** | consensus in one round; round-two recovery; `QuorumOnly`/`NoQuorum`; cancellation records nothing; fingerprint stability/content; participant sorting; six validation failures |
+
+### Limits
+
+* **No hosted loop.** `WI-0092` (hosted turn loop), `WI-0095` (durable turns) and `WI-0091` (rate budget) remain
+  `PROPOSED`; `POST /api/agents/execute` is still `501` with the true reason.
+* **At-least-once, not exactly-once.** Beyond the 4 096-entry per-process window, a redelivery runs again and writes a
+  second audit row with the same correlation. No distributed idempotency store ships.
+* **Durable queues only.** Non-durable/auto-delete/exclusive receive endpoints are unusable with the pinned transport
+  (`PIQ-02-Agent-Message-Bus.md` §11); the test host reuses a fixed namespace and consumes what it publishes.
+* **Consensus is evidence grounding, not agreement.** A semantic stance needs a structured-output runtime (`DEC-046`).
+* **A participant's prose is recorded, never parsed.** No route and no score depends on the negotiation outcome.
+* **Discovered, not executed: `WI-0127`.** The integration host's `PIQ:Scheduling:Enabled=false` override is composed
+  after `AddPiqScheduling` reads configuration at registration, so a test host still starts Hangfire (observed during the
+  filtered bus run). Pre-existing and outside this wave; logged `PROPOSED`.

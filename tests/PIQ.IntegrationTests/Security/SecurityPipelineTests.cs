@@ -161,6 +161,18 @@ public sealed class SecurityPipelineTests : IClassFixture<PiqWebApplicationFacto
         });
 
         Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+
+        // WI-0121: the route tells the truth about why it is 501. The role contracts (WI-0031) and the guardrail
+        // (WI-0032) landed in WAVE-1.5; what is missing is the hosted loop (WI-0092), durable turns (WI-0095) and the
+        // rate budget (WI-0091).
+        using var problem = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var detail = problem.RootElement.GetProperty("detail").GetString() ?? string.Empty;
+
+        Assert.Contains("WI-0092", detail, StringComparison.Ordinal);
+        Assert.Contains("WI-0095", detail, StringComparison.Ordinal);
+        Assert.Contains("WI-0091", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("WI-0031", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("WI-0032", detail, StringComparison.Ordinal);
     }
 
     [Fact]

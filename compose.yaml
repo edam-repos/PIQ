@@ -8,6 +8,7 @@
 #   postgres        PostgreSQL 17 — search & metadata engine (tsvector / JSONB), port 5432
 #   catalog-mssql   SQL Server 2025 — unstructured content catalog (PIQ_Catalog), port 1434
 #   catalog-db-init one-shot: creates PIQ_Catalog, then exits
+#   rabbitmq        RabbitMQ 4.1 — agent message bus (WAVE-2.1, DEC-096), port 5672
 #
 # The relational system of record (PIQ_SystemOfRecord) intentionally stays on the host SQL Server
 # instance (localhost,1433). Port 1434 keeps the two apart; moving it here later is a DSN change.
@@ -79,6 +80,31 @@ services:
     networks:
       - piq
 
+  # Agent message bus (WAVE-2.1, DEC-096). Exact patch pin: a floating tag would let a rebuild change the
+  # broker under a recorded compatibility claim. No management plugin and no extra port: the platform needs
+  # AMQP only, and `docker exec piq-rabbitmq rabbitmqctl ...` is enough to inspect it. Credentials exist in
+  # the git-ignored .env and nowhere else (DEC-062); the API reads the same values through its placeholder.
+  rabbitmq:
+    image: rabbitmq:4.1.8-alpine
+    container_name: piq-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-piq}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS is required (see .env.example)}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST:-piq}
+    ports:
+      - "5672:5672"
+    volumes:
+      - piq_rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    networks:
+      - piq
+
 volumes:
   # Explicit names adopt the volumes that already exist from the pre-compose setup, so retiring the
   # standalone container destroys no data.
@@ -86,6 +112,8 @@ volumes:
     name: piq_pgdata
   piq_catalog_mssql:
     name: piq_catalog_mssql
+  piq_rabbitmq:
+    name: piq_rabbitmq
 
 networks:
   piq:

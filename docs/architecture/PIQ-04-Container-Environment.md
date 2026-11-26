@@ -1,7 +1,7 @@
 # PIQ-04 · Containerized Solution Environment (`compose.yaml`)
 
 *Derived from `docs/overview/PIQ 04 Technology Stack.docx`*  
-*Delivered by `WAVE-1.7` · Work Item `WI-0046` (`DEC-012`)*
+*Delivered by `WAVE-1.7` · Work Item `WI-0046` (`DEC-012`); `rabbitmq` added by `WAVE-2.1` (`WI-0118`, `DEC-096`)*
 
 ---
 
@@ -21,6 +21,11 @@ command.
 │  volume piq_pgdata           volume piq_catalog_mssql          │
 │                              ▲                                 │
 │                              └── piq-catalog-db-init (one-shot) │
+│                                                                │
+│  piq-rabbitmq                                                  │
+│  rabbitmq:4.1.8-alpine                                         │
+│  5672 ──► agent message bus (WAVE-2.1)                         │
+│  volume piq_rabbitmq                                           │
 └────────────────────────────────────────────────────────────────┘
 
 host SQL Server 2025 · localhost,1433 · PIQ_SystemOfRecord   ← not containerized
@@ -31,6 +36,7 @@ host SQL Server 2025 · localhost,1433 · PIQ_SystemOfRecord   ← not container
 | `postgres` | `postgres:17-alpine` | 5432 | `piq_pgdata` | search & metadata (`knowledge_search`, `event_metadata`) |
 | `catalog-mssql` | `mcr.microsoft.com/mssql/server:2025-latest` | **1434** | `piq_catalog_mssql` | content catalog (`PIQ_Catalog`) |
 | `catalog-db-init` | same SQL Server image | — | — | one-shot: creates `PIQ_Catalog`, exits 0 |
+| `rabbitmq` | `rabbitmq:4.1.8-alpine` | 5672 | `piq_rabbitmq` | agent message bus (`WAVE-2.1`, `DEC-096`) |
 
 **Why 1434:** the host SQL Server instance owns 1433 and hosts `PIQ_SystemOfRecord`. Keeping them apart means
 the system of record keeps its integrated-security DSN and nothing in `WAVE-1.1` is renegotiated.
@@ -41,8 +47,8 @@ the system of record keeps its integrated-security DSN and nothing in `WAVE-1.1`
 
 ```powershell
 Copy-Item .env.example .env      # fill in the passwords; .env is gitignored
-docker compose up -d             # postgres + catalog-mssql + the one-shot database init
-docker compose ps                # both long-running services must report "healthy"
+docker compose up -d             # postgres + catalog-mssql + rabbitmq + the one-shot database init
+docker compose ps                # every long-running service must report "healthy"
 ```
 
 Then apply the PostgreSQL schema (idempotent; only needed once per volume, or after a reset):
@@ -63,14 +69,16 @@ The MSSQL catalog needs nothing further: `catalog-db-init` creates `PIQ_Catalog`
 | :--- | :--- |
 | start everything | `docker compose up -d` |
 | stop, keep data | `docker compose down` |
-| inspect | `docker compose ps`, `docker compose logs -f catalog-mssql` |
+| inspect | `docker compose ps`, `docker compose logs -f catalog-mssql`, `docker compose logs -f rabbitmq` |
 | recreate one service | `docker compose up -d --force-recreate postgres` |
-| **destroy all local data** | `docker compose down -v` (drops both volumes — irreversible) |
+| **destroy all local data** | `docker compose down -v` (drops all three volumes — irreversible) |
 | SQL shell (search) | `docker exec -it piq-postgres psql -U postgres -d piq_digital_memory` |
 | SQL shell (catalog) | `docker exec -it piq-catalog-mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P '<MSSQL_SA_PASSWORD>' -C` |
+| broker queues | `docker exec piq-rabbitmq rabbitmqctl -q list_queues -p piq name messages` |
+| broker connections | `docker exec piq-rabbitmq rabbitmqctl -q list_connections -p piq name user vhost state` |
 
-`container_name` is pinned, so the operational names stay `piq-postgres` / `piq-catalog-mssql` regardless of
-the compose project name.
+`container_name` is pinned, so the operational names stay `piq-postgres` / `piq-catalog-mssql` / `piq-rabbitmq`
+regardless of the compose project name.
 
 ---
 
