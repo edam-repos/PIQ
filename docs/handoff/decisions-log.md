@@ -1765,3 +1765,37 @@ read both fields and prove the client never computes either.
 **Rationale.** Two surfaces can be drawn honestly today and two cannot, and the difference is whether the platform recorded the number. Plotting a recorded implied volatility at its recorded strike and expiration is the same act as plotting a recorded sub-score on the radar (`DEC-063`); drawing a correlation from prices the client fetched is a different act entirely. Approving Plotly is justified by the two surfaces it can draw from recorded columns, and the library's 3D and heatmap traces are exactly those two — the deferred pair does not need a different library, it needs data.
 
 **Consequences.** The option-chain route joins the route catalogue and is pinned by `OptionChainRouteTests` (order, scope, recorded values, empty-with-note, `404`, `401`). `PiqSurfaceGrid` owns the placement arithmetic and is unit-tested, including the gap and the collision, so "no interpolation" is a test rather than a comment. The scenario panel ships as recorded bands and says so in the interface; `WI-0103` and `WI-0104` name the two surfaces a later wave must earn. The bundle grows by plotly.js, measured in the validation record.
+
+### DEC-073 — The roadmap order changes: hardening and the chart's missing line run before Mermaid
+
+*Date*: 2026-11-26 · *Status*: Accepted (human lead, 2026-11-26)
+
+**Context.** `WAVE-1.18` closed with the charting stack approved and integrated, and it left three things visible. First, reading
+the domain while planning `WAVE-1.19` shrank that wave's honest scope: `Assumption` carries no parent/child link (a flat
+`AssumptionId` / `Statement` / `ValidationStatus` / `ConfidenceScore` / `LastEvaluatedDate`) and the only recorded
+event→expectation edge is `EventRecalibration.TriggerEventId`, so Mermaid can draw a status-grouped graph and a one-hop flow and
+nothing more — a session whose likeliest outcomes are a small diagram or a recorded decline. Second, `WI-0100` is a **live
+defect**: `Pages/OpportunityDetail.razor` selects the opportunity it just loaded while subscribed to `Session.Changed`, so it
+issues an unbounded sequence of reads for as long as the page is open. Third, `WAVE-1.18` measured a cost it created — **10 primary
+chart files / 7.27 MB** published, including a `plotly` build and 62 locale files the client never loads (`WI-0105`) — and the
+gate still runs on whichever SDK the machine happens to have (`WI-0098`).
+
+**Decision.** The delivery order becomes … `WAVE-1.17` → `WAVE-1.18` → **`WAVE-1.21` (Hardening & Cost Closure)** →
+**`WAVE-1.22` (the recorded moving-average line, `WI-0102`)** → `WAVE-1.19` (Mermaid) → `WAVE-1.20` (workbenches). `WAVE-1.21` is
+added as a hardening wave on the `WAVE-1.8` precedent (a wave inserted ahead of earlier-numbered ones); `WAVE-1.22` gives
+`WI-0102` a wave of its own because a recorded analytic is not a chart task. No existing wave is renumbered and no closed
+record is rewritten: the wave table is the roadmap, and its order is delivery order.
+
+**Rationale.** Three of these four items are closure of something already delivered or already broken, and closure belongs
+immediately after the wave that created it: a defect in a page an analyst uses outranks a diagram whose recorded inputs do not
+exist, and a cost measured this week is cheapest to pay this week. `WI-0102` is the one number an analyst has now asked for twice
+— the line `WI-0037`'s title promised — and it is a platform analytic, so it is the honest way to complete the chart. Mermaid
+keeps its item and its wave; it simply stops occupying the front of the queue while it has less to draw than its title implies.
+Ordering by what is recorded, not by the numeric label, is the rule `AGENTS.md` §7 already applies when it says the backlog's
+wave table *is* the roadmap.
+
+**Consequences.** `docs/handoff/Wave-1-21-Kickoff.md` is the next seed and `WI-0100` the entry item; `Wave-1-19-Kickoff.md` stays
+valid and says it now follows `WAVE-1.21` and `WAVE-1.22`. `WAVE-1.21` adds no package, no migration and no route, so its
+evidence is a defect fixed (one event per real change, none for a repeat, pages audited), a recorded decision on the bundle's
+unused weight, and a pinned SDK the gate is re-measured against. If `WI-0105` cannot be trimmed without loosening the package,
+the wave records the accepted cost rather than pretending it is zero.

@@ -1,5 +1,10 @@
 # WAVE-1.19 Kickoff · Mermaid — Living Thesis Trees & Event Flow
 
+**Sequencing note (`DEC-073`).** This wave keeps its number and its item, but it now runs **after** `WAVE-1.21` (hardening)
+and `WAVE-1.22` (`WI-0102`, the recorded moving-average line), not next. Read its day-one decisions in that light: the tree
+question is the one most likely to end in a recorded decline rather than a component. Its successor seed will be regenerated
+when `WAVE-1.22` closes; until then this brief stands.
+
 **Session**: `Session: Stage-1-Wave-1.19` — one wave, one session (`AGENTS.md` §7).
 **Wave**: `WAVE-1.19` · **Items**: `WI-0039` · **Entry item**: `WI-0039` (`PROPOSED` → set `READY` when you open).
 **Predecessor**: `docs/handoff/Wave-1-18.md` (`WAVE-1.18` closed 2026-11-26: `WI-0037` and `WI-0038` `DONE`, five decisions

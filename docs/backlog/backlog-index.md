@@ -123,9 +123,11 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.15` | Session Readiness for `WAVE-1.2` | — | 1 | `DONE` |
 | **Stage 1** | `WAVE-1.16` | Session Seam Contract (one wave = one session, enforced) | — | 1 | `DONE` |
 | **Stage 1** | `WAVE-1.17` | Primary Dashboard Six Zones (hand-written SVG; no package, `DEC-063`) | `EPIC-111` | 2 | `DONE` |
-| **Stage 1** | `WAVE-1.18` | Charting Stack: ApexCharts, TradingView, Plotly | `EPIC-112` | 2 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.18` | Charting Stack: ApexCharts, TradingView, Plotly | `EPIC-112` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.19` | Mermaid: Thesis Trees & Event Flow | `EPIC-112` | 1 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.20` | Analyst Workbenches 1–4 | `EPIC-113` | 2 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.21` | Hardening & Cost Closure (executes **next**; `DEC-073`) | — | 3 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.22` | Chart Completion: the recorded moving-average line (`DEC-073`) | `EPIC-112` | 1 | `PROPOSED` |
 | **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
@@ -1161,3 +1163,26 @@ Workbenches 2–4 (`WI-0044`: screening grid, options/Greeks explorer, memory an
 *Day-one decision*: the component-system approval (MudBlazor or an equivalent) if `WAVE-1.6`'s package-free arm still stands, plus
 `WI-0096` (a render-assertion route) if it has not landed.
 *Entry*: `WI-0040` (`PROPOSED`). *Wave Status*: `PROPOSED`.
+### Wave 1.21: Hardening & Cost Closure (`WAVE-1.21`) — executes next, ahead of `WAVE-1.19`
+
+*Session Context*: `Session: Stage-1-Wave-1.21` · *Grouping reason*: three closure items, each created or exposed by an
+earlier wave and each too small to justify a session of its own — a live defect (`WI-0100`), a measured cost this wave
+introduced (`WI-0105`) and a standing ambiguity in the gate (`WI-0098`). No package, no migration, no new route.
+*Sequencing*: `DEC-073` re-ordered the roadmap. `WAVE-1.18` shrank Mermaid's honest scope to a status-grouped graph and a
+one-hop flow, so a hardening wave now and the chart's missing line next are worth more than the diagram that may be
+declined. Delivery order is `1.17 → 1.18 → 1.21 → 1.22 → 1.19 → 1.20` — wave numbers are
+labels, the delivery order is this table's, exactly as `WAVE-1.8` runs before `WAVE-1.2`.
+*Focus*: `WI-0100` (`SelectOpportunity` publishes only when the selection changes; the pages that select what they loaded
+are audited), `WI-0105` (the chart packages publish 10 primary files / 7.27 MB the client does not load — trim the
+publish or record the accepted cost), `WI-0098` (`global.json` pinning the SDK the gate is actually measured on).
+*Entry*: `WI-0100` (`PROPOSED`). *Wave Status*: `PROPOSED`.
+
+### Wave 1.22: Chart Completion — the recorded moving-average line (`WAVE-1.22`)
+
+*Session Context*: `Session: Stage-1-Wave-1.22`
+*Focus*: `WI-0102` — the moving-average series `WI-0037`'s title promised and `DEC-070` refused to compute in the browser.
+The platform computes it over recorded bars, records what it read, and serves it; `PiqPriceChart` draws it as a labelled
+line over the recorded window. This is a recorded-analytic item, not a chart item.
+*Day-one decision*: whether the series is recomputed on read with a recorded fingerprint or persisted per session
+(`DEC-026`, `DEC-036`), the window definition, and what an uncomputable point reports.
+*Entry*: `WI-0102` (`PROPOSED`). *Wave Status*: `PROPOSED`.

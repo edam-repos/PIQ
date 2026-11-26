@@ -12,7 +12,7 @@
 | **Wave status** | `DONE` — `WAVE-1.18` closed 2026-11-26; `WAVE-1.19` is the next session |
 | **Last updated** | 2026-11-26 |
 | **Completed in this session** | `WI-0037` the dual charting stack and `PiqPriceChart` (candles, volume, return attribution) · `WI-0038` the Plotly risk surfaces and the recorded option-chain read · five decisions before the first component (`DEC-068` … `DEC-072`) · `PiqCandleSeries`, `PiqAttributionBreakdown`, `PiqSurfaceGrid` (pure, unit-tested) · `PiqReturnAttribution`, `PiqRiskSurfaces`, the `/surfaces/{id}` page · one hand-written JS interop module with the vendored library · two client read methods and four contract families |
-| **Next work item** | `WI-0039` (`PROPOSED` → set `READY`) — in a **new** session (`Session: Stage-1-Wave-1.19`); open with `docs/handoff/Wave-1-19-Kickoff.md` |
+| **Next work item** | `WI-0100` (`PROPOSED` → set `READY`) — in a **new** session (`Session: Stage-1-Wave-1.21`, Hardening & Cost Closure); open with `docs/handoff/Wave-1-21-Kickoff.md`. Order recorded in `DEC-073`: `1.21` → `1.22` (`WI-0102`) → `1.19` (Mermaid) → `1.20` |
 
 ---
 
@@ -181,9 +181,11 @@ docs/handoff/            Wave-1-1 … Wave-1-7, Wave-1-10 … Wave-1-18 closures
 `project-specifications.md`, the backlog's `Wave 1.18` and `Wave 1.19` sections, `Wave-1-18.md`, `decisions-log.md`
 (`DEC-068` … `DEC-072`) and `Wave-1-19-Kickoff.md`.
 
-1. **`WAVE-1.19`** (`Session: Stage-1-Wave-1.19`) — `WI-0039` (Mermaid thesis trees and event flow). Entry point `WI-0039`.
-   Its first act is the package decision, the tree question (does the platform record the edges a tree implies?), the single
-   health-colour table and the disposal contract inherited from `DEC-071`.
+1. **`WAVE-1.21`** (`Session: Stage-1-Wave-1.21`) — Hardening & Cost Closure: `WI-0100` (the `SelectOpportunity` reload loop),
+   `WI-0105` (10 primary chart files / 7.27 MB published, unused) and `WI-0098` (pin the SDK). Entry point `WI-0100`; seed
+   `Wave-1-21-Kickoff.md`. Then `WAVE-1.22` (`WI-0102`, the recorded moving-average line), then `WAVE-1.19` (Mermaid), then
+   `WAVE-1.20` (workbenches) — the order `DEC-073` records: Mermaid's honest scope is a status-grouped graph and a one-hop
+   flow, while a live defect and a measured cost were open.
 2. **Carry-over candidates** — `WI-0102` (a recorded moving-average series), `WI-0100` (the `SelectOpportunity` reload loop:
    a real defect in a page that exists), `WI-0103` (a recorded correlation), `WI-0105` (the chart bundle's unused weight),
    `WI-0096` (component-render assertions), `WI-0101` (the domain assembly in the bundle), `WI-0095` (recorded turns),
