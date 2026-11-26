@@ -138,6 +138,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.4` | Hosted-Group Operability (one command, visible dependencies) | `EPIC-303` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.5` | Programme Close (README, counting conventions, hand-over record) | `EPIC-303` | 3 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.6` | The Served Client Boots (asset serving and honest 404s) | `EPIC-303` | 2 | `DONE` |
+| **Stage 3** | `WAVE-3.7` | Light Theme by Default (`EPIC-111` — presentation follow-up) | `EPIC-111` | 2 (+1 discovered) | `DONE` |
 
 ---
 
@@ -1070,6 +1071,7 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 | `Session: Stage-3-Wave-3.4` | `WAVE-3.4` | A second touch on a closed wave cannot be a second `-Refinement` session, so the operability follow-up is a wave of its own (`DEC-125`) | `DONE` |
 | `Session: Stage-3-Wave-3.5` | `WAVE-3.5` | The programme close: the README, the counting convention and the hand-over record with every deferred item and its trigger (`DEC-126`) | `DONE` |
 | `Session: Stage-3-Wave-3.6` | `WAVE-3.6` | A defect the close could not see: the served client did not boot, because an unknown file extension was skipped by the static-file middleware and refused as unauthenticated | `DONE` |
+| `Session: Stage-3-Wave-3.7` | `WAVE-3.7` | A presentation change the close did not cover: the client shipped one palette, and the lead asked for light in addition, as the default (`DEC-127`) | `DONE` |
 
 As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
 analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
@@ -1591,6 +1593,62 @@ body — and said in its own limits that it made no browser claim (`DEC-091`). T
   * *Status*: `DONE` (evidence under `§ WAVE-3.5` and in the `WAVE-3.6` validation section)
 
 ---
+### WAVE-3.7: Light Theme by Default (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.7` — single wave, opened 2026-11-26 by `DEC-127` on the human lead's
+direction: *offer a light theme in addition to the dark theme, and make the light theme the default*
+*Focus*: the client shipped **one** palette. This wave makes the palette a **contract of variables with two values**,
+puts light first, and gives the analyst a toggle that is remembered — without a package, a second stylesheet or a CDN.
+**It changes presentation only: no route, migration, package or recorded number.**
+*Wave Status*: `DONE` — `WI-0171`, `WI-0172` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.7`); closure record `docs/handoff/Wave-3-7.md`.
+
+**This is a presentation follow-up, not a predictive one.** The row targets `EPIC-111` (the client shell) and is
+sequenced as `WAVE-3.7` only because the session sequence continues there; the predictive roadmap (`EPIC-301`…
+`EPIC-303`) is untouched and `Programme-Close.md`'s deferral register is unchanged.
+
+**The shape (`DEC-127`).** Light is the default in `:root`, with `color-scheme: light` and a light `theme-color`; dark
+is the same token set under `html[data-theme="dark"]`. A toggle in the top app bar names the theme it switches **to**,
+the choice is remembered per browser in `localStorage` (`piq-theme` — a display preference, not a credential), and an
+inline script in `index.html` applies it **before the stylesheet paints** so a reload does not flash. `js/piq-theme.js`
+owns the attribute and announces every change with one document event; the two JavaScript engines follow it.
+
+#### EPIC-111: One palette, two values
+
+* `WI-0171` | `P1` | **The light palette, the dark palette and the default**
+  * *Description*: every colour the client uses becomes a token defined in both palettes — the `:root` block is the
+    light default and `html[data-theme="dark"]` repeats the same colour tokens with the palette the platform shipped.
+    The handful of literals in `app.css` (code chrome, hover tints, shadows, the error banner, the on-accent text) are
+    tokenised so no rule keeps a colour from one theme. `index.html` defaults to light and applies a stored choice
+    before the first paint; the top app bar carries the toggle; `js/piq-theme.js` owns `data-theme`, the storage key and
+    the `piq-theme-changed` event.
+  * *Acceptance Criteria*: the shell is light with no script and with empty storage; a stored `dark` is applied before
+    the stylesheet parses; the toggle switches, persists and updates `theme-color`; both palettes define the **same**
+    colour tokens and no token refers to itself; no package is added. Pinned by `PiqThemeContractTests`
+    (**5 unit facts**).
+  * *Status*: `DONE`
+* `WI-0172` | `P2` | **The chart engines follow the theme**
+  * *Description*: the price chart (TradingView Lightweight Charts) and the diagram engine (Mermaid) each carried a
+    private dark palette in JavaScript. The price chart now reads `--piq-chart-*`, `--piq-healthy` and `--piq-critical`
+    at render and repaints its chart, candles, line and volume bars on `piq-theme-changed`; the diagram engine chooses
+    `dark` or `default` from the document attribute, re-initialises and repaints every diagram already on the page from
+    its stored source, keeping its zoom.
+  * *Acceptance Criteria*: neither module contains a hard-coded palette or writes `data-theme`; both listen for the
+    event; the price-chart disposal removes its listener; the diagram repaint keeps the scale. Pinned by
+    `PiqThemeContractTests` and the existing interop contract tests (unchanged surface: four exports each).
+  * *Status*: `DONE`
+
+#### Discovered (`PROPOSED`)
+
+* `WI-0170` | `P3` | **The ApexCharts and Plotly panels in dark mode**
+  * *Description*: `PiqReturnAttribution` (ApexCharts) and `PiqRiskSurfaces` (Plotly) draw with their libraries' default
+    palettes, which are light. That was already true before this wave and is unchanged by it: the panels are correct in
+    the new light default and keep their old look in dark. Making them theme-aware needs each component to read the
+    palette and re-render on `piq-theme-changed` (Apex `theme.mode`, Plotly `layout.template`), which is its own item
+    because it touches three Plotly figures and a re-render path, not a stylesheet.
+  * *Status*: `PROPOSED`
+
+---
 ## 6. Traceability Matrix & ID Reference
 
 ```
@@ -1636,6 +1694,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.4: Hosted-Group Operability (`DEC-125` -> WI-0165, WI-0166)
       └── WAVE-3.5: Programme Close (`DEC-126` -> WI-0107, WI-0108, WI-0167)
       └── WAVE-3.6: The Served Client Boots (-> WI-0168, WI-0169)
+      └── WAVE-3.7: Light Theme by Default (`DEC-127` -> WI-0171, WI-0172)
 ```
 
 ---

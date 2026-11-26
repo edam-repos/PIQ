@@ -1,5 +1,47 @@
-/* PIQ analyst palette. Dark by default: the workbench is a reading surface for recorded numbers, not a marketing page. */
+/* PIQ analyst palette (WAVE-3.7). Light is the default: the workbench is a reading surface for recorded numbers, and a
+   report-like palette is the safer default in a room with daylight. Dark is one click away and is remembered per
+   browser. The whole theme is these variables — every panel, table and hand-written SVG follows without a second
+   stylesheet, and the two JavaScript chart engines read the same values at render time. */
 :root {
+    --piq-bg: #f6f8fa;
+    --piq-surface: #ffffff;
+    --piq-surface-2: #eef2f6;
+    --piq-border: #d5dde5;
+    --piq-text: #1b2430;
+    --piq-muted: #5b6773;
+    --piq-accent: #1f6feb;
+    --piq-healthy: #1a7f37;
+    --piq-caution: #9a6700;
+    --piq-critical: #cf222e;
+    --piq-unknown: #6e7781;
+    --piq-radius: 10px;
+
+    /* Derived surfaces: translucent accents, shadows and the few colours that are not a single palette entry. */
+    --piq-accent-weak: rgba(31, 111, 235, 0.06);
+    --piq-accent-soft: rgba(31, 111, 235, 0.10);
+    --piq-accent-tint: rgba(31, 111, 235, 0.16);
+    --piq-accent-strong: rgba(31, 111, 235, 0.45);
+    --piq-on-accent: #ffffff;
+    --piq-code: #0b4f9c;
+    --piq-code-bg: rgba(31, 111, 235, 0.08);
+    --piq-row-alt: rgba(15, 23, 42, 0.02);
+    --piq-danger-bg: #fdecec;
+    --piq-shadow-soft: 0 0 2rem rgba(15, 23, 42, 0.12);
+    --piq-shadow-strong: -1rem 0 2rem rgba(15, 23, 42, 0.10);
+    --piq-shadow-hairline: 0 -1px 2px rgba(15, 23, 42, 0.12);
+    --piq-on-caution: #1b2430;
+
+    /* Chart surfaces: the price chart and the diagram engine read these at render, so a chart never leaves the theme. */
+    --piq-chart-text: #5b6773;
+    --piq-chart-grid: rgba(91, 103, 115, 0.16);
+    --piq-chart-axis: rgba(91, 103, 115, 0.35);
+    --piq-chart-line: #1f6feb;
+
+    color-scheme: light;
+}
+
+/* Dark: the palette the platform shipped through WAVE-3.6, unchanged, selected by the toggle or a stored preference. */
+html[data-theme="dark"] {
     --piq-bg: #0b0f14;
     --piq-surface: #121821;
     --piq-surface-2: #18202b;
@@ -11,7 +53,26 @@
     --piq-caution: #d29922;
     --piq-critical: #f85149;
     --piq-unknown: #6e7681;
-    --piq-radius: 10px;
+
+    --piq-accent-weak: rgba(76, 154, 255, 0.06);
+    --piq-accent-soft: rgba(76, 154, 255, 0.10);
+    --piq-accent-tint: rgba(76, 154, 255, 0.16);
+    --piq-accent-strong: rgba(76, 154, 255, 0.45);
+    --piq-on-accent: #06101f;
+    --piq-code: #9ad1ff;
+    --piq-code-bg: rgba(76, 154, 255, 0.08);
+    --piq-row-alt: rgba(255, 255, 255, 0.02);
+    --piq-danger-bg: #3b1214;
+    --piq-shadow-soft: 0 0 2rem rgba(0, 0, 0, 0.55);
+    --piq-shadow-strong: -1rem 0 2rem rgba(0, 0, 0, 0.45);
+    --piq-shadow-hairline: 0 -1px 2px rgba(0, 0, 0, 0.6);
+    --piq-on-caution: #0b0f14;
+
+    --piq-chart-text: #94a3b8;
+    --piq-chart-grid: rgba(148, 163, 184, 0.12);
+    --piq-chart-axis: rgba(148, 163, 184, 0.25);
+    --piq-chart-line: #58a6ff;
+
     color-scheme: dark;
 }
 
@@ -51,8 +112,8 @@ h3 {
 }
 
 code {
-    color: #9ad1ff;
-    background: rgba(76, 154, 255, 0.08);
+    color: var(--piq-code);
+    background: var(--piq-code-bg);
     border-radius: 4px;
     padding: 0 0.25rem;
 }
@@ -171,7 +232,7 @@ code {
 .piq-button-primary {
     background: var(--piq-accent);
     border-color: var(--piq-accent);
-    color: #06101f;
+    color: var(--piq-on-accent);
     font-weight: 600;
 }
 
@@ -207,7 +268,7 @@ code {
 }
 
 .piq-nav-link.active {
-    background: rgba(76, 154, 255, 0.14);
+    background: var(--piq-accent-tint);
     color: var(--piq-accent);
 }
 
@@ -226,7 +287,7 @@ code {
         left: 0;
         z-index: 15;
         overflow-y: auto;
-        box-shadow: 0 0 2rem rgba(0, 0, 0, 0.55);
+        box-shadow: var(--piq-shadow-soft);
     }
 }
 
@@ -268,7 +329,7 @@ code {
     width: min(28rem, 92vw);
     background: var(--piq-surface);
     border-left: 1px solid var(--piq-border);
-    box-shadow: -1rem 0 2rem rgba(0, 0, 0, 0.45);
+    box-shadow: var(--piq-shadow-strong);
     transform: translateX(105%);
     transition: transform 160ms ease-out;
     z-index: 30;
@@ -379,7 +440,7 @@ code {
 }
 
 .piq-table tbody tr:hover {
-    background: rgba(76, 154, 255, 0.06);
+    background: var(--piq-accent-weak);
 }
 
 /* Tones: one class per state, set from PiqScoreScale so no view carries a threshold. */
@@ -406,7 +467,7 @@ code {
     gap: 0.45rem;
     border: 1px solid var(--piq-tone, var(--piq-border));
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.02);
+    background: var(--piq-row-alt);
     padding: 0.15rem 0.6rem 0.15rem 0.5rem;
     font-size: 0.8rem;
     white-space: nowrap;
@@ -642,10 +703,10 @@ code {
 
 /* Blazor's own chrome, in the palette rather than the template's light theme. */
 #blazor-error-ui {
-    background: #3b1214;
+    background: var(--piq-danger-bg);
     border-top: 1px solid var(--piq-critical);
     bottom: 0;
-    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.6);
+    box-shadow: var(--piq-shadow-hairline);
     box-sizing: border-box;
     color: var(--piq-text);
     display: none;
@@ -664,7 +725,7 @@ code {
 }
 
 .blazor-error-boundary {
-    background: #3b1214;
+    background: var(--piq-danger-bg);
     border: 1px solid var(--piq-critical);
     border-radius: var(--piq-radius);
     color: var(--piq-text);
@@ -831,7 +892,7 @@ code {
 }
 
 .piq-radar-outline {
-    fill: rgba(76, 154, 255, 0.16);
+    fill: var(--piq-accent-tint);
     stroke: var(--piq-accent);
     stroke-linejoin: round;
     stroke-width: 1.6;
@@ -932,7 +993,7 @@ code {
 }
 
 .piq-volume-bar {
-    fill: rgba(76, 154, 255, 0.45);
+    fill: var(--piq-accent-strong);
 }
 
 .piq-band-row {
@@ -1199,7 +1260,7 @@ code {
 .piq-review-mark {
     background: var(--piq-caution);
     border-radius: 999px;
-    color: #0b0f14;
+    color: var(--piq-on-caution);
     font-size: 0.65rem;
     font-weight: 600;
     margin-left: 0.35rem;

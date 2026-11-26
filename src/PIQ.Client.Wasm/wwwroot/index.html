@@ -1,13 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b0f14" />
+    <meta name="theme-color" content="#f6f8fa" />
     <meta name="description" content="PIQ Investment Intelligence — recorded opportunities, theses and expectations." />
     <title>PIQ · Investment Intelligence</title>
     <base href="/" />
+    <!--
+        The stored theme is applied before the stylesheet reaches the first paint (WAVE-3.7): light is the default, a
+        browser that chose dark gets dark without a flash, and js/piq-theme.js owns every later change. A blocked
+        localStorage is not an error here — the page simply keeps the light default.
+    -->
+    <script>
+        (function () {
+            try {
+                var stored = localStorage.getItem('piq-theme');
+                document.documentElement.setAttribute('data-theme', stored === 'dark' ? 'dark' : 'light');
+            } catch (error) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="icon" type="image/png" href="favicon.png" />

@@ -29,6 +29,37 @@ function library() {
     return lib;
 }
 
+// The palette lives in CSS (WAVE-3.7): the chart reads the same variables the page uses, so it never leaves the theme.
+// A variable that is absent falls back to the light value; the stylesheet is the source of truth, not this file.
+function css(name, fallback) {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return value || fallback;
+}
+
+function palette() {
+    return {
+        text: css('--piq-chart-text', '#5b6773'),
+        grid: css('--piq-chart-grid', 'rgba(91, 103, 115, 0.16)'),
+        axis: css('--piq-chart-axis', 'rgba(91, 103, 115, 0.35)'),
+        line: css('--piq-chart-line', '#1f6feb'),
+        up: css('--piq-healthy', '#1a7f37'),
+        down: css('--piq-critical', '#cf222e')
+    };
+}
+
+// A translucent version of a palette colour, for the volume bars. A value that is not a six-digit hex is returned as
+// it arrived rather than guessed at, so a named colour or an rgb() still works.
+function withAlpha(colour, alpha) {
+    const value = (colour || '').trim();
+
+    if (!/^#[0-9a-f]{6}$/i.test(value)) {
+        return value;
+    }
+
+    const number = Number.parseInt(value.slice(1), 16);
+    return `rgba(${(number >> 16) & 255}, ${(number >> 8) & 255}, ${number & 255}, ${alpha})`;
+}
+
 // The recorded rows, mapped to the library's own candlestick and histogram shapes. No value is changed.
 function toCandles(rows) {
     return rows.map(row => ({
@@ -40,11 +71,14 @@ function toCandles(rows) {
     }));
 }
 
-function toVolumes(rows) {
+function toVolumes(rows, colours) {
+    const up = withAlpha(colours.up, 0.45);
+    const down = withAlpha(colours.down, 0.45);
+
     return rows.map(row => ({
         time: row.time,
         value: Number(row.volume),
-        color: row.isUp ? 'rgba(63, 185, 80, 0.45)' : 'rgba(248, 81, 73, 0.45)'
+        color: row.isUp ? up : down
     }));
 }
 
@@ -58,8 +92,10 @@ function toLinePoints(line) {
 }
 
 function draw(state, rows) {
+    const colours = palette();
+    state.rows = rows;
     state.candles.setData(toCandles(rows));
-    state.volumes.setData(toVolumes(rows));
+    state.volumes.setData(toVolumes(rows, colours));
 }
 
 // Draws the served line, replaces it when the window or the points moved, and removes it when the read carried none.
@@ -77,7 +113,7 @@ function applyLine(state, line) {
 
     if (!state.line) {
         state.line = state.chart.addSeries(state.lib.LineSeries, {
-            color: '#58a6ff',
+            color: palette().line,
             lineWidth: 2,
             priceLineVisible: false,
             lastValueVisible: true,
@@ -88,6 +124,40 @@ function applyLine(state, line) {
     }
 
     state.line.setData(toLinePoints(line));
+}
+
+// Repaints the chart in the palette currently in force. A theme change is a document event (js/piq-theme.js), so a
+// chart that is already drawn follows the page instead of staying in the previous palette until it is re-created.
+function applyTheme(state) {
+    const colours = palette();
+
+    state.chart.applyOptions({
+        layout: {
+            background: { type: 'solid', color: 'transparent' },
+            textColor: colours.text,
+            attributionLogo: false
+        },
+        grid: {
+            vertLines: { color: colours.grid },
+            horzLines: { color: colours.grid }
+        },
+        rightPriceScale: { borderColor: colours.axis },
+        timeScale: { borderColor: colours.axis }
+    });
+
+    state.candles.applyOptions({
+        upColor: colours.up,
+        downColor: colours.down,
+        borderVisible: false,
+        wickUpColor: colours.up,
+        wickDownColor: colours.down
+    });
+
+    state.line?.applyOptions({ color: colours.line });
+
+    if (Array.isArray(state.rows)) {
+        state.volumes.setData(toVolumes(state.rows, colours));
+    }
 }
 
 export function isAvailable() {
@@ -102,28 +172,30 @@ export function render(elementId, rows, line) {
         return 0;
     }
 
+    const colours = palette();
+
     const chart = lib.createChart(element, {
         autoSize: true,
         layout: {
             background: { type: 'solid', color: 'transparent' },
-            textColor: '#9aa7b4',
+            textColor: colours.text,
             attributionLogo: false
         },
         grid: {
-            vertLines: { color: 'rgba(154, 167, 180, 0.12)' },
-            horzLines: { color: 'rgba(154, 167, 180, 0.12)' }
+            vertLines: { color: colours.grid },
+            horzLines: { color: colours.grid }
         },
-        rightPriceScale: { borderColor: 'rgba(154, 167, 180, 0.25)' },
-        timeScale: { borderColor: 'rgba(154, 167, 180, 0.25)', fixLeftEdge: true, fixRightEdge: true },
+        rightPriceScale: { borderColor: colours.axis },
+        timeScale: { borderColor: colours.axis, fixLeftEdge: true, fixRightEdge: true },
         crosshair: { mode: 0 }
     });
 
     const candles = chart.addSeries(lib.CandlestickSeries, {
-        upColor: '#3fb950',
-        downColor: '#f85149',
+        upColor: colours.up,
+        downColor: colours.down,
         borderVisible: false,
-        wickUpColor: '#3fb950',
-        wickDownColor: '#f85149'
+        wickUpColor: colours.up,
+        wickDownColor: colours.down
     });
 
     const volumes = chart.addSeries(lib.HistogramSeries, {
@@ -136,8 +208,11 @@ export function render(elementId, rows, line) {
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
 
     const handle = nextHandle++;
-    const state = { chart, candles, volumes, element, lib, line: null };
+    const state = { chart, candles, volumes, element, lib, line: null, rows: null, onTheme: null };
     charts.set(handle, state);
+
+    state.onTheme = () => applyTheme(state);
+    document.addEventListener('piq-theme-changed', state.onTheme);
 
     draw(state, rows);
     applyLine(state, line);
@@ -164,6 +239,10 @@ export function dispose(handle) {
     }
 
     charts.delete(handle);
+
+    if (state.onTheme) {
+        document.removeEventListener('piq-theme-changed', state.onTheme);
+    }
 
     try {
         state.chart.remove();

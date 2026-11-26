@@ -2076,3 +2076,54 @@ whatever its extension. The limits of the refinement record are left as written.
   route has a dot in its last segment, and a future one would need the rule revisited.
 * **The tag `piq/webapi:3.3.6` is a rebuild of the same deliverable**, not a new feature line; the id above is the
   artefact that was proved.
+
+---
+
+## WAVE-3.7 · Work Items `WI-0171`, `WI-0172` (validated 2026-11-26)
+
+*Session*: `Stage-3-Wave-3.7` — opened by `DEC-127` on the human lead's direction: offer a light theme in addition to the
+dark one, and make light the default. *Scope*: presentation only. **No route, migration, package or recorded number
+changed**; the palette, the shell's default and two JavaScript engines moved.
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **648 passed / 0 failed** — 643 plus **5 theme-contract facts** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** (unchanged) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **11 claims held**, exit 0 — the shell reports `light-default=True` and `/js/piq-theme.js` answers **200** |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.6`**, id `sha256:a0cc9044ba815534cb29cb9821088ec4341bc2edf005b97be9e7df3435079fa0`, **157 994 549 B**, **338 files** (`wwwroot` **235**) |
+
+### What is proved, and how
+
+| Claim | Evidence |
+| :--- | :--- |
+| Light is the default with no script and with empty storage | `index.html` carries `<html lang="en" data-theme="light">` and `theme-color #f6f8fa`; the inline script defaults anything that is not `dark` to light. `PiqThemeContractTests.TheShellDefaultsToLightAndAppliesAStoredChoiceBeforeTheFirstPaint` |
+| A stored choice is applied before the first paint | the inline script precedes the stylesheet link in the document; the same fact asserts the order |
+| Both palettes define the same colour tokens | 28 colour tokens in each block, compared as sets; `BothPalettesDefineExactlyTheSameColourTokens` |
+| No token silently drops a colour | `NoPaletteTokenRefersToItself` — written after the mechanical rewrite briefly produced `--piq-accent-weak: var(--piq-accent-weak)` in the dark block, which the test then caught and the palette repaired |
+| The toggle persists and announces | `js/piq-theme.js` sets the attribute, writes `piq-theme` and dispatches `piq-theme-changed`; `TheModuleOwnsTheAttributeAndAnnouncesEveryChange` |
+| The price chart follows the theme | reads `--piq-chart-*`, `--piq-healthy`, `--piq-critical`; listens for the event; applies options to the chart and its series; disposal removes its listener (`BothChartEnginesReadThePaletteFromTheStylesheetAndFollowAChange`, and the unchanged four-export contract) |
+| The diagram engine follows the theme | `diagramTheme()` reads the document attribute; `configure()` re-initialises; `repaint` re-renders each diagram from its stored source, keeping the zoom; no `theme: 'dark'` remains |
+| The deployed bundle is the one described | `/` **200** with `data-theme="light"`; `/js/piq-theme.js` **200** `text/javascript`; `/css/app.css` contains the light background and the dark block with its literal tint values |
+| No package | no `PackageReference` added; the theme is CSS, one 60-line module and an inline default |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0171` | Light by default, dark by toggle, remembered, pre-paint, both palettes complete, no package | the five unit facts above; the deployed shell and module fetched from the running container; `DEC-127` |
+| `WI-0172` | Neither engine keeps a private palette or writes the attribute; both follow the event | the source facts above; the interop contract suites still pass unchanged (**13 facts**), so the four-export surface each component calls is intact |
+
+### Limits
+
+* **No browser assertion.** The render is not proved — `DEC-091` and `WI-0096` are unchanged. What is proved is the
+  document default, the palette contract, the event wiring and the served files.
+* **Two panels keep their library palettes.** ApexCharts and Plotly are light by default and unchanged in dark mode;
+  that is `WI-0170`, not a regression this wave introduced.
+* **The OS preference is deliberately ignored.** A dark-OS user who has never toggled gets light, because the direction
+  was "light by default"; `DEC-127` records that so it is not "fixed" silently later.
+* **A colour added to one palette only is a defect.** The contract test compares the colour-token sets, so a future
+  colour must be added in both blocks.

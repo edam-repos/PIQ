@@ -137,6 +137,7 @@ $deepLink = Invoke-Http -Uri "$BaseUrl/dashboard/$FixtureId"
 $unknownApi = Invoke-Http -Uri "$BaseUrl/api/does-not-exist"
 $frameworkScript = [regex]::Match($shell.Content, '_framework/[^"]+\.js').Value
 $asset = if ($frameworkScript) { Invoke-Http -Uri "$BaseUrl/$frameworkScript" } else { $null }
+$themeModule = Invoke-Http -Uri "$BaseUrl/js/piq-theme.js"
 
 $analystLogin = Invoke-Http -Method 'Post' -Uri "$BaseUrl/api/security/development-token" -ApplicationToken $applicationToken `
     -Body @{ userName = 'analyst'; password = $envValues['PIQ_DEV_ANALYST_PASSWORD'] }
@@ -217,13 +218,16 @@ Add-Claim -Claim 'GET /api/opportunities (no credential)' -Expected 401 -Actual 
     -Detail ("title='{0}'" -f $anonymousBody.title)
 
 Add-Claim -Claim 'GET / (client shell)' -Expected 200 -Actual $shell.StatusCode `
-    -Detail ("content-type={0} shell={1} same-origin={2}" -f ($shell.Headers['Content-Type'] -join ','), ($shell.Content -match '<div id="app">'), ($shell.Content -match '<base href="/" />'))
+    -Detail ("content-type={0} shell={1} same-origin={2} light-default={3}" -f ($shell.Headers['Content-Type'] -join ','), ($shell.Content -match '<div id="app">'), ($shell.Content -match '<base href="/" />'), ($shell.Content -match 'data-theme="light"'))
 
 Add-Claim -Claim 'GET /dashboard/{id} (SPA fallback)' -Expected 200 -Actual $deepLink.StatusCode `
     -Detail ("content-type={0} shell={1}" -f ($deepLink.Headers['Content-Type'] -join ','), ($deepLink.Content -match '<div id="app">'))
 
 Add-Claim -Claim 'GET /api/does-not-exist (never the shell)' -Expected 404 -Actual $unknownApi.StatusCode `
     -Detail ("content-type={0} named={1}" -f ($unknownApi.Headers['Content-Type'] -join ','), ($unknownApi.Content -match 'No API route matches this path'))
+
+Add-Claim -Claim 'GET /js/piq-theme.js (theme module)' -Expected 200 -Actual $themeModule.StatusCode `
+    -Detail ("content-type={0}" -f ($themeModule.Headers['Content-Type'] -join ','))
 
 Add-Claim -Claim 'GET (first framework script)' -Expected 200 -Actual $asset.StatusCode `
     -Detail ("{0} content-type={1}" -f $frameworkScript, ($asset.Headers['Content-Type'] -join ','))

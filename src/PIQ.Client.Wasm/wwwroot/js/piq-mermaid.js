@@ -30,6 +30,24 @@ const Version = '12.3.0';
 let engine = null;
 let loading = null;
 let nextHandle = 1;
+let nextRenderId = 1;
+
+// The engine draws its own SVG from its own palette: `dark` or `default` (WAVE-3.7). A diagram is a picture, not CSS,
+// so a theme change re-initialises the engine and repaints every diagram already on the page.
+function diagramTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
+}
+
+function configure(mermaid) {
+    mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: diagramTheme(),
+        logLevel: 'fatal',
+        fontFamily: "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif",
+        flowchart: { useMaxWidth: false, htmlLabels: true }
+    });
+}
 
 // Loads the vendored engine once, through a same-origin classic script. A failed load is forgettable so a later attempt
 // can try again; a successful one is kept for the life of the page.
@@ -58,14 +76,7 @@ function loadEngine() {
             }
 
             try {
-                loaded.initialize({
-                    startOnLoad: false,
-                    securityLevel: 'strict',
-                    theme: 'dark',
-                    logLevel: 'fatal',
-                    fontFamily: "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif",
-                    flowchart: { useMaxWidth: false, htmlLabels: true }
-                });
+                configure(loaded);
             } catch (error) {
                 loading = null;
                 reject(error);
@@ -219,7 +230,7 @@ export async function render(elementId, source) {
         return 0;
     }
 
-    const state = { container, svg, base: intrinsicSize(svg), scale: 1, dragging: null };
+    const state = { container, svg, base: intrinsicSize(svg), scale: 1, dragging: null, source };
 
     attachListeners(state);
     applyScale(state);
@@ -253,3 +264,52 @@ export function dispose(handle) {
     // loaded for the next diagram on this page (DEC-088).
     state.container.replaceChildren();
 }
+
+// Repaints one diagram in the palette currently in force, keeping its zoom. The listeners are attached to the
+// container, not to the SVG, so replacing the SVG's markup leaves them intact.
+async function repaint(state) {
+    if (!engine) {
+        return;
+    }
+
+    const id = `piq-mermaid-${nextRenderId++}`;
+
+    try {
+        const result = await engine.render(id, state.source);
+
+        if (!result || typeof result.svg !== 'string' || result.svg.length === 0) {
+            return;
+        }
+
+        state.container.innerHTML = result.svg;
+
+        const svg = state.container.querySelector('svg');
+
+        if (!svg) {
+            return;
+        }
+
+        state.svg = svg;
+        state.base = intrinsicSize(svg);
+        applyScale(state);
+    } catch {
+        // A diagram that cannot repaint keeps the one it had; the page theme still changed around it.
+    }
+}
+
+// The theme contract (js/piq-theme.js): one document event, every diagram repainted in the new palette.
+document.addEventListener('piq-theme-changed', () => {
+    if (!engine) {
+        return;
+    }
+
+    try {
+        configure(engine);
+    } catch {
+        return;
+    }
+
+    for (const state of diagrams.values()) {
+        void repaint(state);
+    }
+});
