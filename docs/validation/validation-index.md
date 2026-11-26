@@ -1059,3 +1059,111 @@ no route.
 * The `Plotly.Blazor` and `Blazor-ApexCharts` versions are unchanged, so `DEC-068` and `DEC-072` still describe the stack
   exactly; only what is published from them changed.
 
+
+## WAVE-1.22 · `WI-0102` — the recorded moving-average line (validated 2026-11-26)
+
+*Session*: `Session: Stage-1-Wave-1.22` · *Wave*: `WAVE-1.22` · *Item*: `WI-0102` (`DONE`).
+**Change tier: Standard.** A pure domain analytic, a read projection, an additive wire section, one client payload and
+one interop argument — **no package, no migration, no schema change, no new route**. Five decisions were recorded
+**before the first edit** (`DEC-078` … `DEC-082`), starting with persisted-vs-recomputed, which is what keeps the tier
+here: recomputation on read needs no table and therefore no human `GO`, and none was sought.
+
+### Gate
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| SDK | `dotnet --version` (repository root) | **11.0.100** (`global.json`, `DEC-077`) |
+| Release build | `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| Unit suite | `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` (Debug, built 07:56:04) | **451 passed / 0 failed** (437 at the wave's open + **14** new facts) |
+| Integration suite | `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` (Debug) | **121 passed / 0 failed** (119 at the wave's open + **2** new facts) |
+| Session seam | `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Hidden history | the integration fact reads `take=3&window=4` and asserts `sessionsRead = 6` | the `window - 1` extra sessions were really read (trap 1) |
+
+The gate ran through the repository runner (`DEC-050`), against the pinned SDK. `dotnet build` used
+`--disable-build-servers -m:1 -nodeReuse:false` — the in-process build `WAVE-1.21` verified; the zero-warning claim is
+about the same Roslyn and analyzer set as every record before it.
+
+### What the platform computes (`WI-0102`, `DEC-078`, `DEC-080`)
+
+`PIQ.Domain.Analytics.MovingAverageSeriesCalculator.Compute(RecordedBarSeries, window)` is the whole analytic: a sliding
+sum over the recorded closes, emitting one point per session that has a **full window** behind it and no point before
+that. `MovingAverageWindows` fixes the bounds (`Default 50`, `Minimum 2`, `Maximum 200`) and names the window
+(`MA-50`). A point carries the window's first and last recorded session, the session count it spanned, and a SHA-256
+digest of exactly those sessions and closes (`DEC-039`: the digest hashes the evidence, never the clock).
+
+**Nine unit facts** (`MovingAverageSeriesCalculatorTests`) pin the arithmetic and every edge:
+
+| Fact | What it pins |
+| :--- | :--- |
+| `TheDefaultWindowIsFiftyRecordedSessionsAndItsLabelNamesThem` | `Default = 50`, `MA-50` is the platform's name (`DEC-079`) |
+| `AFullWindowAveragesTheRecordedClosesAndIsPlottedOnItsNewestSession` | one window → the mean of the recorded closes, on the window's newest session, with first/last session and count |
+| `TheLeadingSessionsHaveNoPointBecauseNoFullWindowSitsBehindThem` | the first `window - 1` sessions are **absent**, never zero (`DEC-080`) |
+| `ASeriesShorterThanTheWindowProducesNoLineAndSaysHowManySessionsItNeeds` | an insufficient history is a stated absence with the `MA-50` shortfall |
+| `ACalendarGapInTheRecordedSessionsWidensTheWindowAndIsRecordedInsteadOfVoidingThePoint` | the window is recorded sessions, so a missing calendar day widens the span and is named, not interpolated (`DEC-080`) |
+| `TheValueIsRoundedToFourDecimalPlacesAwayFromZero` | 5/3 is served as `1.6667`, a stated rounding, not an endless division |
+| `EachPointCarriesADigestOfItsOwnWindowAndNotOfTheClock` | same closes → same 64-hex digest; a changed close or window → a different one |
+| `AWindowIsClampedIntoThePlatformsBoundsAndNamedAfterWhatIsServed` | `1` → `MA-2`, `5 000` → `MA-200` |
+| `AWindowThatFitsExactlyProducesOnePoint` | exactly `window` sessions produce exactly one point |
+
+### What the wire serves (`DEC-081`)
+
+`GET /api/opportunities/{id}/bars?take=&window=` keeps its contract and adds the `movingAverage` section: `window`,
+`label`, `sessionsRead`, `computablePoints`, `points[]` (`tradingDate`, `value`, `windowFirstSession`,
+`windowLastSession`, `windowSessions`, `evidenceFingerprint`) and `note`. The route stays `Opportunity.Read`; nothing was
+added, renamed or moved. **Two integration facts** prove it over HTTP against the real system of record:
+
+* `TheRouteServesThePlatformMovingAverageWithTheHistoryThePageDoesNotShow` — twelve recorded sessions, `take=3&window=4`:
+  three candles (closes 108, 109, 110), three points (**106.5, 107.5, 108.5**) aligned to them, `sessionsRead = 6` for
+  three drawn sessions, every point's `windowFirstSession` older than the page's first candle, three distinct digests.
+* `ASeriesShorterThanTheWindowAnswersAStatedAbsenceInsteadOfAZero` — two recorded sessions, default window: `MA-50`,
+  `computablePoints = 0`, empty points, a note naming the shortfall, and the candles still served.
+
+### What the chart draws (`DEC-082`)
+
+`PiqChartPayloads.PiqMovingAverageLine.From` projects the served section one-to-one (two unit facts: no section or no
+point → `null`, the explicit absence; the label and values cross unchanged). `PiqPriceChart` passes it as a second
+argument to `render`/`update`, and the panel's stale **"No moving average is drawn"** paragraph is replaced by a
+sentence built from what the read carried — the `MA-{window}` label, how many drawn sessions carry a point, the first
+point's window dates, and the server's note when the line is short. `piq-price-chart.js` still exposes exactly **four
+exports**; it draws a `LineSeries` titled with the served label, maps `value` straight through, and removes the series
+when the read carries no line. Two interop-contract facts pin that (four export names, payload value passthrough, no
+`.reduce(`, `title: line.label`, `removeSeries` on absence).
+
+A one-off **Node smoke** over a stubbed library/DOM (in `.tmp`, not committed) exercised `render → update → update(null)
+→ dispose → dispose`: candles drawn, `MA-2` line from the payload, label replaced by `MA-3`, line removed on the
+null read, chart removed once and a second `dispose` safe. It is a check of the module's control flow, **not** a browser
+instrument — `WI-0096` is unchanged.
+
+### Client publish and secret scan
+
+Published with `dotnet publish src/PIQ.Client.Wasm/PIQ.Client.Wasm.csproj -c Release -o .tmp\piqclient-w122`, measured
+as **all files under `<publish>\wwwroot`, including `.br`/`.gz`** (`WAVE-1.21`'s method):
+
+| Measure | `WAVE-1.21` | `WAVE-1.22` | Delta |
+| :--- | ---: | ---: | ---: |
+| Files | 225 | **225** | 0 |
+| Bytes | 37 369 717 | **37 402 706** (35.67 MB) | **+32 989** |
+
+The growth is the changed code, not a new asset: `wwwroot/js/piq-price-chart.js` **4 086 → 5 635 B** (**+1 549**), and the
+recompiled `PIQ.Client.Wasm` / `PIQ.Client.Shared` assemblies carry the rest. No package, no locale and no engine
+returned; the `DEC-076` trim is untouched. Secret scan: **225 files**, the **9** non-trivial `.env` values → **0 hits**.
+
+### Schema — and one corrected figure
+
+No migration was taken (`DEC-078`), and the schema is unchanged: `sys.tables` reports **47** tables. The standing
+baseline's "**7** migrations" is one behind the database — `dotnet ef migrations list` and `__EFMigrationsHistory` both
+show **8** applied migrations, the eighth being `20261121203637_WAVE14_ExpectationAssessmentMeasure` (2026-11-21, applied
+after `WAVE-1.4` recorded 7 and copied by every later record). Recorded here rather than silently carried forward; the
+table count is the unchanged part, and this wave adds neither a table nor a migration.
+
+### Honest limits
+
+* **No browser instrument** (`WI-0096`). The rendered line is evidenced by the domain facts, the route facts, the client
+  payload/contract facts, the interop-contract facts and the ad-hoc Node smoke — not by a painted canvas.
+* **The publish is machine-specific.** The file count matches `WAVE-1.21`, but the byte figure is comparable only under
+  the stated method (all `wwwroot` files, compressed variants included).
+* **A recomputed line changes when the record changes** (`DEC-078`): a corrected bar moves the value and its fingerprint
+  on the next read. That is the chosen behaviour, not a defect; a durable history is a migration and a Significant-tier
+  decision for a later wave.
+* **One window per read** (`DEC-079`): the label is the platform's, but a chart that wants two windows needs a read-shape
+  change, not a client change.

@@ -188,6 +188,97 @@ public sealed class OpportunityBarRouteTests : IClassFixture<PiqWebApplicationFa
         }
     }
 
+    [Fact]
+    public async Task TheRouteServesThePlatformMovingAverageWithTheHistoryThePageDoesNotShow()
+    {
+        var symbol = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            // Twelve sessions: the aggregate's own two, then ten ingested here at 101…110 from 2025-12-01.
+            var opportunityId = await CanonicalSeed.CreateOpportunityAsync(_factory, symbol);
+            await CanonicalSeed.IngestBarsAsync(
+                _factory,
+                opportunityId,
+                symbol,
+                [101m, 102m, 103m, 104m, 105m, 106m, 107m, 108m, 109m, 110m],
+                firstSession: new DateTimeOffset(2025, 12, 1, 0, 0, 0, TimeSpan.Zero));
+
+            using var client = await AnalystAsync();
+
+            var series = await client.GetFromJsonAsync<OpportunityBarSeriesModel>(
+                $"/api/opportunities/{opportunityId}/bars?take=3&window=4",
+                Options);
+
+            Assert.NotNull(series);
+            Assert.Equal(3, series!.Bars.Count);
+            Assert.Equal(new[] { 108m, 109m, 110m }, series.Bars.Select(bar => bar.Close).ToArray());
+
+            var line = Assert.IsType<RecordedMovingAverageModel>(series.MovingAverage);
+            Assert.Equal(4, line.Window);
+            Assert.Equal("MA-4", line.Label);
+
+            // The window needs three sessions the drawn page does not show, so the read reached back further than the
+            // page: six sessions were read for three drawn ones (trap 1, DEC-080).
+            Assert.Equal(6, line.SessionsRead);
+            Assert.Equal(3, line.ComputablePoints);
+            Assert.Null(line.Note);
+            Assert.Equal(3, line.Points.Count);
+
+            // The average is the platform's: 105…108, 106…109, 107…110 over the recorded closes.
+            Assert.Equal(new[] { 106.5m, 107.5m, 108.5m }, line.Points.Select(point => point.Value).ToArray());
+
+            // Every point sits on its drawn session and carries the window it read, which starts before the page does.
+            for (var index = 0; index < series.Bars.Count; index++)
+            {
+                Assert.Equal(series.Bars[index].TradingDate, line.Points[index].TradingDate);
+                Assert.True(line.Points[index].WindowFirstSession < series.Bars[0].TradingDate);
+                Assert.True(line.Points[index].WindowLastSession >= line.Points[index].WindowFirstSession);
+                Assert.Equal(4, line.Points[index].WindowSessions);
+                Assert.Equal(64, line.Points[index].EvidenceFingerprint.Length);
+            }
+
+            Assert.Equal(3, line.Points.Select(point => point.EvidenceFingerprint).Distinct().Count());
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
+        }
+    }
+
+    [Fact]
+    public async Task ASeriesShorterThanTheWindowAnswersAStatedAbsenceInsteadOfAZero()
+    {
+        var symbol = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var opportunityId = await CanonicalSeed.CreateOpportunityAsync(_factory, symbol);
+
+            using var client = await AnalystAsync();
+
+            var series = await client.GetFromJsonAsync<OpportunityBarSeriesModel>(
+                $"/api/opportunities/{opportunityId}/bars",
+                Options);
+
+            Assert.NotNull(series);
+            Assert.Equal(2, series!.Bars.Count);
+
+            var line = Assert.IsType<RecordedMovingAverageModel>(series.MovingAverage);
+            Assert.Equal(50, line.Window);
+            Assert.Equal("MA-50", line.Label);
+            Assert.Equal(2, line.SessionsRead);
+            Assert.Equal(0, line.ComputablePoints);
+            Assert.Empty(line.Points);
+            Assert.NotNull(line.Note);
+            Assert.Contains("MA-50", line.Note, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
+        }
+    }
+
     private Task<HttpClient> AnalystAsync() =>
         CanonicalSeed.CreateAuthenticatedClientAsync(
             _factory,

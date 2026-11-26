@@ -1,32 +1,36 @@
 # WAVE-1.19 Kickoff · Mermaid — Living Thesis Trees & Event Flow
 
-**Sequencing note (`DEC-073`).** This wave keeps its number and its item, but it now runs **after** `WAVE-1.21` (hardening)
-and `WAVE-1.22` (`WI-0102`, the recorded moving-average line), not next. Read its day-one decisions in that light: the tree
-question is the one most likely to end in a recorded decline rather than a component. Its successor seed will be regenerated
-when `WAVE-1.22` closes; until then this brief stands.
+**Sequencing note (`DEC-073`).** This wave keeps its number and its item, but it runs **after** `WAVE-1.18` (the charting
+stack), `WAVE-1.21` (hardening) and `WAVE-1.22` (`WI-0102`, the recorded moving-average line). Read its day-one decisions
+in that light: the tree question is the one most likely to end in a recorded decline rather than a component. This brief
+was regenerated when `WAVE-1.22` closed and carries its numbers.
 
 **Session**: `Session: Stage-1-Wave-1.19` — one wave, one session (`AGENTS.md` §7).
 **Wave**: `WAVE-1.19` · **Items**: `WI-0039` · **Entry item**: `WI-0039` (`PROPOSED` → set `READY` when you open).
-**Predecessor**: `docs/handoff/Wave-1-18.md` (`WAVE-1.18` closed 2026-11-26: `WI-0037` and `WI-0038` `DONE`, five decisions
-recorded, four discoveries logged).
-**Baseline handed over (2026-11-26, verified)**: Release **0 warnings / 0 errors** · unit **429 passed / 0 failed** ·
-integration **119 passed / 0 failed** · seam **7 checks passed** · SQL Server **47 tables / 7 migrations** (this wave is
-expected to add none) · client bundle **381 files / 37.52 MB** with **10 chart assets / 7.27 MB** (`WI-0105`) · secret scan
-**0 hits** over 381 files · SDK **11.0.100**.
+**Predecessor**: `docs/handoff/Wave-1-22.md` (`WAVE-1.22` closed 2026-11-26: `WI-0102` `DONE`, five decisions recorded
+`DEC-078` … `DEC-082`, one discovery logged `WI-0108`).
+**Baseline handed over (2026-11-26, verified)**: Release **0 warnings / 0 errors** · unit **451 passed / 0 failed** ·
+integration **121 passed / 0 failed** · seam **7 checks passed** · SQL Server **47 tables / 8 applied migrations** (the
+standing "7" was one behind — `WI-0108`; this wave is expected to add none) · client publish **225 files /
+37 402 706 B (35.67 MB)** measured as every file under `wwwroot`, `.br`/`.gz` included · secret scan **0 hits** over 225
+files · SDK **11.0.100**, pinned by `global.json` (`DEC-077`).
 
 **Read this first, then declare the session and set `WI-0039` `READY`.** This brief is the whole seed — do not rely on the
-predecessor session's memory, and do not re-open `WAVE-1.18`.
+predecessor session's memory, and do not re-open `WAVE-1.18` or `WAVE-1.22`.
 
 ## 1. Open the session like this
 
 1. `AGENTS.md` §2, §4, §6, §7, §9.
 2. `docs/project-specifications.md` §7 (presentation layer) and §8.4 (how the client is run).
-3. `docs/backlog/backlog-index.md` § *Wave 1.19* and its `WI-0039` entry, then § *Wave 1.18* (what was delivered) and the
-   `WAVE-1.18` discovery items `WI-0102` … `WI-0105`.
-4. `docs/handoff/Wave-1-18.md` and `docs/validation/validation-index.md` § `WAVE-1.18`.
-5. `docs/handoff/decisions-log.md` — `DEC-061`, `DEC-066`, `DEC-068` … `DEC-072`.
+3. `docs/backlog/backlog-index.md` § *Wave 1.19* and its `WI-0039` entry, then § *Wave 1.22* (what was just delivered), §
+   *Wave 1.18* (the charting stack) and the open discovery items `WI-0102` … `WI-0108`.
+4. `docs/handoff/Wave-1-22.md`, `docs/handoff/Wave-1-18.md` and `docs/validation/validation-index.md` § `WAVE-1.22` and
+   § `WAVE-1.18`.
+5. `docs/handoff/decisions-log.md` — `DEC-061`, `DEC-066`, `DEC-068` … `DEC-082` (the moving-average decisions
+   `DEC-078` … `DEC-082` are the newest precedent for a served series, a named label and an interop that draws it).
 6. The client as it now stands: `src/PIQ.Client.Wasm/Components/PiqRiskSurfaces.razor` and `PiqPriceChart.razor` (the two
-   patterns to copy), `wwwroot/js/piq-price-chart.js`, `wwwroot/index.html`, `Pages/Dashboard.razor` zone 2, and
+   patterns to copy — the second now draws a platform-computed line through a second interop argument),
+   `wwwroot/js/piq-price-chart.js`, `wwwroot/index.html`, `Pages/Dashboard.razor` zone 2, and
    `src/PIQ.Client.Shared/` (`ThesisContracts`, `PiqScoreScale`, `PiqChartPayloads`).
 
 Declare the session in your first answer: `Session: Stage-1-Wave-1.19` · wave range `WAVE-1.19` · item range `WI-0039` ·
@@ -80,18 +84,23 @@ engine with its own decision, and the wave that executes it records it.
 - **The single threshold table.** `PiqScoreScale` (`HealthyFloor = 75`, `CautionFloor = 50`) returns tone, CSS class and
   label, and `null` is `Unknown` — never `Critical`. `PiqScoreScaleTests` pin the boundaries.
 - **The two working chart patterns.** `PiqPriceChart` (vendored library + one interop module + fallback panel +
-  `IAsyncDisposable`) and `PiqRiskSurfaces` (package wrapper + typed trace objects + recorded-column grid). `WI-0039` is the
-  first kind.
-- **The pure-payload pattern.** `PiqCandleSeries`, `PiqAttributionBreakdown`, `PiqSurfaceGrid` in the package-free
-  `PIQ.Client.Shared`, each unit-tested; `PiqChartPayloadTests` (13 facts) and `PiqChartInteropContractTests` (4 facts) are
-  the templates for a Mermaid payload and its interop contract.
+  `IAsyncDisposable`, now drawing the served moving-average line from a second payload argument) and `PiqRiskSurfaces`
+  (package wrapper + typed trace objects + recorded-column grid). `WI-0039` is the first kind.
+- **The newest served-series precedent (`WAVE-1.22`).** A number the platform can compute is computed in
+  `PIQ.Domain.Analytics`, served with its window, label and per-point evidence, projected unchanged by a pure payload
+  builder (`PiqMovingAverageLine`) and drawn by the component. A Mermaid node, edge and colour are the same shape: the
+  payload is built from recorded facts, never from a relationship the client inferred (`DEC-078` … `DEC-082`).
+- **The pure-payload pattern.** `PiqCandleSeries`, `PiqAttributionBreakdown`, `PiqSurfaceGrid`, `PiqMovingAverageLine` in
+  the package-free `PIQ.Client.Shared`, each unit-tested; `PiqChartPayloadTests` (15 facts) and
+  `PiqChartInteropContractTests` (6 facts) are the templates for a Mermaid payload and its interop contract.
 - **Where it goes.** Zone 2 of `Pages/Dashboard.razor` is the living thesis and assumption monitor — the natural home for an
   assumption diagram; the dashboard's zone grid is single-column under 900 px. A dedicated page is the alternative if the
   diagram needs the room (`/surfaces/{id}` is the precedent for a component too large for a zone).
 - **The route catalogue** (verify before binding): `/api/opportunities`, `/{id}`, `/{id}/metrics`, `/{id}/metrics/dimensions`,
   `/{id}/metrics/assessments`, `/{id}/expectations`, `/{id}/expectations/scenarios`, `/{id}/attribution`,
-  `/{id}/forecast-variance`, `/{id}/recalibrations`, `/{id}/bars`, **`/{id}/option-chain`**, `/api/thesis/{opportunityId}`,
-  `/api/thesis/{thesisId}/assessments`, `/api/events/metadata`, `/api/notifications?opportunityId=`, `/api/memory/search`.
+  `/{id}/forecast-variance`, `/{id}/recalibrations`, `/{id}/bars?take=&window=`, **`/{id}/option-chain`**,
+  `/api/thesis/{opportunityId}`, `/api/thesis/{thesisId}/assessments`, `/api/events/metadata`,
+  `/api/notifications?opportunityId=`, `/api/memory/search`.
 
 ## 5. Design constraints that bind this wave
 
@@ -117,13 +126,15 @@ credential is still `WI-0097`.
 ## 7. Environment & verified commands
 
 ```powershell
-dotnet build PIQ.slnx -c Release                        # 0 warnings, 0 errors   → 2026-11-26
+dotnet --version                                        # 11.0.100 — pinned by global.json (DEC-077)
+dotnet build PIQ.slnx -c Release                        # 0 warnings, 0 errors   → verified 2026-11-26
 
-# The build gate needs named pipes; a confined sandbox fails as MSB3883 with "0 errors".
+# A build server is not required. If the sandbox denies the pipes the default build servers use, this builds the whole
+# solution in-process: add --disable-build-servers -m:1 -nodeReuse:false (verified 0/0 on 11.0.100, 2026-11-26).
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit           # 429 passed / 0 failed
-pwsh -File tools/Run-PiqTests.ps1 -Suite Integration    # 119 passed / 0 failed
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit           # 451 passed / 0 failed
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration    # 121 passed / 0 failed
 
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj            # http://localhost:5100
 dotnet run --project src/PIQ.Client.Wasm/PIQ.Client.Wasm.csproj  # http://localhost:5002
@@ -137,7 +148,8 @@ system of record is the **host** SQL Server on 1433. Sign in at `/signin` with `
 ## 8. Traps that have already bitten
 
 1. **`MSB3883 … \\.\pipe\LOCAL\dotnet_…`** — or, in the sandbox, `MSBuild server unavailable` followed by
-   `Build FAILED … 0 Error(s)` with no project output. Run the gate where the compiler server can open a pipe.
+   `Build FAILED … 0 Error(s)` with no project output. A build server is not required: `--disable-build-servers -m:1
+   -nodeReuse:false` builds the whole solution in-process (verified 0/0, `WAVE-1.22`).
 2. **`dotnet test` cannot start the VSTest host** (`Win32Exception (5)`) — use `tools/Run-PiqTests.ps1` (`DEC-050`), and
    build **Debug** first or it reports yesterday's totals (read the printed build timestamp).
 3. **`@page` is a directive, not a variable** (`RZ2005`): name a model `recorded`, `pageModel`, etc.
@@ -149,19 +161,25 @@ system of record is the **host** SQL Server on 1433. Sign in at `/signin` with `
 6. **`EditorRequired` parameters**: every Category B component requires its `Label`; omitting it is an analyzer warning, and
    warnings are errors here.
 7. **Razor nullability**: bind through `else if (item is { } value)`, and capture a nullable parameter into a local before a
-   lambda.
-8. **`PiqSessionState.SelectOpportunity` publishes on every call** (`WI-0100`): a page that selects what it loaded while
-   subscribed to `Changed` reloads forever (`Pages/OpportunityDetail.razor` still does). Select only on a user action.
+   lambda. `string.Create(provider, $"a" + $"b")` does not compile — the concatenation is a `string`, so use
+   `string.Format(provider, "...{0}...", args)` or one interpolated string (found in `WAVE-1.22`).
+8. **`PiqSessionState.SelectOpportunity` publishes only on a real change** (`DEC-074`, `DEC-075`). The old trap ("publishes
+   on every call") is fixed in the container; do not restore the unconditional publish to force a re-render, and do not add
+   a page-level select in a new component without knowing that a page selecting what it loaded settles after one extra read.
 9. **A canonical PIQ 05 model must not carry a bare `Id`** (`DEC-006`); name any new client projection for what it
    identifies.
-10. **The `dotnet` on PATH is 11.0.100** while older wave records were taken on 10.0.404; there is no `global.json`
-    (`WI-0098`). Record the version you actually built with.
+10. **The `dotnet` on PATH is 11.0.100 and `global.json` pins the 11.0.1xx band** (`DEC-077`); a machine without it fails
+    loudly. Record the version you actually built with.
 11. **A running dev server locks the client's output folder** — stop it before `dotnet build`, or build the API project first.
-12. **The client bundle publishes `PIQ.Domain`** (`PIQ.Domain.*.wasm`, ~328 KB, `WI-0101`) **and now 7.27 MB of chart
-    engines** (`WI-0105`). Measure before and after if you touch a client reference; Mermaid will add to that number.
+12. **The client publish is trimmed and measured** (`DEC-076`, `WAVE-1.22`): **225 files / 37 402 706 B (35.67 MB)** measured
+    as every file under `wwwroot`, `.br`/`.gz` included — `plotly-basic`, the 49 ApexCharts locales and the Ignite UI add-on
+    are excluded by `StaticWebAsset` removals. Measure before and after if you touch a client reference; Mermaid will add
+    to that number, and `PiqChartBundleTrimTests` fails if an exclusion disappears.
 13. **`ApexChart<TItem>` requires a reference type** — a record struct fails `CS0452`. If a Mermaid wrapper ever needs a
     generic item type, use a class.
 14. **A `<script>` whose `src` starts with `http` fails the interop contract test** — that is the point (`DEC-069`).
+15. **A publish file count is not comparable across waves** unless the method matches: state "all files under `wwwroot`
+    including `.br`/`.gz`" beside any number (`WAVE-1.21`'s trap, restated in `WAVE-1.22`).
 
 ## 9. Definition of Done for this wave
 
@@ -175,7 +193,7 @@ edge or read is a logged `PROPOSED` item, not a drawn line.
 
 ## 10. First three moves
 
-1. Declare the session, set `WI-0039` `READY`, and take the six decisions in §3 **in writing** (`DEC-073` onward) before the
+1. Declare the session, set `WI-0039` `READY`, and take the six decisions in §3 **in writing** (`DEC-083` onward) before the
    first component — including the tree question, which decides what `WI-0039` is allowed to draw.
 2. Build the recorded diagram payload as a pure function in `PIQ.Client.Shared` (nodes from assumptions, colour from
    `PiqScoreScale`, no invented edges) and unit-test it, then the component and its interop module, with the `DEC-071`

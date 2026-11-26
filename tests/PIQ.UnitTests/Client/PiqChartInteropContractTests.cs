@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace PIQ.UnitTests.Client;
 
 /// <summary>
@@ -24,6 +26,36 @@ public sealed class PiqChartInteropContractTests
         Assert.Contains("export function render(", module, StringComparison.Ordinal);
         Assert.Contains("export function update(", module, StringComparison.Ordinal);
         Assert.Contains("export function dispose(", module, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheLineGrewAnArgumentRatherThanAFifthExport()
+    {
+        var module = File.ReadAllText(Path.Combine(ClientRoot, "wwwroot", "js", "piq-price-chart.js"));
+
+        // The surface stays four names; the two drawing calls take the served line as a second payload (DEC-082).
+        Assert.Equal(4, Regex.Matches(module, @"(?m)^export function ").Count);
+        Assert.Contains("export function render(elementId, rows, line)", module, StringComparison.Ordinal);
+        Assert.Contains("export function update(handle, rows, line)", module, StringComparison.Ordinal);
+        Assert.DoesNotContain("export function drawLine(", module, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheLineIsDrawnFromTheServedValuesAndLabelledWithTheServedWindow()
+    {
+        var module = File.ReadAllText(Path.Combine(ClientRoot, "wwwroot", "js", "piq-price-chart.js"));
+
+        // A line series exists, and its label is the window the platform named (DEC-079).
+        Assert.Contains("state.chart.addSeries(state.lib.LineSeries", module, StringComparison.Ordinal);
+        Assert.Contains("title: line.label", module, StringComparison.Ordinal);
+
+        // The values cross the boundary unchanged; the one place a browser could quietly average is absent.
+        Assert.Contains("value: Number(point.value)", module, StringComparison.Ordinal);
+        Assert.DoesNotContain(".reduce(", module, StringComparison.Ordinal);
+        Assert.DoesNotContain("toAverage", module, StringComparison.Ordinal);
+
+        // No line is an explicit absence that removes the series, never a zero-length line drawn from the candles.
+        Assert.Contains("state.chart.removeSeries(state.line)", module, StringComparison.Ordinal);
     }
 
     [Fact]

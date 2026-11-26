@@ -8,8 +8,8 @@
     Three rules show up in this file:
 
     * Nothing is computed. One recorded session becomes one candle, in the order the route returned them
-      (PiqCandleSeries, unit-tested). There is no moving average, because the platform records no moving-average series
-      and a browser-computed one would be a number the platform never recorded (DEC-070).
+      (PiqCandleSeries, unit-tested), and the moving-average line is the platform's served series projected unchanged
+      (PiqMovingAverageLine, unit-tested): the platform averages, this component draws (DEC-035, DEC-070, DEC-078).
     * Every absence is visible (DEC-044): no series, an empty series, a failed read and an unavailable chart library
       each say what happened instead of drawing an empty box.
     * The interop surface is disposed (DEC-071): the JS handle is released and the module is disposed on teardown, and a
@@ -86,10 +86,7 @@ else
     </p>
 
     <p class="piq-muted">
-        <strong>No moving average is drawn.</strong> The platform records no moving-average series, and averaging the
-        recorded closes in the browser would be a number the platform never recorded — the arithmetic
-        <code>DEC-035</code> forbids. The line belongs to the wave that records it on the platform side
-        (<code>WI-0102</code>, <code>DEC-070</code>).
+        @MovingAverageSentence(series)
     </p>
 }
 
@@ -145,7 +142,7 @@ else
         {
             try
             {
-                await module.InvokeVoidAsync("update", chartHandle, Payload());
+                await module.InvokeVoidAsync("update", chartHandle, Payload(), LinePayload());
             }
             catch (JSException exception)
             {
@@ -223,7 +220,7 @@ else
                 return;
             }
 
-            chartHandle = await module.InvokeAsync<long>("render", ChartElementId, Payload());
+            chartHandle = await module.InvokeAsync<long>("render", ChartElementId, Payload(), LinePayload());
         }
         catch (JSException exception)
         {
@@ -252,6 +249,65 @@ else
             })
             .ToArray();
 
+    /// <summary>
+    /// The platform's moving-average line as the interop receives it (<c>WI-0102</c>, <c>DEC-082</c>), or <c>null</c>
+    /// when the read carried no line. The values are served by the API; nothing here averages a close.
+    /// </summary>
+    private object? LinePayload()
+    {
+        if (PiqMovingAverageLine.From(Series?.MovingAverage) is not { } line)
+        {
+            return null;
+        }
+
+        return new
+        {
+            label = line.Label,
+            points = line.Points.Select(point => new { time = point.Time, value = point.Value }).ToArray(),
+        };
+    }
+
+    /// <summary>
+    /// What the panel says about the line (<c>WI-0102</c>). It replaces the "no moving average is drawn" paragraph that
+    /// stood here while the platform served none: an absence statement that outlives its absence is a defect, so the
+    /// sentence follows what the read actually carried.
+    /// </summary>
+    private static string MovingAverageSentence(OpportunityBarSeries series)
+    {
+        if (series.MovingAverage is not { } movingAverage)
+        {
+            return "This read carried no moving-average section, so no line is drawn beside the candles. A moving " +
+                   "average is a platform number; this component averages no recorded close (DEC-035, DEC-078).";
+        }
+
+        if (movingAverage.Points.Count == 0)
+        {
+            return movingAverage.Note ??
+                   $"No {movingAverage.Label} point is computable over the recorded sessions, so no line is drawn.";
+        }
+
+        var first = movingAverage.Points[0];
+        var latest = movingAverage.Points[^1];
+
+        var sentence = string.Format(
+            CultureInfo.InvariantCulture,
+            "The {0} line is the platform's own average over {1} recorded sessions, computed on read from the same " +
+            "bars and drawn beside the candles: {2} of the {3} drawn sessions carry a point, from {4:yyyy-MM-dd} to " +
+            "{5:yyyy-MM-dd}. Its first point averages the {6} recorded sessions from {7:yyyy-MM-dd} to " +
+            "{8:yyyy-MM-dd}, and its evidence fingerprint travels on the wire with it (DEC-078, DEC-080).",
+            movingAverage.Label,
+            movingAverage.Window,
+            movingAverage.ComputablePoints,
+            series.Bars.Count,
+            first.TradingDate,
+            latest.TradingDate,
+            movingAverage.Window,
+            first.WindowFirstSession,
+            first.WindowLastSession);
+
+        return movingAverage.Note is null ? sentence : string.Concat(sentence, " ", movingAverage.Note);
+    }
+
     private static string ChartFailure(JSException exception) =>
         "The candlestick chart could not be initialised in this browser, so the recorded series is drawn as a plain " +
         $"panel instead ({exception.Message}). The numbers below are still the platform's own.";
@@ -259,8 +315,15 @@ else
     private static string AriaLabel(
         OpportunityBarSeries series,
         RecordedBar first,
-        RecordedBar latest) =>
-        $"Recorded candlestick chart and volume strip for {series.Symbol}: {series.Bars.Count} recorded sessions from " +
-        $"{first.TradingDate:yyyy-MM-dd} to {latest.TradingDate:yyyy-MM-dd}, latest recorded close " +
-        $"{latest.Close.ToString("0.##", CultureInfo.InvariantCulture)}.";
+        RecordedBar latest)
+    {
+        var line = PiqMovingAverageLine.From(series.MovingAverage);
+        var lineText = line is null
+            ? "no moving-average line is drawn"
+            : $"the platform's {line.Label} line is drawn over {line.Points.Count} sessions";
+
+        return $"Recorded candlestick chart and volume strip for {series.Symbol}: {series.Bars.Count} recorded " +
+               $"sessions from {first.TradingDate:yyyy-MM-dd} to {latest.TradingDate:yyyy-MM-dd}, latest recorded " +
+               $"close {latest.Close.ToString("0.##", CultureInfo.InvariantCulture)}, and {lineText}.";
+    }
 }

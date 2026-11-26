@@ -1,14 +1,18 @@
-// PIQ price chart interop (WI-0037, DEC-071).
+// PIQ price chart interop (WI-0037, WI-0102, DEC-071, DEC-082).
 //
-// The only JavaScript in this client that draws a chart, and it draws nothing the platform did not record: the caller
-// hands it one object per recorded session (see PiqCandleSeries in PIQ.Client.Shared) and this module plots them. It
-// computes no average, no return and no resampling — a moving average is deliberately absent (DEC-070).
+// The only JavaScript in this client that draws a chart, and it draws nothing the platform did not record or compute:
+// the caller hands it one object per recorded session (see PiqCandleSeries in PIQ.Client.Shared) and, beside them, the
+// moving-average line the platform computed (PiqMovingAverageLine). It averages nothing, returns nothing and resamples
+// nothing — every value it plots arrived in the payload (DEC-035, DEC-070, DEC-078).
 //
 // Contract with C# (PiqPriceChart.razor), which is pinned by PiqChartInteropContractTests:
-//   isAvailable()            -> bool, whether the vendored library is present
-//   render(handle, id, rows) -> number, a handle the caller must dispose
-//   update(handle, rows)     -> void, replaces the drawn series
-//   dispose(handle)          -> void, removes the chart and every DOM node it created
+//   isAvailable()                  -> bool, whether the vendored library is present
+//   render(handle, id, rows, line) -> number, a handle the caller must dispose
+//   update(handle, rows, line)     -> void, replaces the drawn series and line
+//   dispose(handle)                -> void, removes the chart and every DOM node it created
+//
+// `line` is `{ label, points: [{ time, value }] }` or null/empty for "no line". It grew as an argument rather than a
+// fifth export so a caller cannot draw the candles and forget the line (DEC-082).
 //
 // Every handle is removed exactly once, and dispose is safe to call twice or with a stale handle, because a Blazor
 // component can be torn down while the browser is still finishing a render.
@@ -44,16 +48,53 @@ function toVolumes(rows) {
     }));
 }
 
+// The platform's averages, mapped one-to-one. Nothing is summed, divided or interpolated here: a session the platform
+// served no point for is a session this line does not carry.
+function toLinePoints(line) {
+    return line.points.map(point => ({
+        time: point.time,
+        value: Number(point.value)
+    }));
+}
+
 function draw(state, rows) {
     state.candles.setData(toCandles(rows));
     state.volumes.setData(toVolumes(rows));
+}
+
+// Draws the served line, replaces it when the window or the points moved, and removes it when the read carried none.
+function applyLine(state, line) {
+    const points = line && Array.isArray(line.points) ? line.points : [];
+
+    if (points.length === 0) {
+        if (state.line) {
+            state.chart.removeSeries(state.line);
+            state.line = null;
+        }
+
+        return;
+    }
+
+    if (!state.line) {
+        state.line = state.chart.addSeries(state.lib.LineSeries, {
+            color: '#58a6ff',
+            lineWidth: 2,
+            priceLineVisible: false,
+            lastValueVisible: true,
+            title: line.label
+        });
+    } else {
+        state.line.applyOptions({ title: line.label });
+    }
+
+    state.line.setData(toLinePoints(line));
 }
 
 export function isAvailable() {
     return library() !== null;
 }
 
-export function render(elementId, rows) {
+export function render(elementId, rows, line) {
     const lib = library();
     const element = document.getElementById(elementId);
 
@@ -95,15 +136,16 @@ export function render(elementId, rows) {
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
 
     const handle = nextHandle++;
-    const state = { chart, candles, volumes, element };
+    const state = { chart, candles, volumes, element, lib, line: null };
     charts.set(handle, state);
 
     draw(state, rows);
+    applyLine(state, line);
 
     return handle;
 }
 
-export function update(handle, rows) {
+export function update(handle, rows, line) {
     const state = charts.get(handle);
 
     if (!state || !Array.isArray(rows) || rows.length === 0) {
@@ -111,6 +153,7 @@ export function update(handle, rows) {
     }
 
     draw(state, rows);
+    applyLine(state, line);
 }
 
 export function dispose(handle) {

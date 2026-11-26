@@ -31,8 +31,8 @@ public readonly record struct PiqCandle(
 /// This is the only transformation the chart performs, and it is a projection rather than an analysis: one recorded
 /// session in, one candle out, in the order the route returned them (oldest first). An empty series produces an empty
 /// payload so the view can render a named absence instead of an axis, and a single session produces a single candle
-/// rather than a trend. There is deliberately no moving average: a moving average is a number the platform did not
-/// record, so it is absent and the panel says why (<c>DEC-070</c>).
+/// rather than a trend. The moving-average line is <em>not</em> built here: it is computed on the platform and projected
+/// unchanged by <see cref="PiqMovingAverageLine"/> (<c>DEC-070</c>, <c>DEC-078</c>).
 /// </remarks>
 public static class PiqCandleSeries
 {
@@ -73,6 +73,46 @@ public static class PiqCandleSeries
         }
 
         return candles;
+    }
+}
+
+/// <summary>One point of the moving-average line as the chart library receives it (<c>WI-0102</c>).</summary>
+/// <param name="Time">Recorded session as a business day (<c>yyyy-MM-dd</c>), the library's own date format.</param>
+/// <param name="Value">The platform's mean for that session, exactly as served.</param>
+public readonly record struct PiqAveragePoint(string Time, decimal Value);
+
+/// <summary>
+/// The platform's moving-average line as the chart draws it (<c>WI-0102</c>, <c>DEC-082</c>): the window's served label
+/// and its points, projected one-to-one from the read.
+/// </summary>
+/// <remarks>
+/// Nothing is averaged, resampled or filled here. The values are the platform's
+/// (<see cref="RecordedMovingAveragePoint.Value"/>); a session the platform could not compute a point for is simply
+/// absent, so the line starts where the platform's line starts (<c>DEC-080</c>). An absent section, or one with no
+/// point, produces <c>null</c> — the explicit "no line" the interop draws rather than an empty series that could be
+/// mistaken for a computed empty.
+/// </remarks>
+/// <param name="Label">The window's name as the platform reports it (<c>MA-50</c>).</param>
+/// <param name="Points">The served points, oldest first.</param>
+public sealed record PiqMovingAverageLine(string Label, IReadOnlyList<PiqAveragePoint> Points)
+{
+    /// <summary>Projects the served section into the chart payload, or <c>null</c> when there is no line to draw.</summary>
+    /// <param name="movingAverage">The served moving-average section, when the read carried one.</param>
+    /// <returns>The line payload, or <c>null</c> when no point was served.</returns>
+    public static PiqMovingAverageLine? From(RecordedMovingAverage? movingAverage)
+    {
+        if (movingAverage is null || movingAverage.Points.Count == 0)
+        {
+            return null;
+        }
+
+        return new PiqMovingAverageLine(
+            movingAverage.Label,
+            movingAverage.Points
+                .Select(point => new PiqAveragePoint(
+                    PiqCandleSeries.BusinessDay(point.TradingDate),
+                    point.Value))
+                .ToArray());
     }
 }
 

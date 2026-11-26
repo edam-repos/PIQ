@@ -209,6 +209,50 @@ public sealed class PiqClientContractTests
     }
 
     [Fact]
+    public void TheMovingAverageSectionIsReadWithItsWindowLabelAndEvidence()
+    {
+        // The wire shape the platform serves after WI-0102: the label is the platform's, the evidence travels with the
+        // point, and a point the platform could not compute is simply absent (DEC-078, DEC-079, DEC-080).
+        const string series = """
+            { "opportunityId": "0f8fad5b-d9cb-469f-a165-70867728950e", "symbol": "PIQX", "totalRecordedBars": 12,
+              "bars": [
+                { "tradingDate": "2026-11-18T00:00:00", "open": 188.0, "high": 191.0, "low": 187.5, "close": 189.0, "volume": 1000000 }
+              ],
+              "note": null,
+              "movingAverage": {
+                "window": 4, "label": "MA-4", "sessionsRead": 6, "computablePoints": 1,
+                "points": [
+                  { "tradingDate": "2026-11-18T00:00:00", "value": 106.5,
+                    "windowFirstSession": "2026-11-12T00:00:00", "windowLastSession": "2026-11-18T00:00:00",
+                    "windowSessions": 4, "evidenceFingerprint": "abc123" }
+                ],
+                "note": null } }
+            """;
+
+        var read = JsonSerializer.Deserialize<OpportunityBarSeries>(series, PiqClientJson.Options);
+
+        Assert.NotNull(read);
+        Assert.NotNull(read!.MovingAverage);
+        Assert.Equal(4, read.MovingAverage!.Window);
+        Assert.Equal("MA-4", read.MovingAverage.Label);
+        Assert.Equal(6, read.MovingAverage.SessionsRead);
+        Assert.Equal(1, read.MovingAverage.ComputablePoints);
+
+        var point = Assert.Single(read.MovingAverage.Points);
+        Assert.Equal(106.5m, point.Value);
+        Assert.Equal(4, point.WindowSessions);
+        Assert.Equal("abc123", point.EvidenceFingerprint);
+        Assert.True(point.WindowFirstSession < point.TradingDate);
+
+        // A read that carried no section is an absence, not a zero-valued line.
+        Assert.Null(JsonSerializer
+            .Deserialize<OpportunityBarSeries>(
+                """{ "opportunityId": "0f8fad5b-d9cb-469f-a165-70867728950e", "symbol": "PIQX", "totalRecordedBars": 0, "bars": [], "note": "none" }""",
+                PiqClientJson.Options)!
+            .MovingAverage);
+    }
+
+    [Fact]
     public void AnUnparsedEventPayloadKeepsTheFlagThatSaysSo()
     {
         const string row = """

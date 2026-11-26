@@ -1,4 +1,5 @@
 using PIQ.Application.Analytics;
+using PIQ.Domain.Analytics;
 using PIQ.Domain.Security;
 
 namespace PIQ.WebAPI.Endpoints;
@@ -24,11 +25,16 @@ public static class BarSeriesEndpoints
         bars.MapGet("/", async (
                 Guid opportunityId,
                 int? take,
+                int? window,
                 IOpportunityBarService service,
                 CancellationToken cancellationToken) =>
             {
                 var series = await service
-                    .GetAsync(opportunityId, take ?? OpportunityBarService.DefaultPageSize, cancellationToken)
+                    .GetAsync(
+                        opportunityId,
+                        take ?? OpportunityBarService.DefaultPageSize,
+                        window ?? MovingAverageWindows.Default,
+                        cancellationToken)
                     .ConfigureAwait(false);
 
                 return series is null ? OpportunityNotFound(opportunityId) : Results.Ok(series);
@@ -37,9 +43,11 @@ public static class BarSeriesEndpoints
             .WithName("GetOpportunityBars")
             .WithSummary(
                 "Reads the recorded daily bars of one opportunity (trading date, open, high, low, close, volume), " +
-                "oldest first, limited to the most recent 'take' sessions and reported with the total recorded. " +
-                "An opportunity with no recorded bar answers an empty series with a note, not an error. Requires " +
-                "the Opportunity.Read capability.");
+                "oldest first, limited to the most recent 'take' sessions and reported with the total recorded, " +
+                "together with the platform's moving-average series for the named 'window' (MA-50 when omitted, " +
+                "clamped to 2..200) and the evidence each point was computed from. An uncomputable point is absent, " +
+                "never a zero. An opportunity with no recorded bar answers an empty series with a note, not an " +
+                "error. Requires the Opportunity.Read capability.");
 
         return app;
     }

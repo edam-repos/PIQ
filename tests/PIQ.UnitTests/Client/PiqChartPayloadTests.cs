@@ -197,6 +197,39 @@ public sealed class PiqChartPayloadTests
         Assert.Equal("Delta", PiqSurfaceMeasureReader.Name(PiqSurfaceMeasure.Delta));
     }
 
+    [Fact]
+    public void AReadThatServedNoMovingAverageProducesNoLineRatherThanAnEmptyOne()
+    {
+        // "No line" is null, not a series of zero points that a chart could draw as a flat line (DEC-080, DEC-082).
+        Assert.Null(PiqMovingAverageLine.From(null));
+        Assert.Null(PiqMovingAverageLine.From(new RecordedMovingAverage(50, "MA-50", 250, 0, [], "not enough history")));
+    }
+
+    [Fact]
+    public void TheLineKeepsThePlatformsLabelAndValuesUnchanged()
+    {
+        var served = new RecordedMovingAverage(
+            3,
+            "MA-3",
+            5,
+            3,
+            [
+                new RecordedMovingAveragePoint(new DateTime(2026, 11, 4), 11m, new DateTime(2026, 11, 2), new DateTime(2026, 11, 4), 3, "abc"),
+                new RecordedMovingAveragePoint(new DateTime(2026, 11, 5), 12.5m, new DateTime(2026, 11, 3), new DateTime(2026, 11, 5), 3, "def"),
+            ],
+            null);
+
+        var line = PiqMovingAverageLine.From(served);
+
+        Assert.NotNull(line);
+        Assert.Equal("MA-3", line!.Label);
+        Assert.Equal(2, line.Points.Count);
+        Assert.Equal("2026-11-04", line.Points[0].Time);
+        Assert.Equal(11m, line.Points[0].Value);
+        Assert.Equal("2026-11-05", line.Points[1].Time);
+        Assert.Equal(12.5m, line.Points[1].Value);
+    }
+
     private static RecordedBar Bar(
         string tradingDate,
         decimal open,

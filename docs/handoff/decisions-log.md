@@ -1934,3 +1934,133 @@ which is the act this item exists to require.
 pin and recorded in the validation index. A machine without an 11.0.1xx SDK now fails with the SDK resolver's message
 rather than building on 10.x; the fix is to install the band, and a future band bump is a recorded decision.
 
+### DEC-078 — The moving average is recomputed on read; each served point carries its own evidence fingerprint
+
+*Date*: 2026-11-26 (WAVE-1.22) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `WI-0102` leaves the storage question open — a stored per-session series or a recomputation over the recorded
+bars — and the answer decides the change tier. A table, a write path and a stored fingerprint make this a **Significant**
+change needing a human `GO` before the migration (`AGENTS.md` §4, §5); a read-only projection keeps it **Standard**. The
+arithmetic is deterministic over recorded closes: one window and one set of recorded rows produce one number.
+
+**Decision.** **Recomputed on read.** `MovingAverageSeriesCalculator` (in `PIQ.Domain.Analytics`) is a pure function over
+`RecordedBarSeries`; `OpportunityBarService` calls it and serves its points; `TradeBars` stays the only table involved. No
+migration, no schema change, no persisted row — therefore **no human `GO` is required** and the tier does not move. What
+travels is the **evidence**, not a stored copy of the result: each point carries the window it read, the first and last
+recorded session behind it, how many recorded sessions the window spanned, and a SHA-256 fingerprint of exactly those
+sessions and closes (`DEC-039`: the digest hashes the evidence, never the clock). Two reads of the same rows produce the
+same value **and** the same fingerprint, so a point can be checked against the bars without the platform having stored it.
+
+**Rationale.** Persisting a deterministic function's output buys nothing an analyst can use unless it is also a
+*recording* — a row saying "on this date the platform averaged these sessions" — and a recording needs a write path, a
+schedule to run it, and a rule for a bar corrected after the row was written. None of those is in this item. The item's
+guardrail is that the number be the platform's rather than the browser's, and a pure function served by the platform
+satisfies it; the price of the alternative is a table, a migration and a standing "which row is current" question. The
+fingerprint keeps the *recorded* part of the promise without the row.
+
+**Consequences.** If a recorded bar is corrected, a later read's line changes and its fingerprint changes with it — the
+honest behaviour for a derived number. `DEC-036` stores the composite's decomposition because the composite *is* stored;
+the moving average is not stored, so nothing can go stale against the bars except a caller's own cache. A future item that
+wants a durable moving-average history is a new `WI`, a migration and a **Significant**-tier decision; `WI-0102` does not
+take that path, and no `GO` appears on the record because none was needed.
+
+### DEC-079 — The window is named and served: MA-50 by default, `?window=` clamped 2…200, the label travels with the series
+
+*Date*: 2026-11-26 (WAVE-1.22) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `DEC-070` refused "an average" that names nothing, and the kickoff names the same risk: an unnamed average is
+the thing that decision refused. A window living only in the JavaScript would make the label a client fact, which is the
+client arithmetic `DEC-035` forbids in another costume.
+
+**Decision.** **A named window.** The platform default is **50 recorded sessions**
+(`MovingAverageWindows.Default = 50`); the read accepts `window` and clamps it to **2…200** (`Minimum = 2` — one session is
+not an average; `Maximum = 200`, beyond which the bounded read cannot fill the window). The response carries `Window` and
+`Label` = `MA-{window}`, both computed **on the platform**, so the chart renders a name the API produced. One line per
+read: several windows on one chart is a read-shape change, not an arithmetic one, and no analyst has asked for it.
+
+**Rationale.** The name is what makes the line falsifiable — `MA-50` states how many sessions were read, and the same
+read reports those sessions' dates. Configurability is bounded rather than free because the route's page limit and the
+repository's 2 000-session ceiling already bound how much history can fill a window. The label is the one thing a future
+workbench can print without inventing a number, which is why it belongs on the wire and not in the component.
+
+**Consequences.** `PiqPriceChart` prints `MovingAverage.Label` and derives no window, no name and no count. A deployment
+that wants a different default changes one platform constant and re-runs the gate, not the client. The label is part of
+the API contract, pinned by the route test and by the client contract test. `DEC-070` is superseded **only** for the named,
+platform-computed line; the rest of it (no return series, no correlation, no volatility, no resampling in the browser)
+stands unchanged.
+
+### DEC-080 — An uncomputable point is absent: no zero, no interpolation, and a session gap widens the window rather than voiding it
+
+*Date*: 2026-11-26 (WAVE-1.22) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** The first `window - 1` sessions have no full window behind them, a series may be shorter than the window, and
+recorded sessions may not be contiguous (ingestion can miss a day). Each case needs a stated answer, because the
+forbidden ones are a zero and a line that starts at the first candle and pretends.
+
+**Decision.** The domain emits a point **only** where `window` recorded closes exist behind it: the line starts at the
+session whose index is `window - 1` and never earlier. A series shorter than the window produces **zero** points and a
+note naming the shortfall; a read whose extra history was capped produces points from the first computable session and
+says how many drawn sessions carry one. **A calendar gap does not void the average:** the window is `window` *recorded*
+sessions, not `window` calendar days, so the point still averages recorded closes, and the gap stays visible because the
+point carries the window's first and last recorded session dates and the session count it spanned. Nothing is
+interpolated across a gap, no missing session is invented, and no point borrows a neighbour's close.
+
+**Rationale.** Recorded sessions are the platform's unit of market history — `RecordedBarSeries` and the MOIF scorers read
+the same rows — so turning a missing calendar day into a missing average would make the line vanish for a reason the
+analyst cannot see, and filling it with zero would be the fabrication `DEC-035` forbids. Carrying the window's date span
+is what makes "this average spans an unusually long period" legible instead of hidden.
+
+**Consequences.** A reader of the wire can tell three absences apart: no section (nothing served), a section with zero
+points and a note (not enough history), and a first point later than the first candle (the leading gap). The chart draws
+exactly those and never a point of its own. Unit facts pin the full window, the leading gap, the short history and the
+gap-in-sessions case; `PiqChartInteropContractTests` pins that the JS line takes its values from the payload unchanged.
+
+### DEC-081 — The line travels on the existing bars read as an additive section, not on a sibling route
+
+*Date*: 2026-11-26 (WAVE-1.22) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** A sibling `…/moving-average` route leaves `OpportunityBarSeriesModel` and its tests untouched; extending the
+existing read keeps one page of truth. The kickoff states the trade: the second is cheaper to prove, the first is harder
+to make inconsistent.
+
+**Decision.** **Extend the existing read.** `GET /api/opportunities/{id}/bars?take=&window=` answers
+`OpportunityBarSeriesModel` with an added `MovingAverage` section: `Window`, `Label`, `SessionsRead`,
+`ComputablePoints`, `Points[]` and `Note`. `Bars` keeps its current meaning and every existing field keeps its wire
+position. The capability is unchanged (`Opportunity.Read`); no route is added, renamed or moved.
+
+**Rationale.** The line is a function of the bars on the same page. A sibling route would be asked with the same `take`
+and would answer a second, independently-taken page, so the line and the candles could silently describe different
+windows; one read makes "the line over these candles" a single fact. That is the cheaper *consistency* proof, and the
+test cost is one extended contract assertion rather than a second route's worth of tests. `SessionsRead` is reported
+separately from `Bars.Count` so the `take + window - 1` history the read used is visible (trap 1).
+
+**Consequences.** Every consumer of the bars read receives a section it may ignore; the integration facts that predate
+this wave keep passing unchanged because the addition is additive. A surface that needs a moving average without the
+candles still pays for the bars read, which is a page of rows already indexed — not a second query. If a second window is
+ever needed, the section becomes a list in one place rather than a second route.
+
+### DEC-082 — The interop surface grows an argument, not an export: `render(id, rows, line)` and `update(handle, rows, line)`
+
+*Date*: 2026-11-26 (WAVE-1.22) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `piq-price-chart.js` exposes exactly four exports (`isAvailable`, `render`, `update`, `dispose`) and
+`PiqChartInteropContractTests` pins them. The line needs either another argument on the two drawing calls or a fifth
+export, and the kickoff requires that be a deliberate act rather than a silent addition.
+
+**Decision.** **An argument.** `render(elementId, rows, line)` and `update(handle, rows, line)` take the platform's series
+as a second payload — `{ label, points: [{ time, value }] }` — and the module draws it as the library's line series,
+labelled with `label`, or draws none when the series is absent or empty. The four export names are unchanged.
+`PiqChartInteropContractTests` is **extended deliberately** with facts that the line is built from the payload's values
+unchanged and that its label comes from the payload. `PiqChartPayloads` gains `PiqMovingAverageLine.From(...)`,
+unit-tested, so the C# half of the payload is proven without a browser.
+
+**Rationale.** A fifth export would make C# learn a second call *and* a second disposal path for the same chart
+(`DEC-071`), and would let a caller draw candles and forget the line. One call taking both is a smaller surface and a
+smaller chance of divergence. The JS still computes nothing: it maps `row.value` straight into the line's data, which is
+the one place a browser could quietly average, so the contract fact pins exactly that.
+
+**Consequences.** Any other caller of `render`/`update` must move in the same commit; there is one (`PiqPriceChart`).
+`line` may be `null`, which is how "no line" is expressed — an explicit absence rather than an empty series that could
+be mistaken for a computed one. `DEC-071`'s disposal contract (one handle, one owner, released once) is unchanged, and
+the line shares the chart's single handle, so teardown still releases everything once.
+
