@@ -218,6 +218,36 @@ public sealed class PiqApiClient
             $"api/opportunities/{opportunityId}/bars?take={take}",
             cancellationToken);
 
+    /// <summary>
+    /// Reads the recorded return attribution of an opportunity (<c>WI-0037</c>): the latest recorded decomposition of
+    /// its return and the recorded history behind it. The client charts the platform's percentages and computes none.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="take">Maximum recorded attributions to ask for.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded attribution state, or the reason it could not be read.</returns>
+    public Task<PiqResult<PerformanceAttributionState>> GetAttributionAsync(
+        Guid opportunityId,
+        int take = 10,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<PerformanceAttributionState>(
+            $"api/opportunities/{opportunityId}/attribution?take={take}",
+            cancellationToken);
+
+    /// <summary>
+    /// Reads the option contracts recorded against an opportunity (<c>WI-0038</c>): the strikes, expirations, implied
+    /// volatilities and Greeks the risk surfaces plot. The platform prices nothing on the way out.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded chain, or the reason it could not be read.</returns>
+    public Task<PiqResult<OpportunityOptionChain>> GetOptionChainAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<OpportunityOptionChain>(
+            $"api/opportunities/{opportunityId}/option-chain",
+            cancellationToken);
+
     private async Task<PiqResult<T>> SendSignedInAsync<T>(string path, CancellationToken cancellationToken)
     {
         if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))

@@ -1,0 +1,266 @@
+@inject IJSRuntime Javascript
+@implements IAsyncDisposable
+
+@*
+    WI-0037: the recorded price chart. TradingView Lightweight Charts draws the candles and the volume strip from the
+    recorded bars (DEC-069); ApexCharts for Blazor draws the recorded return attribution beside them (DEC-068).
+
+    Three rules show up in this file:
+
+    * Nothing is computed. One recorded session becomes one candle, in the order the route returned them
+      (PiqCandleSeries, unit-tested). There is no moving average, because the platform records no moving-average series
+      and a browser-computed one would be a number the platform never recorded (DEC-070).
+    * Every absence is visible (DEC-044): no series, an empty series, a failed read and an unavailable chart library
+      each say what happened instead of drawing an empty box.
+    * The interop surface is disposed (DEC-071): the JS handle is released and the module is disposed on teardown, and a
+      component that has been torn down publishes nothing.
+*@
+
+@if (Series is not { } series)
+{
+    <p class="piq-absent">No bar series has been read for this opportunity, so no price chart is drawn.</p>
+}
+else if (series.Bars.Count == 0)
+{
+    <p class="piq-absent">
+        @(series.Note ?? "No daily bar is recorded for this opportunity.")
+    </p>
+}
+else
+{
+    var latest = series.Bars[^1];
+    var first = series.Bars[0];
+
+    <div class="piq-quote-headline">
+        <div>
+            <span class="piq-tile-label">Latest recorded close</span>
+            <p class="piq-quote-value">@latest.Close.ToString("0.##", CultureInfo.InvariantCulture)</p>
+            <p class="piq-muted">
+                Session @latest.TradingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) for
+                <strong>@series.Symbol</strong>, recorded over @latest.Volume.ToString("N0", CultureInfo.InvariantCulture)
+                shares. This is the close of the last recorded session, not a live quote (<code>DEC-038</code>).
+            </p>
+        </div>
+        <dl class="piq-quote-facts">
+            <div>
+                <dt>Open</dt>
+                <dd>@latest.Open.ToString("0.##", CultureInfo.InvariantCulture)</dd>
+            </div>
+            <div>
+                <dt>High</dt>
+                <dd>@latest.High.ToString("0.##", CultureInfo.InvariantCulture)</dd>
+            </div>
+            <div>
+                <dt>Low</dt>
+                <dd>@latest.Low.ToString("0.##", CultureInfo.InvariantCulture)</dd>
+            </div>
+            <div>
+                <dt>Volume</dt>
+                <dd>@latest.Volume.ToString("N0", CultureInfo.InvariantCulture)</dd>
+            </div>
+        </dl>
+    </div>
+
+    @if (chartProblem is null)
+    {
+        <div id="@ChartElementId"
+             class="piq-candle-canvas"
+             role="img"
+             aria-label="@AriaLabel(series, first, latest)"></div>
+    }
+    else
+    {
+        <p class="piq-absent">@chartProblem</p>
+        <PiqRecordedBarSeries Series="@series" />
+    }
+
+    <p class="piq-muted">
+        @series.Bars.Count recorded session@(series.Bars.Count == 1 ? string.Empty : "s") of
+        @series.TotalRecordedBars held for @series.Symbol, from
+        @first.TradingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) to
+        @latest.TradingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture).
+        @if (series.TotalRecordedBars > series.Bars.Count)
+        {
+            <span>The chart shows the most recent window; the platform holds the rest.</span>
+        }
+    </p>
+
+    <p class="piq-muted">
+        <strong>No moving average is drawn.</strong> The platform records no moving-average series, and averaging the
+        recorded closes in the browser would be a number the platform never recorded — the arithmetic
+        <code>DEC-035</code> forbids. The line belongs to the wave that records it on the platform side
+        (<code>WI-0102</code>, <code>DEC-070</code>).
+    </p>
+}
+
+<h3 class="piq-zone-subheading">Recorded return attribution</h3>
+
+@if (AttributionProblem is not null)
+{
+    <p class="piq-absent">@AttributionProblem</p>
+}
+else
+{
+    <PiqReturnAttribution Attribution="Attribution" />
+}
+
+@code {
+    private IJSObjectReference? module;
+    private long chartHandle;
+    private string? chartProblem;
+    private bool disposed;
+
+    /// <summary>The recorded bar series as the route returned it, or <c>null</c> until one has been read.</summary>
+    [Parameter]
+    public OpportunityBarSeries? Series { get; set; }
+
+    /// <summary>The recorded return attribution to draw beside the candles, or <c>null</c> when it was not read.</summary>
+    [Parameter]
+    public PerformanceAttributionState? Attribution { get; set; }
+
+    /// <summary>The reason the attribution could not be read, when it could not; <c>null</c> when it was.</summary>
+    [Parameter]
+    public string? AttributionProblem { get; set; }
+
+    /// <summary>Identifier of the canvas this instance owns; the JS module draws into it.</summary>
+    private string ChartElementId { get; } = $"piq-price-chart-{Guid.NewGuid():N}";
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || disposed || Series is not { Bars.Count: > 0 })
+        {
+            return;
+        }
+
+        await RenderChartAsync();
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        // A re-read replaces the drawn series through the same handle; a fresh chart is only created once. Once the
+        // library has been reported unavailable the plain panel is the view, so there is nothing to update.
+        if (chartHandle != 0 && chartProblem is null && module is not null && !disposed && Series is { Bars.Count: > 0 })
+        {
+            try
+            {
+                await module.InvokeVoidAsync("update", chartHandle, Payload());
+            }
+            catch (JSException exception)
+            {
+                chartProblem = ChartFailure(exception);
+            }
+            catch (ObjectDisposedException)
+            {
+                // The module went away with the browser context; there is nothing left to update.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Releases the chart, its DOM nodes and the interop module (<c>WI-0045</c>, <c>DEC-071</c>). A disposed component
+    /// publishes nothing, and every failure here is a teardown already in progress, not a defect.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+
+        var release = module;
+        var handle = chartHandle;
+        module = null;
+        chartHandle = 0;
+
+        if (release is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (handle != 0)
+            {
+                await release.InvokeVoidAsync("dispose", handle);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser context is gone; the chart went with it.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Same: nothing left to release.
+        }
+        catch (JSException)
+        {
+            // A library that cannot remove its own node must not turn teardown into an unhandled exception.
+        }
+        finally
+        {
+            try
+            {
+                await release.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
+    private async Task RenderChartAsync()
+    {
+        try
+        {
+            module = await Javascript.InvokeAsync<IJSObjectReference>("import", "./js/piq-price-chart.js");
+
+            if (!await module.InvokeAsync<bool>("isAvailable"))
+            {
+                chartProblem =
+                    "The vendored candlestick library could not be loaded, so the recorded series is drawn as a plain " +
+                    "panel instead. The numbers below are still the platform's own (DEC-071).";
+
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+
+            chartHandle = await module.InvokeAsync<long>("render", ChartElementId, Payload());
+        }
+        catch (JSException exception)
+        {
+            chartProblem = ChartFailure(exception);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (InvalidOperationException)
+        {
+            // No JS runtime during prerendering; the chart renders on the first interactive pass.
+        }
+    }
+
+    private object[] Payload() => Series is null
+        ? []
+        : PiqCandleSeries
+            .From(Series.Bars)
+            .Select(candle => (object)new
+            {
+                time = candle.Time,
+                open = candle.Open,
+                high = candle.High,
+                low = candle.Low,
+                close = candle.Close,
+                volume = candle.Volume,
+                isUp = candle.IsUp,
+            })
+            .ToArray();
+
+    private static string ChartFailure(JSException exception) =>
+        "The candlestick chart could not be initialised in this browser, so the recorded series is drawn as a plain " +
+        $"panel instead ({exception.Message}). The numbers below are still the platform's own.";
+
+    private static string AriaLabel(
+        OpportunityBarSeries series,
+        RecordedBar first,
+        RecordedBar latest) =>
+        $"Recorded candlestick chart and volume strip for {series.Symbol}: {series.Bars.Count} recorded sessions from " +
+        $"{first.TradingDate:yyyy-MM-dd} to {latest.TradingDate:yyyy-MM-dd}, latest recorded close " +
+        $"{latest.Close.ToString("0.##", CultureInfo.InvariantCulture)}.";
+}

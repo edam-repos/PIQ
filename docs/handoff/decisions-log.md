@@ -1700,3 +1700,68 @@ read both fields and prove the client never computes either.
 
 
 
+
+### DEC-068 — ApexCharts for Blazor 8.0.0 (MIT) is approved for recorded breakdown series, served from the application's own origin
+
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+
+**Context.** `WI-0037` names ApexCharts for Blazor for return attribution breakdowns, and `WAVE-1.17` declined every chart package because none had been approved (`DEC-063`). `AGENTS.md` §4 makes an external dependency with licensing, security or platform impact a sign-off, and `DEC-061` fixed the precedent that a title is not an approval. The wave therefore had to decide the package before writing the component, with a version, a licence, a delivery mechanism and a disposal story it can actually honour.
+
+**Decision.** `Blazor-ApexCharts` **8.0.0** is approved and referenced by `PIQ.Client.Wasm`. Its licence is **MIT** (the wrapper) and the bundled engine is **ApexCharts.js 8.8.1 core, also MIT**; ApexCharts 6.0's premium interaction modules (history, perspectives, link, ink, measure, contextMenu, storyboard) are **not referenced and not licensed here**, so no `LicenseKey` is configured, no premium feature is used and no watermark or commercial obligation is introduced. The package ships a first-class `lib/net10.0` build, so no compatibility shim is involved. Its JavaScript is delivered as **static web assets served from this application's own origin** — the wrapper's `blazor-apexcharts.js` is an ES module that imports its engine, and `PiqPriceChart` reaches it through the package's own module, so `index.html` carries no `<script>` for it and no CDN is involved. The optional `IApexChartService` is registered (`AddApexCharts()`) so the component's injected service resolves.
+
+**Rationale.** The library draws what the platform recorded and nothing else: an attribution breakdown is three recorded percentages, and the chart's only job is to make them legible side by side. Self-hosting is what keeps the origin boundary unchanged — a CDN reference would be a second origin and a third party that observes every analyst's page load, which is unacceptable for a client that holds no secret but does hold a session (`DEC-062`, WAVE-1.18 constraint 5). Choosing the version with a `net10.0` target avoids a wrapper compiled for an older framework silently binding to a newer runtime.
+
+**Consequences.** The client bundle grows by the engine plus its locale files; the published size is measured and recorded in the wave's validation rather than assumed. The wrapper owns its own chart instance and disposes it as a component, so this decision adds no interop surface of ours — the one hand-written surface belongs to `DEC-069`. `WAVE-1.20`'s workbenches may use the same service; any chart that needs a number the platform did not record is still forbidden (`DEC-035`, `DEC-070`).
+
+### DEC-069 — TradingView Lightweight Charts 5.3.0 (Apache-2.0) is vendored into `wwwroot` behind one hand-written interop module
+
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+
+**Context.** `WI-0037` names TradingView Lightweight Charts for candlesticks, volume and moving averages. Unlike ApexCharts there is **no NuGet wrapper**: it is a JavaScript library, so approving it means choosing a version, a licence, a delivery mechanism and the C#↔JS contract that will dispose it. `AGENTS.md` §4 treats a vendored third-party asset as the same procurement question as a package.
+
+**Decision.** `lightweight-charts` **5.3.0** is approved, **Apache-2.0**, and is **vendored** as `wwwroot/js/vendor/lightweight-charts.standalone.production.js` (198 600 bytes) with its licence beside it (`lightweight-charts.LICENSE`) and a comment in `index.html` naming version, licence and decision. It is loaded by a same-origin `<script>` tag and driven by **one** hand-written module, `wwwroot/js/piq-price-chart.js`, whose entire surface is `isAvailable()`, `render(elementId, rows) -> handle`, `update(handle, rows)` and `dispose(handle)`. The module maps one recorded row to one library shape and changes no value; the candle direction flag it colours volume with is the recorded `Close >= Open` comparison, computed in C# (`PiqCandleSeries`), not in JavaScript.
+
+**Rationale.** Vendoring is the only mechanism that keeps the privacy boundary intact: a CDN would tell a third party which opportunities an analyst opened. One small module rather than a wrapper dependency keeps the disposal contract auditable — `DEC-071` — and keeps the chart's arithmetic in C#, where a unit test can reach it. Pinning the version and the file in the repository means a rebuild cannot silently change what draws the analyst's price history.
+
+**Consequences.** Upgrading the library is a deliberate act — replace the vendored file, update the number in `index.html` and this decision, and re-run the interop contract test. `PiqChartInteropContractTests` pins the four exports, the disposal calls, the presence of the vendored file and its licence, and that no chart script is loaded from an absolute origin. The library is only as good as the rows it is given: no moving average is drawn (`DEC-070`).
+
+### DEC-070 — The price chart draws no moving average: the platform records no moving-average series
+
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+
+**Context.** `WI-0037`'s title lists moving averages, and `WAVE-1.18`'s seed named the question the title hides: a moving average is **a number the platform did not record**. Computing it in the browser from recorded closes is exactly the client arithmetic `DEC-035` and `DEC-042` forbid — it would put a line on an analyst's screen that no recorded fact supports and that the API cannot reproduce. The honest options were a recorded series, no line with a stated reason, or an amendment naming a source the platform has.
+
+**Decision.** **No moving average is drawn.** `PiqCandleSeries` projects recorded OHLCV only, `PiqPriceChart` states in the panel why the line is absent, and the recorded series the platform would need is logged as `WI-0102` (`PROPOSED`) — a moving average computed **on the platform**, with its own recorded rationale and evidence, the way every other derived number in PIQ travels with its evidence (`DEC-026`, `DEC-036`). The same rule governs the rest of the chart: no return series, no correlation, no volatility, no resampling. Every number plotted is a column the API returned.
+
+**Rationale.** The wave exists to draw recorded facts, not to compute new ones; a chart library does not relieve the constraint, it only makes the violation look professional. `DEC-063` already refused a package for this reason, and refusing the *number* while accepting the *library* is the same principle applied one level down.
+
+**Consequences.** `WI-0037`'s title overstates what the wave delivers, and the backlog records that (`WI-0037` is amended in its evidence). `WI-0102` is the item that would add the line, platform-side. A future workbench that wants an overlay asks the platform for a recorded series first.
+
+### DEC-071 — One chart handle, one owner, released once: the JS-interop disposal contract `WAVE-1.20` inherits
+
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+
+**Context.** `WI-0045` established the client's disposal discipline for event subscriptions and `WAVE-1.17` added `PiqAgentDrawerState`; both were C#-only. A chart library registers a DOM node, a canvas, a resize observer and its own event handlers in the browser, and a Blazor component can be torn down mid-render — a navigation, a re-read, a session change. `WAVE-1.20`'s workbenches will host many chart instances, so the contract had to be decided once, before the first one.
+
+**Decision.** **One handle, one owner, released once.**
+*Ownership.* `PiqPriceChart` is the only place that holds an `IJSObjectReference` and the only place that holds a chart handle; no other component receives either. The JS module keeps the mapping and hands back a numeric handle, and it never stores a .NET reference.
+*Re-render.* A parameter change (a new bar page, a re-read after a session change) calls `update(handle, rows)` through the existing handle. A second chart is never created for the same component instance; the element id is generated once per instance.
+*Disposal.* `DisposeAsync` calls `dispose(handle)` and then disposes the module, clearing both fields **before** the awaits so a torn-down component cannot publish or update anything afterwards. `dispose` is idempotent and safe with a stale handle: it deletes the mapping, calls `chart.remove()`, and clears the container's children. `JSDisconnectedException`, `ObjectDisposedException` and `JSException` during teardown are treated as a teardown already in progress, not as defects.
+*Failure.* If the vendored library is absent or the module throws, the component renders the **recorded SVG panel** (`PiqRecordedBarSeries`) and a sentence naming the reason. Zone 3 therefore keeps a drawn series and a named absence even when JavaScript does not cooperate, and it never shows an empty box.
+*Zone 3.* `PiqPriceChart` replaces `PiqRecordedBarSeries` as zone 3's panel; the older panel survives as that failure fallback, so the dashboard's absence states are unchanged (`DEC-044`).
+
+**Rationale.** The classic WASM chart leak is a handler or a chart that outlives its renderer; the second classic is a double dispose that throws during navigation. One owner, cleared fields before the awaits, and an idempotent JS dispose removes both. Deciding it in prose before the first instance is what lets `WAVE-1.20` add ten charts without re-litigating it.
+
+**Consequences.** A component that needs a second chart owns a second handle and releases it the same way. The contract is pinned by `PiqChartInteropContractTests` (exports and disposal calls) and by inspection of `PiqPriceChart.DisposeAsync`; the browser behaviour itself remains build + unit + host evidence (`DEC-066`, `WI-0096`).
+
+### DEC-072 — Plotly.Blazor 7.2.0 (MIT) is approved for the recorded risk surfaces; two of the four surfaces move to recorded sources and two are deferred with their read named
+
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+
+**Context.** `WI-0038` asks for an option volatility surface, a Greeks exposure heatmap, a correlation matrix and a Monte Carlo scenario distribution. The first three need numbers; the fourth needs a simulation the platform does not run. Reading the system of record changes the shape of the item: `OptionContracts` **is** a recorded table carrying `Strike`, `ExpirationDate`, `ImpliedVolatility`, `Delta`, `Gamma`, `Theta`, `Vega` and `Rho`, scoped to an opportunity by a shadow `OpportunityId` with a cascading foreign key — but no route served it, exactly as no route served `TradeBars` before `WI-0099`. The correlation matrix has no recorded source at all, and computing one in the browser is the forbidden arithmetic.
+
+**Decision.** `Plotly.Blazor` **7.2.0** is approved and referenced by `PIQ.Client.Wasm` — **MIT**, bundling **plotly.js 3.7.0 (MIT)** as static web assets served from this application's own origin, with a `net10.0` build. `WI-0038` is amended to build the read it needs: **`GET /api/opportunities/{opportunityId}/option-chain`**, a read over the existing `OptionContracts` table with no migration and no write path (`IOptionChainRepository` → `OptionChainService` → `OptionChainEndpoints`, `Opportunity.Read`), exactly as `DEC-064` built the bars route inside its wave. `PiqRiskSurfaces` plots, from that read: a **volatility surface** and a **Greeks heatmap**, one recorded column at a time, one recorded option type at a time, with an unrecorded cell left empty and duplicate cells counted rather than averaged. The **scenario distribution** is rendered as the **recorded** bear/base/bull bands from `GET …/expectations`, labelled as recorded bands with no probability implied; a simulated distribution is deferred to `WI-0104`. The **correlation matrix** is deferred to `WI-0103`: it needs a correlation the *platform* computes and records over many opportunities' bars, which is a new domain analytic and a new read, not a client-side sum of squares.
+
+**Rationale.** Two surfaces can be drawn honestly today and two cannot, and the difference is whether the platform recorded the number. Plotting a recorded implied volatility at its recorded strike and expiration is the same act as plotting a recorded sub-score on the radar (`DEC-063`); drawing a correlation from prices the client fetched is a different act entirely. Approving Plotly is justified by the two surfaces it can draw from recorded columns, and the library's 3D and heatmap traces are exactly those two — the deferred pair does not need a different library, it needs data.
+
+**Consequences.** The option-chain route joins the route catalogue and is pinned by `OptionChainRouteTests` (order, scope, recorded values, empty-with-note, `404`, `401`). `PiqSurfaceGrid` owns the placement arithmetic and is unit-tested, including the gap and the collision, so "no interpolation" is a test rather than a comment. The scenario panel ships as recorded bands and says so in the interface; `WI-0103` and `WI-0104` name the two surfaces a later wave must earn. The bundle grows by plotly.js, measured in the validation record.

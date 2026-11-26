@@ -1,3 +1,4 @@
+using ApexCharts;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using PIQ.Client.Shared;
@@ -22,5 +23,9 @@ builder.Services.AddScoped<PiqCredentials>();
 builder.Services.AddScoped<PiqSessionState>();
 builder.Services.AddScoped<PiqAgentDrawerState>();
 builder.Services.AddScoped<PiqApiClient>();
+
+// ApexCharts for Blazor (MIT, DEC-068) owns one chart service per scope; its JavaScript is served from this app's own
+// origin through the package's static web assets, so no CDN and no external origin is introduced.
+builder.Services.AddApexCharts();
 
 await builder.Build().RunAsync();

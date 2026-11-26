@@ -1,0 +1,84 @@
+@using ApexCharts
+
+@*
+    WI-0037: the recorded return attribution, drawn with ApexCharts for Blazor (DEC-068). Every bar is one column the
+    platform's attribution calculation recorded — the client does not add the parts up, does not annualise anything and
+    does not turn a null Sharpe ratio into a zero (DEC-035, DEC-044). The chart is one of the two libraries this wave
+    approves; it is served from the app's own origin through the package's static web assets, never from a CDN.
+*@
+
+@if (Attribution is not { } state)
+{
+    <p class="piq-absent">The recorded return attribution was not read, so no attribution chart is drawn.</p>
+}
+else if (state.Latest is not { } latest)
+{
+    <p class="piq-absent">
+        No return attribution is recorded for @state.Symbol, so there is no decomposition to draw. The attribution is
+        written when the recorded window is attributed; until then the chart shows nothing rather than a zero.
+    </p>
+}
+else
+{
+    var components = PiqAttributionBreakdown.From(latest);
+
+    <div class="piq-attribution">
+        <ApexChart TItem="PiqAttributionComponent"
+                   Title="Recorded return attribution (%)"
+                   Height="260"
+                   XAxisType="XAxisType.Category">
+            <ApexPointSeries TItem="PiqAttributionComponent"
+                             Items="components"
+                             Name="Recorded return (%)"
+                             SeriesType="SeriesType.Bar"
+                             XValue="component => component.Label"
+                             YValue="component => component.Value" />
+        </ApexChart>
+
+        <dl class="piq-quote-facts">
+            <div>
+                <dt>Recorded total</dt>
+                <dd>@Pct(latest.TotalReturn)</dd>
+            </div>
+            <div>
+                <dt>Sharpe ratio</dt>
+                <dd>@(latest.SharpeRatio is { } sharpe ? sharpe.ToString("0.###", CultureInfo.InvariantCulture) : "Not measured")</dd>
+            </div>
+            <div>
+                <dt>Max drawdown</dt>
+                <dd>@Pct(latest.MaxDrawdown)</dd>
+            </div>
+            <div>
+                <dt>Strategy</dt>
+                <dd>@latest.Strategy</dd>
+            </div>
+        </dl>
+
+        <p class="piq-muted">
+            Measured to @latest.MeasurementDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture). @latest.Rationale
+        </p>
+
+        @if (!latest.ComponentsReconcile)
+        {
+            <p class="piq-absent">
+                The platform recorded that these components do not reconcile with the total. The bars show the parts as
+                recorded, and the total above is the platform's own number, not their sum.
+            </p>
+        }
+
+        @if (latest.SharpeRatio is null)
+        {
+            <p class="piq-muted">
+                Sharpe is shown as "not measured" rather than zero: the recorded window could not define the ratio, and
+                zero would be a number the platform never recorded.
+            </p>        }
+    </div>
+}
+
+@code {
+    /// <summary>The recorded attribution state as the API returned it, or <c>null</c> until it has been read.</summary>
+    [Parameter]
+    public PerformanceAttributionState? Attribution { get; set; }
+
+    private static string Pct(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

@@ -1,0 +1,143 @@
+@page "/surfaces/{OpportunityId:guid}"
+@implements IDisposable
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+
+@*
+    WI-0038: the recorded risk surfaces page. It binds two recorded reads — the option chain and the expectation
+    governance state — and hands them to PiqRiskSurfaces, which plots them with Plotly. Nothing on this page is derived:
+    the volatility surface, the Greeks heatmap and the expectation bands are the platform's recorded columns (DEC-072).
+*@
+
+<PageTitle>@(opportunity is null ? "PIQ · Risk surfaces" : $"PIQ · {opportunity.Symbol} risk surfaces")</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to read these recorded surfaces.</p>
+    </div>
+}
+else if (loading)
+{
+    <p class="piq-muted">Reading the recorded option chain and expectation assessment…</p>
+}
+else
+{
+    <header class="piq-dashboard-header">
+        <div>
+            <h1>@(opportunity?.Symbol ?? "Risk surfaces")</h1>
+            <p class="piq-muted">
+                @if (opportunity is { } named)
+                {
+                    <text>@named.CompanyName · recorded option chain and expectation bands</text>
+                }
+                else
+                {
+                    <text>The recorded surfaces below report their own state.</text>
+                }
+            </p>
+        </div>
+        <div class="piq-detail-tags">
+            <a class="piq-button" href="@($"dashboard/{OpportunityId}")">Dashboard</a>
+            <a class="piq-button" href="@($"opportunities/{OpportunityId}")">Recorded opportunity</a>
+        </div>
+    </header>
+
+    @if (opportunityProblem is not null)
+    {
+        <p class="piq-absent">@opportunityProblem</p>
+    }
+
+    @if (chainProblem is not null)
+    {
+        <p class="piq-absent">@chainProblem</p>
+    }
+
+    <PiqRiskSurfaces Chain="chain" Expectations="expectations" />
+
+    <section class="piq-zone">
+        <h2>Surfaces this platform cannot yet feed</h2>
+        <ul class="piq-plain-list piq-muted">
+            <li>
+                <strong>Correlation matrix.</strong> Correlations are numbers the platform does not record, and computing
+                them in the browser is the arithmetic <code>DEC-035</code> forbids. The read that would serve them is
+                logged as <code>WI-0103</code>.
+            </li>
+            <li>
+                <strong>Scenario distribution curve.</strong> The platform runs no Monte Carlo simulation, so the recorded
+                bear/base/bull bands are plotted as recorded values instead. A simulated distribution is logged as
+                <code>WI-0104</code>.
+            </li>
+        </ul>
+    </section>
+}
+
+@code {
+    private bool loading;
+
+    private OpportunitySummary? opportunity;
+    private string? opportunityProblem;
+
+    private OpportunityOptionChain? chain;
+    private string? chainProblem;
+
+    private ExpectationGovernanceState? expectations;
+
+    /// <summary>Canonical opportunity identifier from the route.</summary>
+    [Parameter]
+    public Guid OpportunityId { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>Stops listening when the page is torn down (<c>WI-0045</c>).</summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        try
+        {
+            var opportunityRead = Api.GetOpportunityAsync(OpportunityId);
+            var chainRead = Api.GetOptionChainAsync(OpportunityId);
+            var expectationsRead = Api.GetExpectationsAsync(OpportunityId);
+
+            await Task.WhenAll(opportunityRead, chainRead, expectationsRead);
+
+            var opportunityResult = await opportunityRead;
+            opportunity = opportunityResult.Value;
+            opportunityProblem = Problem(opportunityResult);
+
+            var chainResult = await chainRead;
+            chain = chainResult.Value;
+            chainProblem = Problem(chainResult);
+
+            // The expectations surface already reports its own absence further down; a failed read is named there by
+            // PiqRiskSurfaces, which is handed no state rather than an empty one.
+            expectations = (await expectationsRead).Value;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string? Problem<T>(PiqResult<T> result) => result.IsSuccess
+        ? null
+        : result.ProblemDetail ?? $"The platform answered {result.StatusCode} without saying why.";
+}

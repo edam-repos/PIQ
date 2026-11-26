@@ -569,13 +569,63 @@ its place in the epics below with a `Re-scoped` note pointing at its new wave.
     * *Description*: Implement the Category C charting engine combining ApexCharts for Blazor (operational dashboards, KPI series, return attribution breakdowns) and TradingView Lightweight Charts (real-time candlesticks, volume profile, moving averages) inside the `PiqPriceChart` component.
     * *Acceptance Criteria*: Renders responsive candlestick price series with volume bars and return attribution charts within WASM views.
     * *Note*: **Re-scoped to `WAVE-1.18`** (`DEC-061`). ApexCharts and TradingView are unapproved packages; the wave that
-      executes this is the wave that records their approval.
-    * *Status*: `PROPOSED`
+      executes this is the wave that records their approval. **Executed in `WAVE-1.18`** (`DEC-068`, `DEC-069`): both
+      libraries are approved with their versions and licences. **Amended on the day-one decision** (`DEC-070`): the
+      moving average in the title is *not* drawn, because the platform records no moving-average series and a
+      browser-computed one is the arithmetic `DEC-035` forbids; the recorded series is logged as `WI-0102`.
+    * *Status*: `DONE` (WAVE-1.18, 2026-11-26)
+    * *Evidence*: **Two libraries, both approved and both self-hosted.** `Blazor-ApexCharts` **8.0.0** (MIT; ApexCharts.js
+      8.8.1 core MIT, premium modules unused) draws the recorded return attribution; its engine is served from this
+      application's origin through the package's static web assets and no premium key or feature is configured
+      (`DEC-068`). `lightweight-charts` **5.3.0** (Apache-2.0) draws the candles and the volume strip, vendored as
+      `wwwroot/js/vendor/lightweight-charts.standalone.production.js` (198 600 bytes) with its licence beside it and
+      referenced by `index.html` from the app's own origin (`DEC-069`) — no CDN, no absolute script origin.
+      **`Components/PiqPriceChart.razor`** heads zone 3 with the latest recorded close and its session (`DEC-038`), draws
+      one candle per recorded session through `wwwroot/js/piq-price-chart.js`, states why no moving average is drawn
+      (`DEC-070`), and falls back to `PiqRecordedBarSeries` plus a named reason when the library or the interop fails —
+      so the zone never loses its drawn series or its absence state. **`Components/PiqReturnAttribution.razor`** charts the
+      three recorded components (capital gain, option premium, dividends) with the platform's recorded total, its recorded
+      Sharpe ratio shown as *not measured* when absent (never `0`), the recorded max drawdown, and an explicit line when
+      the platform recorded that the components do not reconcile — the client adds nothing up.
+      **Disposal** (`DEC-071`): one `IJSObjectReference` and one handle, both owned by `PiqPriceChart`; `update` reuses the
+      handle on a parameter change; `DisposeAsync` clears both fields before awaiting, calls `dispose(handle)` (which
+      deletes the mapping, calls `chart.remove()` and clears the node) and then disposes the module, treating
+      `JSDisconnectedException`/`ObjectDisposedException`/`JSException` as a teardown in progress.
+      **Proven without a browser** (`DEC-066`): `PiqChartPayloadTests` (13 facts) pin the candle projection (order
+      preserved, recorded OHLCV unchanged, `Close >= Open` direction, empty → no candle, business-day format), the
+      attribution breakdown (three recorded components, no sum, an unreconciled total left as recorded) and the surface
+      grid; `PiqChartInteropContractTests` (4 facts) pin the module's four exports, that disposal removes the chart, that
+      the vendored library and its Apache-2.0 licence travel in `wwwroot`, and that no chart script is loaded from an
+      absolute origin. `PiqClientContractTests` (+3 facts) read the API's real attribution and chain payloads, including
+      `sharpeRatio: null`. **Limit** (unchanged, `WI-0096`): no browser instrument, so "the chart paints" rests on the
+      zero-warning build, those facts and the served-asset facts — not on a rendered canvas.
   * `WI-0038` | `P2` | **Integrate Plotly for Blazor (Advanced Analytical & Risk Surfaces)**
     * *Description*: Integrate Plotly for Blazor to render 3D option volatility surfaces, multi-factor correlation matrices, portfolio risk heatmaps, and Monte Carlo scenario distribution curves.
     * *Acceptance Criteria*: Interactive Plotly surfaces render volatility skew, Greeks exposure heatmaps, and scenario distribution curves.
-    * *Note*: **Re-scoped to `WAVE-1.18`** (`DEC-061`), sharing the charting approval with `WI-0037`.
-    * *Status*: `PROPOSED`
+    * *Note*: **Re-scoped to `WAVE-1.18`** (`DEC-061`), sharing the charting approval with `WI-0037`. **Executed in
+      `WAVE-1.18`** (`DEC-072`): `Plotly.Blazor` **7.2.0** is approved, and the item is **amended to build the read it
+      needs** — the recorded option chain had no route. Two of the four surfaces ship from recorded columns (volatility
+      surface, Greeks heatmap); the scenario panel ships as the **recorded** bands rather than a simulation; the
+      correlation matrix has no recorded source and moves to `WI-0103`, the simulated distribution to `WI-0104`.
+    * *Status*: `DONE` (WAVE-1.18, 2026-11-26)
+    * *Evidence*: **The read it needed.** `GET /api/opportunities/{opportunityId}/option-chain` (`Opportunity.Read`) —
+      `IOptionChainRepository` / `OptionChainRepository` read the `OptionContracts` rows scoped to the opportunity by the
+      shadow `OpportunityId` foreign key, ordered by expiration, then strike, then option type, bounded at 5 000 rows;
+      `OptionChainService` projects them and supplies `NoContractsRecordedNote` for an empty chain; `404` for an unknown
+      opportunity. **No migration and no write path** — the table and its cascading foreign key already existed, exactly
+      as `DEC-064` found for `TradeBars`. **`Components/PiqRiskSurfaces.razor`** plots, from that read, a **volatility
+      surface** and a **Greeks heatmap** (implied volatility, delta, gamma, theta, vega, rho; one recorded option type at a
+      time) with `Plotly.Blazor` 7.2.0 (MIT; plotly.js 3.7.0 MIT) served from the app's own origin, and the **recorded
+      expectation bands** from `GET …/expectations` labelled as recorded bands with no probability implied. A cell the
+      chain does not cover stays empty (a gap, never `0` and never interpolated), two contracts in one cell plot the last
+      recorded one and are counted, and the panel names the two surfaces it cannot yet feed (`WI-0103`, `WI-0104`).
+      `Pages/RiskSurfaces.razor` (`/surfaces/{id}`) binds the chain and the expectation state; zone 3 of the dashboard
+      links to it. **Proven**: `PiqSurfaceGrid` (6 of the 13 facts in `PiqChartPayloadTests`) pins ascending recorded axes, the
+      unrecorded cell as `null`, the collision count, option-type scoping and every measure's own column;
+      `OptionChainRouteTests` (4 integration facts against the real system of record) pin the recorded values and order,
+      that another opportunity's contracts are not returned, the empty chain with the platform's note, `404` and `401`.
+      **Limit**: no browser instrument (unchanged, `WI-0096`), and the `OptionContracts` table has no ingestion path yet,
+      so a real chain renders the platform's empty-chain note until options ingestion lands.
   * `WI-0039` | `P2` | **Integrate Mermaid for Blazor (Living Thesis Trees & Flowcharts)**
     * *Description*: Integrate the Mermaid rendering engine for dynamic living-thesis assumption trees with colour-coded health nodes (green = valid, yellow = strained, red = invalidated) and event-to-expectation flowcharts.
     * *Acceptance Criteria*: Mermaid renders interactive, zoomable thesis dependency trees with dynamic state updates.
@@ -681,7 +731,7 @@ Business Goal (IIM Platform)
       ├── WAVE-1.8: Hardening & Test-Debt Closure (before WAVE-1.2)
       │    └── EPIC-115: Catalog & Developer-Loop Hardening (FEAT-1151 -> WI-0049..WI-0053)
       ├── WAVE-1.17: Primary Dashboard Six Zones (EPIC-111 -> WI-0036; WI-0099 bars route)
-      ├── WAVE-1.18: Charting Stack — ApexCharts, TradingView, Plotly (EPIC-112 -> WI-0037, WI-0038)
+      ├── WAVE-1.18: Charting Stack — ApexCharts, TradingView, Plotly (EPIC-112 -> WI-0037, WI-0038; option-chain route)
       ├── WAVE-1.19: Mermaid Thesis Trees & Event Flow (EPIC-112 -> WI-0039)
       └── WAVE-1.20: Analyst Workbenches 1–4 (EPIC-113 -> WI-0040, WI-0044)
 ```
@@ -1033,6 +1083,30 @@ Edam providers for the buffering).
 
 ---
 
+#### Discoveries logged by `WAVE-1.18`, not absorbed
+
+* `WI-0102` | `P2` | **Record the moving-average series the price chart is not allowed to compute**
+    * *Description*: `WI-0037`'s title lists moving averages and `WAVE-1.18` draws none (`DEC-070`). The reason is not the library: a moving average is a number the platform never recorded, and averaging recorded closes in the browser would put a line on an analyst's screen that no recorded fact supports (`DEC-035`, `DEC-042`). The honest source is the platform's own arithmetic over recorded bars, returned as a recorded series with its rationale and evidence the way every other derived number travels (`DEC-026`, `DEC-036`) — either computed on read with a recorded fingerprint, or persisted per session.
+    * *Acceptance Criteria*: A read serves a moving-average series over the recorded bars for a named window, each point carries the evidence it was computed from, a recorded decision states whether the points are persisted or recomputed, and `PiqPriceChart` draws it as a line labelled with that window instead of the current "no moving average" note.
+    * *Status*: `PROPOSED`
+
+* `WI-0103` | `P2` | **Record the correlation a matrix needs, on the platform's side of the wire**
+    * *Description*: `WI-0038` asks for a multi-factor correlation matrix and `WAVE-1.18` does not draw one (`DEC-072`). No recorded number supports it: a correlation is a computed analytic over many opportunities' recorded bars, and computing it in the browser is the arithmetic `DEC-035` forbids. Serving it means a domain correlation function with its own recorded evidence and a read scoped to a set of opportunities — a new analytic and a new route, not a chart change.
+    * *Acceptance Criteria*: A domain function computes the correlation coefficients over recorded bar series and names its evidence; a recorded decision states the window, the minimum observation count and what an undefined coefficient reports; a read serves the matrix with an explicit absence for any pair the record cannot support; a `Plotly` heatmap renders it and no client code computes a coefficient.
+    * *Status*: `PROPOSED`
+
+* `WI-0104` | `P3` | **Simulate a scenario distribution, or record that the platform does not**
+    * *Description*: `WI-0038` asks for Monte Carlo scenario distribution curves and `WAVE-1.18` plots the **recorded** bear/base/bull bands instead, labelled as recorded bands with no probability implied (`DEC-072`). A distribution is a simulation, and the platform has no simulation anywhere; PIQ's non-goal is prediction (`AGENTS.md` §1), so this may be an item to decline rather than build. If it is built, the simulation belongs to the platform's analytics with a recorded seed, inputs and rationale, and the chart reads its output.
+    * *Acceptance Criteria*: A recorded decision either declines the surface and names what the recorded bands already answer, or specifies the simulation (inputs, seed, distribution family, recorded evidence) as platform analytics with a read; in either case no client-side simulation exists.
+    * *Status*: `PROPOSED`
+
+* `WI-0105` | `P3` | **The chart packages publish every build and locale they ship, not only the ones the client uses**
+    * *Description*: `WAVE-1.18` adds three chart engines and the published client grows by **10 primary asset files / 7.27 MB** (3.97 MB of pre-compressed variants on top): `plotly-3.7.0.min.js` **4 851 164** bytes *and* `plotly-basic-3.7.0.min.js` **1 119 926** bytes (the client's `PlotlyChart` loads one of them), `apexcharts.full.min.js` **1 362 629** bytes plus **62 locale JSON files** and an `ignite-ui` feature script the client never references, and the vendored `lightweight-charts` **198 600** bytes. This wave's publish folder holds **381 files / 37.52 MB** including `.br`/`.gz` variants, so the count is not directly comparable to the 428-file scan `WAVE-1.17` recorded — but the chart engines above are the whole of the growth. This is the same class of cost `WI-0101` recorded for `PIQ.Domain`, an order of magnitude larger.
+    * *Acceptance Criteria*: Either the publish excludes the unused chart artefacts (the `plotly-basic` build the wrapper does not load, the unused locales and feature script), or a recorded decision states why the whole distribution ships; the published asset count and size are re-measured and the secret scan stays clean.
+    * *Status*: `PROPOSED`
+
+---
+
 ### Wave 1.17: Primary Dashboard Six Zones (`WAVE-1.17`)
 
 *Session Context*: `Session: Stage-1-Wave-1.17` · *Scheduled*: after `WAVE-1.6` closes
@@ -1054,12 +1128,19 @@ discoveries `WI-0100`, `WI-0101` logged `PROPOSED`.
 ### Wave 1.18: Charting Stack — ApexCharts, TradingView, Plotly (`WAVE-1.18`)
 
 *Session Context*: `Session: Stage-1-Wave-1.18`
-*Focus*: `WI-0037` (`PiqPriceChart`: candlesticks, volume, moving averages, return attribution) and `WI-0038` (volatility
-surfaces, correlation matrices, risk heatmaps, scenario distributions).
-*Day-one decision*: the package approval itself — ApexCharts for Blazor, TradingView Lightweight Charts (JS interop) and Plotly,
-with their versions, licences and the JS-interop disposal contract (`WI-0045` established the disposal discipline;
-`PIQ.Client.Shared` holds the DTOs). No component is written before that decision is recorded, exactly as `DEC-061` required here.
-*Entry*: `WI-0037` (`PROPOSED`). *Wave Status*: `PROPOSED`.
+*Session extent*: wave range `WAVE-1.18` · item range `WI-0037`, `WI-0038` (two items). `WI-0038` was amended on the
+day-one decision (`DEC-072`) to include the option-chain read it needs, exactly as `DEC-064` built the bars route inside
+`WAVE-1.17`; the two surfaces with no recorded source were logged, not fabricated (`WI-0103`, `WI-0104`).
+*Focus*: `WI-0037` (`PiqPriceChart`: candlesticks, volume, return attribution) and `WI-0038` (volatility surface, Greeks
+heatmap, recorded expectation bands).
+*Day-one decisions*: five, recorded in writing before the first component — `DEC-068` ApexCharts for Blazor 8.0.0 (MIT,
+self-hosted), `DEC-069` TradingView Lightweight Charts 5.3.0 (Apache-2.0, vendored) behind one hand-written interop
+module, `DEC-070` no moving average and `WI-0102` for the recorded series, `DEC-071` the one-handle disposal contract,
+`DEC-072` Plotly.Blazor 7.2.0 (MIT) plus the option-chain read and the two deferred surfaces.
+*Entry*: `WI-0037` (`READY` 2026-11-26). *Wave Status*: `DONE` — opened and closed 2026-11-26 with `WI-0037` and
+`WI-0038` `DONE`; no migration, no schema change, no secret. Closure record: `docs/handoff/Wave-1-18.md`; evidence:
+`docs/validation/validation-index.md` § `WAVE-1.18`; discoveries `WI-0102`, `WI-0103`, `WI-0104` logged `PROPOSED`;
+successor seed `docs/handoff/Wave-1-19-Kickoff.md`.
 
 ### Wave 1.19: Mermaid — Thesis Trees & Event Flow (`WAVE-1.19`)
 

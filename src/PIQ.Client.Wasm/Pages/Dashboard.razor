@@ -45,6 +45,7 @@ else
                 <PiqStatusTag Label="Lifecycle" Value="@tagged.Thesis.LifecycleState.ToString()" />
                 <PiqStatusTag Label="Industry" Value="@tagged.Industry" />
             }
+            <a class="piq-button" href="@($"surfaces/{OpportunityId}")">Risk surfaces</a>
             <a class="piq-button" href="@($"opportunities/{OpportunityId}")">Recorded opportunity</a>
         </div>
     </header>
@@ -302,7 +303,9 @@ else
             }
             else
             {
-                <PiqRecordedBarSeries Series="bars" />
+                <PiqPriceChart Series="bars"
+                               Attribution="attribution"
+                               AttributionProblem="attributionProblem" />
             }
         </section>
 
@@ -423,6 +426,9 @@ else
     private OpportunityBarSeries? bars;
     private string? barsProblem;
 
+    private PerformanceAttributionState? attribution;
+    private string? attributionProblem;
+
     /// <summary>Canonical opportunity identifier from the route.</summary>
     [Parameter]
     public Guid OpportunityId { get; set; }
@@ -462,6 +468,7 @@ else
             var recalibrationsRead = Api.GetRecalibrationsAsync(OpportunityId);
             var notificationsRead = Api.GetNotificationsAsync(OpportunityId);
             var barsRead = Api.GetBarsAsync(OpportunityId);
+            var attributionRead = Api.GetAttributionAsync(OpportunityId);
 
             // One failing route must not blank the dashboard: each zone reports its own surface, which is why the
             // reads are held separately instead of being awaited into a single failure.
@@ -474,7 +481,8 @@ else
                 eventsRead,
                 recalibrationsRead,
                 notificationsRead,
-                barsRead);
+                barsRead,
+                attributionRead);
 
             var opportunityResult = await opportunityRead;
             opportunity = opportunityResult.Value;
@@ -515,6 +523,10 @@ else
             var barsResult = await barsRead;
             bars = barsResult.Value;
             barsProblem = Problem(barsResult);
+
+            var attributionResult = await attributionRead;
+            attribution = attributionResult.Value;
+            attributionProblem = Problem(attributionResult);
         }
         finally
         {

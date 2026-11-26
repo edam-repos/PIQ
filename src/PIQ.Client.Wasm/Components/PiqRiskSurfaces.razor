@@ -1,0 +1,276 @@
+@using Plotly.Blazor
+@using Plotly.Blazor.Traces
+
+@*
+    WI-0038: the recorded risk surfaces, drawn with Plotly (DEC-072). Every value here is a column the options ingestion
+    path wrote: implied volatility or one of the five Greeks, placed at the recorded strike and the recorded expiration.
+
+    What this panel deliberately does not do: it does not interpolate a missing cell (the gap stays a gap), it does not
+    price a contract, it does not estimate a Greek, it does not compute a correlation and it does not simulate a
+    distribution (DEC-035, DEC-072). The surfaces the platform cannot yet feed are named beneath the panels rather than
+    filled in with something plausible.
+*@
+
+@if (Chain is not { } chain)
+{
+    <p class="piq-absent">The recorded option chain was not read, so no risk surface is drawn.</p>
+}
+else if (chain.Contracts.Count == 0)
+{
+    <p class="piq-absent">
+        @(chain.Note ?? "No option contract is recorded for this opportunity, so no surface can be plotted.")
+    </p>
+}
+else
+{
+    <div class="piq-surface-controls">
+        <label>
+            Recorded column
+            <select @bind="measure" @bind:after="Replot">
+                @foreach (var candidate in Measures)
+                {
+                    <option value="@candidate">@PiqSurfaceMeasureReader.Name(candidate)</option>
+                }
+            </select>
+        </label>
+        <label>
+            Recorded option type
+            <select @bind="optionType" @bind:after="Replot">
+                @foreach (var candidate in OptionTypes)
+                {
+                    <option value="@candidate">@candidate</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    @if (!surface.IsPlottable)
+    {
+        <p class="piq-absent">
+            No @optionType contract is recorded, so the @PiqSurfaceMeasureReader.Name(measure) surface has nothing to
+            plot. The options are the recorded contract types; neither is filled in.
+        </p>
+    }
+    else
+    {
+        <p class="piq-muted">
+            @PiqSurfaceMeasureReader.Name(measure) over @surface.Strikes.Count recorded
+            strike@(surface.Strikes.Count == 1 ? string.Empty : "s") and @surface.Expirations.Count recorded
+            expiration@(surface.Expirations.Count == 1 ? string.Empty : "s"): @surface.RecordedCells of
+            @(surface.Strikes.Count * surface.Expirations.Count) cells carry a recorded value.
+            @if (surface.RecordedCells < surface.Strikes.Count * surface.Expirations.Count)
+            {
+                <span>A cell with no recorded contract is left empty; nothing is interpolated.</span>
+            }
+            @if (surface.Collisions > 0)
+            {
+                <span>@surface.Collisions cell@(surface.Collisions == 1 ? string.Empty : "s") held more than one recorded contract; the last recorded one is plotted.</span>
+            }
+        </p>
+
+        <div id="@SurfaceElementId" class="piq-surface-canvas">
+            <PlotlyChart Data="surfaceTraces" DivId="@(SurfaceElementId + "-plot")" />
+        </div>
+
+        <h3 class="piq-zone-subheading">Greeks exposure heatmap</h3>
+
+        <div id="@HeatmapElementId" class="piq-surface-canvas">
+            <PlotlyChart Data="heatmapTraces" DivId="@(HeatmapElementId + "-plot")" />
+        </div>
+
+        <p class="piq-muted">
+            @chain.TotalRecordedContracts recorded contract@(chain.TotalRecordedContracts == 1 ? string.Empty : "s") held
+            for @chain.Symbol. Expirations: @string.Join(", ", surface.Expirations.Select(date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))).
+        </p>
+    }
+}
+
+<h3 class="piq-zone-subheading">Recorded expectation bands</h3>
+
+@if (Expectations is not { LatestAssessment: { IsAssessable: true } assessment })
+{
+    <p class="piq-absent">
+        No assessable expectation assessment is recorded, so there is no recorded band to plot. A distribution curve is
+        not drawn in its place: the platform runs no simulation, and such a curve would be a number it never recorded
+        (<code>DEC-072</code>).
+    </p>
+}
+else if (recordedBands.Count == 0)
+{
+    <p class="piq-absent">
+        The recorded assessment is assessable but carries no recorded band value, so nothing is plotted. @assessment.Rationale
+    </p>
+}
+else
+{
+    <div id="@BandElementId" class="piq-surface-canvas">
+        <PlotlyChart Data="bandTraces" DivId="@(BandElementId + "-plot")" />
+    </div>
+
+    <p class="piq-muted">
+        The recorded @string.Join(", ", recordedBands.Select(band => band.Label.ToLowerInvariant())) value@(recordedBands.Count == 1 ? string.Empty : "s")
+        of the latest @assessment.ExpectationType assessment, over @assessment.ExpectationCount recorded
+        expectation@(assessment.ExpectationCount == 1 ? string.Empty : "s"). These are recorded bands, not a simulated
+        distribution: no Monte Carlo run, and no probability is implied.
+        @if (recordedBands.Count < 3)
+        {
+            <span>The band@(recordedBands.Count == 1 ? string.Empty : "s") the record could not support @(recordedBands.Count == 1 ? "is" : "are") absent for that reason.</span>
+        }
+    </p>
+}
+
+@code {
+    private static readonly PiqSurfaceMeasure[] Measures =
+    [
+        PiqSurfaceMeasure.ImpliedVolatility,
+        PiqSurfaceMeasure.Delta,
+        PiqSurfaceMeasure.Gamma,
+        PiqSurfaceMeasure.Theta,
+        PiqSurfaceMeasure.Vega,
+        PiqSurfaceMeasure.Rho,
+    ];
+
+    private static readonly string[] OptionTypes = ["Call", "Put"];
+
+    private PiqSurfaceMeasure measure = PiqSurfaceMeasure.ImpliedVolatility;
+    private string optionType = "Call";
+
+    private PiqSurfaceGrid surface = PiqSurfaceGrid.From([], "Call", PiqSurfaceMeasure.ImpliedVolatility);
+    private PiqSurfaceGrid exposures = PiqSurfaceGrid.From([], "Call", PiqSurfaceMeasure.Delta);
+    private IReadOnlyList<(string Label, decimal Value)> recordedBands = [];
+
+    private IList<ITrace> surfaceTraces = [];
+    private IList<ITrace> heatmapTraces = [];
+    private IList<ITrace> bandTraces = [];
+
+    /// <summary>The recorded option chain as the route returned it, or <c>null</c> until it has been read.</summary>
+    [Parameter]
+    public OpportunityOptionChain? Chain { get; set; }
+
+    /// <summary>The recorded expectation state whose bands the last panel plots, or <c>null</c> when it was not read.</summary>
+    [Parameter]
+    public ExpectationGovernanceState? Expectations { get; set; }
+
+    private string SurfaceElementId { get; } = $"piq-surface-{Guid.NewGuid():N}";
+
+    private string HeatmapElementId { get; } = $"piq-heatmap-{Guid.NewGuid():N}";
+
+    private string BandElementId { get; } = $"piq-bands-{Guid.NewGuid():N}";
+
+    /// <inheritdoc />
+    protected override void OnParametersSet() => Recompute();
+
+    private void Replot()
+    {
+        Recompute();
+        StateHasChanged();
+    }
+
+    private void Recompute()
+    {
+        IReadOnlyList<RecordedOptionContract> contracts = Chain is { } chain ? chain.Contracts : [];
+
+        surface = PiqSurfaceGrid.From(contracts, optionType, measure);
+        exposures = PiqSurfaceGrid.From(contracts, optionType, PiqSurfaceMeasure.Delta);
+        recordedBands = ReadBands(Expectations);
+
+        surfaceTraces = BuildSurface(surface);
+        heatmapTraces = BuildHeatmap(exposures);
+        bandTraces = BuildBands(recordedBands);
+    }
+
+    private static IReadOnlyList<(string Label, decimal Value)> ReadBands(ExpectationGovernanceState? expectations)
+    {
+        if (expectations?.LatestAssessment is not { IsAssessable: true } assessment)
+        {
+            return [];
+        }
+
+        var bands = new List<(string Label, decimal Value)>(3);
+
+        if (assessment.Bear is { } bear)
+        {
+            bands.Add(("Bear", bear));
+        }
+
+        if (assessment.Base is { } baseValue)
+        {
+            bands.Add(("Base", baseValue));
+        }
+
+        if (assessment.Bull is { } bull)
+        {
+            bands.Add(("Bull", bull));
+        }
+
+        return bands;
+    }
+
+    private static IList<ITrace> BuildSurface(PiqSurfaceGrid grid)
+    {
+        if (!grid.IsPlottable)
+        {
+            return [];
+        }
+
+        return
+        [
+            new Surface
+            {
+                Name = PiqSurfaceMeasureReader.Name(grid.Measured),
+                X = grid.Strikes.Select(strike => (object)strike).ToArray(),
+                Y = grid.Expirations.Select(Expiration).ToArray(),
+                Z = Cells(grid),
+                ShowScale = true,
+            },
+        ];
+    }
+
+    private static IList<ITrace> BuildHeatmap(PiqSurfaceGrid grid)
+    {
+        if (!grid.IsPlottable)
+        {
+            return [];
+        }
+
+        return
+        [
+            new HeatMap
+            {
+                Name = PiqSurfaceMeasureReader.Name(grid.Measured),
+                X = grid.Strikes.Select(strike => (object)strike).ToArray(),
+                Y = grid.Expirations.Select(Expiration).ToArray(),
+                Z = Cells(grid),
+                ShowScale = true,
+            },
+        ];
+    }
+
+    private static IList<ITrace> BuildBands(IReadOnlyList<(string Label, decimal Value)> bands)
+    {
+        if (bands.Count == 0)
+        {
+            return [];
+        }
+
+        return
+        [
+            new Bar
+            {
+                Name = "Recorded band",
+                X = bands.Select(band => (object)band.Label).ToArray(),
+                Y = bands.Select(band => (object)band.Value).ToArray(),
+            },
+        ];
+    }
+
+    /// <summary>
+    /// The recorded cells as Plotly's row-major matrix. A cell with no recorded contract travels as <c>null</c>, which
+    /// Plotly draws as a gap — never as a zero and never as a value interpolated from a neighbour.
+    /// </summary>
+    private static object[] Cells(PiqSurfaceGrid grid) => grid.Values
+        .Select(row => (object)row.Select(cell => (object?)cell).ToArray())
+        .ToArray();
+
+    private static object Expiration(DateTime date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}

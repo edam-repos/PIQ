@@ -1028,3 +1028,49 @@ code {
         gap: 0.6rem;
     }
 }
+
+/* Charting stack (WAVE-1.18, WI-0037 / WI-0038): the two library canvases and the recorded panel they fall back to. */
+.piq-candle-canvas {
+    height: 340px;
+    width: 100%;
+    margin: 0.75rem 0 0.5rem;
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+}
+
+.piq-attribution {
+    margin-top: 0.75rem;
+}
+
+.piq-surface-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 0 0 1rem 0;
+}
+
+.piq-surface-controls label {
+    color: var(--piq-muted);
+    display: flex;
+    flex-direction: column;
+    font-size: 0.85rem;
+    gap: 0.3rem;
+}
+
+.piq-surface-controls select {
+    background: var(--piq-surface-2);
+    border: 1px solid var(--piq-border);
+    border-radius: 8px;
+    color: var(--piq-text);
+    padding: 0.3rem 0.5rem;
+}
+
+.piq-surface-canvas {
+    min-height: 360px;
+    width: 100%;
+    margin: 0 0 1rem 0;
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+}

@@ -264,4 +264,114 @@ public sealed class PiqClientContractTests
         Assert.Equal(1, read.LatestAssessment.ChallengedCount);
         Assert.Empty(read.Transitions);
     }
+
+    [Fact]
+    public void ARecordedAttributionKeepsItsStrategyAsANameAndItsAbsentSharpeAsAnAbsence()
+    {
+        const string attribution = """
+            {
+              "opportunityId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+              "symbol": "PIQX",
+              "latest": {
+                "measurementDate": "2026-11-20T00:00:00Z",
+                "strategy": "CoveredCall",
+                "capitalGainReturn": 4.25,
+                "premiumIncomeReturn": 1.75,
+                "dividendReturn": 0.5,
+                "totalReturn": 6.5,
+                "sharpeRatio": null,
+                "maxDrawdown": 8.75,
+                "componentsReconcile": true,
+                "rationale": "Capital gain plus premium plus dividends.",
+                "evidence": [ "TradeBars: 250 sessions" ]
+              },
+              "history": [
+                {
+                  "measurementDate": "2026-11-20T00:00:00Z",
+                  "strategy": "CoveredCall",
+                  "capitalGainReturn": 4.25,
+                  "premiumIncomeReturn": 1.75,
+                  "dividendReturn": 0.5,
+                  "totalReturn": 6.5,
+                  "sharpeRatio": null,
+                  "maxDrawdown": 8.75,
+                  "componentsReconcile": true,
+                  "rationale": "Capital gain plus premium plus dividends.",
+                  "evidence": [ "TradeBars: 250 sessions" ]
+                }
+              ]
+            }
+            """;
+
+        var read = JsonSerializer.Deserialize<PerformanceAttributionState>(attribution, PiqClientJson.Options);
+
+        Assert.NotNull(read);
+        Assert.Equal(PositionStrategy.CoveredCall, read!.Latest!.Strategy);
+        Assert.Null(read.Latest.SharpeRatio);
+        Assert.Equal(6.5m, read.Latest.TotalReturn);
+        Assert.Equal(4.25m, read.Latest.CapitalGainReturn);
+        Assert.Single(read.History);
+    }
+
+    [Fact]
+    public void AnEmptyOptionChainCarriesThePlatformsNoteRatherThanNulls()
+    {
+        const string chain = """
+            {
+              "opportunityId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+              "symbol": "PIQX",
+              "totalRecordedContracts": 0,
+              "contracts": [],
+              "note": "No option contract is recorded for this opportunity."
+            }
+            """;
+
+        var read = JsonSerializer.Deserialize<OpportunityOptionChain>(chain, PiqClientJson.Options);
+
+        Assert.NotNull(read);
+        Assert.Empty(read!.Contracts);
+        Assert.Equal(0, read.TotalRecordedContracts);
+        Assert.Equal("No option contract is recorded for this opportunity.", read.Note);
+    }
+
+    [Fact]
+    public void ARecordedContractKeepsItsRecordedVolatilityAndGreeks()
+    {
+        const string chain = """
+            {
+              "opportunityId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+              "symbol": "PIQX",
+              "totalRecordedContracts": 1,
+              "contracts": [
+                {
+                  "contractId": "PIQX-2027-01-15-C-100",
+                  "optionType": "Call",
+                  "strike": 100.0,
+                  "expirationDate": "2027-01-15T00:00:00Z",
+                  "bid": 4.10,
+                  "ask": 4.30,
+                  "lastPrice": 4.20,
+                  "volume": 1200,
+                  "openInterest": 5400,
+                  "impliedVolatility": 0.3125,
+                  "delta": 0.61,
+                  "gamma": 0.021,
+                  "theta": -0.014,
+                  "vega": 0.118,
+                  "rho": 0.019
+                }
+              ],
+              "note": null
+            }
+            """;
+
+        var read = JsonSerializer.Deserialize<OpportunityOptionChain>(chain, PiqClientJson.Options);
+
+        var contract = Assert.Single(read!.Contracts);
+        Assert.Equal("Call", contract.OptionType);
+        Assert.Equal(100.0m, contract.Strike);
+        Assert.Equal(0.3125m, contract.ImpliedVolatility);
+        Assert.Equal(0.61m, contract.Delta);
+        Assert.Null(read.Note);
+    }
 }

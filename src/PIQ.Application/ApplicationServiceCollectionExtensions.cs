@@ -42,6 +42,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IMemoryService, MemoryService>();
         services.TryAddScoped<IForecastVarianceService, ForecastVarianceService>();
         services.TryAddScoped<IOpportunityBarService, OpportunityBarService>();
+        services.TryAddScoped<IOptionChainService, OptionChainService>();
 
         return services;
     }

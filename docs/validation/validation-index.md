@@ -793,3 +793,119 @@ it loaded while subscribed to `Changed`) issues an unbounded sequence of reads; 
 and not absorbed. `WI-0101` — the client bundle publishes the canonical domain assembly (`PIQ.Domain.*.wasm`, **326 933**
 bytes / 117 297 gzipped, plus an 83 900-byte `.pdb`) so two enums can travel as names. Both stay `PROPOSED` in
 `backlog-index.md`.
+
+## WAVE-1.18 · `WI-0037`, `WI-0038` (validated 2026-11-26)
+
+**Environment.** .NET SDK **11.0.100** (`dotnet --version`; no `global.json` pins it — `WI-0098`) · Windows · `PIQ.slnx` ·
+SQL Server 2025 on `localhost,1433` · compose group `piq-postgres` (5432) and `piq-catalog-mssql` (1434) up, which the
+integration suite requires. The gate was run where the MSBuild/Roslyn servers can open a named pipe; inside the confined
+sandbox the same command fails as `MSB3883` / "MSBuild server unavailable" (the recorded environment constraint, not a code
+defect).
+
+**Scope.** Two items, both `DONE`: `WI-0037` (the dual charting stack and `PiqPriceChart`) and `WI-0038` (Plotly risk
+surfaces, plus the option-chain read the item needed, built inside the wave like `WI-0099` in `WAVE-1.17`). Five decisions
+were recorded **before the first component**: `DEC-068` ApexCharts for Blazor 8.0.0 (MIT, self-hosted), `DEC-069`
+TradingView Lightweight Charts 5.3.0 (Apache-2.0, vendored) behind one hand-written interop module, `DEC-070` no moving
+average (the platform records none; `WI-0102`), `DEC-071` the one-handle disposal contract, `DEC-072` Plotly.Blazor 7.2.0
+(MIT) with two surfaces from recorded columns and two deferred (`WI-0103`, `WI-0104`).
+
+### Package sign-off (every package added names its version and licence)
+
+| Library | Version | Licence | Delivery | Evidence |
+| :--- | :--- | :--- | :--- | :--- |
+| ApexCharts for Blazor (`Blazor-ApexCharts`) | **8.0.0** (`lib/net10.0`) | **MIT** — ApexCharts.js 8.8.1 core MIT; premium modules unused, no key, no watermark | Package static web assets, served from this app's origin (`_content/Blazor-ApexCharts/…`) | `DEC-068`; `/ _content/Blazor-ApexCharts/js/blazor-apexcharts.js` **200** (58 088 B) |
+| TradingView Lightweight Charts (`lightweight-charts`) | **5.3.0** | **Apache-2.0** | **Vendored** `wwwroot/js/vendor/lightweight-charts.standalone.production.js` (198 600 B) + `lightweight-charts.LICENSE` | `DEC-069`; served **200**; `PiqChartInteropContractTests` pins file, licence and the absence of an absolute script origin |
+| Plotly for Blazor (`Plotly.Blazor`) | **7.2.0** (`lib/net10.0`) | **MIT** — plotly.js 3.7.0 MIT | Package static web assets, served from this app's origin (`_content/Plotly.Blazor/…`) | `DEC-072`; `/ _content/Plotly.Blazor/plotly-3.7.0.min.js` **200** (4 851 164 B) |
+
+No CDN, no external script origin, and no credential in any chart configuration: the vendored asset is loaded by a
+same-origin `<script>`, the two packages load their engines through their own ES modules, and
+`PiqChartInteropContractTests.TheShellLoadsTheChartLibraryFromItsOwnOriginAndNamesNoExternalScript` fails if an absolute
+`src="http…"` or a `cdn.` reference appears in `index.html`.
+
+### Build gate
+
+| Command | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release` | Build succeeded — **0 warnings, 0 errors** |
+| `dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug` | Build succeeded — 0 warnings, 0 errors |
+| `dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug` | Build succeeded — 0 warnings, 0 errors |
+
+### Test gate
+
+| Suite | Result |
+| :--- | :--- |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **429 passed / 0 failed / 0 skipped** (409 at the wave's open; **+20** facts: 13 candle/attribution/surface payload, 4 interop contract, 3 recorded-contract reads) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **119 passed / 0 failed / 0 skipped** (115 at the wave's open; **+4** option-chain route facts) |
+
+### What is proven, per item
+
+**`WI-0037` — the chart is two recorded surfaces, not a computation.**
+`PiqCandleSeries` maps one recorded session to one candle, preserves the route's order, carries OHLCV unchanged, marks the
+volume tone from the recorded `Close >= Open`, produces no candle for an empty series, and formats the session as the
+library's business day — 5 facts. `PiqAttributionBreakdown` returns exactly the platform's three recorded components, and a
+deliberately unreconciled total is neither recomputed nor hidden — 2 facts. `PiqPriceChart` disposes what it subscribes to
+(`DEC-071`): one module reference and one handle, cleared before the awaits, `dispose(handle)` → `chart.remove()` +
+`replaceChildren()`, module disposed last, teardown exceptions swallowed as a teardown in progress. When the library or the
+interop fails, the component renders `PiqRecordedBarSeries` and a sentence naming the reason, so zone 3 never loses its
+drawn series. The four JS exports, the disposal calls, the vendored file and its licence are pinned by
+`PiqChartInteropContractTests` (4 facts).
+
+**`WI-0038` — the surface plots recorded columns and leaves the rest empty.**
+`OPTION CHAIN` `GET /api/opportunities/{id}/option-chain` (`Opportunity.Read`) returns the contracts recorded against the
+opportunity, ordered by expiration → strike → option type, with the total beside them; an empty chain carries
+`OptionChainService.NoContractsRecordedNote`; an unknown opportunity is `404`. `PiqSurfaceGrid` sorts the recorded strikes
+and expirations ascending, places each recorded value at its recorded cell, keeps an uncovered cell `null` (never `0`, never
+interpolated), plots the last of two contracts that share a cell and counts the collision, and filters by recorded option
+type — 6 facts, including every measure reading its own column. Four integration facts prove the route against the real
+system of record: recorded values and order, another opportunity's contracts are **not** returned, the empty chain carries
+the platform's note, `404` for an unknown id, `401` uncredentialed. No migration was added (the `OptionContracts` table and
+its cascading foreign key already existed).
+
+### Host facts (HTTP, Development client served on `http://localhost:5002`)
+
+| Path | Status | Bytes |
+| :--- | :--- | :--- |
+| `/` | **200** | 7 416 |
+| `/dashboard/{id}` (deep link, SPA fallback) | **200** | 7 416 |
+| `/surfaces/{id}` (deep link, SPA fallback) | **200** | 7 416 |
+| `/css/app.css` | **200** | 20 046 |
+| `/appsettings.json` | **200** | 66 |
+| `/js/vendor/lightweight-charts.standalone.production.js` | **200** | 198 600 |
+| `/js/piq-price-chart.js` | **200** | 4 086 |
+| `/_content/Blazor-ApexCharts/js/blazor-apexcharts.js` | **200** | 58 088 |
+| `/_content/Blazor-ApexCharts/js/apexcharts.full.min.js` | **200** | 1 362 629 |
+| `/_content/Plotly.Blazor/plotly-interop-7.2.0.js` | **200** | 10 472 |
+| `/_content/Plotly.Blazor/plotly-3.7.0.min.js` | **200** | 4 851 164 |
+| `/_framework/PIQ.Client.Shared.wasm` | **200** | 150 293 |
+| `/_framework/PIQ.Client.Wasm.wasm` | **200** | 155 413 |
+
+### Secret scan
+
+Published client: **381 files**, each searched for each of the **9** non-trivial `.env` values → **0 hits**. Nothing in the
+bundle carries a secret, and no chart configuration carries a credential — the chart libraries take data and styling only.
+
+### Bundle weight (recorded, not assumed)
+
+The publish folder is **37.52 MB over 381 files** (including `.br`/`.gz` variants). The chart engines account for **10 primary
+files / 7.27 MB**: `plotly-3.7.0.min.js` 4 851 164 B, `plotly-basic-3.7.0.min.js` 1 119 926 B (only one is loaded),
+`apexcharts.full.min.js` 1 362 629 B plus 62 locale files and an unused `ignite-ui` script, and the vendored
+`lightweight-charts` 198 600 B. Logged as `WI-0105` (`PROPOSED`) — the same class of cost as `WI-0101`, an order of
+magnitude larger.
+
+### Schema
+
+SQL Server unchanged — **47 tables / 7 migrations**; this wave adds no migration and no write path. PostgreSQL unchanged.
+
+### Seam
+
+`pwsh -File tools/Verify-SessionSeam.ps1` → **7 checks passed, exit 0**.
+
+### Honest limits
+
+* **No browser instrument** (`WI-0096` unchanged). No test paints a canvas: "the chart renders" rests on the zero-warning
+  build, the payload and grid facts, the interop contract test and the served-asset facts above. A rendering defect would
+  not be caught by this suite.
+* **The `OptionContracts` table has no ingestion path.** The route and the surfaces are correct over recorded rows; a real
+  chain renders the platform's empty-chain note until options ingestion lands. The integration suite seeds the rows directly.
+* **No moving average**, by decision (`DEC-070`), and **no correlation matrix** or **simulated distribution**
+  (`WI-0103`, `WI-0104`): each would be a number the platform did not record.
