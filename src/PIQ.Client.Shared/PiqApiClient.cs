@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using PIQ.Domain.Models;
 
 namespace PIQ.Client.Shared;
 
@@ -246,6 +247,53 @@ public sealed class PiqApiClient
         CancellationToken cancellationToken = default) =>
         SendSignedInAsync<OpportunityOptionChain>(
             $"api/opportunities/{opportunityId}/option-chain",
+            cancellationToken);
+
+    /// <summary>
+    /// Searches the Digital Investment Memory (<c>WI-0033</c>, <c>DEC-094</c>) through its PostgreSQL <c>tsvector</c>
+    /// index: written-down lessons and the facts the memory indexed. The ranking is the platform's; the client projects
+    /// the hits and re-ranks nothing.
+    /// </summary>
+    /// <param name="query">What to search for, in the route's web-search syntax.</param>
+    /// <param name="take">Maximum hits to ask for.</param>
+    /// <param name="opportunityId">Restricts the search to one opportunity, when supplied.</param>
+    /// <param name="kind">Restricts the search to one recorded kind of memory; indexed documents are then excluded, because a document is not a memory kind.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The ranked hits and the platform's note, or the reason they could not be read.</returns>
+    public Task<PiqResult<PiqMemorySearchResponse>> SearchMemoryAsync(
+        string query,
+        int take = 20,
+        Guid? opportunityId = null,
+        MemoryRecordKind? kind = null,
+        CancellationToken cancellationToken = default)
+    {
+        var path = $"api/memory/search?q={Uri.EscapeDataString(query ?? string.Empty)}&take={take}";
+
+        if (opportunityId is { } scoped)
+        {
+            path += "&opportunityId=" + scoped.ToString();
+        }
+
+        if (kind is { } recordedKind)
+        {
+            path += "&kind=" + recordedKind.ToString();
+        }
+
+        return SendSignedInAsync<PiqMemorySearchResponse>(path, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads one recorded memory record's metadata and evidence fingerprints (<c>DEC-094</c>). The route does not carry
+    /// the narrative body, which is recorded and indexed but served by no read (<c>WI-0115</c>).
+    /// </summary>
+    /// <param name="memoryRecordId">The memory record to read.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded record, or the reason it could not be read.</returns>
+    public Task<PiqResult<PiqMemoryRecord>> GetMemoryRecordAsync(
+        Guid memoryRecordId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<PiqMemoryRecord>(
+            $"api/memory/records/{memoryRecordId}",
             cancellationToken);
 
     private async Task<PiqResult<T>> SendSignedInAsync<T>(string path, CancellationToken cancellationToken)

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using PIQ.Client.Shared;
+using PIQ.Domain.Models;
 
 namespace PIQ.UnitTests.Client;
 
@@ -208,6 +209,78 @@ public sealed class PiqApiClientTests
         Assert.Equal(
             $"/api/opportunities/{opportunityId}/recalibrations?take=12",
             handler.LastRequest!.RequestUri!.PathAndQuery);
+    }
+
+    [Fact]
+    public async Task TheMemorySearchRouteIsTheOneTheMemoryWorkbenchReadsAndItBindsEveryParameter()
+    {
+        const string search = """
+            { "query": "covered call", "results": [], "note": "Nothing in the memory matches." }
+            """;
+
+        var handler = new RecordingHandler(search);
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+
+        var opportunityId = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+        var result = await client.SearchMemoryAsync("covered call", take: 10, opportunityId: opportunityId, kind: MemoryRecordKind.Lesson);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value!.Results);
+        Assert.NotNull(result.Value.Note);
+
+        Assert.Equal(
+            $"/api/memory/search?q=covered%20call&take=10&opportunityId={opportunityId}&kind=Lesson",
+            handler.LastRequest!.RequestUri!.PathAndQuery);
+        Assert.Equal("bearer-token", handler.LastRequest.Headers.Authorization?.Parameter);
+    }
+
+    [Fact]
+    public async Task AMemorySearchWithoutAScopeAsksTheWholeMemoryAndSaysNothingItWasNotAskedTo()
+    {
+        var handler = new RecordingHandler("""{ "query": "q", "results": [], "note": null }""");
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+
+        await client.SearchMemoryAsync("q");
+
+        Assert.Equal("/api/memory/search?q=q&take=20", handler.LastRequest!.RequestUri!.PathAndQuery);
+    }
+
+    [Fact]
+    public async Task TheMemoryRecordReadIsTheOneTheMemoryWorkbenchReads()
+    {
+        const string record = """
+            {
+              "memoryRecordId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+              "kind": "Lesson",
+              "opportunityId": null,
+              "symbol": "PIQX",
+              "title": "A lesson",
+              "author": "Development Analyst",
+              "occurredAt": "2026-11-10T00:00:00Z",
+              "recordedAt": "2026-11-11T00:00:00Z",
+              "evidenceFingerprints": [ "FINGERPRINT-1" ]
+            }
+            """;
+
+        var handler = new RecordingHandler(record);
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+
+        var memoryRecordId = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+        var result = await client.GetMemoryRecordAsync(memoryRecordId);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(MemoryRecordKind.Lesson, result.Value!.Kind);
+        Assert.Equal("PIQX", result.Value.Symbol);
+        Assert.Equal(new[] { "FINGERPRINT-1" }, result.Value.EvidenceFingerprints);
+        Assert.Null(result.Value.OpportunityId);
+
+        Assert.Equal($"/api/memory/records/{memoryRecordId}", handler.LastRequest!.RequestUri!.PathAndQuery);
     }
 
     private sealed class RecordingHandler : HttpMessageHandler

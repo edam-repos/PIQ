@@ -68,6 +68,7 @@ else
                     <th scope="col">Confidence</th>
                     <th scope="col">Lifecycle</th>
                     <th scope="col">Dashboard</th>
+                    <th scope="col">Workbench</th>
                 </tr>
             </thead>
             <tbody>
@@ -86,6 +87,9 @@ else
                         </td>
                         <td>
                             <a href="@($"dashboard/{item.OpportunityId}")">Six zones</a>
+                        </td>
+                        <td>
+                            <a href="@($"workbench/thesis/{item.OpportunityId}")">Thesis workbench</a>
                         </td>
                     </tr>
                 }

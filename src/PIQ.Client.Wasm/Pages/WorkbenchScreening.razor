@@ -1,0 +1,389 @@
+@page "/workbench/screening"
+@implements IDisposable
+@inject PiqApiClient Api
+
+@*
+    WI-0044: Workbench 2 — the multi-factor opportunity explorer. It reads one page of recorded opportunities
+    (GET /api/opportunities?skip=&take=) and renders exactly the columns that read carries (DEC-093). The seven MOIF
+    sub-scores are not on it: they travel per opportunity on …/metrics/dimensions, which is a live read, so the grid reads
+    one scorecard only for the row the analyst chooses — a grid that issued one request per row would be a defect.
+
+    The filter and the sort are PIQ.Client.Shared's PiqScreeningGrid: a text match over the recorded text columns and an
+    ordering over one recorded column, with a deterministic tie-break. No score is computed, no composite ranked, no row
+    added. The paging arithmetic moves the platform's own skip/take and prints the platform's own TotalCount.
+*@
+
+<PageTitle>PIQ · Screening workbench</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to screen the recorded opportunities.</p>
+    </div>
+}
+else
+{
+    <header class="piq-dashboard-header">
+        <div>
+            <h1>Screening workbench</h1>
+            <p class="piq-muted">
+                Workbench 2 · one recorded page of canonical opportunities, filtered and ordered on its recorded columns.
+                The seven MOIF sub-scores are a live read and are shown for one row at a time, never for the whole page.
+            </p>
+        </div>
+        <div class="piq-detail-tags">
+            <a class="piq-button" href="opportunities">All opportunities</a>
+        </div>
+    </header>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb2-grid">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">1</span>
+            <h2 id="piq-wb2-grid">Recorded opportunities</h2>
+        </header>
+
+        <div class="piq-surface-controls">
+            <label class="piq-field">
+                <span class="piq-tile-label">Filter recorded text</span>
+                <input type="search"
+                       class="piq-field-input"
+                       placeholder="symbol, company, sector or industry"
+                       @bind="Query"
+                       @bind:event="oninput" />
+            </label>
+
+            <label class="piq-field">
+                <span class="piq-tile-label">Order by a recorded column</span>
+                <select class="piq-field-input" @bind="Sort">
+                    <option value="@PiqScreeningSort.RecordedOrder">As the platform returned them</option>
+                    <option value="@PiqScreeningSort.Symbol">Symbol</option>
+                    <option value="@PiqScreeningSort.ThesisHealth">Thesis health</option>
+                    <option value="@PiqScreeningSort.Confidence">Confidence</option>
+                    <option value="@PiqScreeningSort.Predictability">Predictability</option>
+                    <option value="@PiqScreeningSort.AssumptionCount">Assumption count</option>
+                </select>
+            </label>
+        </div>
+
+        @if (loading)
+        {
+            <p class="piq-muted">Reading a recorded page of opportunities…</p>
+        }
+        else if (result is null)
+        {
+            <p class="piq-muted">No page has been read yet.</p>
+        }
+        else if (!result.IsSuccess)
+        {
+            <p class="piq-absent">@(result.ProblemDetail ?? $"The platform answered {result.StatusCode} without saying why.")</p>
+        }
+        else if (result.Value is not { } pageModel)
+        {
+            <p class="piq-absent">The platform answered without a page of opportunities.</p>
+        }
+        else if (pageModel.TotalCount == 0)
+        {
+            <p class="piq-absent">
+                The platform recorded no opportunity, so there is nothing to screen. An empty grid is a recorded absence:
+                the connectors that populate this list are the ingestion path, and this grid shows what they record.
+            </p>
+        }
+        else
+        {
+            <p class="piq-muted">
+                Showing @pageModel.Items.Count of @pageModel.TotalCount recorded
+                opportunit@(pageModel.TotalCount == 1 ? "y" : "ies")
+                — rows @(pageModel.Skip + 1) to @(pageModel.Skip + pageModel.Items.Count) of the platform's own page.
+                @if (!string.IsNullOrWhiteSpace(Query))
+                {
+                    <span>
+                        @rows.Count of these @pageModel.Items.Count row@(pageModel.Items.Count == 1 ? string.Empty : "s")
+                        match "@Query".
+                    </span>
+                }
+                This page issued one read; a row's live scorecard is read only when you choose it.
+            </p>
+
+            <div class="piq-table-wrap">
+                <table class="piq-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Symbol</th>
+                            <th scope="col">Company</th>
+                            <th scope="col">Sector</th>
+                            <th scope="col">Industry</th>
+                            <th scope="col">Lifecycle</th>
+                            <th scope="col">Thesis health</th>
+                            <th scope="col">Confidence</th>
+                            <th scope="col">Predictability</th>
+                            <th scope="col">Assumptions</th>
+                            <th scope="col">Risks</th>
+                            <th scope="col">Catalysts</th>
+                            <th scope="col">Last assessed</th>
+                            <th scope="col">Live scorecard</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows)
+                        {
+                            <tr class="@(IsSelected(row) ? "is-selected" : null)">
+                                <td>
+                                    <a href="@($"workbench/thesis/{row.OpportunityId}")">@row.Symbol</a>
+                                    @if (row.RequiresHumanReview)
+                                    {
+                                        <span class="piq-review-mark" title="The last recorded assessment asks for a human decision">review</span>
+                                    }
+                                </td>
+                                <td>@row.CompanyName</td>
+                                <td>@row.Sector</td>
+                                <td>@row.Industry</td>
+                                <td><PiqStatusTag Label="Lifecycle" Value="@row.Lifecycle" /></td>
+                                <td><PiqScoreBadge Label="Thesis health" Score="row.ThesisHealth" /></td>
+                                <td><PiqScoreBadge Label="Confidence" Score="row.Confidence" /></td>
+                                <td><PiqScoreBadge Label="Predictability" Score="row.Predictability" /></td>
+                                <td>@row.AssumptionCount</td>
+                                <td>@row.RiskCount</td>
+                                <td>@row.CatalystCount</td>
+                                <td>
+                                    @if (row.LastHealthAssessmentAt is { } assessed)
+                                    {
+                                        @assessed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                                    }
+                                    else
+                                    {
+                                        <span class="piq-absent">Never assessed</span>
+                                    }
+                                </td>
+                                <td>
+                                    <button type="button" class="piq-button" @onclick="() => InspectAsync(row)">
+                                        Read live scorecard
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (rows.Count == 0)
+            {
+                <p class="piq-absent">
+                    None of the @pageModel.Items.Count recorded row@(pageModel.Items.Count == 1 ? string.Empty : "s") on this page
+                    matches "@Query". The platform recorded the rows; the filter is this page's, over their recorded text
+                    columns, and an empty filter result is not an empty platform.
+                </p>
+            }
+
+            <p class="piq-muted">
+                Page @(PageNumber()) of @PageCount(pageModel.TotalCount).
+                <button type="button" class="piq-button" disabled="@(pageModel.Skip == 0)" @onclick="PreviousPage">Previous</button>
+                <button type="button" class="piq-button"
+                        disabled="@(pageModel.Skip + pageModel.Items.Count >= pageModel.TotalCount)"
+                        @onclick="NextPage">Next</button>
+            </p>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb2-scorecard">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">2</span>
+            <h2 id="piq-wb2-scorecard">Live scorecard for the row you chose</h2>
+        </header>
+
+        @if (scorecardLoading)
+        {
+            <p class="piq-muted">Reading the live scorecard for @scorecardSymbol…</p>
+        }
+        else if (scorecard is { } recordedScorecard)
+        {
+            <p class="piq-muted">
+                <strong>@recordedScorecard.Symbol</strong> — this is a live read: the platform computed the seven
+                sub-scores when it answered and recorded nothing. Over
+                @recordedScorecard.AvailableDimensionCount of 7 available dimensions.
+            </p>
+
+            <div class="piq-sample-row">
+                <PiqScoreBadge Label="Opportunity" Score="recordedScorecard.OpportunityScore" />
+                <PiqScoreBadge Label="Risk" Score="recordedScorecard.RiskScore" />
+                <PiqScoreBadge Label="Confidence" Score="recordedScorecard.ConfidenceScore" />
+                <PiqScoreBadge Label="Predictability" Score="recordedScorecard.PredictabilityScore" />
+                <PiqScoreBadge Label="Event sensitivity" Score="recordedScorecard.EventSensitivityScore" />
+                <PiqScoreBadge Label="Thesis health" Score="recordedScorecard.ThesisHealthScore" />
+            </div>
+
+            <PiqDimensionRadar Dimensions="recordedScorecard.Dimensions"
+                               AvailableDimensionCount="recordedScorecard.AvailableDimensionCount" />
+
+            <p class="piq-muted">
+                @if (!recordedScorecard.IsAssessable)
+                {
+                    <span class="piq-absent">The composite is not assessable: no dimension could be scored.</span>
+                }
+                @recordedScorecard.Rationale
+            </p>
+
+            <p class="piq-muted">
+                <a class="piq-button" href="@($"dashboard/{recordedScorecard.OpportunityId}")">Dashboard</a>
+                <a class="piq-button" href="@($"workbench/thesis/{recordedScorecard.OpportunityId}")">Thesis workbench</a>
+            </p>
+        }
+        else if (scorecardProblem is not null)
+        {
+            <p class="piq-absent">@scorecardProblem</p>
+        }
+        else
+        {
+            <p class="piq-muted">
+                No row has been chosen yet. Choosing one reads exactly one live scorecard — the grid itself never fans out
+                over its rows (<code>DEC-093</code>).
+            </p>
+        }
+    </section>
+}
+
+@code {
+    private const int PageStep = PiqScreeningGrid.DefaultPageSize;
+
+    private PiqResult<OpportunityPage>? result;
+    private bool loading;
+
+    private IReadOnlyList<PiqScreeningRow> pageRows = [];
+    private IReadOnlyList<PiqScreeningRow> rows = [];
+
+    private string query = string.Empty;
+    private PiqScreeningSort sort = PiqScreeningSort.RecordedOrder;
+
+    private int skip;
+
+    private Guid? scorecardOpportunityId;
+
+    private OpportunityScorecard? scorecard;
+    private string? scorecardProblem;
+    private string? scorecardSymbol;
+    private bool scorecardLoading;
+
+    /// <summary>
+    /// The session the shell cascades (<c>WI-0045</c>), taken as a cascading parameter so the page cannot pick up a second
+    /// container.
+    /// </summary>
+    [CascadingParameter]
+    public PiqSessionState Session { get; set; } = default!;
+
+    /// <summary>What the analyst typed into the recorded-text filter; changing it re-projects, never re-reads.</summary>
+    private string Query
+    {
+        get => query;
+        set
+        {
+            query = value ?? string.Empty;
+            RefreshRows();
+        }
+    }
+
+    /// <summary>Which recorded column orders the page; changing it re-projects, never re-reads.</summary>
+    private PiqScreeningSort Sort
+    {
+        get => sort;
+        set
+        {
+            sort = value;
+            RefreshRows();
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>Stops listening when the page is torn down (<c>WI-0045</c>).</summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged()
+    {
+        // This page publishes its own row selection, and a selection is a real change the shell must hear (DEC-074). It is
+        // not a reason to re-read the page: the handler ignores the change it caused itself, so choosing a row costs the one
+        // scorecard read and not a second page read.
+        if (scorecardOpportunityId is { } chosen
+            && Session.SelectedOpportunityId == chosen
+            && string.Equals(Session.SelectedSymbol, scorecardSymbol, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        try
+        {
+            result = await Api.GetOpportunitiesAsync(skip, PageStep);
+            pageRows = PiqScreeningGrid.From(result.Value);
+            RefreshRows();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void RefreshRows() => rows = PiqScreeningGrid.Sort(PiqScreeningGrid.Filter(pageRows, query), sort);
+
+    private async Task InspectAsync(PiqScreeningRow row)
+    {
+        scorecardOpportunityId = row.OpportunityId;
+        scorecardSymbol = row.Symbol;
+        scorecard = null;
+        scorecardProblem = null;
+        scorecardLoading = true;
+
+        try
+        {
+            // Select first so the shell, the breadcrumbs and the drawer hear the analyst's choice (DEC-074); the read below
+            // is the one request the choice costs.
+            Session.SelectOpportunity(row.OpportunityId, row.Symbol);
+
+            var read = await Api.GetScorecardAsync(row.OpportunityId);
+
+            scorecard = read.Value;
+            scorecardProblem = read.IsSuccess
+                ? null
+                : read.ProblemDetail ?? $"The platform answered {read.StatusCode} without saying why.";
+        }
+        finally
+        {
+            scorecardLoading = false;
+        }
+    }
+
+    private bool IsSelected(PiqScreeningRow row) => scorecardOpportunityId == row.OpportunityId;
+
+    private async Task PreviousPage()
+    {
+        skip = Math.Max(0, skip - PageStep);
+        await LoadAsync();
+    }
+
+    private async Task NextPage()
+    {
+        skip += PageStep;
+        await LoadAsync();
+    }
+
+    private int PageNumber() => (skip / PageStep) + 1;
+
+    private static int PageCount(int totalCount) => Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageStep));
+}

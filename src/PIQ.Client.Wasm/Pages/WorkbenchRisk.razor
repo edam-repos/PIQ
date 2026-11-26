@@ -1,0 +1,432 @@
+@page "/workbench/risk/{OpportunityId:guid}"
+@implements IDisposable
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+
+@*
+    WI-0044: Workbench 3 — the multi-domain risk and volatility explorer. Three recorded domains, and only three: the
+    thesis's own risk factors (GET /api/thesis/{id}), the option chain's recorded implied volatilities and Greeks
+    (GET …/option-chain), and the expectation bands the platform recorded (GET …/expectations). PiqRiskInventory counts how
+    many of the three answered with a recorded row, so "nothing is recorded" is legible as the absence it is (DEC-044).
+
+    What is missing is named rather than implied: no correlation read (WI-0103), no simulated distribution and no stress run
+    (WI-0104, DEC-035), and an empty chain is the platform's own note because OptionContracts has no ingestion path yet.
+*@
+
+<PageTitle>@(opportunity is null ? "PIQ · Risk workbench" : $"PIQ · {opportunity.Symbol} risk workbench")</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to read this workbench.</p>
+    </div>
+}
+else if (loading)
+{
+    <p class="piq-muted">Reading the recorded thesis risks, the option chain and the recorded expectation bands…</p>
+}
+else
+{
+    <header class="piq-dashboard-header">
+        <div>
+            <h1>@(opportunity?.Symbol ?? "Risk and volatility")</h1>
+            <p class="piq-muted">
+                @if (opportunity is { } named)
+                {
+                    <text>Workbench 3 · @named.CompanyName · thesis risk, market volatility and expectation risk, as recorded</text>
+                }
+                else
+                {
+                    <text>Workbench 3 · each section reports the read it binds.</text>
+                }
+            </p>
+        </div>
+        <div class="piq-detail-tags">
+            <a class="piq-button" href="@($"dashboard/{OpportunityId}")">Dashboard</a>
+            <a class="piq-button" href="@($"surfaces/{OpportunityId}")">Risk surfaces</a>
+            <a class="piq-button" href="@($"workbench/thesis/{OpportunityId}")">Thesis workbench</a>
+        </div>
+    </header>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb3-inventory">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">1</span>
+            <h2 id="piq-wb3-inventory">What the three recorded domains hold</h2>
+        </header>
+
+        <p class="piq-muted">
+            <strong>@inventory.DomainsWithRecordedRows of 3</strong> recorded domains answered with at least one recorded row.
+            A count here tallies recorded rows; it is not a risk score (<code>DEC-035</code>).
+        </p>
+
+        <div class="piq-detail-facts">
+            <span class="piq-status">
+                <span class="piq-status-label">Thesis risk factors</span>
+                <span class="piq-status-value">
+                    @if (thesisProblem is not null)
+                    {
+                        <text>read failed</text>
+                    }
+                    else
+                    {
+                        @inventory.ThesisRisks.Count
+                    }
+                </span>
+            </span>
+            <span class="piq-status">
+                <span class="piq-status-label">Recorded contracts</span>
+                <span class="piq-status-value">
+                    @if (chainProblem is not null)
+                    {
+                        <text>read failed</text>
+                    }
+                    else
+                    {
+                        @chainRowCount
+                    }
+                </span>
+            </span>
+            <span class="piq-status">
+                <span class="piq-status-label">Recorded bands</span>
+                <span class="piq-status-value">
+                    @if (expectationsProblem is not null)
+                    {
+                        <text>read failed</text>
+                    }
+                    else if (inventory.Scenario is null)
+                    {
+                        <text>none assessable</text>
+                    }
+                    else
+                    {
+                        <text>3 (bear, base, bull)</text>
+                    }
+                </span>
+            </span>
+        </div>
+
+        @if (inventory.IsEmpty && thesisProblem is null && chainProblem is null && expectationsProblem is null)
+        {
+            <p class="piq-absent">
+                None of the three domains recorded anything for this opportunity. That is a recorded absence, not a failed
+                read: the three sections below say the same thing one at a time.
+            </p>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb3-thesis-risk">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">2</span>
+            <h2 id="piq-wb3-thesis-risk">Recorded thesis risk factors</h2>
+        </header>
+
+        @if (thesisProblem is not null)
+        {
+            <p class="piq-absent">@thesisProblem</p>
+        }
+        else if (inventory.ThesisRisks.Count == 0)
+        {
+            <p class="piq-absent">
+                The recorded thesis carries no risk factor. The severity and probability vocabulary exists, so this is a
+                thesis nobody has written a risk against yet — not a risk of zero.
+            </p>
+        }
+        else
+        {
+            <div class="piq-table-wrap">
+                <table class="piq-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Risk</th>
+                            <th scope="col">Severity</th>
+                            <th scope="col">Probability</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Mitigation</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var risk in inventory.ThesisRisks)
+                        {
+                            <tr>
+                                <td class="piq-cell-wrap"><strong>@risk.Name</strong></td>
+                                <td><PiqStatusTag Label="Severity" Value="@risk.Severity" /></td>
+                                <td>@Percent(risk.ProbabilityPercent)</td>
+                                <td class="piq-cell-wrap">@risk.Description</td>
+                                <td class="piq-cell-wrap">@risk.Mitigation</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb3-chain">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">3</span>
+            <h2 id="piq-wb3-chain">Recorded option chain: implied volatility and Greeks</h2>
+        </header>
+
+        @if (chainProblem is not null)
+        {
+            <p class="piq-absent">@chainProblem</p>
+        }
+        else if (inventory.Chain.IsEmpty)
+        {
+            <p class="piq-absent">
+                @(inventory.Chain.Note ?? "The platform recorded no option contract for this opportunity.")
+                <strong>Option contracts have no ingestion path yet</strong>, so an empty chain is a correct read over an
+                empty table, not a defect — and the volatility surface, the Greeks heatmap and this table all render the
+                same absence.
+            </p>
+        }
+        else
+        {
+            <p class="piq-muted">
+                @inventory.Chain.Rows.Count recorded contract@(inventory.Chain.Rows.Count == 1 ? string.Empty : "s") in the
+                platform's order — expiration, then strike, then option type:
+                @inventory.Chain.CallCount call@(inventory.Chain.CallCount == 1 ? string.Empty : "s"),
+                @inventory.Chain.PutCount put@(inventory.Chain.PutCount == 1 ? string.Empty : "s"),
+                @inventory.Chain.ExpirationCount expiration@(inventory.Chain.ExpirationCount == 1 ? string.Empty : "s") and
+                @inventory.Chain.StrikeCount strike@(inventory.Chain.StrikeCount == 1 ? string.Empty : "s").
+                @if (inventory.Chain.Rows.Count > RenderedContracts)
+                {
+                    <span>
+                        This table prints the first @RenderedContracts of them; the read itself is bounded at 5 000 contracts.
+                    </span>
+                }
+            </p>
+
+            <div class="piq-table-wrap">
+                <table class="piq-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Expiration</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Strike</th>
+                            <th scope="col">Implied vol</th>
+                            <th scope="col">Delta</th>
+                            <th scope="col">Gamma</th>
+                            <th scope="col">Theta</th>
+                            <th scope="col">Vega</th>
+                            <th scope="col">Rho</th>
+                            <th scope="col">Volume</th>
+                            <th scope="col">Open interest</th>
+                            <th scope="col">Last</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var contract in inventory.Chain.Rows.Take(RenderedContracts))
+                        {
+                            <tr>
+                                <td>@contract.ExpirationDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                                <td><PiqStatusTag Label="Type" Value="@contract.OptionType" /></td>
+                                <td>@contract.Strike.ToString("0.##", CultureInfo.InvariantCulture)</td>
+                                <td>@contract.ImpliedVolatility.ToString("0.####", CultureInfo.InvariantCulture)</td>
+                                <td>@contract.Delta.ToString("0.####", CultureInfo.InvariantCulture)</td>
+                                <td>@contract.Gamma.ToString("0.####", CultureInfo.InvariantCulture)</td>
+                                <td>@contract.Theta.ToString("0.####", CultureInfo.InvariantCulture)</td>
+                                <td>@contract.Vega.ToString("0.####", CultureInfo.InvariantCulture)</td>
+                                <td>@contract.Rho.ToString("0.####", CultureInfo.InvariantCulture)</td>
+                                <td>@contract.Volume</td>
+                                <td>@contract.OpenInterest</td>
+                                <td>@contract.LastPrice.ToString("0.##", CultureInfo.InvariantCulture)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="piq-muted">
+                The same recorded columns plotted as a surface and a heatmap:
+                <a class="piq-button" href="@($"surfaces/{OpportunityId}")">Open the risk surfaces</a>
+            </p>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb3-bands">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">4</span>
+            <h2 id="piq-wb3-bands">Recorded expectation bands</h2>
+        </header>
+
+        @if (expectationsProblem is not null)
+        {
+            <p class="piq-absent">@expectationsProblem</p>
+        }
+        else if (inventory.Scenario is { } recordedScenario)
+        {
+            <p class="piq-muted">
+                The platform assessed <strong>@recordedScenario.ExpectationType</strong> at
+                @recordedScenario.CalculatedAt.ToString("u", CultureInfo.InvariantCulture) from
+                @recordedScenario.ExpectationCount recorded expectation@(recordedScenario.ExpectationCount == 1 ? string.Empty : "s")
+                (@recordedScenario.ResolvedCount resolved). Evidence fingerprint
+                <code>@Fingerprint(recordedScenario.EvidenceFingerprint)</code>.
+            </p>
+
+            <div class="piq-band-row">
+                <div class="piq-band">
+                    <span class="piq-tile-label">Bear</span>
+                    <p>@Band(recordedScenario.Bear)</p>
+                </div>
+                <div class="piq-band">
+                    <span class="piq-tile-label">Base</span>
+                    <p>@Band(recordedScenario.Base)</p>
+                </div>
+                <div class="piq-band">
+                    <span class="piq-tile-label">Bull</span>
+                    <p>@Band(recordedScenario.Bull)</p>
+                </div>
+            </div>
+
+            <p class="piq-muted">@recordedScenario.Rationale</p>
+        }
+        else if (expectations is { } recordedExpectations)
+        {
+            <p class="piq-absent">
+                @if (recordedExpectations.LatestAssessment is { } assessment)
+                {
+                    <text>
+                        The platform recorded its assessment as not assessable, so no band exists. Its reason:
+                        @assessment.Rationale
+                    </text>
+                }
+                else
+                {
+                    <text>
+                        No expectation assessment is recorded, so no band exists.
+                        @recordedExpectations.Expectations.Count recorded
+                        expectation@(recordedExpectations.Expectations.Count == 1 ? string.Empty : "s") exist without one.
+                    </text>
+                }
+            </p>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb3-absences">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">5</span>
+            <h2 id="piq-wb3-absences">What this workbench does not draw, and why</h2>
+        </header>
+
+        <ul class="piq-plain-list piq-muted">
+            <li>
+                <strong>No stress test.</strong> A stress run needs a model the platform does not record: the recorded bands
+                are shown as recorded, and a number this page produced from them would be the arithmetic
+                <code>DEC-035</code> forbids. A simulated distribution is <code>WI-0104</code>.
+            </li>
+            <li>
+                <strong>No correlation matrix.</strong> The platform records no correlation between instruments, and
+                computing one in the browser is the same forbidden arithmetic. The read that would serve it is
+                <code>WI-0103</code>.
+            </li>
+            <li>
+                <strong>No live Greeks.</strong> Every Greek in the table is the recorded column from the chain read; the
+                platform prices nothing on the way out.
+            </li>
+            <li>
+                <strong>No ingested chain.</strong> <code>OptionContracts</code> has no ingestion path, so this section is
+                empty on a real opportunity until options ingestion lands. That is a correct read, not a failure.
+            </li>
+        </ul>
+    </section>
+}
+
+@code {
+    private const int RenderedContracts = 50;
+
+    private bool loading;
+
+    private OpportunitySummary? opportunity;
+    private string? opportunityProblem;
+
+    private RecordedThesis? thesis;
+    private string? thesisProblem;
+
+    private OpportunityOptionChain? chain;
+    private string? chainProblem;
+
+    private ExpectationGovernanceState? expectations;
+    private string? expectationsProblem;
+
+    private PiqRiskInventory inventory = PiqRiskInventory.From(null, null, null);
+
+    private int chainRowCount;
+
+    /// <summary>Canonical opportunity identifier from the route.</summary>
+    [Parameter]
+    public Guid OpportunityId { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>Stops listening when the page is torn down (<c>WI-0045</c>).</summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        try
+        {
+            var opportunityRead = Api.GetOpportunityAsync(OpportunityId);
+            var thesisRead = Api.GetThesisAsync(OpportunityId);
+            var chainRead = Api.GetOptionChainAsync(OpportunityId);
+            var expectationsRead = Api.GetExpectationsAsync(OpportunityId);
+
+            await Task.WhenAll(opportunityRead, thesisRead, chainRead, expectationsRead);
+
+            var opportunityResult = await opportunityRead;
+            opportunity = opportunityResult.Value;
+            opportunityProblem = Problem(opportunityResult);
+
+            var thesisResult = await thesisRead;
+            thesis = thesisResult.Value;
+            thesisProblem = thesisResult.IsSuccess
+                ? null
+                : thesisResult.StatusCode == 404
+                    ? "No living thesis is recorded for this opportunity, so it carries no recorded risk factor."
+                    : Problem(thesisResult);
+
+            var chainResult = await chainRead;
+            chain = chainResult.Value;
+            chainProblem = Problem(chainResult);
+
+            var expectationsResult = await expectationsRead;
+            expectations = expectationsResult.Value;
+            expectationsProblem = Problem(expectationsResult);
+
+            inventory = PiqRiskInventory.From(thesis, chain, expectations?.LatestAssessment);
+            chainRowCount = inventory.Chain.Rows.Count;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string Percent(decimal value) =>
+        value.ToString("0.#", CultureInfo.InvariantCulture) + "%";
+
+    private static string Band(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Fingerprint(string fingerprint) => fingerprint.Length <= 12 ? fingerprint : fingerprint[..12];
+
+    private static string? Problem<T>(PiqResult<T> result) => result.IsSuccess
+        ? null
+        : result.ProblemDetail ?? $"The platform answered {result.StatusCode} without saying why.";
+}

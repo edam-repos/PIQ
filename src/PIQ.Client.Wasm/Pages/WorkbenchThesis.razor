@@ -1,0 +1,496 @@
+@page "/workbench/thesis/{OpportunityId:guid}"
+@implements IDisposable
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+@inject PiqAgentDrawerState Drawer
+
+@*
+    WI-0040: Workbench 1 — the living thesis and expectation workbench. It is a read-only assembly (DEC-090): the recorded
+    thesis statement and lifecycle, the assumption health meters, the platform's recorded expectation scenario, the event
+    and recalibration timeline, and the agent drawer with its named empty state.
+
+    Nothing on the page authors a fact. The "scenario builder" the backlog named is the recorded assessment panel (DEC-092):
+    the bands are the platform's arithmetic, recorded with an evidence fingerprint, and an opportunity the platform could not
+    assess shows the platform's reason instead of a zero band. Authoring is WI-0112; the client has no route that writes a
+    thesis, and a form that cannot save would claim a capability the platform does not expose.
+
+    The meters read PIQ.Client.Shared's PiqAssumptionBoard: one recorded row in, one meter out, coloured by the one
+    threshold table and grey rather than red when nobody evaluated it (DEC-044, DEC-085).
+*@
+
+<PageTitle>@(opportunity is null ? "PIQ · Thesis workbench" : $"PIQ · {opportunity.Symbol} thesis workbench")</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to read this workbench.</p>
+    </div>
+}
+else if (loading)
+{
+    <p class="piq-muted">Reading the recorded thesis, its expectations and the event record this workbench assembles…</p>
+}
+else
+{
+    <header class="piq-dashboard-header">
+        <div>
+            <h1>@(opportunity?.Symbol ?? "Living thesis")</h1>
+            <p class="piq-muted">
+                @if (opportunity is { } named)
+                {
+                    <text>Workbench 1 · @named.CompanyName · the thesis, its assumptions, its expectations and its events</text>
+                }
+                else
+                {
+                    <text>Workbench 1 · each section below reports the read it binds.</text>
+                }
+            </p>
+        </div>
+        <div class="piq-detail-tags">
+            <a class="piq-button" href="@($"dashboard/{OpportunityId}")">Dashboard</a>
+            <a class="piq-button" href="@($"thesis-map/{OpportunityId}")">Thesis map</a>
+            <a class="piq-button" href="@($"workbench/risk/{OpportunityId}")">Risk workbench</a>
+        </div>
+    </header>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb1-thesis">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">1</span>
+            <h2 id="piq-wb1-thesis">The thesis as recorded</h2>
+        </header>
+
+        @if (thesis is { } recordedThesis)
+        {
+            <p class="piq-thesis">@recordedThesis.ThesisStatement</p>
+
+            <div class="piq-detail-facts">
+                <PiqScoreBadge Label="Thesis health" Score="recordedThesis.ThesisHealthScore" />
+                <PiqScoreBadge Label="Confidence" Score="recordedThesis.ConfidenceScore" />
+                <PiqScoreBadge Label="Predictability" Score="recordedThesis.PredictabilityScore" />
+                <PiqStatusTag Label="Lifecycle" Value="@recordedThesis.LifecycleState.ToString()" />
+            </div>
+
+            @if (recordedThesis.RequiresHumanReview)
+            {
+                <p class="piq-review"><strong>The last recorded assessment asks for a human decision on this thesis.</strong></p>
+            }
+
+            <p class="piq-muted">
+                @if (recordedThesis.LatestAssessment is { } health)
+                {
+                    <text>
+                        Last recorded assessment @health.AssessedAt.ToString("u", CultureInfo.InvariantCulture):
+                        @health.ValidatedCount validated, @health.ChallengedCount challenged,
+                        @health.ContradictedCount contradicted and @health.UnverifiedCount unverified of
+                        @health.AssumptionCount assumption@(health.AssumptionCount == 1 ? string.Empty : "s"),
+                        over evidence fingerprint <code>@Fingerprint(health.EvidenceFingerprint)</code>.
+                    </text>
+                }
+                else
+                {
+                    <span class="piq-absent">No health assessment is recorded for this thesis.</span>
+                }
+            </p>
+
+            <h3 class="piq-zone-subheading">Recorded lifecycle transitions</h3>
+            @if (recordedThesis.AvailableTransitions.Count == 0)
+            {
+                <p class="piq-absent">
+                    The platform recorded no state this thesis may move to next. The transitions it has already recorded
+                    are listed below; the moves themselves are not offered here.
+                </p>
+            }
+            else
+            {
+                <p class="piq-muted">
+                    The platform reports that this thesis may move to
+                    <strong>@string.Join(", ", recordedThesis.AvailableTransitions)</strong> next. These are the recorded
+                    allowed moves, not buttons: this client has no route that changes a lifecycle state (<code>WI-0112</code>).
+                </p>
+            }
+
+            @if (recordedThesis.Transitions.Count > 0)
+            {
+                <ul class="piq-plain-list piq-muted">
+                    @foreach (var transition in recordedThesis.Transitions)
+                    {
+                        <li>
+                            @transition.OccurredAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture):
+                            @transition.FromState → @transition.ToState, by @transition.ActorName — @transition.Reason
+                        </li>
+                    }
+                </ul>
+            }
+
+            <p class="piq-absent">
+                <strong>Authoring is not exposed to this client.</strong> Every read here is a <code>GET</code>; the write
+                route a thesis editor needs — its capability, its audit row and its credential story — is
+                <code>WI-0112</code> (<code>DEC-090</code>).
+            </p>
+        }
+        else
+        {
+            <p class="piq-absent">@(thesisProblem ?? "The living thesis could not be read.")</p>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb1-meters">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">2</span>
+            <h2 id="piq-wb1-meters">Assumption health meters</h2>
+        </header>
+
+        @if (board.IsEmpty)
+        {
+            <p class="piq-absent">
+                @(thesisProblem ?? "No assumption is recorded for this thesis, so there is no meter to draw. An empty board " +
+                  "is a recorded absence: the thesis framework writes assumptions when an analyst submits them.")
+            </p>
+        }
+        else
+        {
+            <p class="piq-muted">
+                @board.Meters.Count recorded assumption@(board.Meters.Count == 1 ? string.Empty : "s") in
+                @board.Groups.Count group@(board.Groups.Count == 1 ? string.Empty : "s") of their recorded validation status:
+                @GroupSummary().
+                @if (board.UnassessedCount > 0)
+                {
+                    <span>
+                        @board.UnassessedCount
+                        @(board.UnassessedCount == 1 ? "was" : "were") never evaluated and
+                        @(board.UnassessedCount == 1 ? "is" : "are") drawn grey rather than red — an absent measurement is
+                        not a bad one (<code>DEC-044</code>).
+                    </span>
+                }
+                else
+                {
+                    <span>Every one of them carries a recorded evaluation date.</span>
+                }
+            </p>
+
+            <ul class="piq-meter-list">
+                @foreach (var meter in board.Meters)
+                {
+                    <li class="piq-meter">
+                        <div class="piq-meter-head">
+                            <p class="piq-meter-statement">
+                                @(string.IsNullOrWhiteSpace(meter.Statement) ? "No statement recorded" : meter.Statement)
+                            </p>
+                            <PiqStatusTag Label="Validation" Value="@meter.Status" />
+                        </div>
+
+                        @if (meter.IsAssessed)
+                        {
+                            <div class="piq-meter-bar @PiqScoreScale.CssClass(meter.Tone)"
+                                 role="img"
+                                 aria-label="@MeterLabel(meter)">
+                                <span class="piq-meter-fill" style="@MeterWidth(meter)"></span>
+                            </div>
+                            <p class="piq-meter-facts">
+                                Recorded confidence
+                                <strong>@meter.Confidence.ToString("0.##", CultureInfo.InvariantCulture)</strong> of 100 —
+                                @PiqScoreScale.Label(meter.Tone) —
+                                @if (meter.LastEvaluatedDate is { } evaluated)
+                                {
+                                    <text>last evaluated @evaluated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture).</text>
+                                }
+                                else
+                                {
+                                    <text>evaluation date not recorded.</text>
+                                }
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="piq-meter-facts piq-absent">
+                                Never evaluated: the platform recorded no evaluation date, so this is no measurement at all,
+                                not a low one. The stored confidence is not printed as if it were evidence.
+                            </p>
+                        }
+                    </li>
+                }
+            </ul>
+
+            <p class="piq-muted">
+                The same recorded rows drawn as a diagram, grouped by their recorded status:
+                <a class="piq-button" href="@($"thesis-map/{OpportunityId}")">Open the thesis map</a>
+            </p>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb1-scenario">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">3</span>
+            <h2 id="piq-wb1-scenario">Expectation scenario as the platform recorded it</h2>
+        </header>
+
+        @if (scenario is { } recordedScenario)
+        {
+            <p class="piq-muted">
+                The platform assessed <strong>@recordedScenario.ExpectationType</strong> at
+                @recordedScenario.CalculatedAt.ToString("u", CultureInfo.InvariantCulture)
+                from @recordedScenario.ExpectationCount recorded expectation@(recordedScenario.ExpectationCount == 1 ? string.Empty : "s")
+                (@recordedScenario.ResolvedCount resolved,
+                @recordedScenario.ResolvedSharePercent.ToString("0.##", CultureInfo.InvariantCulture)% of the record).
+                Evidence fingerprint <code>@Fingerprint(recordedScenario.EvidenceFingerprint)</code>.
+            </p>
+
+            <div class="piq-band-row">
+                <div class="piq-band">
+                    <span class="piq-tile-label">Bear</span>
+                    <p>@Band(recordedScenario.Bear)</p>
+                </div>
+                <div class="piq-band">
+                    <span class="piq-tile-label">Base</span>
+                    <p>@Band(recordedScenario.Base)</p>
+                </div>
+                <div class="piq-band">
+                    <span class="piq-tile-label">Bull</span>
+                    <p>@Band(recordedScenario.Bull)</p>
+                </div>
+            </div>
+
+            <div class="piq-tile-row">
+                <PiqMetricTile Label="Recorded anchor" Value="recordedScenario.Anchor" />
+                <PiqMetricTile Label="Recorded dispersion" Value="recordedScenario.Dispersion" />
+                <PiqMetricTile Label="Realised variance" Value="recordedScenario.RealisedVariancePercent" />
+            </div>
+
+            <p class="piq-muted">@recordedScenario.Rationale</p>
+
+            <p class="piq-absent">
+                <strong>These bands are recorded, not authored.</strong> The panel shows what the platform's expectation
+                governance recorded against an evidence fingerprint (<code>DEC-042</code>, <code>DEC-092</code>); it has no
+                slider, and it derives no band in the browser (<code>DEC-035</code>). Authoring a scenario needs the write
+                path in <code>WI-0112</code>.
+            </p>
+        }
+        else if (expectations is { } recordedExpectations)
+        {
+            <p class="piq-absent">
+                @if (recordedExpectations.LatestAssessment is { } assessment)
+                {
+                    <text>
+                        The platform recorded an assessment of @assessment.ExpectationType at
+                        @assessment.CalculatedAt.ToString("u", CultureInfo.InvariantCulture) and recorded it as not
+                        assessable, so no bear, base or bull exists to show — a missing band is not a band of zero
+                        (<code>DEC-044</code>). Its reason: @assessment.Rationale
+                    </text>
+                }
+                else
+                {
+                    <text>
+                        No expectation assessment is recorded, so no scenario band is shown.
+                        @recordedExpectations.Expectations.Count recorded
+                        expectation@(recordedExpectations.Expectations.Count == 1 ? string.Empty : "s") exist without one.
+                    </text>
+                }
+            </p>
+        }
+        else
+        {
+            <p class="piq-absent">@(expectationsProblem ?? "The recorded expectations could not be read.")</p>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb1-events">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">4</span>
+            <h2 id="piq-wb1-events">Event impact timeline</h2>
+        </header>
+
+        <PiqEventTimeline Events="events" Recalibrations="recalibrations" Notifications="notifications" />
+
+        @if (eventsProblem is not null || recalibrationsProblem is not null || notificationsProblem is not null)
+        {
+            <ul class="piq-plain-list piq-muted">
+                @if (eventsProblem is not null)
+                {
+                    <li>Event metadata: @eventsProblem</li>
+                }
+                @if (recalibrationsProblem is not null)
+                {
+                    <li>Recalibrations: @recalibrationsProblem</li>
+                }
+                @if (notificationsProblem is not null)
+                {
+                    <li>Notifications: @notificationsProblem</li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="piq-zone" aria-labelledby="piq-wb1-agents">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">5</span>
+            <h2 id="piq-wb1-agents">Agent explanations</h2>
+        </header>
+
+        <p class="piq-muted">
+            The slide-out panel renders the turns the agent engine recorded, each attached to the evidence fingerprint it
+            explains. The platform does not expose that read yet: recorded turns live in an in-process sink that does not
+            survive a restart, the execution route answers <code>501</code>, and no route lists them
+            (<code>WI-0095</code>, <code>DEC-065</code>).
+        </p>
+        <p>
+            <button type="button" class="piq-button piq-button-agent" @onclick="OpenAgentDrawer">
+                Open the agent reasoning panel
+            </button>
+        </p>
+        <p class="piq-absent">
+            The panel shows an empty state, not a written summary: an explanation invented by the client would be the one
+            thing this workbench may not do.
+        </p>
+    </section>
+}
+
+@code {
+    private bool loading;
+
+    private OpportunitySummary? opportunity;
+    private string? opportunityProblem;
+
+    private RecordedThesis? thesis;
+    private string? thesisProblem;
+
+    private ExpectationGovernanceState? expectations;
+    private string? expectationsProblem;
+
+    private IReadOnlyList<RecordedEventMetadata>? events;
+    private string? eventsProblem;
+
+    private IReadOnlyList<RecordedRecalibration>? recalibrations;
+    private string? recalibrationsProblem;
+
+    private IReadOnlyList<RecordedNotification>? notifications;
+    private string? notificationsProblem;
+
+    private PiqAssumptionBoard board = new([], [], 0);
+    private PiqRecordedScenario? scenario;
+
+    /// <summary>Canonical opportunity identifier from the route.</summary>
+    [Parameter]
+    public Guid OpportunityId { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>Stops listening when the page is torn down (<c>WI-0045</c>).</summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        try
+        {
+            var opportunityRead = Api.GetOpportunityAsync(OpportunityId);
+            var thesisRead = Api.GetThesisAsync(OpportunityId);
+            var expectationsRead = Api.GetExpectationsAsync(OpportunityId);
+            var eventsRead = Api.GetEventMetadataAsync(OpportunityId);
+            var recalibrationsRead = Api.GetRecalibrationsAsync(OpportunityId);
+            var notificationsRead = Api.GetNotificationsAsync(OpportunityId);
+
+            // One failing route must not blank the workbench: each section reports the surface it binds.
+            await Task.WhenAll(
+                opportunityRead,
+                thesisRead,
+                expectationsRead,
+                eventsRead,
+                recalibrationsRead,
+                notificationsRead);
+
+            var opportunityResult = await opportunityRead;
+            opportunity = opportunityResult.Value;
+            opportunityProblem = Problem(opportunityResult);
+
+            var thesisResult = await thesisRead;
+            thesis = thesisResult.Value;
+            thesisProblem = thesisResult.IsSuccess
+                ? null
+                : thesisResult.StatusCode == 404
+                    ? "No living thesis is recorded for this opportunity, so there is no statement, lifecycle or meter to show."
+                    : Problem(thesisResult);
+
+            var expectationsResult = await expectationsRead;
+            expectations = expectationsResult.Value;
+            expectationsProblem = Problem(expectationsResult);
+
+            var eventsResult = await eventsRead;
+            events = eventsResult.Value;
+            eventsProblem = Problem(eventsResult);
+
+            var recalibrationsResult = await recalibrationsRead;
+            recalibrations = recalibrationsResult.Value;
+            recalibrationsProblem = Problem(recalibrationsResult);
+
+            var notificationsResult = await notificationsRead;
+            notifications = notificationsResult.Value;
+            notificationsProblem = Problem(notificationsResult);
+
+            board = PiqAssumptionBoard.From(thesis);
+            scenario = PiqExpectationPanel.From(expectations?.LatestAssessment);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private string GroupSummary() => string.Join(
+        ", ",
+        board.Groups.Select(group => string.Format(
+            CultureInfo.InvariantCulture,
+            "{0} {1}",
+            group.Status,
+            group.Count)));
+
+    /// <summary>
+    /// The meter's filled width. This is geometry over the recorded value, not a second opinion about it: the number beside
+    /// it is the value the platform stored (<c>DEC-035</c>, the same rule as <c>PiqHealthGauge</c>).
+    /// </summary>
+    private static string MeterWidth(PiqAssumptionMeter meter) => string.Format(
+        CultureInfo.InvariantCulture,
+        "width: {0:0.##}%",
+        Math.Clamp(meter.Confidence, 0m, 100m));
+
+    private static string MeterLabel(PiqAssumptionMeter meter) => string.Format(
+        CultureInfo.InvariantCulture,
+        "Recorded confidence {0:0.##} of 100, {1}, validation status {2}",
+        meter.Confidence,
+        PiqScoreScale.Label(meter.Tone),
+        meter.Status);
+
+    private static string Band(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>The first twelve characters of a digest, so a fingerprint is legible on a page without hiding its identity.</summary>
+    private static string Fingerprint(string fingerprint) => fingerprint.Length <= 12 ? fingerprint : fingerprint[..12];
+
+    private void OpenAgentDrawer()
+    {
+        if (opportunity is { } recorded)
+        {
+            Session.SelectOpportunity(recorded.OpportunityId, recorded.Symbol);
+        }
+
+        Drawer.Open();
+    }
+
+    private static string? Problem<T>(PiqResult<T> result) => result.IsSuccess
+        ? null
+        : result.ProblemDetail ?? $"The platform answered {result.StatusCode} without saying why.";
+}

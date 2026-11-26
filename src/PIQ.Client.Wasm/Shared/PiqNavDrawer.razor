@@ -2,6 +2,12 @@
     <NavLink class="piq-nav-link" href="" Match="NavLinkMatch.All" @onclick="NotifyNavigated">
         Opportunities
     </NavLink>
+    <NavLink class="piq-nav-link" href="workbench/screening" @onclick="NotifyNavigated">
+        Screening workbench
+    </NavLink>
+    <NavLink class="piq-nav-link" href="workbench/memory" @onclick="NotifyNavigated">
+        Memory workbench
+    </NavLink>
     <NavLink class="piq-nav-link" href="components" @onclick="NotifyNavigated">
         Category B components
     </NavLink>
@@ -10,11 +16,12 @@
     </NavLink>
 
     <p class="piq-nav-note">
-        The six-zone dashboard (<code>WI-0036</code>) is live from an opportunity row, and so are the charting stack
-        (<code>WI-0037</code>–<code>WI-0038</code>) and the recorded thesis map
-        (<code>WI-0039</code>: assumptions grouped by their recorded status, plus the recorded event flow). Every chart
-        and diagram draws a recorded column; the four analyst workbenches (<code>WI-0040</code>,
-        <code>WI-0044</code>) keep their <code>WAVE-1.20</code> scope (<code>DEC-061</code>).
+        All four analyst workbenches are live (<code>WI-0040</code>, <code>WI-0044</code>). The two here stand on their own —
+        screening reads a recorded page of opportunities, and the memory workbench searches the <code>tsvector</code> index.
+        The other two are per opportunity, reached from its dashboard: the thesis workbench (<code>WI-0040</code>: the
+        recorded thesis, its assumption meters and its recorded expectation bands) and the risk workbench
+        (<code>WI-0044</code>: recorded thesis risks, the recorded option chain and the recorded bands). Every screen draws a
+        recorded column; no component package was added (<code>DEC-089</code>).
     </p>
 </nav>
 

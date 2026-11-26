@@ -1319,3 +1319,136 @@ No migration was taken and the schema is unchanged: **47 tables**, `__EFMigratio
 * **Escaping is coupled to one engine setting.** The labels are HTML entities, which decode because the module initialises
   Mermaid with `htmlLabels: true`; an upgrade that changed the label path would need the escaper re-checked, which is why
   the initialisation is pinned by an interop fact.
+
+## WAVE-1.20 · `WI-0040`, `WI-0044` — the four analyst workbenches (validated 2026-11-26)
+
+*Session*: `Session: Stage-1-Wave-1.20` · *Wave*: `WAVE-1.20` · *Items*: `WI-0040`, `WI-0044` (both `DONE`).
+**Change tier: Standard, with two decisions that would otherwise have been procurement and schema items.** Four Blazor
+pages, four pure projections, two client read methods over routes that already existed — **no package, no migration, no new
+route, no secret**. Six decisions were recorded **before the first edit** (`DEC-089` … `DEC-094`): the component system was
+declined, the workbench was fixed as read-only, render evidence was fixed again, the scenario panel was fixed as the recorded
+assessment, the grid's source was fixed as one recorded page plus one on-demand scorecard, and the catalogue's missing read
+was fixed as an absence.
+
+### Gate
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| SDK | `dotnet --version` (repository root) | **11.0.100** (`global.json`, `DEC-077`) |
+| Release build | `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| Unit suite | `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` (Debug, built 10:30:06) | **529 passed / 0 failed** (475 at the wave's open + **54** new facts) |
+| Integration suite | `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` (Debug, built 10:30:17) | **121 passed / 0 failed** (unchanged: no route was added) |
+| Session seam | `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Schema | `sqlcmd … SELECT COUNT(*) FROM sys.tables` / `__EFMigrationsHistory` | **47 tables**, **8 applied migrations**, no migration added |
+
+The integration suite is unchanged in number **on purpose**: this wave adds a client composition of reads that already
+existed, and it adds no route. The two new client methods were exercised against the live host (§ *Host facts*) as well as by
+unit facts over their paths.
+
+### No component system: the grid is a projection and a table (`DEC-089`)
+
+The wave's first question was `DEC-061`'s open procurement decision, and the answer is **no package**. The four workbenches
+are composed from the components `WAVE-1.6`/`WAVE-1.18`/`WAVE-1.19` already delivered plus hand-written Razor and the existing
+stylesheet. The published file count is the evidence that nothing was added: **232 files before and 232 files after** — the
+growth is 211 907 B of assembly code, not a second visual system.
+
+`PiqChartBundleTrimTests` is untouched and passes, because no client reference changed.
+
+### The workbench is read-only, and says so (`DEC-090`)
+
+`WI-0040`'s acceptance criterion was amended, not stretched: analysts **monitor and challenge** from recorded facts, and
+authoring is **`WI-0112`**. Every control on the four pages is a link, the drawer button, the screening filter/sort or the
+memory search form; no control edits a recorded fact, and each page that could have offered an editor states why it does
+not. That is the difference between a read-only workbench and a form that fails on submit.
+
+### What each workbench binds
+
+| Workbench | Route | Reads | Projection |
+| :--- | :--- | :--- | :--- |
+| 1 — living thesis & expectations | `/workbench/thesis/{id}` | `/api/opportunities/{id}`, `/api/thesis/{id}`, `…/expectations`, `/api/events/metadata`, `…/recalibrations`, `/api/notifications` | `PiqAssumptionBoard`, `PiqExpectationPanel` |
+| 2 — screening | `/workbench/screening` | `/api/opportunities?skip=&take=` (one page) + one `…/metrics/dimensions` on demand | `PiqScreeningGrid` |
+| 3 — risk & volatility | `/workbench/risk/{id}` | `/api/thesis/{id}`, `…/option-chain`, `…/expectations` | `PiqOptionChainTable`, `PiqRiskInventory` |
+| 4 — memory & analogues | `/workbench/memory` | `/api/memory/search`, `/api/memory/records/{id}` | `PiqMemorySearch` |
+
+**Workbench 1** renders the recorded statement, lifecycle and available transitions, the recorded health assessment's
+counts and fingerprint, one meter per recorded assumption, the recorded expectation scenario, and the merged
+event/recalibration/notification timeline. **Workbench 2** renders one recorded page with its recorded columns only, filters
+on the four recorded text columns, orders on one recorded column with a deterministic tie-break, and reads **one** live
+scorecard for the row the analyst chooses — the grid never fans out (`DEC-093`). **Workbench 3** inventories the three
+recorded risk domains (0–3), prints the recorded chain's Greeks, and draws the recorded bands; it names what it cannot draw:
+no stress run, no correlation, no live Greeks, no ingested chain. **Workbench 4** searches the `tsvector` index through the
+existing route and can read one record's metadata and evidence fingerprints.
+
+### The scenario panel is the recorded assessment (`DEC-092`)
+
+The bull/base/bear section is not a builder. `PiqExpectationPanel.From` returns a scenario **only** when the platform
+recorded the assessment as assessable *and* all three bands are present; otherwise it returns `null` and the page prints the
+platform's own rationale and the recorded counts. There is no slider, no interpolation and no zero band: an absent band is an
+absence (`DEC-042`, `DEC-044`).
+
+### The snippet is text, never markup (`DEC-094`)
+
+`PiqMemorySearch.PlainSnippet` removes the `<mark>` delimiters the route uses for its highlight and decodes the five XML
+entities **in one pass**, so `&amp;lt;` becomes `&lt;` rather than `<`. A record whose narrative mentions `<script>` is
+rendered by Razor as text. The ranking is the platform's and the projection re-sorts nothing. The live host answered
+`/api/memory/search?q=forecast%20variance&take=10` with 10 hits whose first was a `MemoryRecord` at rank **0.991**.
+
+### 54 new unit facts
+
+| File | Facts | What they pin |
+| :--- | :--- | :--- |
+| `PiqWorkbenchPayloadTests` | **27** (20 facts + one 7-case theory) | one meter per recorded assumption in route order; the tone is the recorded confidence through `PiqScoreScale` (74/75 and 49/50 fall either side); an unevaluated assumption is `Unknown`, not `Critical`, even at a stored 95; groups follow the platform vocabulary order and an unknown status keeps its text; group counts sum to the meter count; no assessment / not assessable / a missing band all produce **no** scenario rather than a zero; the recorded bands and fingerprint travel unchanged; the chain keeps the route order and counts calls/puts/expirations/strikes, with an unknown type counted in neither; every Greek travels unchanged; the risk inventory counts 0, 1 and 3 domains and an empty chain with a note counts as nothing recorded |
+| `PiqExplorerPayloadTests` | **24** | one row per recorded opportunity in the route's order with every value recorded; the lifecycle travels as its name; a blank filter keeps every row; the filter is case-insensitive over the four recorded text columns and requires all tokens; no match returns nothing rather than the page; sorts are ascending, total, tie-broken on symbol then identifier, and never drop or duplicate a row; `DefaultPageSize` is 50; the memory projection keeps the served ranking order, strips `<mark>` case-insensitively, decodes entities once (no double decode into markup), keeps `<script>` as text, labels two sources and three kinds, and keeps an absent opportunity absent |
+| `PiqApiClientTests` | **3** | `/api/memory/search?q=…&take=…&opportunityId=…&kind=…`, the unscoped search (`take=20`, no scope parameters), and `/api/memory/records/{id}` with its metadata and fingerprints |
+
+The seven-case theory is the threshold test: `PiqScoreScale` is the *only* table the meters consult.
+
+### Host facts
+
+Development, client at `http://localhost:5002` (Debug, dev server) and API at `http://localhost:5100` (`analyst`):
+
+| Check | Result |
+| :--- | :--- |
+| `/workbench/screening` (deep link) | **200** |
+| `/workbench/memory` (deep link) | **200** |
+| `/workbench/thesis/{id}` (deep link) | **200** |
+| `/workbench/risk/{id}` (deep link) | **200** |
+| `/dashboard/{id}`, `/thesis-map/{id}`, `/surfaces/{id}` | **200** each (the earlier pages are unchanged) |
+| `GET /css/app.css` | **200 · 23 221 B**, and the served text contains `.piq-meter-fill` and `tr.is-selected` |
+| `GET /js/piq-mermaid.js`, `/js/vendor/mermaid.min.js` | **200 · 9 213 B**, **200 · 5 537 838 B** (untouched) |
+| The shell's script tags | **two** (`lightweight-charts`, the Blazor runtime) — no Mermaid tag; the engine still appears only as an import-map name, as `WAVE-1.19` recorded |
+| `GET /api/memory/search?q=forecast%20variance&take=10` | **200**, 10 ranked hits, first hit `MemoryRecord` rank **0.991** |
+| `GET /api/memory/records/{referenceId}` | **200**, kind `OutcomeNarrative`, 1 evidence fingerprint, **no `narrative` field** (`WI-0115`) |
+| `GET /api/opportunities?skip=0&take=3` | **200** with `totalCount: 0` — the integration suite's cleanup leaves the system of record empty, so the grid's named absence is what a live host currently renders |
+
+The API was started with the Windows Event Log provider filtered out (`Logging__EventLog__LogLevel__Default=None`): the
+sandbox denies the Event Log source write, and without the filter the host aborts at the first log line
+(`Win32Exception (5)`). That is an environment note, not a product defect.
+
+### Client publish and secret scan
+
+Published with `dotnet publish src/PIQ.Client.Wasm/PIQ.Client.Wasm.csproj -c Release -o .tmp/piqclient-w120`, measured as
+**all files under `<publish>\wwwroot`, including `.br`/`.gz`** (`WAVE-1.21`'s method):
+
+| Measure | `WAVE-1.19` | `WAVE-1.20` | Delta |
+| :--- | :--- | :--- | :--- |
+| Files | **232** | **232** | **0** — no package, no new asset |
+| Bytes | **45 840 825** | **46 052 732** (43.92 MB) | **+211 907 B** (+0.20 MB), the four pages and the stylesheet in the assemblies |
+
+Secret scan over the whole publish: **232 files**, the **9** non-trivial `.env` values, **0 hits**. Nothing in the bundle
+carries a credential; the memory workbench keeps the application token in memory, exactly as every other page does.
+
+### Limits
+
+* **No browser instrument** (`WI-0096`). "The workbenches render" is build + unit + host evidence (`DEC-091`), stated as
+  such for the third wave running. The four pages have no rendered-output assertion.
+* **The workbench cannot write** (`DEC-090`, `WI-0112`). Authoring a thesis, an assumption or a scenario needs a route, a
+  capability, an audit row and the deployed-client credential story (`WI-0097`).
+* **The screening grid is not a screening engine** (`DEC-093`). It finds a recorded row; the seven sub-scores are a live
+  read for one row. A sub-score column would be a read-shape change on the platform, not a client change.
+* **The catalogue viewer is a named absence** (`WI-0113`). No route serves `Edam.Data.Catalog` documents.
+* **A memory record's narrative is not served** (`WI-0115`). The record read carries metadata and fingerprints; the body
+  that was written down and indexed is not returned by any route.
+* **The system of record was empty during the host checks.** The integration suite seeds and cleans its own data, so the live
+  pages rendered their absence states; the populated path is evidenced by the projections' unit facts and the routes'
+  integration facts.

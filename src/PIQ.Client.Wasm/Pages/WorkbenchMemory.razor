@@ -1,0 +1,384 @@
+@page "/workbench/memory"
+@implements IDisposable
+@using PIQ.Domain.Models
+@inject PiqApiClient Api
+
+@*
+    WI-0044: Workbench 4 — the digital investment memory and analogue explorer. It binds the two reads the platform already
+    serves (DEC-094): GET /api/memory/search, over PostgreSQL's tsvector index across the written-down records and the facts
+    the memory indexed, and GET /api/memory/records/{id} for one record's metadata and evidence fingerprints.
+
+    No route is added. The ranking is PostgreSQL's and the page re-ranks nothing; the snippet arrives delimited with <mark>
+    tags and is projected to plain text by PIQ.Client.Shared's PiqMemorySearch, so server-side text is rendered as text and
+    never as markup.
+
+    The catalogue viewer has no read to bind: the platform composes Edam.Data.Catalog in the host and exposes no route for
+    its documents. That is drawn as a named absence with the reason, not as an empty box (WI-0113).
+*@
+
+<PageTitle>PIQ · Memory workbench</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to search the recorded memory.</p>
+    </div>
+}
+else
+{
+    <header class="piq-dashboard-header">
+        <div>
+            <h1>Memory workbench</h1>
+            <p class="piq-muted">
+                Workbench 4 · the Digital Investment Memory: what the platform wrote down, and the facts it indexed, ranked
+                by PostgreSQL's <code>tsvector</code> relevance.
+            </p>
+        </div>
+        <div class="piq-detail-tags">
+            <a class="piq-button" href="workbench/screening">Screening workbench</a>
+            <a class="piq-button" href="opportunities">All opportunities</a>
+        </div>
+    </header>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb4-search">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">1</span>
+            <h2 id="piq-wb4-search">Search the memory</h2>
+        </header>
+
+        <p class="piq-muted">
+            The search runs over the lessons, post-mortems and outcome narratives the platform wrote down, and over the
+            news, filings and transcripts it indexed. A hit is a pointer with a snippet: it names the row that owns the
+            fact, so the memory never becomes a second source of truth.
+        </p>
+
+        <form class="piq-form" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
+            <label class="piq-field">
+                <span class="piq-tile-label">What are you looking for?</span>
+                <input type="search" class="piq-field-input" placeholder="covered call, margin pressure, guidance cut…" @bind="Query" />
+            </label>
+
+            <label class="piq-field">
+                <span class="piq-tile-label">Restrict to a kind</span>
+                <select class="piq-field-input" @bind="KindFilter">
+                    <option value="">Everything the memory holds</option>
+                    <option value="@nameof(MemoryRecordKind.PostMortem)">Post-mortem</option>
+                    <option value="@nameof(MemoryRecordKind.Lesson)">Lesson learned</option>
+                    <option value="@nameof(MemoryRecordKind.OutcomeNarrative)">Outcome narrative</option>
+                </select>
+            </label>
+
+            <button type="submit" class="piq-button piq-button-primary" disabled="@searching">
+                @(searching ? "Searching…" : "Search the memory")
+            </button>
+        </form>
+
+        <p class="piq-muted">
+            @if (SelectedKind is { } restricted)
+            {
+                <span>
+                    Restricted to <strong>@PiqMemorySearch.KindLabel(restricted)</strong> records. The route excludes indexed
+                    documents when a kind is named, because a document is not a memory kind.
+                </span>
+            }
+            else
+            {
+                <span>Searching records and indexed facts together.</span>
+            }
+            At most @Take hits are asked for; the ranking is the platform's and this page re-ranks nothing.
+        </p>
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb4-results">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">2</span>
+            <h2 id="piq-wb4-results">Ranked hits</h2>
+        </header>
+
+        @if (searching)
+        {
+            <p class="piq-muted">Searching the memory for "@Query"…</p>
+        }
+        else if (searchProblem is not null)
+        {
+            <p class="piq-absent">@searchProblem</p>
+        }
+        else if (response is null)
+        {
+            <p class="piq-muted">
+                Nothing has been searched yet. Type what you are looking for: an empty result is a fact too, and the
+                platform says so in words rather than pretending the memory is full.
+            </p>
+        }
+        else if (hits.Count == 0)
+        {
+            <p class="piq-absent">
+                @(response.Note ?? "Nothing in the memory matches this query. The platform recorded nothing like it, and no analogue is the honest answer.")
+            </p>
+        }
+        else
+        {
+            <p class="piq-muted">
+                @hits.Count ranked hit@(hits.Count == 1 ? string.Empty : "s") for "@response.Query", best match first.
+            </p>
+
+            <div class="piq-table-wrap">
+                <table class="piq-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Source</th>
+                            <th scope="col">Title</th>
+                            <th scope="col">Matched text</th>
+                            <th scope="col">Rank</th>
+                            <th scope="col">Occurred</th>
+                            <th scope="col">Opportunity</th>
+                            <th scope="col">Record</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var hit in hits)
+                        {
+                            <tr class="@(IsSelected(hit) ? "is-selected" : null)">
+                                <td><PiqStatusTag Label="Source" Value="@hit.SourceLabel" /></td>
+                                <td class="piq-cell-wrap">
+                                    @(string.IsNullOrWhiteSpace(hit.Title) ? "Untitled record" : hit.Title)
+                                </td>
+                                <td class="piq-cell-wrap">@hit.Snippet</td>
+                                <td>@hit.Rank.ToString("0.####", CultureInfo.InvariantCulture)</td>
+                                <td>@hit.OccurredAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                                <td>
+                                    @if (hit.OpportunityId is { } opportunityId)
+                                    {
+                                        <a href="@($"dashboard/{opportunityId}")">Dashboard</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="piq-absent">No opportunity recorded</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (hit.Source == MemorySourceKind.MemoryRecord)
+                                    {
+                                        <button type="button" class="piq-button" @onclick="() => ReadRecordAsync(hit)">
+                                            Read record
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="piq-muted">Indexed document</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="piq-absent">
+                An indexed document is a pointer: the route that owns it — the news or filing read — is the only place its
+                live row can be read, and this client has no such read. The hit is still a recorded fact: its title, its
+                snippet and the platform's ranking.
+            </p>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb4-record">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">3</span>
+            <h2 id="piq-wb4-record">The record behind the hit</h2>
+        </header>
+
+        @if (recordLoading)
+        {
+            <p class="piq-muted">Reading the recorded memory row…</p>
+        }
+        else if (recordProblem is not null)
+        {
+            <p class="piq-absent">@recordProblem</p>
+        }
+        else if (record is { } read)
+        {
+            <div class="piq-detail-facts">
+                <PiqStatusTag Label="Kind" Value="@PiqMemorySearch.KindLabel(read.Kind)" />
+                <PiqStatusTag Label="Symbol" Value="@read.Symbol" />
+                <PiqStatusTag Label="Author" Value="@read.Author" />
+            </div>
+
+            <p class="piq-muted">
+                <strong>@read.Title</strong> — recorded @read.RecordedAt.ToString("u", CultureInfo.InvariantCulture),
+                about @read.OccurredAt.ToString("u", CultureInfo.InvariantCulture).
+                @if (read.OpportunityId is { } opportunityId)
+                {
+                    <span>It is attached to opportunity <code>@opportunityId</code>.</span>
+                }
+                else
+                {
+                    <span>It names no opportunity: a lesson outlives the position that taught it.</span>
+                }
+            </p>
+
+            <h3 class="piq-zone-subheading">Evidence the record cites</h3>
+            @if (read.EvidenceFingerprints.Count == 0)
+            {
+                <p class="piq-absent">
+                    The record cites no evidence fingerprint, so it cannot be traced to the numbers it explains. That is a
+                    recorded absence, not a claim that it explains nothing.
+                </p>
+            }
+            else
+            {
+                <ul class="piq-plain-list">
+                    @foreach (var fingerprint in read.EvidenceFingerprints)
+                    {
+                        <li><code>@fingerprint</code></li>
+                    }
+                </ul>
+            }
+
+            <p class="piq-absent">
+                This read carries the row's metadata and the fingerprints it cites; <strong>the narrative body is recorded
+                and indexed but no read serves it</strong> (<code>WI-0115</code>), so the matched text above is what the
+                search returned rather than a re-print of the whole record.
+            </p>
+        }
+        else
+        {
+            <p class="piq-muted">
+                Choose "Read record" on a memory hit to read what the platform serves about that row.
+            </p>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb4-catalog">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">4</span>
+            <h2 id="piq-wb4-catalog">Catalogue viewer</h2>
+        </header>
+
+        <p class="piq-absent">
+            The content catalogue holds the unstructured research — filings, transcripts and research reports — as
+            <code>Edam.Data.Catalog</code> artifacts, and <strong>no API route serves a catalog document</strong>: the
+            catalogue is composed in the host and exposes no read to this client. A viewer here would have to invent the
+            document it displays, so this workbench draws the absence instead, and the read it needs is logged as
+            <code>WI-0113</code>.
+        </p>
+
+        <p class="piq-muted">
+            What the memory <em>does</em> serve is the search above: an indexed document reaches this page as a ranked hit
+            with its title, its snippet and the platform's evidence of where it came from — which is a pointer to the
+            document, not a substitute for it.
+        </p>
+    </section>
+}
+
+@code {
+    private const int Take = 25;
+
+    private string query = string.Empty;
+    private string kindFilter = string.Empty;
+
+    private PiqMemorySearchResponse? response;
+    private IReadOnlyList<PiqMemoryHit> hits = [];
+    private string? searchProblem;
+    private bool searching;
+
+    private PiqMemoryRecord? record;
+    private string? recordProblem;
+    private bool recordLoading;
+    private Guid? selectedReferenceId;
+
+    /// <summary>
+    /// The session the shell cascades (<c>WI-0045</c>), taken as a cascading parameter so the page cannot pick up a second
+    /// container.
+    /// </summary>
+    [CascadingParameter]
+    public PiqSessionState Session { get; set; } = default!;
+
+    /// <summary>What the analyst typed into the search.</summary>
+    private string Query
+    {
+        get => query;
+        set => query = value ?? string.Empty;
+    }
+
+    /// <summary>
+    /// The kind restriction as the select carries it. The select is bound to a string rather than to a nullable enum so a
+    /// blank choice is unambiguously "no restriction"; <see cref="SelectedKind"/> is the only place it becomes an enum.
+    /// </summary>
+    private string KindFilter
+    {
+        get => kindFilter;
+        set => kindFilter = value ?? string.Empty;
+    }
+
+    /// <summary>The kind to send to the route, or <c>null</c> for everything the memory holds.</summary>
+    private MemoryRecordKind? SelectedKind => Enum.TryParse<MemoryRecordKind>(kindFilter, ignoreCase: false, out var parsed)
+        ? parsed
+        : null;
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
+
+    /// <summary>Stops listening when the page is torn down (<c>WI-0045</c>).</summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged()
+    {
+        // The memory is not scoped to the opportunity the shell selected, so a selection is not a reason to search again;
+        // the page only re-renders its own state when the credentials changed.
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SearchAsync()
+    {
+        searching = true;
+        searchProblem = null;
+        selectedReferenceId = null;
+        record = null;
+        recordProblem = null;
+
+        try
+        {
+            var read = await Api.SearchMemoryAsync(query, Take, kind: SelectedKind);
+
+            if (!read.IsSuccess)
+            {
+                response = null;
+                hits = [];
+                searchProblem = read.ProblemDetail ?? $"The platform answered {read.StatusCode} without saying why.";
+                return;
+            }
+
+            response = read.Value;
+            hits = PiqMemorySearch.From(response);
+        }
+        finally
+        {
+            searching = false;
+        }
+    }
+
+    private async Task ReadRecordAsync(PiqMemoryHit hit)
+    {
+        selectedReferenceId = hit.ReferenceId;
+        record = null;
+        recordProblem = null;
+        recordLoading = true;
+
+        try
+        {
+            var read = await Api.GetMemoryRecordAsync(hit.ReferenceId);
+
+            record = read.Value;
+            recordProblem = read.IsSuccess
+                ? null
+                : read.ProblemDetail ?? $"The platform answered {read.StatusCode} without saying why.";
+        }
+        finally
+        {
+            recordLoading = false;
+        }
+    }
+
+    private bool IsSelected(PiqMemoryHit hit) => selectedReferenceId == hit.ReferenceId;
+}

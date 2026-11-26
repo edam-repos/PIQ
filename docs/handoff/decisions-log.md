@@ -2241,3 +2241,152 @@ output that has no object to call `remove()` on.
 **Consequences.** Whether the diagrams paint remains build + unit + contract + host evidence (`DEC-066`). If `WI-0096` is
 taken up, these two components are the natural first assertions: a container that receives an `<svg>` after render, and a
 container that is empty after dispose.
+
+### DEC-089 — No component system is approved for `WAVE-1.20`; the four workbenches are hand-written over the Category B set
+
+*Date*: 2026-11-26 (WAVE-1.20) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `DEC-061` shipped the package-free arm and left MudBlazor, the Tailwind toolchain and bUnit unapproved. The
+workbenches need a data grid, form controls and layout primitives, and `WI-0044`'s description names `MudDataGrid`. `DEC-046`
+and `DEC-061` settled that an item's title naming a library is not an authorization; `DEC-063`, `DEC-069`, `DEC-072` and
+`DEC-083` are the four precedents that did approve a package, each at the wave that needed it and each with a version, a
+licence, a delivery mechanism and a disposal story.
+
+**Decision.** **No package is added.** The four workbenches are composed from the components the client already has
+(`PiqScoreBadge`, `PiqHealthGauge`, `PiqMetricTile`, `PiqStatusTag`, `PiqDimensionRadar`, `PiqEventTimeline`,
+`PiqRiskSurfaces`, `PiqPriceChart`, `PiqMermaidDiagram`) plus hand-written Razor and the existing stylesheet. The screening
+grid is a `<table>` over a pure projection (`PiqScreeningGrid`) whose filter and sort move recorded columns only; the memory
+search is a form and a table over a pure projection (`PiqMemorySearch`). No MudBlazor, no Tailwind toolchain, no NuGet
+reference, and therefore no new licence, delivery or disposal surface.
+
+**Rationale.** The only two things the wave lacks are a table and a form, and adding a second visual system to draw them
+would replace six working components, buy a procurement review nobody asked for, and grow a publish already measured at
+232 files / 45 840 825 B. `DEC-061`'s test still holds: the hard constraints — no client-side analytic number, enums as
+names, every absence visible, no secret in the bundle — do not depend on which library draws the border. A later wave that
+wants MudBlazor opens with the `DEC-069` shape (version, licence, delivery, disposal) and that item is `WI-0114`.
+
+**Consequences.** `WI-0044`'s description is amended: "with `MudDataGrid` screening" becomes a hand-written screening grid
+over recorded columns. Sorting and filtering are presentation over recorded values and are unit-tested; a column the platform
+does not record is absent, not invented. `/components` and the Category B palette remain the visual baseline, and
+`PiqChartBundleTrimTests` is untouched because no client reference changed.
+
+### DEC-090 — The workbench is read-only this wave: "editor" assembles recorded facts, and the write path is its own item
+
+*Date*: 2026-11-26 (WAVE-1.20) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `WI-0040` says analysts "author, edit, monitor, and challenge living investment theses". Every client read is a
+`GET`; `POST /api/agents/execute` answers `501`; the thesis write routes exist on the API but no client path carries them, and
+a write needs a capability check, an audit row and the application-token + bearer pair the gateway requires. The kickoff
+warns specifically against half-building a form that cannot save.
+
+**Decision.** Workbench 1 ships **read-only**. It assembles the recorded thesis statement, lifecycle state and available
+transitions, the assumption health meters, the recorded expectation assessment, the event and recalibration timeline and the
+agent drawer's named empty state, and it says in words that authoring is not exposed to this client and why. No control on
+the page edits a recorded fact: the controls are links, the drawer button, and the screening grid's filter and sort. The
+write path is logged as **`WI-0112`** — a thesis-authoring route for the browser client: route shape, capability, audit row
+and the credential story (`WI-0097` is the deployed-client half of the same gap).
+
+**Rationale.** A form that cannot save claims a capability the platform does not expose, and the analyst discovers the lie
+at the moment of submission. A read-only screen that names the absence is both smaller and truer, and it does not pre-empt
+the route decision that `WI-0112` has to make on its own tier.
+
+**Consequences.** `WI-0040`'s acceptance criterion is amended from "analysts can author, edit, monitor and challenge" to
+"monitor and challenge from recorded facts; authoring is `WI-0112`". The page states the limit, so a read-only workbench
+cannot be mistaken for a broken one, and the drawer's empty state is inherited rather than invented (`DEC-065`).
+
+### DEC-091 — Render evidence stays build + unit + host facts; no component-test package ships with this wave
+
+*Date*: 2026-11-26 (WAVE-1.20) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `WI-0096` (a component-test package) is still `PROPOSED`, and the kickoff asks the question for the third wave
+running. `DEC-066` and `DEC-088` recorded the same answer for charts and diagrams.
+
+**Decision.** **No bUnit and no new test package**; `WI-0096` is unchanged. The evidence is (1) **unit facts** over the four
+new projections and the two new client reads — which is where composition decisions actually live (which recorded column a
+column shows, what an absent read becomes, what a filter may touch); (2) **host facts** — every workbench deep link answers
+`200` from the SPA fallback and the served assets are the published ones; (3) the **zero-warning Release build** and both
+suites recorded as numbers; (4) a **secret scan** over the whole publish.
+
+**Rationale.** A workbench is composition, and composition is exactly what the projections can pin without a renderer: "the
+grid shows the recorded value and sorts it" is a fact about `PiqScreeningGrid`, not about a browser. bUnit would prove that
+Razor emits a `<td>`, which the compiler already guarantees, and would be a dependency decision taken to answer a question
+this wave does not have. Adding it here would also make three waves' recorded limits inconsistent at once.
+
+**Consequences.** "The workbenches render" remains build + unit + host evidence, stated as such (`DEC-066`, `DEC-088`). If
+`WI-0096` is taken up, the workbench pages are the natural first assertions: a page that receives a named absence for each
+failed read, and a grid row count equal to the recorded page's.
+
+### DEC-092 — The bull/base/bear panel draws the recorded assessment; nothing is authored and no band is derived
+
+*Date*: 2026-11-26 (WAVE-1.20) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `WI-0040` names an "expectation scenario builder (bull/base/bear confidence vs. predictability)". The platform
+already computes and records those bands (`DEC-042`: `ExpectationGovernanceCalculator` records anchor, dispersion and the
+three scenarios against an evidence fingerprint), and `DEC-035` forbids the client from deriving an analytic number. A
+builder that lets an analyst *author* a scenario is a write, which `DEC-090` puts out of scope.
+
+**Decision.** The scenario section is a **recorded-assessment panel**, not a builder. It renders the platform's recorded
+anchor, dispersion, bear/base/bull, resolved share, expectation counts and rationale exactly as `GET …/expectations`
+serves them, with the assessment's calculation instant and evidence fingerprint; when `IsAssessable` is false it renders the
+platform's own rationale and the recorded counts as the named absence. There is no slider, no input, and no arithmetic: no
+band is interpolated, widened or labelled here.
+
+**Rationale.** A builder with three editable numbers would have to do one of two forbidden things — recompute a band in the
+browser (`DEC-035`) or persist an authored one through a route the client does not have (`DEC-090`) — and a third,
+subtler one: imply that the panel's numbers depend on the slider. The recorded panel is the honest half, and "author a
+scenario" belongs with the write path.
+
+**Consequences.** The page's caption says a scenario is what the platform recorded, names the recorded counts it was built
+from, and points at `WI-0112` for authoring. `PiqExpectationPanel` is a pure projection and its facts pin that an absent
+band stays absent and that "not assessable" is never rendered as a zero band.
+
+### DEC-093 — The screening grid reads one recorded page, and exactly one live scorecard when the analyst asks for it
+
+*Date*: 2026-11-26 (WAVE-1.20) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `GET /api/opportunities` serves a page of canonical rows whose thesis figures (health, confidence,
+predictability, counts, lifecycle) are recorded columns. The seven MOIF sub-scores are *not* on that read: they travel per
+opportunity on `…/metrics/dimensions`, which is a live computation and records nothing. A screening grid that showed seven
+sub-score columns would have to issue one read per row — fifty requests the analyst never asked for — and a column the
+platform does not record would be worse still.
+
+**Decision.** Workbench 2 reads **one recorded page** (`skip`/`take`, default 50) and renders exactly its recorded columns.
+Selecting a row publishes the selection through `PiqSessionState.SelectOpportunity` (`DEC-074`) and reads **one** live
+scorecard for that row on demand, with its own loading state, its own absence and a sentence saying the scorecard is live
+and records nothing. The grid never fans out: the page's request count is one page read plus, at most, one scorecard read
+for the row on screen. `AvailableDimensionCount` in the detail is the platform's count, printed, never recomputed.
+
+**Rationale.** "Screening" here means *finding a recorded row*, and the recorded page is the platform's own filter over its
+own canonical rows; inventing a client-side ranking over live scores would be the analytic number `DEC-035` forbids and the
+fifty-request defect the kickoff names. Reading one scorecard for the row the analyst chose is what the dashboard already
+does, and it keeps the latency and the request count legible.
+
+**Consequences.** The grid's filter and sort are presentation over recorded values (text match, ordering) and are pinned by
+unit facts, including the tie-break and a missing date sorting last. The paging controls carry `skip`/`take` and print the
+platform's `TotalCount` beside the page size. A column for the seven sub-scores would be a read-shape change and is not made.
+
+### DEC-094 — Workbench 4 searches the memory through the existing route and draws the catalogue's missing read as an absence
+
+*Date*: 2026-11-26 (WAVE-1.20) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `GET /api/memory/search` exists, requires `Opportunity.Read`, and answers
+`{ query, results, note }` where each hit carries `referenceId`, `source` (`MemoryRecord` or `IndexedDocument`), `title`,
+`snippet`, `rank`, `opportunityId` and `occurredAt`; the snippet's matched fragment is delimited with `<mark>` tags.
+`GET /api/memory/records/{id}` exists too. **No API route serves `Edam.Data.Catalog` documents**: the catalog is composed in
+the host, so the workbench's "catalogue viewer" has no read to bind.
+
+**Decision.** The client gains **two read methods over routes that already exist** — `SearchMemoryAsync(q, take,
+opportunityId, kind)` binding the route's own four parameters, and `GetMemoryRecordAsync(id)` — and **no route is added**.
+Hits are projected by a pure `PiqMemorySearch` that strips the `<mark>` delimiters, decodes the five XML entities, labels
+the source kind in words and never returns markup: the snippet is rendered by Razor as text, so a record whose own narrative
+contains `<script>` is shown, not executed. The catalogue viewer states that the platform composes the catalog in the host
+and serves no read for it, and the missing read is logged as **`WI-0113`**.
+
+**Rationale.** Two methods over existing routes are a client read, not a route change, and the precedent runs the other way:
+`DEC-064` built a route when the client needed one, and `DEC-072` built the chain read; here the read exists and only the
+client path is missing. The snippet is the one place in this wave where server-side text could become markup, so the
+projection owns the rule and a unit fact pins it rather than leaving it to whichever component happens to render it.
+
+**Consequences.** `PiqApiClient` carries 14 read methods; `PiqApiClientTests` pins the two new paths and their query shape.
+The catalogue absence is a sentence with the reason and a link to the memory search that *does* work — not an empty box — and
+`WI-0113` records what a catalog read would need (a route, a projection, and Edam's own identity rules).

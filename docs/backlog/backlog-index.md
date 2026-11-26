@@ -125,7 +125,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.17` | Primary Dashboard Six Zones (hand-written SVG; no package, `DEC-063`) | `EPIC-111` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.18` | Charting Stack: ApexCharts, TradingView, Plotly | `EPIC-112` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.19` | Mermaid: Thesis Trees & Event Flow | `EPIC-112` | 1 | `DONE` |
-| **Stage 1** | `WAVE-1.20` | Analyst Workbenches 1–4 | `EPIC-113` | 2 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.20` | Analyst Workbenches 1–4 | `EPIC-113` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.21` | Hardening & Cost Closure (delivered 2026-11-26; `DEC-073`) | — | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.22` | Chart Completion: the recorded moving-average line (`DEC-073`) | `EPIC-112` | 1 | `DONE` |
 | **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
@@ -667,16 +667,20 @@ its place in the epics below with a `Re-scoped` note pointing at its new wave.
 #### EPIC-113: Specialized Analyst Workbenches & Client State Management
 * **FEAT-1131: Specialized Analyst Workbenches (PIQ 08 Taxonomy)**
   * `WI-0040` | `P1` | **Build Specialized Analyst Workbench 1: Living Thesis & Expectation Workbench**
-    * *Description*: Construct Workbench 1 integrating the `ThesisStatement` editor, assumption health meters, `ExpectationRecord` scenario builder (bull/base/bear confidence vs. predictability), event impact timeline, and `PiqAgentDrawer` explanations.
-    * *Acceptance Criteria*: Analysts can author, edit, monitor, and challenge living investment theses within a single integrated Blazor page.
+    * *Description*: Construct Workbench 1 over the recorded thesis: the `ThesisStatement` as recorded, assumption health meters, the recorded `ExpectationRecord` assessment (bull/base/bear as the platform recorded them), the event impact timeline, and `PiqAgentDrawer` explanations. Read-only: authoring is `WI-0112`.
+    * *Acceptance Criteria* (amended, `DEC-090`): Analysts can **monitor and challenge** a living thesis from recorded facts within a single integrated Blazor page — the recorded statement, lifecycle and available transitions, the assumption meters and their recorded status counts, the recorded expectation bands with their evidence fingerprint, and the event/recalibration timeline — each with its own named absence and each failure reported as its own reason. **Authoring and editing are out of scope this wave** and logged as `WI-0112`; the page says so rather than offering a form that cannot save.
     * *Note*: **Re-scoped to `WAVE-1.20`** (`DEC-061`). Depends on the shell (`WI-0035`), the Category B components (`WI-0059`) and the Mermaid trees (`WI-0039`).
-    * *Status*: `PROPOSED`
+    * *Note*: No component package (`DEC-089`); the "scenario builder" is the recorded assessment panel (`DEC-092`), not an editable scenario.
+    * *Evidence*: **`/workbench/thesis/{opportunityId}`** (one page, five sections) composes six recorded reads — the opportunity, `GET /api/thesis/{id}`, `…/expectations`, `/api/events/metadata`, `…/recalibrations`, `/api/notifications` — through two pure projections: `PiqAssumptionBoard` (one meter per recorded assumption, in the recorded order; the tone is the recorded confidence through `PiqScoreScale` and an unevaluated assumption is `Unknown` rather than red; status counts in the platform vocabulary's order; unassessed count) and `PiqExpectationPanel` (a scenario **only** when the platform recorded the assessment as assessable with all three bands, otherwise the platform's rationale and the recorded counts as a named absence). Every failed read is reported with its own reason and every empty section has its own sentence; the page states that authoring is `WI-0112` and the agent drawer keeps `DEC-065`'s empty state. **19 unit cases** (`PiqWorkbenchPayloadTests`: 12 facts and the seven-case threshold theory) pin the meters, the groups, the recorded bands and the three absences. Host fact: the deep link answers **200** and `/css/app.css` serves the meter styles (**23 221 B**).
+    * *Status*: `DONE`
   * `WI-0044` | `P2` | **Build Specialized Analyst Workbenches 2, 3 & 4 (Explorer, Risk and Memory)**
-    * *Description*: Construct Workbench 2 (Multi-Factor Opportunity Explorer with `MudDataGrid` screening), Workbench 3 (Multi-Domain Risk & Volatility Explorer with options Greeks and scenario stress-testing), and Workbench 4 (Digital Investment Memory & Analogue Explorer with PostgreSQL `tsvector` search, post-mortem logs, and `Edam.Data.Catalog` document viewer).
-    * *Acceptance Criteria*: Workbenches render specialized analytical controls, data grids, and memory search capabilities smoothly in WASM.
+    * *Description*: Construct Workbench 2 (Multi-Factor Opportunity Explorer with a **hand-written screening grid** over recorded columns, `DEC-089`, `DEC-093`), Workbench 3 (Multi-Domain Risk & Volatility Explorer over the recorded option chain's Greeks and the recorded expectation bands), and Workbench 4 (Digital Investment Memory & Analogue Explorer over PostgreSQL `tsvector` search, with the `Edam.Data.Catalog` viewer drawn as a named absence because no route serves the catalog — `WI-0113`).
+    * *Acceptance Criteria*: Workbenches render their recorded controls, grid rows and search hits in WASM, each bound to a read that exists, each failure reported as its own reason, and every column and value the platform did not record shown as an absence rather than invented or derived.
     * *Note*: Arrived as `WI-0041` in backlog revision 2.0; renumbered to protect the `FEAT-1013` security item already holding that ID.
     * *Note*: **Re-scoped to `WAVE-1.20`** (`DEC-061`). The memory workbench's search surface is ready (`GET /api/memory/search`), the grid and the catalogue viewer are the parts that need the component/charting stack.
-    * *Status*: `PROPOSED`
+    * *Note*: The title's `MudDataGrid` is amended to a hand-written grid (`DEC-089`): a title naming a package is not an approval. The grid reads one recorded page and one on-demand live scorecard (`DEC-093`).
+    * *Evidence*: three pages and three projections. **Workbench 2** (`/workbench/screening`) reads **one** page of `GET /api/opportunities?skip=&take=` and renders only its recorded columns through `PiqScreeningGrid` — a text filter over the four recorded text columns and five orderings over recorded columns with a deterministic tie-break (symbol, then identifier); it issues **no** per-row read and reads **one** live `…/metrics/dimensions` scorecard for the row the analyst chooses (`DEC-093`). **Workbench 3** (`/workbench/risk/{id}`) composes the recorded thesis risks, the recorded option chain's Greeks and the recorded expectation bands through `PiqOptionChainTable` and `PiqRiskInventory` (0–3 recorded domains), and names what it cannot draw: no stress run (`WI-0104`-class), no correlation (`WI-0103`), no live Greeks, no ingested chain. **Workbench 4** (`/workbench/memory`) binds `GET /api/memory/search` (all four route parameters) through `PiqMemorySearch` — the platform's ranking order preserved, the `<mark>` delimiters stripped, entities decoded once so no record's text becomes markup — and `GET /api/memory/records/{id}` for a record's metadata and evidence fingerprints; the catalogue viewer is a named absence because no route serves `Edam.Data.Catalog` (`WI-0113`). **35 unit cases** pin the grid, the chain, the inventory, the memory projection and the two new read paths: 24 in `PiqExplorerPayloadTests` (14 grid, 10 memory), 8 in `PiqWorkbenchPayloadTests` for the chain table and the risk inventory, and 3 route facts in `PiqApiClientTests`. Host facts: all three deep links **200**; `/api/memory/search?q=forecast%20variance&take=10` **200** with 10 ranked hits; `/api/memory/records/{id}` **200** with metadata and **no narrative field** (`WI-0115`).
+    * *Status*: `DONE`
   * `WI-0045` | `P2` | **Implement Client State Container, Parameter Cascading & WASM Memory Hygiene**
     * *Description*: Implement the `AppStateContainer` for centralized client state, cascading parameters for the security context, async parameter binding protocols, and strict `IDisposable` memory management for JS interop and chart event subscriptions.
     * *Acceptance Criteria*: UI transitions between workbenches without memory leaks, stale state, or unhandled WASM exceptions.
@@ -1179,6 +1183,28 @@ Edam providers for the buffering).
     * *Acceptance Criteria*: Either a trimmed bundle is built reproducibly by a documented command (a bundler pinned in the repository, its own licence record, and the same lazy same-origin load) and the publish is re-measured, or a recorded decision states why the whole distribution is the right price for two diagram types; the interop contract test still pins the vendored file, its size floor and its licence; the secret scan stays clean.
     * *Status*: `PROPOSED`
 
+#### Discoveries logged by `WAVE-1.20`, not absorbed
+
+* `WI-0112` | `P2` | **A thesis-authoring write path for the browser client**
+    * *Description*: `WI-0040` shipped read-only because every client read is a `GET` (`DEC-090`). The API's thesis write routes exist — `POST /api/opportunities/{id}/expectations`, `POST …/expectations/{eid}/outcome`, `POST /api/memory/records` — but no client path carries them, and the gateway wants the application token **and** the bearer token on every call. A form that saves needs a route reachable from the browser client (or a same-origin gateway), a capability check on the write, an audit row naming the actor, and the deployed-client credential story that `WI-0097` records as missing.
+    * *Acceptance Criteria*: A recorded decision picks the shape (a client write method per route, or a BFF that holds the application credential) and states the capability each write requires and the audit row it produces; the thesis workbench's editor becomes a form that saves and reports a refusal as a refusal; a failed write leaves no partial state; the item's `DEC-090` amendment is reverted and the acceptance criterion reads "author, edit, monitor and challenge" again; the secret scan stays clean and no credential is compiled into the bundle.
+    * *Status*: `PROPOSED`
+
+* `WI-0113` | `P2` | **A catalog read for the browser client, so the catalogue viewer has something to bind**
+    * *Description*: `WI-0044`'s Workbench 4 was to include an `Edam.Data.Catalog` document viewer. The catalogue is composed in the host (`Program.cs` registers `IContentCatalog` over the relational store) and **no API route serves a catalog document or a folder listing**, so the workbench draws a named absence rather than inventing a document (`DEC-094`). The memory's search does surface indexed documents as ranked hits with a title and a snippet — a pointer, not the artifact.
+    * *Acceptance Criteria*: A read exists (a route that lists a folder and streams or links one artifact, with `Opportunity.Read` and Edam's own identity rules) or a recorded decision states that the catalogue stays host-only and names what an analyst reads instead; the workbench binds the read when it exists, renders a document's absence when it does not, and no binary is embedded in the client; the route's facts land in the integration suite and the deep link stays **200**.
+    * *Status*: `PROPOSED`
+
+* `WI-0114` | `P3` | **Decide the component system, or record that the hand-written arm is the delivery standard**
+    * *Description*: `DEC-061` left MudBlazor, the Tailwind toolchain and bUnit unapproved, and `DEC-089` declined them again for `WAVE-1.20` because the workbenches needed a table and a form. Four waves have now shipped hand-written Razor; the question is no longer "can the client be built without a package" but whether a component system is ever going to be procured. Leaving it open means every future wave re-litigates it at the open.
+    * *Acceptance Criteria*: A recorded decision either approves a component system with a version, a licence, a delivery mechanism and a disposal story (`DEC-069`'s shape) and names the screens it replaces, or records that the hand-written arm is the delivery standard and closes `DEC-061`'s open question; either way `DEC-061`'s status is updated and no future wave has to ask again.
+    * *Status*: `PROPOSED`
+
+* `WI-0115` | `P3` | **The memory record's narrative is written down and indexed, and no read serves it**
+    * *Description*: `MemoryRecord.Narrative` is the field that holds what was learned, weighted below the title in the search vector; `POST /api/memory/records` accepts it and the PostgreSQL row stores it. `MemoryRecordResponse` — and therefore `GET /api/memory/records/{id}`, the only record read — carries `MemoryRecordId`, `Kind`, `OpportunityId`, `Symbol`, `Title`, `Author`, `OccurredAt`, `RecordedAt` and `EvidenceFingerprints`, and **not the narrative**. Found while binding Workbench 4: the search snippet is the only place a record's own words reach the client, and it is a fragment around the match. Verified against the live host: the record read answers **200** with no `narrative` field.
+    * *Acceptance Criteria*: Either the record read serves the narrative (with its length bounded and its author attributed) or a recorded decision states why the body stays out of the API and names what an analyst reads instead; the memory workbench prints the body when it is served, and the search projection keeps rendering text rather than markup either way.
+    * *Status*: `PROPOSED`
+
 ---
 
 ### Wave 1.17: Primary Dashboard Six Zones (`WAVE-1.17`)
@@ -1242,8 +1268,22 @@ both begin by reading the same three waves' output.
 *Focus*: Workbench 1 (`WI-0040`: thesis editor, assumption meters, scenario builder, event timeline, agent explanations) and
 Workbenches 2–4 (`WI-0044`: screening grid, options/Greeks explorer, memory and analogue search with the catalogue viewer).
 *Day-one decision*: the component-system approval (MudBlazor or an equivalent) if `WAVE-1.6`'s package-free arm still stands, plus
-`WI-0096` (a render-assertion route) if it has not landed.
-*Entry*: `WI-0040` (`PROPOSED`). *Wave Status*: `PROPOSED`.
+`WI-0096` (a render-assertion route) if it has not landed. **Answered 2026-11-26 at the session open, before the first
+component**: no package (`DEC-089`), the workbench is read-only (`DEC-090`), render evidence stays build + unit + host facts
+(`DEC-091`), the scenario panel is the recorded assessment (`DEC-092`), the grid reads one recorded page plus one on-demand
+scorecard (`DEC-093`), and the memory search binds the existing route while the catalogue viewer is a named absence (`DEC-094`).
+*Entry*: `WI-0040` (`READY` 2026-11-26). *Wave Status*: `DONE` — opened and closed 2026-11-26 with `WI-0040` and `WI-0044`
+`DONE`; six decisions recorded before the first edit (`DEC-089` no component system, `DEC-090` read-only workbench,
+`DEC-091` render evidence, `DEC-092` the scenario panel is the recorded assessment, `DEC-093` one recorded page plus one
+on-demand scorecard, `DEC-094` the memory search binds the existing route and the catalogue is a named absence). **No package,
+no migration, no new route, no secret.** Release **0 warnings / 0 errors**; unit **529 passed / 0 failed** (475 at open + **54**
+new facts); integration **121 passed / 0 failed** (no route added); seam **7 checks passed, exit 0**; publish **232 files /
+46 052 732 B** (up **211 907 B** from 232 / 45 840 825 — the file count unchanged because nothing was procured); secret scan
+**232 files → 0 hits**; schema **47 tables / 8 migrations** (none added); host facts: four workbench deep links **200**,
+`/api/memory/search` **200** with 10 ranked hits, `/api/memory/records/{id}` **200** with no narrative field. Closure record:
+`docs/handoff/Wave-1-20.md`; evidence: `docs/validation/validation-index.md` § `WAVE-1.20`; discoveries `WI-0112` (the thesis
+write path), `WI-0113` (a catalog read), `WI-0114` (the component-system procurement) and `WI-0115` (the memory record's
+unserved narrative) logged `PROPOSED`. **This was the last wave of `DEC-073`'s Stage 1 order; Stage 2 is `DEFERRED`.**
 ### Wave 1.21: Hardening & Cost Closure (`WAVE-1.21`) — closed 2026-11-26
 
 *Session Context*: `Session: Stage-1-Wave-1.21` · *Grouping reason*: three closure items, each created or exposed by an

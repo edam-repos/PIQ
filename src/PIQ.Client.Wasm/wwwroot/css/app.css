@@ -1102,3 +1102,107 @@ code {
     display: block;
     max-width: none;
 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   WAVE-1.20 · the analyst workbenches (WI-0040, WI-0044). Three families: the assumption health meters Workbench 1
+   draws from recorded rows, the form controls the screening and memory workbenches bind, and the selected-row mark the
+   two grids share. No colour is chosen here: every tone class comes from PiqScoreScale via PiqScoreScale.CssClass.
+   --------------------------------------------------------------------------------------------------------------- */
+
+.piq-field select,
+.piq-field-input {
+    background: var(--piq-surface-2);
+    border: 1px solid var(--piq-border);
+    border-radius: 8px;
+    color: var(--piq-text);
+    padding: 0.45rem 0.6rem;
+}
+
+.piq-field select:focus,
+.piq-field-input:focus {
+    border-color: var(--piq-accent);
+    outline: 1px solid var(--piq-accent);
+}
+
+.piq-form button[type="submit"] {
+    justify-self: start;
+}
+
+.piq-meter-list {
+    display: grid;
+    gap: 0.85rem;
+    list-style: none;
+    margin: 0.5rem 0 1rem;
+    padding: 0;
+}
+
+.piq-meter {
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+    padding: 0.7rem 0.85rem;
+}
+
+.piq-meter-head {
+    align-items: start;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+}
+
+.piq-meter-statement {
+    font-size: 0.92rem;
+    margin: 0 0 0.4rem;
+}
+
+.piq-meter-bar {
+    background: var(--piq-surface-2);
+    border: 1px solid var(--piq-border);
+    border-radius: 999px;
+    height: 0.5rem;
+    overflow: hidden;
+}
+
+.piq-meter-fill {
+    background: currentColor;
+    border-radius: 999px;
+    display: block;
+    height: 100%;
+}
+
+.piq-meter-facts {
+    font-size: 0.8rem;
+    margin: 0.35rem 0 0;
+}
+
+.piq-tone-healthy .piq-meter-fill {
+    background: var(--piq-healthy);
+}
+
+.piq-tone-caution .piq-meter-fill {
+    background: var(--piq-caution);
+}
+
+.piq-tone-critical .piq-meter-fill {
+    background: var(--piq-critical);
+}
+
+.piq-tone-unknown .piq-meter-fill {
+    background: var(--piq-unknown);
+}
+
+.piq-table tbody tr.is-selected {
+    background: var(--piq-surface-2);
+    outline: 1px solid var(--piq-accent);
+}
+
+.piq-review-mark {
+    background: var(--piq-caution);
+    border-radius: 999px;
+    color: #0b0f14;
+    font-size: 0.65rem;
+    font-weight: 600;
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.35rem;
+    text-transform: uppercase;
+}
