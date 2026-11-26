@@ -2,6 +2,22 @@
 
 *Authoritative record of validation evidence per work item. Referenced by the backlog and handoff.*
 
+## Counting conventions (`WI-0108`)
+
+Two numbers appear in almost every wave record and they are **not interchangeable**:
+
+| Figure | Command that produces it | What it counts |
+| :--- | :--- | :--- |
+| `sys.tables` | `sqlcmd -S localhost -d PIQ_SystemOfRecord -E -h -1 -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.tables;"` | every table in that store, **including** the runtime tables a scheduled host creates (Hangfire's 11) |
+| applied migrations | `sqlcmd … "SELECT COUNT(*) FROM __EFMigrationsHistory"`, or `dotnet ef migrations list --project src/PIQ.Infrastructure --startup-project src/PIQ.WebAPI --context SqlServerDbContext` | the migrations **applied** to that store |
+
+Sections that record **47 tables / 7 migrations** measured the database on the day of that wave:
+`20261121203637_WAVE14_ExpectationAssessmentMeasure` was applied on **2026-11-21**, after `WAVE-1.4` had recorded seven,
+and later records copied the older number. They are evidence of what each wave measured, not a live count, and they are
+left as written. The current baseline is **47 tables / 8 applied migrations** on the host instance (which starts the
+scheduler), and **36 tables / 8 migrations** in a freshly migrated store with no scheduler — the difference is exactly
+Hangfire's eleven, proved by a table-by-table diff in `§ WAVE-3.3`.
+
 ---
 
 ## WAVE-1.1 · Work Items `WI-0001` – `WI-0004` (validated 2026-11-14)
@@ -1941,3 +1957,54 @@ now true: Stage 3 has a fourth wave, it is closed, and any further session still
   contend for the migration lock.
 * **Nothing about the wave changed the platform.** No route, migration, package or client file; the new code is one
   pure helper, one log line and one script.
+
+---
+
+## WAVE-3.5 · Work Items `WI-0107`, `WI-0108`, `WI-0167` (validated 2026-11-26)
+
+*Session*: `Stage-3-Wave-3.5` — the programme close, opened by `DEC-126`. *Scope*: documents only. **No code, no schema,
+no container and no topology changed**, so the platform's behaviour at close is the behaviour `WAVE-3.4` proved.
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **643 passed / 0 failed** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **152 passed / 0 failed** |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0107` | The README cannot drift behind the waves; its gate is the runner, not `dotnet test`; its figures match `global.json` and the newest validation | `README.md`: *"the latest closed wave is `WAVE-3.5` … the resume point is `docs/handoff/current-handoff.md`"* and the paragraph says explicitly that it does not enumerate waves because it drifted by eight once; getting-started builds both test projects in **Debug** then runs `tools/Run-PiqTests.ps1` with the timestamp warning and `DEC-050`; prerequisites pin `11.0.100` (`DEC-077`) and the `../Edam` clone; counts **643 / 152** equal this section's |
+| `WI-0108` | The schema figures cannot be read as a different schema than the database's, and the forward baseline names the command | `docs/validation/validation-index.md` § *Counting conventions*: the two figures, both commands, the 2026-11-21 date of `20261121203637_WAVE14_ExpectationAssessmentMeasure`, the note that the historical sections are evidence and are left as written, and the baseline **47 / 8** scheduled vs **36 / 8** freshly migrated (diff in § `WAVE-3.3`) |
+| `WI-0167` | One record names the delivered scope, the evidence, the 40 deferred items under themes with triggers, the accepted risks and the next tracks; every item keeps its id and status; the PIN is current | `docs/handoff/Programme-Close.md`: §1 (three stages, totals **31 waves · 31 sessions · 126 decisions · 127 `DONE` · 40 `PROPOSED`**), §2 (the six commands), §3 (six themes, every id `PROPOSED` in the backlog), §4 (nine accepted risks and their containment), §5 (read order, the Level-1 rule, the three tracks); the backlog PIN now reads 2026-11-26 and keeps only the two closed `WAVE-1.8` residuals |
+
+### The README's claims, checked
+
+| Claim | Checked by |
+| :--- | :--- |
+| "643 unit / 152 integration, 0 failed" | the two runner invocations in this section |
+| "SDK 11.0.100 pinned" | `global.json` (`dotnet --version` → 11.0.100) |
+| "`dotnet test` cannot start the VSTest host" | `DEC-050`, and the runner's own comment |
+| "one command brings the group up" | `tools/Start-HostedGroup.ps1` — run from an empty store in `WAVE-3.4` (**8 migrations, 9 claims, exit 0**) |
+| "image carries the API and the client, 335 files" | `tools/Build-PiqImage.ps1`, and a file count inside the built image (335) recorded in `WAVE-3.3-Refinement` |
+| "no cloud deployment, no browser credential, no market data, idle agents, read-only client, no CI" | `WI-0158`, `WI-0097`, `WI-0136`, `WI-0092`, `DEC-090`, `DEC-050` — each an open backlog item, none marked delivered |
+
+### Corrections recorded
+
+`WAVE-3.5` is itself the correction of three stale documents: the README (thirty waves behind, and a gate command that
+cannot run), the backlog's `2026-11-14` PIN ("ready for `WAVE-1.2`", "suite 99 passed"), and the schema figures. All
+three are corrected in place with the reason recorded in `WI-0107`, `WI-0108` and `WI-0167` — and the historical
+validation sections are deliberately **not** rewritten.
+
+### Limits
+
+* **Closing is not finishing.** 40 items remain `PROPOSED`; `Programme-Close.md` §3 is the register and §5 names the
+  three tracks. The deliverable of this wave is a truthful record, not new capability.
+* **The README's figures will date.** They are the close's numbers, and the convention it names — "the newest validation
+  section" — is what keeps them honest; the next wave that changes them owns them.
+* **No tag was created.** `DEC-126` allows one as a release marker; it is a separate, reversible act and was left to the
+  human lead with the container shutdown.

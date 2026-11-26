@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.4` |
-| **Wave range covered** | `WAVE-3.4` — single wave, opened by `DEC-125`: the hosted group keeps its two-project shape and gains one start command and one startup line naming what it borrows |
-| **Work-item range** | `WI-0165`, `WI-0166` in this session (the refinement's `WI-0161` … `WI-0164` closed before it); `WI-0158` and `WI-0160` remain `PROPOSED` |
-| **Wave status** | **`DONE`** — `WAVE-3.3`, its `-Refinement` and `WAVE-3.4` closed 2026-11-26. All three stages are closed; the roadmap as originally defined ended at `WAVE-3.3`, and `WAVE-3.4` was added by `DEC-125`. **There is no Stage 4; any further session needs its own decision** |
+| **Session** | `Session: Stage-3-Wave-3.5` |
+| **Wave range covered** | `WAVE-3.5` — single wave, opened by `DEC-126`: the programme close (README, counting conventions, hand-over record) |
+| **Work-item range** | `WI-0107`, `WI-0108`, `WI-0167` in this session (the operability wave's `WI-0165`, `WI-0166` closed before it); **40 items remain `PROPOSED`** and are registered in `Programme-Close.md` §3 |
+| **Wave status** | **`CLOSED`** — `WAVE-3.5` closes the programme on 2026-11-26: Stages 1–3 delivered, 31 waves, 127 work items `DONE`, 40 deferred with triggers. **There is no Stage 4 and no wave ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-26 |
-| **Completed in this session** | `tools/Start-HostedGroup.ps1` — the whole check in the only order that works, idempotently · `BackingServiceSummary` and one startup line naming the four backing services (host and database only) · **4 unit facts** · `PIQ-04` §8.1/§8.7 wording for the borrowed services and the trigger that would change it · `DEC-125`, `WAVE-3.4` |
-| **Next work item** | **None is `READY`.** The next session needs a **Level-1 decision** first: a new stage, another wave or `-Refinement`, or a carry-over item. `docs/handoff/Post-Stage-3-Decision.md` states the options; it is a seed for a decision, not an authorization |
+| **Completed in this session** | `README.md` rewritten (it cannot drift behind the waves; the runner is the gate) · the validation index's *Counting conventions* (47/8 vs 36/8, with the commands) · `docs/handoff/Programme-Close.md` (delivered scope, evidence, the 40 deferred items in six themes, accepted risks, next tracks) · the backlog PIN replaced · `DEC-126` |
+| **Next work item** | **None is `READY` — the programme is closed.** A next session needs a **Level-1 decision** (`DEC-126` §5): deployability and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), or the agent runtime (`WI-0092`, `WI-0095`, `WI-0091`, `DEC-046`). `docs/handoff/Programme-Close.md` is the hand-over; `Post-Stage-3-Decision.md` remains as the earlier options note |
 
 ---
 
@@ -38,6 +38,9 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0164` | The refined deployment check and its record | `DONE` | `tools/Invoke-HostedSmokeTest.ps1` **9 claims**, twice; Release **0/0**; unit **639/0**; integration **152/0**; seam **7/0**; PIQ-04 §8; closure `docs/handoff/Wave-3-3-Refinement.md` |
 | `WI-0165` | One command brings the hosted group up in the only order that works | `DONE` | `tools/Start-HostedGroup.ps1`: development group → `tsvector` schema → image → system of record → migrations → API → `/health` → **9 claims**, exit 0; second run converged (`No migrations were applied`, seed `present`); `-SkipSmoke` stops after `/health` |
 | `WI-0166` | The host says which backing services it is bound to | `DONE` | `src/PIQ.WebAPI/Configuration/BackingServiceSummary.cs` + one startup line: `Backing services: system of record system-of-record,1433/PIQ_SystemOfRecord; search postgres/piq_digital_memory; catalog catalog-mssql,1433/PIQ_Catalog; agent bus rabbitmq at rabbitmq:5672` — host/database only, no credential; **4 unit facts** |
+| `WI-0107` | The README's delivery state and test command predate the waves | `DONE` | `README.md` rewritten: names `WAVE-3.5` and points at this handoff instead of enumerating waves; `tools/Run-PiqTests.ps1` with the Debug prerequisite as the gate; SDK 11.0.100 and the Edam clone pinned; counts **643 / 152** |
+| `WI-0108` | The migration count is one behind the database | `DONE` | `docs/validation/validation-index.md` § *Counting conventions*: both figures, both commands, the 2026-11-21 date of the eighth migration, the historical sections left as written, and the baseline **47 / 8** vs **36 / 8** |
+| `WI-0167` | The programme close record and the current PIN | `DONE` | `docs/handoff/Programme-Close.md` (§1 scope + totals, §2 commands, §3 the 40 items in six themes, §4 risks, §5 next); `DEC-126`; the backlog PIN is now 2026-11-26 |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.3` section). Wave closure:
 `docs/handoff/Wave-3-3.md`. Decisions: `DEC-117` … `DEC-122` in `docs/handoff/decisions-log.md`.
@@ -161,8 +164,9 @@ tests/PIQ.UnitTests/     643 tests      tests/PIQ.IntegrationTests/ 152 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1
-docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement ·
-                         Post-Stage-3-Decision.md · decisions-log (DEC-001 … DEC-124)
+docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5 ·
+                         Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
+                         decisions-log (DEC-001 … DEC-126)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
@@ -235,17 +239,19 @@ docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refi
 
 ## 5. Next Steps
 
-**There is no next wave defined.** Stage 1, Stage 2 and Stage 3 are closed; the roadmap as written ended at `WAVE-3.3`,
-and `WAVE-3.4` exists because `DEC-125` added it for the operability follow-up. Nothing is scheduled beyond it, so the
-next session needs a **Level-1 decision** — a new stage, another wave or `-Refinement`, or one of the carry-overs —
-recorded as its own `DEC-` entry exactly as `DEC-125` opened this wave.
+**The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **40 work items
+remain `PROPOSED`** — registered in `docs/handoff/Programme-Close.md` §3 under six themes, each with the trigger that
+would make it worth doing. Nothing is scheduled, so a next session needs a **Level-1 decision** recorded as its own
+`DEC-` entry, exactly as `DEC-125` opened `WAVE-3.4` and `DEC-126` closed the programme.
 
-`docs/handoff/Post-Stage-3-Decision.md` states the four options, what each would need to open and what is true today.
-It is a **seed for a decision, not an authorization**; nothing in it opens a session.
+`docs/handoff/Programme-Close.md` §5 names the three tracks in the order this programme would take them — deployability
+and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), the agent runtime (`WI-0092`,
+`WI-0095`, `WI-0091`, `DEC-046`). `Post-Stage-3-Decision.md` remains as the earlier options note. Neither grants
+anything.
 
 | Session | Waves | State |
 | :--- | :--- | :--- |
-| — | — | **No wave is defined ahead.** Stage 3 is complete; the next session is a human decision |
+| — | — | **No wave is defined ahead.** The programme is closed; the next session is a human decision |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the

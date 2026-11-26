@@ -136,6 +136,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.2` | Automated Strategy Calibration Engine | `EPIC-302` | 4 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.3` | Containerized Microservices Infrastructure | `EPIC-303` | 7 (+3 discovered, +4 refinement) | `DONE` |
 | **Stage 3** | `WAVE-3.4` | Hosted-Group Operability (one command, visible dependencies) | `EPIC-303` | 2 | `DONE` |
+| **Stage 3** | `WAVE-3.5` | Programme Close (README, counting conventions, hand-over record) | `EPIC-303` | 3 | `DONE` |
 
 ---
 
@@ -1066,6 +1067,7 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 | `Session: Stage-3-Wave-3.3` | `WAVE-3.3` | Deployment touches security, configuration and infrastructure — a `Significant` change on its own, and the wave that makes the app hosted. Opened and closed 2026-11-26 by `DEC-117` as the **image-only arm** | `DONE` |
 | `Session: Stage-3-Wave-3.3-Refinement` | `WAVE-3.3-Refinement` | The client is the application's interface; the first session left it out of the image, so the correction is a session of its own (`DEC-123`) | `DONE` |
 | `Session: Stage-3-Wave-3.4` | `WAVE-3.4` | A second touch on a closed wave cannot be a second `-Refinement` session, so the operability follow-up is a wave of its own (`DEC-125`) | `DONE` |
+| `Session: Stage-3-Wave-3.5` | `WAVE-3.5` | The programme close: the README, the counting convention and the hand-over record with every deferred item and its trigger (`DEC-126`) | `DONE` |
 
 As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
 analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
@@ -1466,6 +1468,63 @@ and `WI-0158`'s cloud arm will use managed services rather than three more local
 
 ---
 
+### WAVE-3.5: Programme Close (`EPIC-303`)
+
+*Session Context*: `Session: Stage-3-Wave-3.5` — single wave, opened 2026-11-26 by `DEC-126`
+*Focus*: close the programme on the scope it delivered — one README that cannot drift behind the waves again, one stated
+counting convention for the schema figures, and one hand-over record that names every deferred item with the trigger
+that would make it worth doing. **Docs only: no code, no schema, no container, no topology.**
+*Wave Status*: `DONE` — `WI-0107`, `WI-0108`, `WI-0167` complete and validated (see
+`docs/validation/validation-index.md` § `WAVE-3.5`); closure record `docs/handoff/Wave-3-5.md`; the hand-over is
+`docs/handoff/Programme-Close.md`.
+
+**What "close" means here (`DEC-126`).** Three stages are delivered and 40 work items remain open. Closing does not
+mark them done and does not call them out of scope: it records the delivered baseline with reproducible numbers and lists
+the deferred work under six themes, each with its trigger. A reader can then tell an accepted scope from an unfinished
+one — which, before this wave, was not possible from `README.md` or the handoff.
+
+#### EPIC-303: The record a new owner reads
+
+* `WI-0107` | `P3` | **The README's delivery state and test command predate the waves that replaced them**
+  * *Description*: `README.md` announced `WAVE-1.4` as the next wave thirty waves after the fact, and offered
+    `dotnet test PIQ.slnx` as the gate — the command `DEC-050` records as unable to start the VSTest host. The
+    delivery-state paragraph was also the duplication `AGENTS.md` §2 forbids: it restated the handoff and drifted.
+  * *Acceptance Criteria*: the delivery-state paragraph names the latest closed wave and points at
+    `docs/handoff/current-handoff.md` for the resume point instead of enumerating waves; getting-started names
+    `tools/Run-PiqTests.ps1` with the Debug-build prerequisite and the timestamp warning, and says why `dotnet test` is
+    not the gate; no figure contradicts `global.json` or the newest validation section.
+  * *Status*: `DONE`
+  * *Evidence*: `README.md` rewritten: delivery state names `WAVE-3.5` and points at the handoff and
+    `Programme-Close.md`; getting-started runs the runner, builds Debug first and explains the stale-folder trap; the
+    prerequisites pin SDK **11.0.100** (`DEC-077`) and the sibling Edam clone; the counts are the newest verification
+    (**643 / 152**). It gained the hosted-group section, the "what is deliberately not here" list and the real
+    repository map.
+* `WI-0108` | `P3` | **The migration count in five validation sections and the standing baseline is one behind the database**
+  * *Description*: five earlier validation sections and the handed-over baseline say **47 tables / 7 migrations** because
+    `20261121203637_WAVE14_ExpectationAssessmentMeasure` landed after `WAVE-1.4` recorded seven, and later records copied
+    the older number. The sections are evidence of what each wave measured, so rewriting them would be rewriting history.
+  * *Acceptance Criteria*: the records either carry the corrected count with a note, or state the convention being
+    counted, so no wave record reads as a different schema than the database has; the forward baseline names the command
+    used to count.
+  * *Status*: `DONE`
+  * *Evidence*: `docs/validation/validation-index.md` § *Counting conventions*: both figures, the exact commands, the
+    date the eighth migration landed, the note that the historical sections are left as written, and the current
+    baseline — **47 / 8** on a scheduled host, **36 / 8** in a freshly migrated store, the difference being Hangfire's
+    eleven (diff in § `WAVE-3.3`).
+* `WI-0167` | `P1` | **The programme close record and the current PIN**
+  * *Description*: no document stated what the programme accepts as delivered, what it defers and why; the backlog still
+    carried a `2026-11-14` resume point that said "ready for `Session: Stage-1-Wave-1.2`" and "suite 99 passed". A new
+    owner had to reconstruct the state from 30 wave records.
+  * *Acceptance Criteria*: one record names the delivered scope, the reproducible evidence, the 40 open items under six
+    themes with a trigger each, the accepted risks and the three candidate tracks; every open item keeps its backlog id
+    and status; the backlog's PIN names the current session and cannot be read as a resume point from Stage 1.
+  * *Status*: `DONE`
+  * *Evidence*: `docs/handoff/Programme-Close.md` (§1 delivered scope, §2 commands, §3 the 40 items in six themes,
+    §4 accepted risks, §5 next); `DEC-126`; the backlog PIN replaced with a `2026-11-26` programme-close point that
+    keeps the two closed `WAVE-1.8` residuals as history.
+
+---
+
 ## 6. Traceability Matrix & ID Reference
 
 ```
@@ -1509,23 +1568,30 @@ Business Goal (IIM Platform)
       └── WAVE-3.3: Containerized Microservices Infrastructure (EPIC-303 -> WI-0151..WI-0157, `DEC-117`)
            └── WAVE-3.3-Refinement: the client in the container (`DEC-123`, `DEC-124` -> WI-0161..WI-0164)
       └── WAVE-3.4: Hosted-Group Operability (`DEC-125` -> WI-0165, WI-0166)
+      └── WAVE-3.5: Programme Close (`DEC-126` -> WI-0107, WI-0108, WI-0167)
 ```
 
 ---
 
-## PIN · 2026-11-14 — resume point
+## PIN · 2026-11-26 — programme close (supersedes the 2026-11-14 resume point)
 
-**Where we stopped.** `WAVE-1.1`, `WAVE-1.7` and `WAVE-1.8` are `DONE`; suite **99 passed**
-(76 unit + 23 integration); Release gate **0 warnings / 0 errors**. Two residuals from the `WAVE-1.8` review
-were left open on purpose and must be picked up here before `WAVE-1.2` if the chosen option requires code.
+**Where we are.** Stages 1, 2 and 3 are closed; the latest closed wave is `WAVE-3.5`; suites **643 unit + 152
+integration**, 0 failed; Release **0 warnings / 0 errors**; **8** applied migrations; image `piq/webapi:3.3.0`
+(**335 files**); seam **7 checks, exit 0**. What the programme accepts as delivered — and the **40** items it defers,
+each with the trigger that would make it worth doing — is `docs/handoff/Programme-Close.md` (`DEC-126`). The live resume
+point is `docs/handoff/current-handoff.md`.
+
+The two `WAVE-1.8` residuals below are kept as history: both were closed on 2026-11-14 and neither is an open action.
 
 | Pin | Residual | Resolution |
 | :--- | :--- | :--- |
 | `PIN-001` → `WI-0054` | Purge asymmetry | **Closed 2026-11-14.** The premise was wrong: the deletion methods are on the contract and both stores implement them. The PIQ adapter's type probe was the defect; fixed in `WI-0054` |
 | `PIN-002` → `WI-0055` | Provider buffers whole payloads | **Closed 2026-11-14** for writes (both providers stream, `DEC-014`). MS-SQL reads still materialise a `byte[]` — the only surviving half, tracked here rather than reopened |
 
-**Resume protocol.** `WAVE-1.9` is done; the platform is ready for `Session: Stage-1-Wave-1.2`. The pin file
-`docs/handoff/catalog-residuals-pin.md` is retained as history, not as an open action.
+**Resume protocol.** No wave is defined ahead. A next session opens only on a Level-1 decision recorded as a `DEC-`
+(`DEC-126` §5 names the three candidate tracks, in order), and then writes its own wave section **with** its
+master-table row (`AGENTS.md` §7). The pin file `docs/handoff/catalog-residuals-pin.md` is retained as history, not as an
+open action.
 
 ---
 
@@ -1896,14 +1962,16 @@ Edam providers for the buffering).
 * `WI-0107` | `P3` | **The README's delivery state and test command predate the waves that replaced them**
     * *Description*: `README.md` says the next wave is `WAVE-1.4` "starting at `WI-0024`", eight waves after `WAVE-1.17`…`WAVE-1.21` closed, and its getting-started section still offers `dotnet test PIQ.slnx -c Debug` as the test gate — the command `WI-0073` recorded as unable to start the VSTest host (`Win32Exception (5)`), which is why `tools/Run-PiqTests.ps1` exists (`DEC-050`). Found while correcting the prerequisite table for `WI-0098` (the README still named SDK 10.0.404 after `global.json` pinned 11.0.100). The delivery-state paragraph is the same duplication `AGENTS.md` §2 forbids: it restates `current-handoff.md` and drifted by eight waves.
     * *Acceptance Criteria*: The README's delivery-state paragraph names the latest closed wave and then points at `docs/handoff/current-handoff.md` for the resume point instead of enumerating waves, so it cannot drift again; the getting-started section names `tools/Run-PiqTests.ps1` (with the Debug-build prerequisite and the printed build timestamp) as the gate and explains why `dotnet test` is not it; no figure in the README contradicts `global.json` or the newest validation section.
-    * *Status*: `PROPOSED`
+    * *Status*: `DONE`
+    * *Evidence*: `README.md` rewritten for `WAVE-3.5` (WI-0107): the delivery-state paragraph names `WAVE-3.5` and points at `current-handoff.md` and `Programme-Close.md` instead of enumerating waves; getting-started runs `tools/Run-PiqTests.ps1` with the Debug-build prerequisite and the stale-Debug-folder warning, and says why `dotnet test` is not the gate (`DEC-050`); the prerequisite table pins SDK 11.0.100 (`DEC-077`) and names the sibling Edam clone; the counts are the newest verification (**643 unit / 152 integration**, both suites), not an older section's. It also gained the hosted-group section, the "what is deliberately not here" list and the real repository map.
 
 #### Discoveries logged by `WAVE-1.22`, not absorbed
 
 * `WI-0108` | `P3` | **The migration count in five validation sections and the standing baseline is one behind the database**
     * *Description*: The handed-over baseline and five validation sections (`WAVE-1.4`, `WAVE-1.17`, `WAVE-1.18`, `WAVE-1.21` and the `WAVE-1.22`-era handoff and kickoffs) state **47 tables / 7 migrations**. `dotnet ef migrations list` and `__EFMigrationsHistory` both report **8** applied migrations: `20261121203637_WAVE14_ExpectationAssessmentMeasure` was applied on 2026-11-21, after `WAVE-1.4` recorded seven, and every later record copied the older number. Found while verifying this wave's "no migration" claim; `WAVE-1.22` recorded the corrected figure **8** in its own validation section, in `WI-0102`'s evidence and in the forward baseline, but left the historical sections as written — they are evidence of what those waves measured, not a live count.
     * *Acceptance Criteria*: The historical validation sections and `handoff-history.md` either carry the corrected count with a one-line note of the measurement behind it, or state the convention being counted (total migrations versus migrations after `InitialCreate`), so no wave record can be read as describing a different schema than the database has; the forward baseline names the command used to count.
-    * *Status*: `PROPOSED`
+    * *Status*: `DONE`
+    * *Evidence*: `docs/validation/validation-index.md` § *Counting conventions* (added by `WAVE-3.5`): it states both figures and the exact commands that produce them, notes that `20261121203637_WAVE14_ExpectationAssessmentMeasure` landed on 2026-11-21 — after the sections that recorded 7 — and that those sections are evidence of what each wave measured, left as written; the current baseline is **47 / 8** on a scheduled host and **36 / 8** in a freshly migrated store, with the eleven-table Hangfire diff proved in § `WAVE-3.3`.
 
 #### Discoveries logged by `WAVE-1.19`, not absorbed
 
