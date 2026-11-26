@@ -136,7 +136,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.2` | Automated Strategy Calibration Engine | `EPIC-302` | 4 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.3` | Containerized Microservices Infrastructure | `EPIC-303` | 7 (+3 discovered, +4 refinement) | `DONE` |
 | **Stage 3** | `WAVE-3.4` | Hosted-Group Operability (one command, visible dependencies) | `EPIC-303` | 2 | `DONE` |
-| **Stage 3** | `WAVE-3.5` | Programme Close (README, counting conventions, hand-over record) | `EPIC-303` | 3 | `DONE` |
+| **Stage 3** | `WAVE-3.5` | Programme Close (README, counting conventions, hand-over record) | `EPIC-303` | 3 (+1 discovered) | `DONE` |
 
 ---
 
@@ -1522,6 +1522,20 @@ one — which, before this wave, was not possible from `README.md` or the handof
   * *Evidence*: `docs/handoff/Programme-Close.md` (§1 delivered scope, §2 commands, §3 the 40 items in six themes,
     §4 accepted risks, §5 next); `DEC-126`; the backlog PIN replaced with a `2026-11-26` programme-close point that
     keeps the two closed `WAVE-1.8` residuals as history.
+
+#### Discovered at close (`PROPOSED`)
+
+* `WI-0168` | `P3` | **An unmatched asset path answers 401, not 404 — so a missing file looks like an auth failure**
+  * *Description*: `/_framework/blazor.boot.json`, `/_framework/PIQ.Client.Wasm.wasm` and any other nonexistent
+    file-like path answer the gateway's **401** problem document ("Application token is required"). The cause is that
+    `MapFallback`'s default pattern is `{*path:nonfile}`: a path with an extension matches no endpoint, and
+    `UsePiqSecurity` then treats the request as a protected resource rather than a miss. Found on 2026-11-26 while
+    checking whether the served client boots — every asset the shell actually references answers **200** (the
+    fingerprinted names come from the import map and the embedded boot manifest), so the app is served correctly; but a
+    stale or mistyped asset URL reports an authentication failure instead of naming the absence (`DEC-090`, `DEC-094`).
+  * *Acceptance Criteria*: a request for a nonexistent path with an extension answers **404**; `/api/*` keeps its JSON
+    problem 404; a navigation path still answers the shell; pinned by an integration fact.
+  * *Status*: `PROPOSED`
 
 ---
 
