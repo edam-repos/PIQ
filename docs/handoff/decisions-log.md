@@ -1703,7 +1703,7 @@ read both fields and prove the client never computes either.
 
 ### DEC-068 — ApexCharts for Blazor 8.0.0 (MIT) is approved for recorded breakdown series, served from the application's own origin
 
-*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (human lead, 2026-11-26; taken at `WAVE-1.18` session open, approved after delivery)
 
 **Context.** `WI-0037` names ApexCharts for Blazor for return attribution breakdowns, and `WAVE-1.17` declined every chart package because none had been approved (`DEC-063`). `AGENTS.md` §4 makes an external dependency with licensing, security or platform impact a sign-off, and `DEC-061` fixed the precedent that a title is not an approval. The wave therefore had to decide the package before writing the component, with a version, a licence, a delivery mechanism and a disposal story it can actually honour.
 
@@ -1715,7 +1715,7 @@ read both fields and prove the client never computes either.
 
 ### DEC-069 — TradingView Lightweight Charts 5.3.0 (Apache-2.0) is vendored into `wwwroot` behind one hand-written interop module
 
-*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (human lead, 2026-11-26; taken at `WAVE-1.18` session open, approved after delivery)
 
 **Context.** `WI-0037` names TradingView Lightweight Charts for candlesticks, volume and moving averages. Unlike ApexCharts there is **no NuGet wrapper**: it is a JavaScript library, so approving it means choosing a version, a licence, a delivery mechanism and the C#↔JS contract that will dispose it. `AGENTS.md` §4 treats a vendored third-party asset as the same procurement question as a package.
 
@@ -1727,7 +1727,7 @@ read both fields and prove the client never computes either.
 
 ### DEC-070 — The price chart draws no moving average: the platform records no moving-average series
 
-*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (human lead, 2026-11-26; taken at `WAVE-1.18` session open, approved after delivery)
 
 **Context.** `WI-0037`'s title lists moving averages, and `WAVE-1.18`'s seed named the question the title hides: a moving average is **a number the platform did not record**. Computing it in the browser from recorded closes is exactly the client arithmetic `DEC-035` and `DEC-042` forbid — it would put a line on an analyst's screen that no recorded fact supports and that the API cannot reproduce. The honest options were a recorded series, no line with a stated reason, or an amendment naming a source the platform has.
 
@@ -1739,7 +1739,7 @@ read both fields and prove the client never computes either.
 
 ### DEC-071 — One chart handle, one owner, released once: the JS-interop disposal contract `WAVE-1.20` inherits
 
-*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (human lead, 2026-11-26; taken at `WAVE-1.18` session open, approved after delivery)
 
 **Context.** `WI-0045` established the client's disposal discipline for event subscriptions and `WAVE-1.17` added `PiqAgentDrawerState`; both were C#-only. A chart library registers a DOM node, a canvas, a resize observer and its own event handlers in the browser, and a Blazor component can be torn down mid-render — a navigation, a re-read, a session change. `WAVE-1.20`'s workbenches will host many chart instances, so the contract had to be decided once, before the first one.
 
@@ -1756,7 +1756,7 @@ read both fields and prove the client never computes either.
 
 ### DEC-072 — Plotly.Blazor 7.2.0 (MIT) is approved for the recorded risk surfaces; two of the four surfaces move to recorded sources and two are deferred with their read named
 
-*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (session open)
+*Date*: 2026-11-26 (WAVE-1.18) · *Status*: Accepted (human lead, 2026-11-26; taken at `WAVE-1.18` session open, approved after delivery)
 
 **Context.** `WI-0038` asks for an option volatility surface, a Greeks exposure heatmap, a correlation matrix and a Monte Carlo scenario distribution. The first three need numbers; the fourth needs a simulation the platform does not run. Reading the system of record changes the shape of the item: `OptionContracts` **is** a recorded table carrying `Strike`, `ExpirationDate`, `ImpliedVolatility`, `Delta`, `Gamma`, `Theta`, `Vega` and `Rho`, scoped to an opportunity by a shadow `OpportunityId` with a cascading foreign key — but no route served it, exactly as no route served `TradeBars` before `WI-0099`. The correlation matrix has no recorded source at all, and computing one in the browser is the forbidden arithmetic.
 
