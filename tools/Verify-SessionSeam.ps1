@@ -149,17 +149,26 @@ Test-Seam 'backlog wave sections and table rows agree' {
 }
 
 # 5. A wave marked DONE leaves evidence: a closure record or a validation section.
+#    The master row has six columns (Stage | Wave | Name | Epics | Items | Status); the earlier pattern assumed five and
+#    silently matched nothing once the item-count column arrived. A grouped session records one validation section for
+#    the range (`## WAVE-2.1..2.2`), which is evidence for every wave it names.
 Test-Seam 'closed waves have validation evidence' {
     $done = [regex]::Matches(
         $backlog,
-        '(?m)^\|\s*\*\*Stage\s+\d+\*\*\s*\|[^|]*\|\s*`(WAVE-\d+\.\d+)`\s*\|[^|]*\|[^|]*\|\s*`DONE`\s*\|') |
-        ForEach-Object { $_.Groups[1].Value }
+        '(?m)^\|\s*\*\*Stage\s+\d+\*\*\s*\|\s*`(WAVE-(\d+)\.(\d+))`\s*\|[^|]*\|[^|]*\|[^|]*\|\s*`DONE`\s*\|') |
+        ForEach-Object { [pscustomobject]@{
+            Wave  = $_.Groups[1].Value
+            Stage = $_.Groups[2].Value
+            Index = $_.Groups[3].Value
+        } }
     foreach ($wave in $done) {
-        $number = $wave -replace '^WAVE-(\d+)\.(\d+)$', '$1-$2'
+        $number = '{0}-{1}' -f $wave.Stage, $wave.Index
         $closure = Join-Path $RepoRoot ("docs/handoff/Wave-{0}.md" -f $number)
-        $hasValidation = $validation -match ("(?m)^##\s+" + [regex]::Escape($wave) + "\b")
-        if (-not (Test-Path -LiteralPath $closure) -and -not $hasValidation) {
-            "$wave is marked DONE but has neither docs/handoff/Wave-$number.md nor a validation section"
+        $hasValidation = $validation -match ("(?m)^##\s+" + [regex]::Escape($wave.Wave) + "\b")
+        $hasGroupedValidation = $validation -match (
+            "(?m)^##\s+WAVE-" + $wave.Stage + "\.\d+\.\." + $wave.Stage + "\." + $wave.Index + "\b")
+        if (-not (Test-Path -LiteralPath $closure) -and -not $hasValidation -and -not $hasGroupedValidation) {
+            "$($wave.Wave) is marked DONE but has neither docs/handoff/Wave-$number.md nor a validation section"
         }
     }
 }
