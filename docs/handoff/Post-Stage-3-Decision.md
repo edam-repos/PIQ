@@ -2,10 +2,11 @@
 
 *Prepared 2026-11-26, when `Session: Stage-3-Wave-3.3` closed · **not a session and not an authorization**.*
 
-`WAVE-3.3` was the last wave the backlog defines: Stage 1, Stage 2 and Stage 3 (`WAVE-3.1`–`WAVE-3.3`,
-`EPIC-301`–`EPIC-303`) are all closed, and there is no Stage 4 and no `WAVE-3.4`. So the next session cannot be
-seeded from the roadmap the way every previous one was. It needs a **Level-1 decision** first, recorded as a
-`DEC-` entry exactly as `DEC-110` opened `WAVE-3.1..3.2` and `DEC-117` opened `WAVE-3.3`. This document states the
+`WAVE-3.3` was the last wave the backlog's **defined** roadmap held: Stage 1, Stage 2 and Stage 3 (`WAVE-3.1`–`WAVE-3.3`,
+`EPIC-301`–`EPIC-303`) are all closed, there is no Stage 4, and nothing is scheduled after the one wave added since —
+`WAVE-3.4` (hosted-group operability, `DEC-125`), which is also `DONE`. So the next session cannot be seeded from the
+roadmap the way every previous one was. It needs a **Level-1 decision** first, recorded as a `DEC-` entry exactly as
+`DEC-110` opened `WAVE-3.1..3.2`, `DEC-117` opened `WAVE-3.3` and `DEC-125` opened `WAVE-3.4`. This document states the
 options and what each one would need; it grants nothing.
 
 ## Where the platform stands today (measured 2026-11-26)
@@ -16,7 +17,7 @@ options and what each one would need; it grants nothing.
 | Test suite | **639 unit + 146 integration, 0 failed** |
 | Schema | **8 migrations**; the migration's own schema is **36 tables** (the host's 47 includes Hangfire's 11) |
 | Container image | **`piq/webapi:3.3.0`**, **335 files** (103 API + 232 `wwwroot`), built from the repository |
-| Hosted check | `/health` 200, tokenless 401, `/` 200, deep link 200, `/api/…` unmatched 404, analyst 403, pm read 200 — reproducible by one script |
+| Hosted check | `/health` 200, tokenless 401, `/` 200, deep link 200, `/api/…` unmatched 404, analyst 403, pm read 200 — reproducible by one command (`tools/Start-HostedGroup.ps1`) |
 | Client | **232 files**, served by the API from the same origin (`DEC-124`), no CDN (`DEC-083`) |
 | Open items | `PROPOSED` list in `docs/backlog/backlog-index.md`; the newest are `WI-0158` … `WI-0160` |
 

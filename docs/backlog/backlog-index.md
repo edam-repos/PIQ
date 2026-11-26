@@ -135,6 +135,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.1` | Statistical Machine Learning Engine | `EPIC-301` | 5 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.2` | Automated Strategy Calibration Engine | `EPIC-302` | 4 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.3` | Containerized Microservices Infrastructure | `EPIC-303` | 7 (+3 discovered, +4 refinement) | `DONE` |
+| **Stage 3** | `WAVE-3.4` | Hosted-Group Operability (one command, visible dependencies) | `EPIC-303` | 2 | `DONE` |
 
 ---
 
@@ -1064,6 +1065,7 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 | `Session: Stage-3-Wave-3.1..3.2` | `WAVE-3.1`, `WAVE-3.2` | The calibration loop consumes the ML engine's scores; the engine's contract is the loop's input | `DONE` |
 | `Session: Stage-3-Wave-3.3` | `WAVE-3.3` | Deployment touches security, configuration and infrastructure — a `Significant` change on its own, and the wave that makes the app hosted. Opened and closed 2026-11-26 by `DEC-117` as the **image-only arm** | `DONE` |
 | `Session: Stage-3-Wave-3.3-Refinement` | `WAVE-3.3-Refinement` | The client is the application's interface; the first session left it out of the image, so the correction is a session of its own (`DEC-123`) | `DONE` |
+| `Session: Stage-3-Wave-3.4` | `WAVE-3.4` | A second touch on a closed wave cannot be a second `-Refinement` session, so the operability follow-up is a wave of its own (`DEC-125`) | `DONE` |
 
 As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
 analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
@@ -1416,6 +1418,54 @@ session of its own, recorded as `DEC-123` (the human lead's direction) and desig
 
 ---
 
+### WAVE-3.4: Hosted-Group Operability (`EPIC-303`)
+
+*Session Context*: `Session: Stage-3-Wave-3.4` — single wave, opened 2026-11-26 by `DEC-125`
+*Focus*: the hosted group keeps its **two-project shape** — the one that makes `down -v` destroy only the fixture store —
+and the two costs that came with it are removed: a start-up command whose order a reader had to know, and a borrowed
+dependency that only the compose file revealed. **No new container, no topology change, no change to what the check
+claims.**
+*Wave Status*: `DONE` — `WI-0165`, `WI-0166` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.4`); closure record `docs/handoff/Wave-3-4.md`.
+
+**Why a wave, and why not a refinement.** `WAVE-3.3-Refinement` is closed and recorded, and `AGENTS.md` §7's re-entry
+forms are "a new wave or a `-Refinement` session with a new item"; the session-name and history checks admit one
+`-Refinement` per wave, so the second touch takes the other sanctioned form. The earlier "there is no `WAVE-3.4`"
+statements described the roadmap as it was defined, and `DEC-125` corrects them rather than leaving them to be
+misread.
+
+**The boundary that is deliberately kept.** The hosted group borrows the development `postgres`, `catalog-mssql` and
+`rabbitmq` across the external `piq` network. Self-containment is **declined with a written trigger** (`DEC-125`, and
+§8.7 of `PIQ-04`): it becomes right when CI runs the check with no developer group, when a second machine must
+reproduce it without one, or when the check carries data that must not mix with the development index or catalog —
+and `WI-0158`'s cloud arm will use managed services rather than three more local containers.
+
+#### EPIC-303: The check can be started and read without the compose file
+
+* `WI-0165` | `P1` | **One command brings the hosted group up in the only order that works**
+  * *Description*: the hosted group joins the development network and its API points at the development services, so
+    the start order is not optional. `tools/Start-HostedGroup.ps1` encodes it — development group and its healthchecks,
+    the PostgreSQL `tsvector` schema when the volume lacks it, the image through `tools/Build-PiqImage.ps1`, the system
+    of record, the repository's migrations, the API and `/health`, then the nine-claim check — idempotently, with
+    `-SkipSmoke` for a deliberate partial start.
+  * *Acceptance Criteria*: one invocation takes a stopped group to **9 claims held, exit 0**; a second invocation
+    converges (containers reused, `No migrations were applied`, seed `present`); `-SkipSmoke` stops after `/health`
+    with the smoke command printed; a missing `.env` or a failed step aborts with the step named.
+  * *Status*: `DONE`
+* `WI-0166` | `P2` | **The host says which backing services it is bound to**
+  * *Description*: a deployment that borrows three services should say so in its own artefact. The API logs one startup
+    line naming the system of record, the search database, the catalog and the agent bus — **host and database only** —
+    through `BackingServiceSummary`, which reads nothing else from the connection strings, so a password cannot reach
+    the message. `PIQ-04` §8 says the borrowing in its first paragraph.
+  * *Acceptance Criteria*: `docker logs piq-hosted-api` carries
+    `Backing services: system of record system-of-record,1433/PIQ_SystemOfRecord; search postgres/piq_digital_memory;
+    catalog catalog-mssql,1433/PIQ_Catalog; agent bus rabbitmq at rabbitmq:5672`; no credential appears in it; an absent
+    connection string reads `(not configured)` and an absent value `?`. Pinned by `BackingServiceSummaryTests`
+    (**4 unit facts**).
+  * *Status*: `DONE`
+
+---
+
 ## 6. Traceability Matrix & ID Reference
 
 ```
@@ -1458,6 +1508,7 @@ Business Goal (IIM Platform)
       ├── WAVE-3.2: Automated Strategy Calibration Engine (EPIC-302, FEAT-3021 -> WI-0145..WI-0148)
       └── WAVE-3.3: Containerized Microservices Infrastructure (EPIC-303 -> WI-0151..WI-0157, `DEC-117`)
            └── WAVE-3.3-Refinement: the client in the container (`DEC-123`, `DEC-124` -> WI-0161..WI-0164)
+      └── WAVE-3.4: Hosted-Group Operability (`DEC-125` -> WI-0165, WI-0166)
 ```
 
 ---

@@ -15,6 +15,7 @@ using PIQ.Infrastructure.Search;
 using PIQ.Messaging.RabbitMq;
 using PIQ.WebAPI.Contracts;
 using PIQ.WebAPI.ClientHosting;
+using PIQ.WebAPI.Configuration;
 using PIQ.WebAPI.Endpoints;
 using PIQ.WebAPI.Scheduling;
 using PIQ.WebAPI.Security;
@@ -282,6 +283,26 @@ app.Logger.LogInformation(
         : "hosted from this origin",
     clientBundleFiles,
     app.Environment.WebRootPath ?? "(no wwwroot)");
+
+// Which backing services this host is bound to is a deployment fact, not a secret (WAVE-3.4, DEC-125). The hosted
+// group deliberately borrows the development search, catalog and broker; a reader should see that at startup rather
+// than infer it from a compose file. Only host and database are printed — BackingServiceSummary reads nothing else,
+// so a password cannot reach this line (WI-0166).
+var busTransport = builder.Configuration["PIQ:Agents:Bus:Transport"] ?? "inprocess";
+var busHost = builder.Configuration["PIQ:Agents:Bus:RabbitMq:Host"] ?? "localhost";
+var busPort = builder.Configuration["PIQ:Agents:Bus:RabbitMq:Port"] ?? "5672";
+
+app.Logger.LogInformation(
+    "Backing services: system of record {SystemOfRecord}; search {Search}; catalog {Catalog}; agent bus {Bus}",
+    BackingServiceSummary.Describe(
+        builder.Configuration.GetConnectionString("SqlServerConnection"), "Server", "Database"),
+    BackingServiceSummary.Describe(
+        builder.Configuration.GetConnectionString("PostgreSqlConnection"), "Host", "Database"),
+    BackingServiceSummary.Describe(
+        builder.Configuration.GetConnectionString("PiqCatalog"), "Server", "Database"),
+    string.Equals(busTransport, "inprocess", StringComparison.OrdinalIgnoreCase)
+        ? "in-process (no broker)"
+        : $"{busTransport} at {busHost}:{busPort}");
 
 if (schedulingOptions.Enabled)
 {

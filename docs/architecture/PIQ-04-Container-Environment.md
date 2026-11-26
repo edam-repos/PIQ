@@ -201,6 +201,17 @@ image, two containers, eight migrations and six recorded claims (`DEC-117` … `
 
 ### 8.1 First run
 
+One command, in the only order that works (`WAVE-3.4`, `WI-0165`):
+
+```powershell
+pwsh -File tools/Start-HostedGroup.ps1
+```
+
+It brings up the development group and waits for its healthchecks, applies the PostgreSQL `tsvector` schema when the
+volume lacks it, publishes and builds the image, starts the system of record, applies the migrations, starts the API,
+waits for `/health`, and runs the nine-claim check. It is idempotent, and `-SkipSmoke` stops after `/health`. The pieces
+remain available when a partial run is wanted:
+
 ```powershell
 docker compose up -d                                   # the development group: postgres, catalog, rabbitmq
 pwsh -File tools/Build-PiqImage.ps1                    # publish + build; prints id, size and digest
@@ -287,8 +298,32 @@ stops the group instead of starting it blank. Nothing is baked into the image or
 | A real Entra tenant, managed identities | `WI-0158`, `WI-0042` (`DEC-017`, `DEC-119`) |
 | A production database (Azure SQL, backup, failover) | `WI-0158` (`DEC-118`'s `sa` is a local fixture) |
 | A CDN or a second static host for the client | `DEC-083` forbids a CDN; the API is the one host (`DEC-124`) |
+| A self-contained search, catalog and broker stack | **Declined with a trigger** — see below (`DEC-125`) |
 | One scheduler across replicas | `WI-0160` — the group disables it instead |
 | The development system of record, on the host | §7 and `compose.yaml`, unchanged |
+
+### 8.8 What this group borrows, and when that changes (`DEC-125`)
+
+The hosted API is bound to the development group's `postgres`, `catalog-mssql` and `rabbitmq` across the external `piq`
+network; only the system of record is its own container. That is deliberate, and the host now says it at startup:
+
+```
+Backing services: system of record system-of-record,1433/PIQ_SystemOfRecord; search postgres/piq_digital_memory;
+catalog catalog-mssql,1433/PIQ_Catalog; agent bus rabbitmq at rabbitmq:5672
+```
+
+`BackingServiceSummary` prints **host and database only** and reads nothing else, so a credential cannot reach the line
+(`WI-0166`). The check therefore proves packaging, identity, migration and client hosting — **not** an isolated
+topology.
+
+**It becomes a self-contained group when any of these is true**, and that is the decision point, not a matter of taste:
+
+1. **CI runs the hosted check** with no developer group to borrow from;
+2. **a second machine must reproduce the check** without the development group;
+3. **the check starts carrying data that must not mix** with the development index or catalog.
+
+Three more containers (about 4 GB of workstation memory, three more ports, a second `tsvector` init and a second catalog
+database) are not worth that today, and `WI-0158`'s cloud arm will use managed services rather than local ones.
 
 ---
 

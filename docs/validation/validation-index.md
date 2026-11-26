@@ -1873,3 +1873,71 @@ exist.
 * **The client's own gaps are unchanged.** It still holds no token in storage, still asks for two credentials, and a
   deployed browser still cannot hold the application token (`WI-0097`, open).
 * **The image is still local, unhardened and unpushed** — `WI-0158`, unchanged by this session.
+
+---
+
+## WAVE-3.4 · Work Items `WI-0165`, `WI-0166` (validated 2026-11-26)
+
+*Session*: `Stage-3-Wave-3.4` — single wave, opened by `DEC-125`. *Scope*: the hosted group keeps its two-project shape
+(the one that makes `down -v` destroy only the fixture store) and loses its two costs — a start order a reader had to
+know, and a borrowed dependency only the compose file revealed. **No new container, no topology change, no change to
+what the check claims.**
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** (22.1 s) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **643 passed / 0 failed** — the 639 of the wave plus **4 new facts** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **152 passed / 0 failed** (unchanged) |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+
+### The one command, from nothing and again
+
+`pwsh -File tools/Start-HostedGroup.ps1`:
+
+| Run | What it printed |
+| :--- | :--- |
+| **from an empty store** — after `docker compose -f compose.hosted.yaml down -v` | development group healthy · `knowledge_search is present` (**the development volumes survived the destructive command**) · store healthy · **all 8 migrations applied** · `/health` 200 · seed `seeded` · **9 claims held** · exit **0** |
+| **again, everything already up** | `knowledge_search is present` · `No migrations were applied. The database is already up to date.` · seed `present` · **9 claims held** · exit **0** |
+
+Two facts are proved together there. The command takes a group from *nothing* to a verified deployment check — image,
+schema, migrations, API, nine claims — and it converges on a second run without re-seeding or re-migrating. And the
+`down -v` in the first row removed **only** `piq_sor_mssql`: the development `postgres` came back healthy with its
+`knowledge_search` table intact, which is the property `DEC-118` designed the split for.
+
+### The startup line that names what is borrowed
+
+`docker logs piq-hosted-api`:
+
+```
+Client bundle hosted from this origin: 232 file(s) under /app/wwwroot
+Backing services: system of record system-of-record,1433/PIQ_SystemOfRecord; search postgres/piq_digital_memory;
+catalog catalog-mssql,1433/PIQ_Catalog; agent bus rabbitmq at rabbitmq:5672
+```
+
+Host and database only — the two configured passwords do not appear, because `BackingServiceSummary` reads no other key.
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0165` | One invocation takes a stopped group to nine claims held; a second converges; `-SkipSmoke` stops after `/health`; a failed step is named | `tools/Start-HostedGroup.ps1`. From an empty store (`down -v` first): healthy group → schema present → image → store → **8 migrations applied** → `/health` 200 → seed `seeded` → **9 claims**, exit 0. Second run: `No migrations were applied`, seed `present`, **9 claims**, exit 0. The script takes `-SkipSmoke` and throws a message naming the step on any failure (`missing …`, `timed out … waiting for …`, `docker compose up failed …`) |
+| `WI-0166` | The host names its four backing services, host and database only, and `PIQ-04` says so | `src/PIQ.WebAPI/Configuration/BackingServiceSummary.cs` + one `Program.cs` log line (quoted above); `PIQ-04` §8.8 states the borrowing and the trigger. **4 unit facts** in `BackingServiceSummaryTests`: the SQL shape, the PostgreSQL shape, an absent value reads `?`, an absent string reads `(not configured)`, and a password in the input never appears in the output |
+
+### Correction recorded
+
+The earlier records stated that the backlog defines **no `WAVE-3.4`** — true of the roadmap as it was written, false
+from `DEC-125` onward. `current-handoff.md` and `docs/handoff/Post-Stage-3-Decision.md` are corrected to say what is
+now true: Stage 3 has a fourth wave, it is closed, and any further session still needs its own decision.
+
+### Limits
+
+* **The check still borrows.** Search, catalog and broker belong to the development group; the line above is the proof
+  and `PIQ-04` §8.8 records the three triggers that would justify self-containment. None is true today.
+* **The command needs Docker, the .NET SDK and the `dotnet-ef` global tool** (10.0.11 here); it is a workstation command,
+  not a pipeline step, and there is no CI to run it in.
+* **Idempotency is demonstrated on one machine, twice.** It is not a concurrency claim: two simultaneous runs would
+  contend for the migration lock.
+* **Nothing about the wave changed the platform.** No route, migration, package or client file; the new code is one
+  pure helper, one log line and one script.
