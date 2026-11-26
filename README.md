@@ -17,7 +17,7 @@ intelligence), starting at `WI-0024`; resume from `docs/handoff/current-handoff.
 
 | Requirement | Version used | Notes |
 | :--- | :--- | :--- |
-| .NET SDK | 10.0.404 | `net10.0`, C# 13, `TreatWarningsAsErrors` solution-wide |
+| .NET SDK | 11.0.100 — pinned | `global.json` fixes the **11.0.1xx** band (`rollForward: latestPatch`, `DEC-077`); a machine without that band fails with *"A compatible .NET SDK was not found."* `net10.0`, C# 13, `TreatWarningsAsErrors` solution-wide |
 | Docker Desktop | Compose v2 | `piq-postgres` (5432) and `piq-catalog-mssql` (1434) |
 | SQL Server 2025 | host instance on `localhost,1433` | `PIQ_SystemOfRecord`, integrated security — the system of record |
 | `dotnet-ef` | 10.0.11 global tool | `dotnet tool update --global dotnet-ef` if migrations misbehave |

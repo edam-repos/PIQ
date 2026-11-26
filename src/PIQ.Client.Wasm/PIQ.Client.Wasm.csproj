@@ -19,4 +19,30 @@
     <ProjectReference Include="..\PIQ.Domain\PIQ.Domain.csproj" />
   </ItemGroup>
 
+  <!--
+    WI-0105 / DEC-076: the chart packages publish more than the wrappers can load. Exactly three families are excluded,
+    because no state of this client can reach them:
+      * Plotly.Blazor ships both builds; PlotlyChart loads `plotly-basic` only when UseBasicVersion is true, which no PIQ
+        component sets, and the basic build cannot draw the surface or heatmap traces the risk surfaces need anyway.
+      * Blazor-ApexCharts ships 49 locale JSON files; the engine carries its locales inside `apexcharts.full.min.js` and
+        no PIQ chart sets a locale path, so nothing fetches them.
+      * the Ignite UI add-on (its feature script and stylesheet) is imported lazily by `loadIgniteUI()` only when the
+        add-on is used, which no PIQ chart uses.
+    Everything else the packages ship stays: the plotly full build, `apexcharts.full.min.js` with its ES-module entry and
+    wrapper, `apexcharts.css`, `plotly-interop`, and the vendored `lightweight-charts` with its licence. The before/after
+    count and size are recorded in docs/validation/validation-index.md (WAVE-1.21), and
+    tests/PIQ.UnitTests/Client/PiqChartBundleTrimTests.cs fails if an exclusion is dropped or widened.
+  -->
+  <Target Name="PiqExcludeChartAssetsTheClientCannotLoad"
+          BeforeTargets="PrepareForBuild;PrepareForPublish;ResolveStaticWebAssetsInputs">
+    <ItemGroup>
+      <StaticWebAsset Remove="@(StaticWebAsset)"
+                      Condition="'%(StaticWebAsset.SourceId)' == 'Plotly.Blazor' and '%(StaticWebAsset.RelativePath)' == 'plotly-basic-3.7.0.min.js'" />
+      <StaticWebAsset Remove="@(StaticWebAsset)"
+                      Condition="'%(StaticWebAsset.SourceId)' == 'Blazor-ApexCharts' and $([System.String]::Copy('%(StaticWebAsset.RelativePath)').StartsWith('locales/'))" />
+      <StaticWebAsset Remove="@(StaticWebAsset)"
+                      Condition="'%(StaticWebAsset.SourceId)' == 'Blazor-ApexCharts' and ('%(StaticWebAsset.RelativePath)' == 'js/features/ignite-ui.js' or '%(StaticWebAsset.RelativePath)' == 'css/apexcharts-ignite-ui.css')" />
+    </ItemGroup>
+  </Target>
+
 </Project>
