@@ -46,6 +46,8 @@ application-token checkpoint as **401**. A missing asset and a missing credentia
 
 Full evidence: `docs/validation/validation-index.md` § `WAVE-3.6`.
 
+**Release marker.** `v0.3.1-stage3` is the annotated tag on this wave's commit (`59e7c66`) — the first marker whose tree carries a client that boots.
+
 ## Residual
 
 - **No browser assertion.** The boot blocker is fixed and its asset layer is proved file by file, but whether the page

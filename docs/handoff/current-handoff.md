@@ -73,8 +73,13 @@ dotnet run --project src/PIQ.Client.Wasm/PIQ.Client.Wasm.csproj   # http://local
 pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, exit 0
 ```
 
-**Release marker.** `v0.3.0-stage3` is an annotated tag on the programme-close commit
-(`git show v0.3.0-stage3`); it is local and reversible and nothing has been pushed (`DEC-126`).
+**Release markers.** Each is an annotated tag, local and reversible; nothing has been pushed (`DEC-126`).
+
+| Tag | Commit | What it marks |
+| :--- | :--- | :--- |
+| `v0.3.0-stage3` | `83e9c07` | the programme close (`WAVE-3.5`) |
+| `v0.3.1-stage3` | `59e7c66` | the served-client boot fix (`WAVE-3.6`) — the state where the client loads |
+| — | `1725c02` | the light theme (`WAVE-3.7`), later than both markers |
 
 **The hosted group (WAVE-3.3).** The development group must be up first (postgres, catalog, rabbitmq), then:
 
