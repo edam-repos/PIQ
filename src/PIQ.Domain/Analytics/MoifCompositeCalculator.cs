@@ -19,6 +19,8 @@ namespace PIQ.Domain.Analytics;
 /// <param name="Rationale">Explanation produced by the same calculation.</param>
 /// <param name="EvidenceFingerprint">Digest of the evidence the calculation read (DEC-026, DEC-039).</param>
 /// <param name="Evidence">The component scores and the facts behind them, one line each.</param>
+/// <param name="WeightVersion">Version of the weight set the opportunity score was a weighted mean of (DEC-115).</param>
+/// <param name="WeightFingerprint">Digest of that weight set, so a score can be tied to the contract that produced it.</param>
 public sealed record MoifCompositeResult(
     bool IsAssessable,
     decimal OpportunityScore,
@@ -30,7 +32,9 @@ public sealed record MoifCompositeResult(
     MoifScorecard Scorecard,
     string Rationale,
     string EvidenceFingerprint,
-    IReadOnlyList<string> Evidence);
+    IReadOnlyList<string> Evidence,
+    string WeightVersion,
+    string WeightFingerprint);
 
 /// <summary>
 /// Aggregates the MOIF dimensions into <see cref="PIQ.Domain.Models.OpportunityMetrics"/>'s core scores (WI-0025).
@@ -77,9 +81,25 @@ public static class MoifCompositeCalculator
     /// <param name="context">Recorded facts the calculation may read.</param>
     /// <returns>The composite scores, their sub-scores and the evidence they used.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
-    public static MoifCompositeResult Compute(MoifScoringContext context)
+    public static MoifCompositeResult Compute(MoifScoringContext context) =>
+        Compute(context, MoifWeightSet.Baseline);
+
+    /// <summary>
+    /// Computes every composite score for one snapshot of recorded facts under a named weight set (<c>WI-0145</c>).
+    /// </summary>
+    /// <remarks>
+    /// The weights are the only thing the overload changes: the seven sub-scores, the four companion scores and the
+    /// evidence fingerprint are the same arithmetic either way. The result names the version it used, so a stored score
+    /// can be read back against the contract that produced it (<c>DEC-115</c>).
+    /// </remarks>
+    /// <param name="context">Recorded facts the calculation may read.</param>
+    /// <param name="weights">The weight set the opportunity score is a mean under.</param>
+    /// <returns>The composite scores, their sub-scores and the evidence they used.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    public static MoifCompositeResult Compute(MoifScoringContext context, MoifWeightSet weights)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(weights);
 
         var scorecard = MoifScoringEngine.Score(context);
         var risk = RiskProfileScorer.Measure(context, scorecard);
@@ -88,13 +108,13 @@ public static class MoifCompositeCalculator
         var sensitivity = EventSensitivityCalculator.Measure(context);
 
         var opportunityScore = MoifScoring.WeightedMean(
-            (MarketStructureWeight, Score(scorecard, MoifDimension.MarketStructure)),
-            (SecurityStrengthWeight, Score(scorecard, MoifDimension.SecurityStrength)),
-            (TechnicalConfirmationWeight, Score(scorecard, MoifDimension.TechnicalConfirmation)),
-            (ContractQualityWeight, Score(scorecard, MoifDimension.ContractQuality)),
-            (RiskRewardWeight, Score(scorecard, MoifDimension.RiskReward)),
-            (HistoricalAnalogueWeight, Score(scorecard, MoifDimension.HistoricalAnalogue)),
-            (ThesisIntegrityWeight, Score(scorecard, MoifDimension.ThesisIntegrity)));
+            (weights.MarketStructureWeight, Score(scorecard, MoifDimension.MarketStructure)),
+            (weights.SecurityStrengthWeight, Score(scorecard, MoifDimension.SecurityStrength)),
+            (weights.TechnicalConfirmationWeight, Score(scorecard, MoifDimension.TechnicalConfirmation)),
+            (weights.ContractQualityWeight, Score(scorecard, MoifDimension.ContractQuality)),
+            (weights.RiskRewardWeight, Score(scorecard, MoifDimension.RiskReward)),
+            (weights.HistoricalAnalogueWeight, Score(scorecard, MoifDimension.HistoricalAnalogue)),
+            (weights.ThesisIntegrityWeight, Score(scorecard, MoifDimension.ThesisIntegrity)));
 
         var thesis = scorecard.ThesisIntegrity;
         var thesisHealth = thesis.IsAvailable ? thesis.Score : (decimal?)null;
@@ -116,7 +136,7 @@ public static class MoifCompositeCalculator
         evidence.Add(predictability.Rationale);
         evidence.Add(sensitivity.Rationale);
 
-        var rationale = string.Create(CultureInfo.InvariantCulture, $"Opportunity {MoifScoring.Format(opportunityScore ?? 0m)} from {scorecard.AvailableCount} of 7 dimension(s); risk {MoifScoring.Format(risk.Score)}, confidence {MoifScoring.Format(confidence.Score)}, predictability {MoifScoring.Format(predictability.Score)}, event sensitivity {MoifScoring.Format(sensitivity.Score)}, thesis health {MoifScoring.Format(thesisHealth)}.");
+        var rationale = string.Create(CultureInfo.InvariantCulture, $"Opportunity {MoifScoring.Format(opportunityScore ?? 0m)} from {scorecard.AvailableCount} of 7 dimension(s); risk {MoifScoring.Format(risk.Score)}, confidence {MoifScoring.Format(confidence.Score)}, predictability {MoifScoring.Format(predictability.Score)}, event sensitivity {MoifScoring.Format(sensitivity.Score)}, thesis health {MoifScoring.Format(thesisHealth)}. Weights {weights.Version}.");
 
         return new MoifCompositeResult(
             IsAssessable: opportunityScore is not null,
@@ -129,7 +149,9 @@ public static class MoifCompositeCalculator
             Scorecard: scorecard,
             Rationale: rationale,
             EvidenceFingerprint: Fingerprint(context, scorecard, risk, confidence, predictability, sensitivity),
-            Evidence: evidence);
+            Evidence: evidence,
+            WeightVersion: weights.Version,
+            WeightFingerprint: weights.Fingerprint);
     }
 
     /// <summary>

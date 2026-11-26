@@ -132,7 +132,9 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 2** | `WAVE-2.2` | Multi-Agent Collaboration Pipelines | `EPIC-202` | 4 | `DONE` |
 | **Stage 2** | `WAVE-2.3` | Historical Backtesting Engine | `EPIC-203` | 4 (+1 discovered) | `DONE` |
 | **Stage 2** | `WAVE-2.4` | Multi-Domain Portfolio Risk Analytics | `EPIC-204` | 4 (+3 discovered) | `DONE` |
-| **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
+| **Stage 3** | `WAVE-3.1` | Statistical Machine Learning Engine | `EPIC-301` | 5 (+1 discovered) | `DONE` |
+| **Stage 3** | `WAVE-3.2` | Automated Strategy Calibration Engine | `EPIC-302` | 4 (+1 discovered) | `DONE` |
+| **Stage 3** | `WAVE-3.3` | Containerized Microservices Infrastructure | `EPIC-303` | not analysed | `DEFERRED` |
 
 ---
 
@@ -1051,19 +1053,174 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 
 | Wave ID | Epic ID | Epic Title | Focus Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `WAVE-3.1` | `EPIC-301` | Statistical Machine Learning Engine | Introduce **ML.NET** for predictive risk scoring, confidence calibration, and analogue pattern discovery. | `DEFERRED` |
-| `WAVE-3.2` | `EPIC-302` | Automated Strategy Calibration Engine | Build adaptive model feedback loops automatically refining MOIF scoring weights based on DIM outcomes. | `DEFERRED` |
+| `WAVE-3.1` | `EPIC-301` | Statistical Machine Learning Engine | Introduce **ML.NET** for predictive risk scoring, confidence calibration, and analogue pattern discovery. | `DONE` |
+| `WAVE-3.2` | `EPIC-302` | Automated Strategy Calibration Engine | Build adaptive model feedback loops automatically refining MOIF scoring weights based on DIM outcomes. | `DONE` |
 | `WAVE-3.3` | `EPIC-303` | Containerized Microservices Infrastructure | Package solution into **Docker** containers and deploy to **Azure Kubernetes Service (AKS)** or Azure Container Apps. | `DEFERRED` |
 
 **Session plan (`DEC-095`, human lead, 2026-11-26).** Stage 3 is delivered in two grouped sessions:
 
 | Session | Waves | Why grouped | Status |
 | :--- | :--- | :--- | :--- |
-| `Session: Stage-3-Wave-3.1..3.2` | `WAVE-3.1`, `WAVE-3.2` | The calibration loop consumes the ML engine's scores; the engine's contract is the loop's input | `DEFERRED` |
+| `Session: Stage-3-Wave-3.1..3.2` | `WAVE-3.1`, `WAVE-3.2` | The calibration loop consumes the ML engine's scores; the engine's contract is the loop's input | `DONE` |
 | `Session: Stage-3-Wave-3.3` | `WAVE-3.3` | Deployment touches security, configuration and infrastructure — a `Significant` change on its own, and the wave that makes the app hosted | `DEFERRED` |
 
-As with Stage 2, **no work items exist below these waves**: each group's session opens with the analysis that creates them,
-allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
+As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
+analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
+`WAVE-3.1..3.2` was authorized by the human lead's "approved. go" of 2026-11-26 and recorded as `DEC-110`; it allocated
+`WI-0140` … `WI-0148` in one block, and its closure is `docs/handoff/Wave-3-1-3-2.md`.
+
+### WAVE-3.1: Statistical Machine Learning Engine (`EPIC-301`)
+
+*Session Context*: `Session: Stage-3-Wave-3.1..3.2` (grouped range of 2 waves — `DEC-095`, `DEC-110`)
+*Focus*: a statistical model the platform fits over the windows its own record holds, served as a **risk estimate with a
+stated error** and proved by unit and host facts. **No package, no migration, no client page.**
+*Wave Status*: `DONE` — `WI-0140` … `WI-0144` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.1..3.2`).
+
+**The non-goal, restated (`DEC-111`).** `EPIC-301`'s title says "predictive". The wave answers it with a **risk** statement:
+the platform estimates forward realised volatility over a horizon of recorded sessions, states the error it measured on a
+period later than the one it was fitted on, and serves no target price, rating, direction or recommendation anywhere.
+"Confidence calibration" is the hold-out in bands ordered by the model's own estimate; "analogue pattern discovery" is the
+recorded neighbours and what the record shows happened after them (`DEC-114`). The system of record held **0 `TradeBars`
+rows** when the session opened, so the coverage read — not the estimate — is the wave's first honest artefact, and
+`WI-0136` (bulk historical EOD ingestion) remains the prerequisite for any claim that outlives a test fixture.
+
+#### EPIC-301: Statistical ML Engine and its recorded inputs
+
+* **FEAT-3011: The recorded training set and the recorded read**
+  * `WI-0140` | `P1` | **The recorded training set and its coverage — what the platform can fit on**
+    * *Description*: turn recorded bar series into the rows a model may be fitted on: a trailing window measures
+      volatility, drawdown and momentum with the arithmetic the MOIF dimensions already use; the next `horizon` sessions
+      measure forward volatility. A member whose record is too short contributes a named absence; a non-positive close
+      skips its row rather than being repaired. Serve the coverage (members, windows, calendar span, absences) beside the
+      fit so the sample is never hidden.
+    * *Acceptance Criteria*: `ModelTrainingSetBuilder` is a pure function over `RecordedBarSeries` with the documented
+      window/horizon band (5..120 / 2..60) and named absences; the row's forward window never overlaps its feature window
+      and `TargetStart > WindowEnd`; the same rows produce the same coverage. Pinned by `ModelTrainingSetTests`
+      (**5 cases**) and exercised over the real system of record by `RiskModelRouteTests`.
+    * *Status*: `DONE`
+  * `WI-0141` | `P1` | **The deterministic ridge fit, the time-ordered hold-out and its error**
+    * *Description*: standardise on the training means and population deviations, fit the closed-form ridge solution on
+      the normal equations with a Gaussian elimination with partial pivoting (no package, `DEC-112`), judge it on a
+      hold-out that begins **after** every training row's outcome ends, and serve the coefficients in the standardisation
+      they were fitted in, the hold-out MAE and RMSE, the always-predict-the-mean baseline, the signed bias and the
+      hold-out in bands ordered by the model's own estimate. A record below 26 rows (18 to fit, 8 to judge) is a named
+      absence.
+    * *Acceptance Criteria*: `RidgeRegression.Fit` recovers an exact recorded relationship and is deterministic; the split
+      satisfies `TrainingEndsBy < HoldOutStartsOn` with the overlapping rows embargoed; the same rows reproduce the same
+      coefficients and fingerprint; a negative penalty, an empty or ragged design and a constant feature are refused or
+      floored explicitly. Pinned by `RiskModelCalculatorTests` (**7 cases**).
+    * *Status*: `DONE`
+  * `WI-0142` | `P2` | **The recorded risk-estimate read and its route**
+    * *Description*: serve `GET /api/analytics/risk-model?ids=&window=&horizon=` over a named cohort of 2 to 10 recorded
+      opportunities: the coverage, the split, the coefficients, the error measures, the calibration bands and one estimate
+      per member's latest window with the hold-out error beside it. Guarded by `Risk.Execute` (`DEC-109`'s vocabulary for a
+      cohort risk read).
+    * *Acceptance Criteria*: 200 with the full read over a seeded cohort; the same request reproduces the fingerprint; an
+      identifier that resolves to nothing is reported in `missingOpportunityIds`; the analyst receives `403`; a tokenless
+      caller receives `401`. Pinned by **3 integration facts** in `RiskModelRouteTests`.
+    * *Status*: `DONE`
+
+* **FEAT-3012: Recorded analogues and the wave's evidence**
+  * `WI-0143` | `P2` | **The recorded analogue search — similar windows and what followed them**
+    * *Description*: search one opportunity's own recorded history for earlier windows resembling its most recent one,
+      comparing re-based paths by root-mean-square distance; a candidate must end before the asked-about window begins and
+      must have its whole forward outcome recorded. Report each neighbour's recorded forward move, forward volatility and
+      distance, plus the sample size and a note that says this is not a forecast.
+    * *Acceptance Criteria*: no analogue overlaps the window it is compared to; analogues are ordered by distance; the
+      neighbour count is clamped to 1..10; a series too short to hold earlier windows is a named absence with its counts;
+      the same record reproduces the same analogues and fingerprint. Pinned by `AnalogueDiscoveryTests` (**5 cases**) and
+      **1 integration fact**.
+    * *Status*: `DONE`
+  * `WI-0144` | `P1` | **Prove the engine over the real system of record**
+    * *Description*: prove the model end to end against the host's persistence: windows arrived through
+      `ICanonicalIngestionService`, a fit that is assessable, a hold-out measured on a later period, estimates carrying the
+      error, and a thin record that answers a named absence instead of a fitted number.
+    * *Acceptance Criteria*: `RiskModelRouteTests` seeds 40 recorded sessions per member and asserts the split invariant
+      from the response; the thin-record case reports `supports 0 window(s)` with one absence per member; the capability
+      split and `401`/`403` are pinned. **5 integration facts**, run over the real SQL Server system of record.
+    * *Status*: `DONE`
+
+#### EPIC-301 discoveries (`PROPOSED`)
+
+* `WI-0149` | `P3` | **The `ML.NET` package decision the title names — declined here, needs its own §4 sign-off**
+  * *Description*: `WAVE-3.1` declined the package (`DEC-112`) and shipped the platform's own ridge arithmetic. Referencing
+    `ML.NET` is a `Significant` change under `AGENTS.md` §4/§5: version read from the manifest, licence, delivery, disposal
+    and reversibility in `DEC-096`'s shape, plus the assessment of what replaces `RidgeRegression` behind
+    `RiskModelCalculator`.
+  * *Status*: `PROPOSED`
+
+### WAVE-3.2: Automated Strategy Calibration Engine (`EPIC-302`)
+
+*Session Context*: `Session: Stage-3-Wave-3.1..3.2` (grouped range of 2 waves — `DEC-095`, `DEC-110`)
+*Focus*: the MOIF weights become a **named, versioned contract the read reports**, and a calibration loop that reads recorded
+outcomes and **records a proposal a person applies** — never one that changes a stored score by itself.
+*Wave Status*: `DONE` — `WI-0145` … `WI-0148` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.1..3.2`).
+
+**The authority question, answered (`DEC-115`).** The title says "automatically refining MOIF scoring weights". The weights
+are the scoring contract every opportunity score is a mean of, so refining them changes business integrity (`AGENTS.md`
+priority 3), and §4 forbids an agent overriding quantitative MOIF scores. The loop therefore **proposes**: it names the
+version it read (`MOIF-W1`) and the version it would create (`MOIF-W2`), records the proposal in the Digital Investment
+Memory, and no route applies it. Applying one is a reviewed `MoifWeightSet` version, which is why the old one is kept
+rather than rewritten.
+
+#### EPIC-302: The versioned scoring contract and the governed loop
+
+* **FEAT-3021: The scoring contract becomes a version**
+  * `WI-0145` | `P1` | **The versioned MOIF weight set and the read that names it**
+    * *Description*: lift the seven constant weights into `MoifWeightSet` (version, label, seven weights, band and sum
+      validation, fingerprint), let the composite compute under a set, and report `WeightVersion` and
+      `WeightFingerprint` on every composite so a stored score can be read against the contract that produced it. The
+      baseline version (`MOIF-W1`) is exactly the constants the platform shipped, so no score changes.
+    * *Acceptance Criteria*: the baseline sums to one and hashes stably; a set that does not sum to one or leaves the
+      `0.05…0.30` band is refused; the composite names its version, its contract fingerprint moves with the weights while
+      the evidence fingerprint does not. Pinned by `MoifCalibrationTests` (3 of its 7 cases).
+    * *Status*: `DONE`
+  * `WI-0146` | `P1` | **The calibration proposal: a bounded move with its evidence**
+    * *Description*: compute each dimension's Pearson coefficient against the realised forecast accuracy over recorded
+      outcome pairs (a stored assessment beside the accuracy the record now shows), then propose moving at most two points
+      of weight from the dimension the record separates least to the one it separates most, clamped to the band and summing
+      to one. Refuse with counts below 8 pairs, below two measurable dimensions, or below a 0.15 coefficient spread.
+    * *Acceptance Criteria*: the bounded move is exactly ±2 points on two dimensions and leaves the other five untouched;
+      the sum is exactly one; the version is `MOIF-W2`; a thin or flat record refuses with its counts and proposes nothing;
+      the same pairs reproduce the same proposal and fingerprint. Pinned by `MoifCalibrationTests` (**7 cases**).
+    * *Status*: `DONE`
+  * `WI-0147` | `P2` | **The proposal route and the lesson it records**
+    * *Description*: serve `POST /api/analytics/moif/calibration?ids=` over a cohort of 2 to 10 recorded opportunities: pair
+      each member's stored assessment with its recorded accuracy, compute the proposal, and record it in the Digital
+      Investment Memory as a `Lesson` under the symbol `MOIF-WEIGHTS` with its evidence fingerprint. A refusal is not
+      recorded. Guarded by `Analytics.Execute` **and** `Thesis.Modify` — it computes a scoring proposal and writes the
+      lesson.
+    * *Acceptance Criteria*: a proposal over 8 seeded opportunities answers 200 with `isProposed`, the changes, the seven
+      diagnostics and a recorded `memoryRecordId`; a cohort without recorded outcomes is refused with `holds 0 outcome
+      pair(s)` and records nothing; the analyst receives `403`, a tokenless caller `401`. **3 integration facts**.
+    * *Status*: `DONE`
+  * `WI-0148` | `P1` | **Prove the loop changes no stored score**
+    * *Description*: prove the governance fact over the real system of record — that running the loop leaves every stored
+      score byte-identical, that the proposal's memory record exists only when a proposal was made, and that no route
+      applies a weight.
+    * *Acceptance Criteria*: `MoifCalibrationRouteTests` reads the three stored composite scores of all eight members
+      before and after the call and asserts they are unchanged; there is no apply route in the host's route table for
+      calibration; the lesson is findable by symbol in the memory. **3 integration facts** (shared with `WI-0147`).
+    * *Status*: `DONE`
+
+#### EPIC-302 discoveries (`PROPOSED`)
+
+* `WI-0150` | `P3` | **A durable applied-weights record — the schema an apply path would need**
+  * *Description*: today a weight version is a domain constant and a proposal is a DIM lesson. A future wave that lets a
+    reviewed proposal be applied without a code change needs a stored, versioned weight record: table, migration,
+    capability, read the scorer uses, and the audit row. That is a `Significant` change with its own assessment
+    (`AGENTS.md` §5), deliberately not smuggled into a calibration wave (`DEC-115`).
+  * *Status*: `PROPOSED`
+
+### WAVE-3.3: Containerized Microservices Infrastructure (`EPIC-303`)
+
+*Session Context*: `Session: Stage-3-Wave-3.3` — **not opened**
+*Focus*: package the solution into containers and deploy to AKS or Azure Container Apps.
+*Wave Status*: `DEFERRED` — no work items exist below it. It opens with its own analysis, allocating from **`WI-0151`**,
+and needs the Level-1 authorization the kickoff `docs/handoff/Wave-3-3-Kickoff.md` must record. Packaging touches
+security, configuration and infrastructure, so it is a `Significant` change on its own (`AGENTS.md` §5).
 
 ---
 
@@ -1101,7 +1258,13 @@ Business Goal (IIM Platform)
       └── WAVE-1.20: Analyst Workbenches 1–4 (EPIC-113 -> WI-0040, WI-0044)
  └── Stage 2: Advanced Intelligence Roadmap
       ├── WAVE-2.1: Distributed Message Bus (EPIC-201, FEAT-2011 -> WI-0116..WI-0122)
-      └── WAVE-2.2: Multi-Agent Collaboration Pipelines (EPIC-202, FEAT-2021 -> WI-0123..WI-0126)
+      ├── WAVE-2.2: Multi-Agent Collaboration Pipelines (EPIC-202, FEAT-2021 -> WI-0123..WI-0126)
+      ├── WAVE-2.3: Historical Backtesting Engine (EPIC-203 -> WI-0128..WI-0131)
+      └── WAVE-2.4: Multi-Domain Portfolio Risk Analytics (EPIC-204 -> WI-0132..WI-0135)
+ └── Stage 3: Predictive Intelligence Roadmap
+      ├── WAVE-3.1: Statistical Machine Learning Engine (EPIC-301, FEAT-3011..FEAT-3012 -> WI-0140..WI-0144)
+      ├── WAVE-3.2: Automated Strategy Calibration Engine (EPIC-302, FEAT-3021 -> WI-0145..WI-0148)
+      └── WAVE-3.3: Containerized Microservices Infrastructure (EPIC-303, not analysed) -> DEFERRED
 ```
 
 ---

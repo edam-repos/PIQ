@@ -25,9 +25,9 @@ public static class RiskAnalyticsEndpoints
                 ICorrelationService service,
                 CancellationToken cancellationToken) =>
             {
-                if (!TryParseCohort(ids, out var cohort, out var reason))
+                if (!CohortQuery.TryParse(ids, out var cohort, out var reason))
                 {
-                    return CohortProblem(reason!);
+                    return CohortQuery.Problem(reason!);
                 }
 
                 var matrix = await service
@@ -53,9 +53,9 @@ public static class RiskAnalyticsEndpoints
                 ISectorConcentrationService service,
                 CancellationToken cancellationToken) =>
             {
-                if (!TryParseCohort(ids, out var cohort, out var reason))
+                if (!CohortQuery.TryParse(ids, out var cohort, out var reason))
                 {
-                    return CohortProblem(reason!);
+                    return CohortQuery.Problem(reason!);
                 }
 
                 var concentration = await service
@@ -79,50 +79,4 @@ public static class RiskAnalyticsEndpoints
 
         return app;
     }
-
-    private static bool TryParseCohort(
-        string? ids,
-        out IReadOnlyList<Guid> cohort,
-        out string? reason)
-    {
-        cohort = [];
-
-        if (string.IsNullOrWhiteSpace(ids))
-        {
-            reason = "Name the cohort with ids=<guid>,<guid>…; a cohort of at least two recorded opportunities is required.";
-            return false;
-        }
-
-        var parsed = new List<Guid>();
-
-        foreach (var token in ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (!Guid.TryParse(token, out var id))
-            {
-                reason = $"'{token}' is not an opportunity identifier.";
-                return false;
-            }
-
-            parsed.Add(id);
-        }
-
-        var validation = RiskCohort.Validate(parsed);
-
-        if (!validation.IsValid)
-        {
-            reason = validation.Reason;
-            return false;
-        }
-
-        cohort = validation.OpportunityIds;
-        reason = null;
-        return true;
-    }
-
-    private static IResult CohortProblem(string reason) =>
-        Results.ValidationProblem(
-            new Dictionary<string, string[]>(StringComparer.Ordinal)
-            {
-                ["ids"] = [reason],
-            });
 }

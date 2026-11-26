@@ -161,6 +161,11 @@ app.MapPiqBacktestEndpoints();
 app.MapPiqRiskAnalyticsEndpoints();
 app.MapPiqOptionExposureEndpoints();
 
+// Statistical model (WAVE-3.1, WI-0140 … WI-0144) and the MOIF weight proposal (WAVE-3.2, WI-0145 … WI-0148): a linear
+// model fitted over recorded windows with a time-ordered hold-out, the recorded analogue search, and a calibration loop
+// that records what it proposes and applies nothing. Reads and platform arithmetic; no package, no migration.
+app.MapPiqRiskModelEndpoints();
+
 // Digital Investment Memory (WAVE-1.5, WI-0033): the post-mortems, lessons and outcome narratives the platform writes
 // down, searched together with the facts it indexed.
 app.MapPiqMemoryEndpoints();

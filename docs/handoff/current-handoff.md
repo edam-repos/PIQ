@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-2-Wave-2.3..2.4` |
-| **Wave range covered** | `WAVE-2.3` … `WAVE-2.4` — grouped range of **2 waves**, grouped up front by `DEC-095` and opened by `DEC-102`: both consume recorded history and each is independently shippable, with the split at `2.3` available and not needed |
-| **Work-item range** | `WI-0128` … `WI-0135` (+ `WI-0136` … `WI-0139` discoveries, `PROPOSED`) — eight items allocated in one block by this session's analysis |
-| **Wave status** | **`DONE`** — `WAVE-2.3` (backtesting) and `WAVE-2.4` (cohort risk analytics) closed 2026-11-26. **Stage 2 is complete; `Stage-3-Wave-3.1..3.2` is `DEFERRED` until its own authorization** |
+| **Session** | `Session: Stage-3-Wave-3.1..3.2` |
+| **Wave range covered** | `WAVE-3.1` … `WAVE-3.2` — grouped range of **2 waves**, grouped up front by `DEC-095` and opened by `DEC-110` on the human lead's "approved. go" (2026-11-26) |
+| **Work-item range** | `WI-0140` … `WI-0148` (+ `WI-0149`, `WI-0150` discoveries, `PROPOSED`) — nine items allocated in one block by this session's analysis |
+| **Wave status** | **`DONE`** — `WAVE-3.1` (statistical ML engine) and `WAVE-3.2` (calibration loop) closed 2026-11-26. **Stage 3 has one wave left; `Stage-3-Wave-3.3` is `DEFERRED` until its own authorization** |
 | **Last updated** | 2026-11-26 |
-| **Completed in this session** | The recorded backtest engine and its route · the correlation matrix, the sector concentration and the option-chain exposure with their routes · eight decisions (`DEC-102`…`DEC-109`) · **+44 unit / +13 integration facts** · four routes, no package, no migration, no client page |
-| **Next work item** | **`Session: Stage-3-Wave-3.1..3.2`** — wave range `WAVE-3.1 … WAVE-3.2`, grouped range of 2 waves, seed `docs/handoff/Wave-3-1-3-2-Kickoff.md`. Status: **`DEFERRED` — it needs a Level-1 authorization decision before it opens, and it brings the first new package question (`ML.NET`) since `DEC-096`.** **Item range: none yet**; its first act is the analysis that allocates `WI-0140` onward. No item is `READY` today; the carry-over list is §5 |
+| **Completed in this session** | The recorded training set and its coverage · the platform's own ridge fit with a time-ordered hold-out · the risk-model read and the analogue search with their routes · the versioned MOIF weight contract · the calibration loop that records a proposal and applies nothing · seven decisions (`DEC-110`…`DEC-116`) · **+25 unit / +8 integration facts** · three routes, no package, no migration, no client page |
+| **Next work item** | **`Session: Stage-3-Wave-3.3`** — wave range `WAVE-3.3`, single wave, seed `docs/handoff/Wave-3-3-Kickoff.md`. Status: **`DEFERRED` — it needs a Level-1 authorization decision before it opens, and it is a `Significant` deployment change (database location, identity, secret store).** **Item range: none yet**; its first act is the analysis that allocates `WI-0151` onward. No item is `READY` today; the carry-over list is §5 |
 
 ---
 
@@ -22,21 +22,20 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | WI | Title | Status | Evidence |
 | :--- | :--- | :--- | :--- |
-| `WI-0128` | The recorded backtest contracts and the rule set the platform evaluates | `DONE` | `src/PIQ.Domain/Analytics/BacktestRuleSet.cs`, `RecordedBacktest.cs`; **5 cases** (labelled default, four refusals); no forecast field exists; `DEC-103` |
-| `WI-0129` | The deterministic replay: rolling averages, next-open execution, open trades, closed-trade statistics | `DONE` | `src/PIQ.Domain/Analytics/BacktestEngine.cs`; **12 cases** — next-open entry 13.5 / exit 12.5 → −7.4074%, the exact −75% compounded / 75% drawdown fixture, open trades excluded from every ratio, `DEC-105` |
-| `WI-0130` | The recorded backtest read and its route over the whole recorded history | `DONE` | `IOpportunityBarRepository.ReadAllAsync` (6 000-session ceiling), `BacktestService`, `GET /api/opportunities/{id}/backtest`; **5 integration facts** cover 200/400/404/401 and the stable fingerprint |
-| `WI-0131` | Prove the analytic over the real system of record | `DONE` | 17 unit cases + 5 integration facts; bars seeded through `ICanonicalIngestionService` |
-| `WI-0132` | The recorded correlation matrix over a named cohort | `DONE` | `src/PIQ.Domain/Analytics/CorrelationMatrix.cs`, `CorrelationService`, `GET /api/analytics/correlation`; **9 unit + 4 integration** facts; consumes and closes `WI-0103`; `DEC-107` |
-| `WI-0133` | The recorded sector concentration on a stated equal-weight basis | `DONE` | `src/PIQ.Domain/Analytics/SectorConcentration.cs`, `SectorConcentrationService`, `IPortfolioRiskRepository`, `GET /api/analytics/sector-concentration`; **10 unit + 2 integration** facts; `DEC-106` |
-| `WI-0134` | The recorded option-chain exposure weighted by recorded open interest | `DONE` | `src/PIQ.Domain/Analytics/OptionChainExposure.cs`, `OptionExposureService`, `GET /api/opportunities/{id}/option-exposure`; **8 unit + 2 integration** facts; `DEC-106` |
-| `WI-0135` | Prove the group's analytics over the real system of record | `DONE` | 27 unit cases (9 + 10 + 8) and 8 integration facts; the sector fixtures ingest a Yahoo ticker profile |
-| `WI-0136` | Bulk historical EOD ingestion — a provider-agnostic dataset and its data-source decision | `PROPOSED` | `WAVE-2.3` evaluates what was recorded and reports the window; "10+ years" needs a procurement (`DEC-104`) |
-| `WI-0137` | A recorded portfolio and position model — schema, migration, capability and write path | `PROPOSED` | `WAVE-2.4` serves **cohort** analytics on an equal-weight basis; a real portfolio is a `Significant` change (`DEC-106`) |
-| `WI-0138` | An ingestion path for `OptionContracts` | `PROPOSED` | The table has a reader and an exposure aggregate but no connector writer; the risk suite appends rows directly |
-| `WI-0139` | A risk workbench surface over the cohort reads | `PROPOSED` | No client page this wave (`DEC-108`); behind `WI-0114` and `WI-0096` |
+| `WI-0140` | The recorded training set and its coverage — what the platform can fit on | `DONE` | `src/PIQ.Domain/Analytics/ModelTrainingSet.cs` (`ModelObservation`, `TrainingSetCoverage`, `ModelTrainingSetBuilder.Build`/`Project`); **5 cases** — an absent member naming the 9 sessions it needs, 20 sessions → 12 rows with `TargetStart > WindowEnd`, the three features measured from the window, the projection carrying no outcome, the 4/121/1/61 band refusals |
+| `WI-0141` | The deterministic ridge fit, the time-ordered hold-out and its error | `DONE` | `src/PIQ.Domain/Analytics/RidgeRegression.cs`, `RiskModelEvaluation.cs`; **7 cases** — an exact recorded relationship recovered (hold-out MAE < 0.5 vs a baseline far behind), `TrainingEndsBy < HoldOutStartsOn` with the embargo counted, 12 rows refused naming both floors, determinism, bands ordered by the estimate, empty design and negative penalty refused, a constant feature floored |
+| `WI-0142` | The recorded risk-estimate read and its route | `DONE` | `RiskModelService`, `GET /api/analytics/risk-model?ids=&window=&horizon=` (`Risk.Execute`); **3 integration facts** — a 2 × 40-session fit with the split read back from the response, a 2-bar record answering `supports 0 window(s)`, an unknown id reported, analyst `403`, tokenless `401` |
+| `WI-0143` | The recorded analogue search — similar windows and what followed them | `DONE` | `src/PIQ.Domain/Analytics/AnalogueDiscovery.cs`, `GET /api/opportunities/{id}/analogues` (`Analytics.Execute`); **5 unit + 1 integration** facts; no analogue overlaps the window it is compared to, distances ascending, `count` clamped to 10 |
+| `WI-0144` | Prove the engine over the real system of record | `DONE` | 17 unit cases (5 + 7 + 5) and 5 integration facts over the host SQL Server; the 138 pre-existing integration facts still pass |
+| `WI-0145` | The versioned MOIF weight set and the read that names it | `DONE` | `src/PIQ.Domain/Analytics/MoifWeightSet.cs`, `MoifCompositeCalculator.Compute(context, weights)` reporting `WeightVersion`/`WeightFingerprint`; **3 cases** — `MOIF-W1` sums to 1 and hashes stably, the band/sum refusals, the version named on the composite while the evidence fingerprint stays put |
+| `WI-0146` | The calibration proposal: a bounded move with its evidence | `DONE` | `src/PIQ.Domain/Analytics/MoifCalibrationCalculator.cs`; **7 cases** — exactly two changes at ±2.00 points, the other five untouched, the sum exactly 1, 7 diagnostics of which 2 measure, the pair floor, the flat record, the band with no room, determinism |
+| `WI-0147` | The proposal route and the lesson it records | `DONE` | `MoifCalibrationService`, `POST /api/analytics/moif/calibration?ids=` (`Analytics.Execute` + `Thesis.Modify`), a `Lesson` under `MOIF-WEIGHTS`; **3 integration facts** — 8 seeded pairs → `isProposed` + `memoryRecordId`, a cohort with no outcome refused with `holds 0 outcome pair(s)` and nothing recorded, analyst `403`, tokenless `401` |
+| `WI-0148` | Prove the loop changes no stored score | `DONE` | The three stored composite scores of all eight members read before and after the proposal and asserted identical; no apply route exists in the host's route table; the constants in force are still `MOIF-W1` |
+| `WI-0149` | The `ML.NET` package decision the title names — declined here | `PROPOSED` | `DEC-112` declined the package; referencing it is a `Significant` change needing the `DEC-096` shape and the §4 sign-off |
+| `WI-0150` | A durable applied-weights record — the schema an apply path would need | `PROPOSED` | `DEC-115` keeps the weights a reviewed contract; a table, migration, capability and audit row are a `Significant` change of their own |
 
-Full evidence record: `docs/validation/validation-index.md` (`WAVE-2.3..2.4` section). Wave closure: `docs/handoff/Wave-2-3-2-4.md`.
-Decisions: `DEC-102` … `DEC-109` in `docs/handoff/decisions-log.md`.
+Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.1..3.2` section). Wave closure: `docs/handoff/Wave-3-1-3-2.md`.
+Decisions: `DEC-110` … `DEC-116` in `docs/handoff/decisions-log.md`.
 
 ## 2. Verification Commands
 
@@ -54,8 +53,8 @@ dotnet build PIQ.slnx -c Release                 # 0 warnings, 0 errors         
 # Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 614 passed / 0 failed → verified
-pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 138 passed / 0 failed → verified
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 639 passed / 0 failed → verified
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 146 passed / 0 failed → verified
 
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj       # http://localhost:5100 (Development)
 dotnet run --project src/PIQ.Client.Wasm/PIQ.Client.Wasm.csproj   # http://localhost:5002
@@ -98,33 +97,13 @@ Get-Content src/PIQ.Infrastructure/Persistence/Scripts/init_postgres_tsvector.sq
 docker exec piq-rabbitmq rabbitmqctl -q list_queues -p piq name messages   # 16 piq.agent.tests.* queues, 0 messages
 ```
 
-The intelligence, workbench, agent and risk surfaces, end to end (Development; `analyst` for reads and the backtest, `pm` for
-the risk reads):
+The statistical and calibration surfaces, end to end (Development; `pm` holds `Risk.Execute` and `Thesis.Modify`, the
+analyst holds `Analytics.Execute` only):
 
 ```bash
-curl -s ... /api/opportunities                                        # one recorded page the screening grid binds
-curl -s ... /api/opportunities/{id}/metrics                          # live score, nothing persisted
-curl -s ... /api/opportunities/{id}/metrics/dimensions               # the one on-demand scorecard read (DEC-093)
-curl -s -X POST ... /api/opportunities/{id}/metrics/assessments      # Analytics.Execute: persist scores + evidence
-curl -s ... /api/opportunities/{id}/bars?take=250&window=50          # recorded sessions + platform MA-50 line (WI-0102)
-curl -s ... /api/opportunities/{id}/backtest?fast=20&slow=50         # recorded rule set replayed over recorded bars (WI-0130)
-curl -s ... /api/opportunities/{id}/option-chain                     # recorded contracts + Greeks (WI-0038, Workbench 3)
-curl -s ... /api/opportunities/{id}/option-exposure                  # Risk.Execute: OI-weighted recorded Greeks (WI-0134)
-curl -s ".../api/analytics/correlation?ids={id},{id}"                # Risk.Execute: Pearson over aligned returns (WI-0132)
-curl -s ".../api/analytics/sector-concentration?ids={id},{id}&limit=25"  # Risk.Execute: equal-weight cohort (WI-0133)
-curl -s ... /api/opportunities/{id}/attribution                      # latest + history (read by WI-0037)
-curl -s ... /api/opportunities/{id}/expectations                     # governance state; the recorded bands (Workbench 1/3)
-curl -s -X POST ... /api/opportunities/{id}/expectations             # Thesis.Modify: record the measure (no client path yet: WI-0112)
-curl -s -X POST ... /api/opportunities/{id}/expectations/{eid}/outcome   # Thesis.Modify: record what happened
-curl -s ... /api/events/metadata?opportunityId={id}                  # jsonb rows, per opportunity
-curl -s -X POST ... /api/events/{eventId}/recalibrate                # Analytics.Execute: four-step pipeline
-curl -s ".../api/notifications?opportunityId={id}&take=20"           # Opportunity.Read: scoped (DEC-067)
-curl -s -X POST ... /api/memory/records                              # Thesis.Modify: write down a lesson
-curl -s ".../api/memory/search?q=covered+call&take=10"               # the memory workbench's read (DEC-094)
-curl -s ... /api/memory/records/{memoryRecordId}                     # metadata + fingerprints, no narrative (WI-0115)
-curl -s ... /api/opportunities/{id}/forecast-variance                # Analytics.Execute: what the forecast got right
-curl -s -X POST ... /api/opportunities/{id}/forecast-variance/calibration   # records the learning log in DIM
-curl -s -X POST ... /api/agents/execute                              # 501: no hosted loop (WI-0092); the detail says so
+curl -s ... /api/analytics/risk-model?ids={id},{id}&window=20&horizon=10   # Risk.Execute: fit, split, error, estimates
+curl -s ... /api/opportunities/{id}/analogues?window=20&horizon=10&count=5 # Analytics.Execute: recorded neighbours
+curl -s -X POST ... /api/analytics/moif/calibration?ids={id},{id}          # records a proposal; applies nothing
 ```
 
 ## 3. What Exists Now
@@ -138,7 +117,9 @@ src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
                          Analytics/ (… RecordedBarSeries, RecordedOptionChain, ForecastVarianceCalculator,
                                      MovingAverageSeries (WI-0102), BacktestRuleSet, RecordedBacktest, BacktestEngine,
                                      CorrelationMatrix (WI-0132), SectorConcentration (WI-0133),
-                                     OptionChainExposure (WI-0134))
+                                     OptionChainExposure (WI-0134), ModelTrainingSet (WI-0140),
+                                     RidgeRegression (WI-0141), RiskModelEvaluation (WI-0141), AnalogueDiscovery
+                                     (WI-0143), MoifWeightSet (WI-0145), MoifCalibrationCalculator (WI-0146))
 src/PIQ.Client.Shared/   package-free (DEC-061): Opportunity/Thesis/Metrics/Expectation/Event/Bar/Attribution/
                          OptionChain contracts, PiqClientJson (camelCase + name-only enums), PiqApiClient
                          (14 read methods), PiqResult, PiqCredentials, PiqSessionState, PiqAgentDrawerState,
@@ -156,23 +137,55 @@ src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, 23 entit
                          Search/ · Catalog/ · Configuration/ · Connectors/
 src/PIQ.Application/     AddPiqApplication · Opportunities/ · Financials/ · Thesis/ · Scheduling/ · Analytics/ ·
                          Memory/  (Analytics/ adds BacktestService (WI-0130), CorrelationService (WI-0132),
-                         SectorConcentrationService (WI-0133), OptionExposureService (WI-0134) and their models)
+                         SectorConcentrationService (WI-0133), OptionExposureService (WI-0134),
+                         RiskModelService (WI-0140…WI-0143) and MoifCalibrationService (WI-0145…WI-0148))
 src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus transport, search, catalog, connectors,
                                      scheduler; the 501 names WI-0092/95/91) · Security/ · Contracts/ · Scheduling/ ·
                          Endpoints/ (Opportunity, Thesis, Analytics, Attribution, Expectation, EventIntelligence,
                                      Memory, ForecastVariance, BarSeries, OptionChain, Backtest,
-                                     RiskAnalytics, OptionExposure)
+                                     RiskAnalytics, OptionExposure, RiskModel (WI-0142/0143/0147), CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · wwwroot/js (price chart, mermaid, vendored assets)
-tests/PIQ.UnitTests/     614 tests (+44 this wave: the backtest engine and three risk calculators)
-tests/PIQ.IntegrationTests/ 138 tests (+13 this wave: the backtest route and the three risk routes)
+tests/PIQ.UnitTests/     639 tests (+25 this wave: the training set, the ridge fit and its hold-out, the analogue search
+                         and the versioned weight contract with the calibration loop)
+tests/PIQ.IntegrationTests/ 146 tests (+8 this wave: the risk-model route, the analogue route, the calibration route)
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04, PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/
-docs/handoff/            Wave closures … Wave-2-1-2-2, Wave-2-3-2-4; kickoffs … Wave-3-1-3-2;
-                         decisions-log (DEC-001 … DEC-109)
+docs/handoff/            Wave closures … Wave-2-1-2-2, Wave-2-3-2-4, Wave-3-1-3-2; kickoffs … Wave-3-3;
+                         decisions-log (DEC-001 … DEC-116)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
 
+- **A model output is an estimate with a stated error** (`DEC-111`). `GET /api/analytics/risk-model` fits the platform's own
+  linear model over recorded windows and serves the hold-out error beside every estimate. The target is forward realised
+  volatility — a risk quantity — and no field is a price target, a rating, a direction or a recommendation.
+- **The split is by time and the leakage is designed out** (`DEC-113`). Every training row's forward window ends before the
+  hold-out's first forward window begins; the rows in between are embargoed and belong to neither set. There is no shuffle
+  and no random seed anywhere in the fit.
+- **Too few recorded rows is a named absence** (`DEC-111`, `DEC-113`). Below 26 rows (18 to fit, 8 to judge) the route serves
+  `isAssessable = false`, the counts and a reason — not a model with a small sample. The production system of record holds
+  **0 `TradeBars` rows**, so that is the answer a reader gets today; `WI-0136` is the procurement that would change it.
+- **The engine is the platform's own arithmetic** (`DEC-112`). A closed-form ridge fit and a Gaussian elimination, no
+  package: `ML.NET` is declined and logged as `WI-0149`, and the trade — a narrower model surface for arithmetic the
+  platform tests — is recorded.
+- **The fitted artifact is fingerprinted, not re-derived** (`DEC-113`). The digest covers the rows, the split boundary, the
+  standardisation, the coefficients and the penalty; no cross-machine bit-reproducibility is claimed.
+- **Analogue discovery is a description of the record** (`DEC-114`). It compares re-based paths by root-mean-square distance,
+  never compares a window with itself or its own neighbours, and reports the recorded outcome that followed each neighbour.
+  It is not a forecast and it concludes no direction.
+- **The MOIF weights are a versioned contract** (`DEC-115`). `MoifWeightSet.Baseline` is `MOIF-W1` — exactly the constants the
+  platform shipped — and every composite reports the version it used. A score recorded before a version change is
+  reproducible by naming the version again; the old set is kept, never rewritten.
+- **The calibration loop proposes and never applies** (`DEC-115`, `DEC-116`). `POST /api/analytics/moif/calibration` records a
+  `Lesson` under `MOIF-WEIGHTS` with the version it read and the version it would create. **No route applies a proposal**, and
+  the integration suite asserts the stored scores are identical before and after the call. Applying one is a reviewed
+  contract version; the schema it would take is `WI-0150`.
+- **A refusal is a result, not a lesson** (`DEC-116`). Below 8 recorded outcome pairs, below two measurable dimensions, or
+  below a 0.15 coefficient spread, the loop returns its counts and writes nothing to the memory.
+- **The proposal's step is bounded** to 2 points of the 0–100 score, the weights stay inside `0.05…0.30`, the other five
+  dimensions are untouched and the seven still sum to one.
+- **The new routes have no screen** (`DEC-108`'s precedent). They are HTTP reads proved by unit and host facts; a
+  statistical surface waits for `WI-0114`/`WI-0096`.
 - **A backtest is a replay, not a forecast** (`DEC-103`). `GET /api/opportunities/{id}/backtest` evaluates a moving-average
   crossover over the recorded bars and serves the coverage, the trades and the closed-trade statistics. It carries no
   rating, target or recommendation, and a rule set that cannot be evaluated answers `400` with the reason rather than a
@@ -181,19 +194,18 @@ docs/handoff/            Wave closures … Wave-2-1-2-2, Wave-2-3-2-4; kickoffs 
   open. A signal on the last recorded session opens nothing, and a trade still open when the window ends is served open —
   no exit price, no return, excluded from every ratio.
 - **The platform evaluates the history it holds** (`DEC-104`). The read is bounded at 6 000 sessions and reports the true
-  total; when the bound bites, the result says how many of how many sessions it evaluated. There is no "10+ years" claim and
-  no bulk history: `WI-0136` is the procurement.
+  total; there is no "10+ years" claim and no bulk history: `WI-0136` is the procurement.
 - **There is no portfolio** (`DEC-106`). The correlation, concentration and exposure reads take a **cohort** of 2 to 10
-  opportunity ids. Concentration weights are **equal weight** and the basis travels in the response; Greek exposure is
-  recorded Greek × recorded open interest. Neither is a portfolio number, and both say so.
+  opportunity ids; concentration weights are **equal weight**, Greek exposure is recorded Greek × recorded open interest,
+  and neither is a portfolio number.
 - **A correlation pair below 20 shared return sessions is absent** (`DEC-107`), with a reason, never zero; the diagonal is
-  not served. A cell describes the recorded series, not a position.
-- **The risk reads require `Risk.Execute`** (`DEC-109`): the analyst can run a backtest (`Analytics.Execute`) but receives
-  `403` for a cohort read. That is the capability model, not a routing accident.
+  not served.
+- **The risk reads require `Risk.Execute`** (`DEC-109`): the analyst can run a backtest and the analogue search
+  (`Analytics.Execute`) but receives `403` for a cohort read. That is the capability model, not a routing accident. The
+  calibration route needs `Analytics.Execute` **and** `Thesis.Modify`, because it computes a scoring proposal and writes the
+  lesson that records it.
 - **No options ingestion path exists.** `OptionContracts` has a reader and an exposure aggregate but no connector writer, so
   a production chain is empty and the exposure names the absence (`WI-0138`).
-- **The backtest and risk reads have no screen** (`DEC-108`). They are HTTP reads proved by unit and host facts; a surface is
-  `WI-0139`, behind `WI-0114`/`WI-0096`.
 - **The bus is a transport, not a runtime.** `IAgentMessageBus` carries envelopes; `AgentBusTurnPump` runs a role's turns
   and must be driven. Nothing starts it in the API, so the engine is composed but idle and `POST /api/agents/execute` is
   `501` — with the true reason (`WI-0092`/`WI-0095`/`WI-0091`, `DEC-100`).
@@ -204,55 +216,39 @@ docs/handoff/            Wave closures … Wave-2-1-2-2, Wave-2-3-2-4; kickoffs 
 - **Queue topology is durable only.** Non-durable/auto-delete/exclusive receive endpoints break every later send with
   MassTransit 8.5.7 + RabbitMQ.Client 7.2.0 (`ObjectDisposedException: SemaphoreSlim`); the test host reuses
   `piq.agent.tests` (`PIQ-02-Agent-Message-Bus.md` §11).
-- **A broker message cannot express a write.** The envelope has no tool, capability, credential, score or order field; the
-  turn crosses the same executor and audit row; tools are reachable only through the guardrail (`DEC-099`).
-- **Consensus is evidence grounding, not agreement** (`DEC-101`). A participant is grounded when its reply is attached to
-  the requested recorded evidence; the coordinator never parses a stance or a number out of prose. A failed negotiation is
-  recorded; a cancelled one is not.
-- **Nothing runs a role's loop in the host** (`WI-0092`), turns are not durable (`WI-0095`), and there is no rate budget
-  (`WI-0091`). All three stay `PROPOSED`.
 - **The client has no data of its own.** Every number on screen came from the API; an empty list is a named empty state,
-  a failed call its own reason. No fixtures, no samples, no client-side scores (`DEC-035`).
+  a failed call its own reason. No fixtures, no samples, no client-side scores (`DEC-035`). The new statistical routes have
+  no client path yet.
 - **The workbench cannot write** (`DEC-090`). Every control is a link, the drawer button, the screening filter/sort or the
   memory search form; the thesis workbench says authoring is `WI-0112`.
-- **The scenario panel is recorded, not authored** (`DEC-092`); the screening grid is not a screening engine (`DEC-093`);
-  the memory snippet is text, never markup (`DEC-094`); the catalogue viewer is a named absence (`WI-0113`).
 - **Sign-in needs two credentials.** `PIQ:Security:RequireApplicationToken` is `true` in every environment, so the gateway
   wants the application token *and* the bearer token; a refresh signs you out by design; no token in `localStorage`.
-- **CORS is empty by default.** `appsettings.json` ships `PIQ:Cors:AllowedOrigins: []`; only Development names
-  `http://localhost:5002`.
-- **A memory record's narrative is not served** (`WI-0115`); the search snippet is the only place its words reach the
-  browser.
 - **The integration host starts Hangfire** (`WI-0127`, `PROPOSED`) because `AddPiqScheduling` reads configuration at
   registration, before the test host's override is composed. It is a real defect, not a property of the suite's design.
-- **The system of record was empty during the host checks.** The integration suite seeds and cleans its own data.
+- **The system of record was empty during the host checks.** The integration suite seeds and cleans its own data; a proposal
+  run leaves one `MOIF-WEIGHTS` lesson behind because the memory has no erasure route on this surface.
 - **A local API run needs the Event Log provider filtered out** (see §2): the sandbox denies the source write and the host
   aborts on its first log line. Environment constraint, not a product defect.
 
 ## 5. Next Steps
 
-**The next session is `Session: Stage-3-Wave-3.1..3.2`**, and it is **`DEFERRED`**: it opens only when a human decision
-records its Level-1 authorization, as `DEC-095`/`DEC-102` did for the two Stage-2 groups. Its seed is
-`docs/handoff/Wave-3-1-3-2-Kickoff.md`.
+**The next session is `Session: Stage-3-Wave-3.3`**, and it is **`DEFERRED`**: it opens only when a human decision records its
+Level-1 authorization, as `DEC-110` did for this session. Its seed is `docs/handoff/Wave-3-3-Kickoff.md`.
 
 | Session | Waves | State |
 | :--- | :--- | :--- |
-| `Stage-3-Wave-3.1..3.2` | ML engine + calibration loop | **`DEFERRED`** — next; seed `docs/handoff/Wave-3-1-3-2-Kickoff.md`; the first new package decision (`ML.NET`) since `DEC-096` |
-| `Stage-3-Wave-3.3` | Docker/AKS deployment — the wave that makes the app hosted | `DEFERRED` |
+| `Stage-3-Wave-3.3` | Containerized microservices infrastructure | **`DEFERRED`** — next; seed `docs/handoff/Wave-3-3-Kickoff.md`; a `Significant` deployment change (database location, identity, secret store) |
 
-**`WAVE-3.1`/`WAVE-3.2` have no work items.** Their session opens with the analysis that creates them from **`WI-0140`** (the
-Stage-2 blocks ended at `WI-0139`) and writes the two sections *with* their master-table rows.
+**`WAVE-3.3` has no work items.** Its session opens with the analysis that creates them from **`WI-0151`** (this session's
+blocks ended at `WI-0150`) and writes the section *with* its master-table row.
 
-Carry-over candidates, unchanged and still `PROPOSED` (not in the four sessions' scope): `WI-0136` (bulk historical EOD
-ingestion), `WI-0137` (a recorded portfolio/position model), `WI-0138` (an options ingestion path), `WI-0139` (a risk surface
-over the cohort reads), `WI-0127` (the test-host scheduler override), `WI-0112` (the thesis write path), `WI-0113` (a catalog
-read), `WI-0115` (the memory narrative), `WI-0114` (the component-system procurement), `WI-0109` (the recorded assumption
-dependency), `WI-0110` (the recorded event→expectation link), `WI-0111` (a trimmed Mermaid build), `WI-0108` (the stale
-migration count), `WI-0107` (the README's stale delivery state and test command), `WI-0106` (the 5.08 MB Plotly wrapper
-assembly), `WI-0104` (a simulated distribution, or a decision to decline it — `WAVE-2.4` declined), `WI-0101` (the domain
-assembly in the bundle), `WI-0096` (component-render assertions), `WI-0097` (a deployed client's application credential),
-`WI-0091`, `WI-0092`, `WI-0093`, `WI-0094`, `WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`, `WI-0090`, `WI-0071`–`WI-0072`,
-`WI-0074` and `WI-0041`–`WI-0043`. `WI-0103` is now `DONE` (consumed by `WAVE-2.4`).
+Carry-over candidates, unchanged and still `PROPOSED` (not in the completed sessions' scope): `WI-0149` (the `ML.NET`
+package decision), `WI-0150` (a durable applied-weights record), `WI-0136` (bulk historical EOD ingestion), `WI-0137` (a
+recorded portfolio/position model), `WI-0138` (an options ingestion path), `WI-0139` (a risk surface over the cohort reads),
+`WI-0127` (the test-host scheduler override), `WI-0112` (the thesis write path), `WI-0113` (a catalog read), `WI-0115` (the
+memory narrative), `WI-0114` (the component-system procurement), `WI-0109`, `WI-0110`, `WI-0111`, `WI-0108`, `WI-0107`,
+`WI-0106`, `WI-0104`, `WI-0101`, `WI-0097`, `WI-0096`, `WI-0091`–`WI-0095`, `WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`,
+`WI-0090`, `WI-0071`–`WI-0072`, `WI-0074` and `WI-0041`–`WI-0043`.
 
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`), the
 agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — `DEC-061`/`DEC-089`/`WI-0114`).
@@ -261,17 +257,17 @@ agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Ta
 
 | Risk | Impact | Mitigation |
 | :--- | :--- | :--- |
-| The next group's premise needs a package the platform has not approved (`ML.NET`, `WI-0140`'s decision) | A licensing/dependency decision inside a modelling wave | The kickoff makes the package and licence a day-one decision with the `DEC-096` shape: version, licence, delivery, disposal, reversibility |
-| `WAVE-3.1` would train on the same thin recorded history `WAVE-2.3` reported | A model fitted on 32 sessions would be a result about the fixture, not the market | `DEC-104`'s coverage read is the honest input; `WI-0136` (bulk history) is the prerequisite for a model claim |
-| No portfolio or position model exists (`WI-0137`) | "Portfolio" analytics are cohort analytics on an equal-weight basis | Every `2.4` result states its basis; a real portfolio keeps its own `Significant` decision |
-| No options ingestion path exists (`WI-0138`) | A production chain is empty, so the exposure is a named absence | The route names the absence; the risk suite appends rows through a documented seam |
-| The four new routes have no screen (`WI-0139`) | An analyst cannot reach them from the client yet | They are HTTP reads with capability gating; a surface waits for `WI-0114`/`WI-0096` |
-| The backtest is one rule set, long only, fully invested (`DEC-103`) | A reader may over-read one replay as a strategy verdict | The result states its assumptions and its coverage; "validated" is defined in `DEC-103` |
-| A pair below 20 shared sessions is absent (`DEC-107`) | A thin cohort yields a matrix of absences | The floor and the sessions used are served; the reason travels with the pair |
-| The domain assembly in the bundle grew by 98 174 B (`WI-0101`) | Every client download carries analytics code it does not use yet | Known and logged; `WI-0101` is the fix, and the file count is unchanged |
-| The client's "it renders" claim rests on build + unit + host facts, not a browser | A rendering defect would not be caught by the suite | `WI-0096`; `DEC-091` records the limit |
+| The system of record holds **no recorded bars** | The risk model answers a named absence in production; only a seeded fixture is fitted | The coverage read is the honest input; `WI-0136` (bulk history) is the prerequisite for a model claim (`DEC-104`, `DEC-113`) |
+| The next wave is a `Significant` deployment change | Database location, identity and secret store each need a human sign-off before the first manifest | The kickoff makes them day-one decisions; `AGENTS.md` §4/§5 put the sign-off before the work |
+| A deployed browser client cannot hold the application token | The sign-in form asks an analyst for a shared secret | `WI-0097`; the tenant is `DEC-017` |
+| `ML.NET` is declined but the title names it (`WI-0149`) | A later reader may read the decline as an omission | `DEC-112` records the trade; the package needs its own `DEC-096`-shaped decision |
+| A weight proposal is recorded but cannot be applied (`WI-0150`) | The loop informs a human; it cannot change the contract itself | `DEC-115`: applying is a reviewed version; the stored record is `WI-0150` |
+| The calibration loop's sample is a fixture | The production system of record holds no outcome pairs, so the loop refuses | The refusal carries its counts; the floors are `DEC-116`; eight seeded pairs are the integration fact |
+| The analogue search reads one opportunity's own record | A cross-opportunity "similar setups" question is unanswered | `DEC-114` scopes it; a cross-name search is its own decision |
+| The model's target is one risk quantity | A reader may over-read "risk score" as a verdict | The result states the target, the error and the non-goal in its own note (`DEC-111`) |
+| `WI-0136`–`WI-0139` carry the group's honest absences | History, portfolio, options ingestion and surfaces stay missing | Every result names its absence; each is its own authorized change |
+| The domain assembly in the bundle grew again (+132 027 B) | Every client download carries analytics code it does not use yet | Known and logged; `WI-0101` is the fix, and the file count is unchanged |
 | The MassTransit 8.5.7 package decision awaits human ratification (`AGENTS.md` §4) | A package with licensing impact is in the build before a signature | `DEC-096` records version, licence, delivery and disposal; reversible by one project reference and one compose service |
-| Non-durable / auto-delete / exclusive queues are unusable with the pinned transport | A future bus configuration could hit `ObjectDisposedException: SemaphoreSlim` | The standard durable topology is the only one used (`PIQ-02-Agent-Message-Bus.md` §11) |
 | Delivery is at-least-once, not exactly-once | A redelivery beyond the 4 096-entry window runs a turn twice | `DEC-097`; the duplicate is visible as a second audit row with the same correlation |
 | Nothing pumps the bus in the host (`WI-0092`) | The bus runs no turn until a pump is driven | `AgentBusTurnPump` is the loop a hosted service will drive (`DEC-100`); the route stays `501` with the true reason |
 | A real model cannot be called (`DEC-046` open) | Agent explanations remain the deterministic stub's placeholder | The seam, bus, pump, guardrail and audit row are complete and proven; a provider is an adapter plus a decision |
@@ -282,21 +278,18 @@ agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Ta
 | The API cannot start with the default logging stack under this sandbox | `Win32Exception (5)` before the host listens | Filter the Event Log provider for a local run (§2); the integration suite is unaffected |
 | The vendored Mermaid engine is 5 537 838 B raw / 1 188 818 B brotli | The diagram page downloads ~1.13 MB before it draws | Intended and measured (`DEC-083`), loaded lazily; `WI-0111` is the smaller build |
 | The Plotly wrapper assembly is 5 082 393 B (852 728 brotli) | Every analyst downloads ~0.85 MB compressed | `WI-0106` (`PROPOSED`) |
-| No recorded simulation (`WI-0104`) | `WAVE-2.4` serves no simulated distribution and declined to invent one | `WI-0104` stays `PROPOSED`; the recorded bands are drawn instead |
 | A deployed browser client cannot hold the application token | The sign-in form asks an analyst for a shared secret | `WI-0097` |
 | CORS allow-list is configuration | A new client origin fails as a browser network error | Logged at startup; `ClientCorsTests` pin allow/deny |
-| The system of record is empty after the suite's cleanup | A demo must seed its own recorded facts | `CanonicalSeed` and the existing write paths; never invent a series |
 | Edam is patched in place (`DEC-014`) | An upstream upgrade drops streaming | Re-apply the recorded edits or upstream them; the catalog suite is the check |
 | Hangfire's serializer is Newtonsoft, pinned at 13.0.4 (`DEC-019`) | Dropping the pin reintroduces `NU1903` | The pin carries a comment naming the decision |
 
 ## 7. Discovered Items Logged, Not Executed
 
-`WAVE-2.3..2.4` logged four `PROPOSED` items and absorbed nothing else. **`WI-0136`** — bulk historical EOD ingestion is a
-provider-agnostic dataset plus a data-source decision (terms, licence, cost, retention), not a loop. **`WI-0137`** — a
-recorded portfolio and position model, a `Significant` change with a schema, migration, capability and write path.
-**`WI-0138`** — an ingestion path for `OptionContracts`, which has a reader and an exposure aggregate but no connector writer.
-**`WI-0139`** — a risk surface over the four new reads, behind `WI-0114` and `WI-0096`. Still `PROPOSED` from earlier waves:
-`WI-0127`, `WI-0112`, `WI-0113`, `WI-0114`, `WI-0115`, `WI-0111`, `WI-0110`, `WI-0109`, `WI-0108`, `WI-0107`, `WI-0106`,
-`WI-0104`, `WI-0101`, `WI-0097`, `WI-0096`, `WI-0095`, `WI-0094`, `WI-0093`, `WI-0092`, `WI-0091`, `WI-0090`, `WI-0088`,
-`WI-0087`, `WI-0084`, `WI-0082`, `WI-0074`, `WI-0071`–`WI-0072` and `WI-0041`–`WI-0043`. See
-`docs/backlog/backlog-index.md`.
+`WAVE-3.1..3.2` logged two `PROPOSED` items and absorbed nothing else. **`WI-0149`** — the `ML.NET` package decision the wave
+title names, declined for this session and waiting for a `DEC-096`-shaped record and the `AGENTS.md` §4 sign-off.
+**`WI-0150`** — a durable, versioned applied-weights record: table, migration, capability, audit row and the read the scorer
+would use, so that a reviewed proposal could become the weights in force without a code change. Still `PROPOSED` from
+earlier waves: `WI-0136`, `WI-0137`, `WI-0138`, `WI-0139`, `WI-0127`, `WI-0112`, `WI-0113`, `WI-0114`, `WI-0115`, `WI-0111`,
+`WI-0110`, `WI-0109`, `WI-0108`, `WI-0107`, `WI-0106`, `WI-0104`, `WI-0101`, `WI-0097`, `WI-0096`, `WI-0095`, `WI-0094`,
+`WI-0093`, `WI-0092`, `WI-0091`, `WI-0090`, `WI-0088`, `WI-0087`, `WI-0084`, `WI-0082`, `WI-0074`, `WI-0071`–`WI-0072` and
+`WI-0041`–`WI-0043`. See `docs/backlog/backlog-index.md`.

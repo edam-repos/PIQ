@@ -47,6 +47,8 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<ICorrelationService, CorrelationService>();
         services.TryAddScoped<ISectorConcentrationService, SectorConcentrationService>();
         services.TryAddScoped<IOptionExposureService, OptionExposureService>();
+        services.TryAddScoped<IRiskModelService, RiskModelService>();
+        services.TryAddScoped<IMoifCalibrationService, MoifCalibrationService>();
 
         return services;
     }

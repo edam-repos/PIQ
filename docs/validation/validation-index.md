@@ -1634,3 +1634,96 @@ opportunities through `ICanonicalIngestionService` and remove them in `finally`.
   simulate one (`DEC-106`).
 * **The bundle grew by 98 174 B** with no client change: the `PIQ.Domain` assembly the bundle carries (`WI-0101`) gained the
   new analytics types. The file count is unchanged.
+
+## WAVE-3.1..3.2 · Work Items `WI-0140` – `WI-0148` (validated 2026-11-26)
+
+**Session**: `Session: Stage-3-Wave-3.1..3.2` — grouped range of 2 waves (`WAVE-3.1` Statistical Machine Learning Engine,
+`WAVE-3.2` Automated Strategy Calibration Engine), opened on the human lead's Level-1 direction "approved. go" and recorded
+as `DEC-110`. **Environment**: .NET SDK **11.0.100** (`DEC-077`) · Windows · `PIQ.slnx` · compose group with `postgres`
+5432, `catalog-mssql` 1434 and `rabbitmq` 5672 healthy · host SQL Server `PIQ_SystemOfRecord`.
+
+### Build gate
+
+| Command | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **Build succeeded — 0 warnings, 0 errors** |
+| `dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug` | 0 warnings, 0 errors |
+| `dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug` | 0 warnings, 0 errors |
+
+### Test gate
+
+| Suite | Before | After | Delta |
+| :--- | :--- | :--- | :--- |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | 614 passed / 0 failed | **639 passed / 0 failed** | **+25** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | 138 passed / 0 failed | **146 passed / 0 failed** | **+8** |
+| Total | 752 | **785 passed, 0 failed, 0 skipped** | +33 |
+
+The integration suite ran against the compose group and the host SQL Server; the 8 new facts seed their own recorded
+opportunities through `ICanonicalIngestionService` and remove them in `finally`.
+
+### Container, bundle and secret gate
+
+| Check | Result |
+| :--- | :--- |
+| `docker compose ps` | `piq-postgres` healthy, `piq-catalog-mssql` healthy, **`piq-rabbitmq` healthy** |
+| Client publish (`dotnet publish src/PIQ.Client.Wasm -c Release`) | **232 `wwwroot` files / 46 283 129 B (44.14 MB)**; published directory 236 files / 46 875 876 B. File count **unchanged** — no client page and no package — and **+132 027 B** over the hand-over, which is the `PIQ.Domain` assembly the bundle carries: the four new analytics types (`WI-0101`) |
+| Secret scan over the publish | **236 files × 10 non-trivial `.env` values → 0 hits** |
+| Schema | **47 tables / 8 applied migrations** — none added |
+| New routes | **3** — the risk model, the analogue search and the MOIF calibration proposal — and **0** new packages |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0140` | The training set is built from recorded windows only, with the documented band, a forward window that never overlaps its feature window, and a named absence per member that cannot contribute a row | `src/PIQ.Domain/Analytics/ModelTrainingSet.cs`. **5 cases**: a 3-session member contributes an absence naming the 9 sessions it would need; 20 sessions at a 5/3 window leave 12 rows, the oldest window start and the newest window end are reported, `TargetStart > WindowEnd` and the outcome spans exactly 3 sessions; the features are the window's own volatility, drawdown and momentum (a monotone rise has zero drawdown, a flat series has all three at zero); the projection is the last window and carries no outcome; the band refuses 4/121/1/61 |
+| `WI-0141` | The fit is the platform's own closed-form ridge, deterministic, judged on a hold-out that begins after every training outcome ends, with the baseline error served beside it | `src/PIQ.Domain/Analytics/RidgeRegression.cs`, `RiskModelEvaluation.cs`. **7 cases**: an exact recorded relationship is recovered (hold-out MAE < 0.5 points, baseline far behind); the split satisfies `TrainingEndsBy < HoldOutStartsOn` with the overlapping rows embargoed and `training + hold-out + embargoed = rows`; 12 rows is a named absence naming both floors; the same rows reproduce coefficients and fingerprint (a different fixture does not); the bands are ordered by the model's own estimate and sum to the hold-out; an empty design and a negative penalty are refused; a constant feature is floored rather than dividing by zero |
+| `WI-0142` | The route serves the coverage, split, coefficients, errors, bands and one estimate per member with the error beside it; `400` names a bad window; `403`/`401` are the vocabulary's | `src/PIQ.Application/Analytics/RiskModelService.cs`, `src/PIQ.WebAPI/Endpoints/RiskModelEndpoints.cs`. **3 integration facts**: two 40-session members → `isAssessable`, coverage 2/2, split invariant read back from the response, 3 coefficients, 2 estimates each carrying `holdOutMeanAbsoluteError`, note naming "not a forecast of price", identical fingerprint on a second call; a 2-bar record → `isAssessable = false` naming `supports 0 window(s)` with one absence per member; an unknown id reported in `missingOpportunityIds`; the analyst `403`, a tokenless caller `401` |
+| `WI-0143` | No analogue overlaps the window it is compared to, neighbours are ordered by distance and carry their recorded outcomes, the count is bounded, and a short series is a named absence | `AnalogueDiscoveryTests` **5 cases** + **1 integration fact**: 40 sessions at a 5/2 window → every analogue ends before the asked-about window starts and its outcome ends after it; the repeating cycle fixture finds a zero-distance analogue; 4 sessions is an absence naming the 14 it needs; the same record reproduces the same analogues and fingerprint; `count=99` is clamped to 10. Over the real store: 4 analogues, distances ascending, the note saying "not a forecast" |
+| `WI-0144` | The engine is proved over the real system of record, not only in memory | 17 unit cases (5 + 7 + 5) and 5 integration facts; the 138 pre-existing integration facts still pass |
+| `WI-0145` | The weights are a named, fingerprinted contract; the composite reports the version it used; a set outside the band or the sum is refused; baseline scores do not change | `src/PIQ.Domain/Analytics/MoifWeightSet.cs`, `MoifCompositeCalculator.Compute(context, weights)`. **3 cases** in `MoifCalibrationTests`: the baseline is `MOIF-W1`, sums to 1, hashes stably and advances to `MOIF-W2`; a set of seven 0.10s, a 0.50 outside the band and a two-element set are refused; the composite names its version, the contract fingerprint moves with the weights and the evidence fingerprint does not. The baseline path is the same arithmetic, so `MoifCompositeCalculatorTests` is unchanged and passing |
+| `WI-0146` | The proposal moves at most two points from the weakest to the strongest dimension, keeps the band and the sum, and refuses a thin, flat or banded record with its counts | `src/PIQ.Domain/Analytics/MoifCalibrationCalculator.cs`. **7 cases**: 8 pairs with a rising and a falling dimension → exactly 2 changes at ±2.00 points, `0.10 → 0.12` and `0.25 → 0.23`, the other five untouched, the sum exactly 1, 7 diagnostics of which 2 carry a coefficient; 7 pairs refused naming the floor; a flat record refused for having fewer than two measurable dimensions; a dimension already on the 0.05 floor refused for having no room inside the band; the same pairs reproduce the same proposal and fingerprint |
+| `WI-0147` | The loop records a proposal in the memory and nothing else; a refusal is not recorded; the analyst may not write it | `src/PIQ.Application/Analytics/MoifCalibrationService.cs`, `src/PIQ.WebAPI/Endpoints/RiskModelEndpoints.cs`. **3 integration facts**: 8 seeded opportunities (40 bars and reported statements each, one recorded forecast and outcome each, one stored assessment each) → `pairCount = 8`, 7 diagnostics, `MOIF-W1 → MOIF-W2`, `isProposed`, a recorded `memoryRecordId`, every change exactly ±2.00 points, and the memory holds a `MOIF-WEIGHTS` lesson; a cohort with no recorded outcome → `holds 0 outcome pair(s)` refused, `isRecorded = false`, `recordReason` naming that a refusal is not a lesson; the analyst `403` (no `Thesis.Modify`), a tokenless caller `401` |
+| `WI-0148` | Running the loop changes no stored score, and no route applies a weight | `MoifCalibrationRouteTests` reads the three stored composite scores of all eight members **before and after** the proposal and asserts they are identical; the host's route table has no calibration apply route; `MoifWeightSet.NextVersion` is the only proposal-side naming and the constants in force are still `MOIF-W1` |
+
+### The measured data answer
+
+| Measurement | Value |
+| :--- | :--- |
+| `TradeBars` rows in the system of record when the session opened | **0** (`Opportunities` 0, `OpportunityMetrics` 0, `ExpectationRecords` 0, `OptionContracts` 0) |
+| The model fixture's recorded window | **40 sessions per member**, 2 members, at a 10/5 window/horizon |
+| The fit's floors | **26** rows (18 to train, **8** to judge), hold-out **30%**, every training outcome ending **before** the hold-out's first outcome starts |
+| The model's target | recorded **forward annualised volatility**, percentage points — never a price |
+| The calibration loop's floors | **8** recorded outcome pairs, **2** measurable dimensions, a **0.15** coefficient spread |
+| The proposal's bound | **2** points of the 0–100 score, weights kept inside **0.05 … 0.30** and summing to **1.0000** |
+| The weight versions | **`MOIF-W1`** in force; the proposal would create **`MOIF-W2`**; nothing applies it |
+| The bundle's growth | **+132 027 B** with no client change (the `PIQ.Domain` assembly, `WI-0101`) |
+
+### 25 new unit facts
+
+| File | Cases | What they pin |
+| :--- | :--- | :--- |
+| `ModelTrainingSetTests` | **5** | the absent member and its counts; twelve rows from twenty sessions with the window/target invariant; volatility, drawdown and momentum measured from the window; the projection carrying no outcome; the window/horizon band |
+| `RiskModelCalculatorTests` | **7** | an exact relationship recovered with the baseline behind it; the time-ordered split with the embargo and the row accounting; the thin record refused with both floors named; identical coefficients and fingerprint on the same rows; bands ordered by the model's estimate; empty design and negative penalty refused; a constant feature floored |
+| `AnalogueDiscoveryTests` | **5** | no analogue overlaps the window; nearest first with the recorded outcome attached; a zero-distance analogue in a repeating cycle; the short series absence with its counts; the neighbour bound |
+| `MoifCalibrationTests` | **7** | the baseline contract and its fingerprint; the band/sum refusals; the version named on the composite; the bounded two-point proposal; the pair floor; the flat record; the band refusal with no room; determinism |
+
+### Limits
+
+* **The model is one target and one family.** Forward volatility from three trailing features, linear, ridge-penalised. A
+  second target, a second family, a package (`ML.NET`, **`WI-0149`**) or a longer history (`WI-0136`) are their own
+  decisions (`DEC-111`, `DEC-112`, `DEC-113`).
+* **It is not a forecast.** The served number is an estimate of risk with the hold-out error beside it; no field is a price
+  target, a rating, a direction or a recommendation (`AGENTS.md` §1, §4).
+* **The fingerprint is over the inputs and the artifact, not a recomputation.** The fit is deterministic on this runtime,
+  but no cross-machine bit-reproducibility is claimed (`DEC-113`).
+* **The analogue search reads one opportunity's own record.** It compares shapes and reports recorded outcomes; it says
+  nothing about the market and does not cross opportunities (`DEC-114`).
+* **The weights still change only by a reviewed contract.** No route applies a proposal; a durable applied-weights record is
+  **`WI-0150`** (`PROPOSED`), a `Significant` schema change (`DEC-115`).
+* **The loop's sample is a fixture.** Eight opportunities seeded by the suite satisfy the floors; the production system of
+  record holds no such pairs today, so the loop answers a refusal in practice — which is the same honesty `WAVE-2.3` applied
+  to a 32-session backtest.
+* **A proposal leaves a lesson in the memory.** The memory has no erasure route on this surface, so each integration run
+  appends one `MOIF-WEIGHTS` record; the suite's canonical deletion removes the opportunities, not the lesson.
+* **No screen.** The three routes have no page; a statistical surface would follow `DEC-108`'s precedent and needs
+  `WI-0114`/`WI-0096`.
