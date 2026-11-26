@@ -34,9 +34,13 @@ public sealed class PiqSessionState : IDisposable
     /// <summary>Whether the container has been disposed.</summary>
     public bool IsDisposed => _disposed;
 
-    /// <summary>Records which opportunity the analyst is looking at.</summary>
+    /// <summary>
+    /// Records which opportunity the analyst is looking at. Publishes <see cref="Changed"/> only when the selection is
+    /// really different (<c>WI-0100</c>, <c>DEC-074</c>, <c>DEC-075</c>): a page that selects the opportunity it just
+    /// loaded must not schedule another load for it.
+    /// </summary>
     /// <param name="opportunityId">Opportunity identifier, or <c>null</c> to clear the selection.</param>
-    /// <param name="symbol">Ticker of the selected opportunity, when known.</param>
+    /// <param name="symbol">Ticker of the selected opportunity, when known; blank is stored as <c>null</c>.</param>
     public void SelectOpportunity(Guid? opportunityId, string? symbol = null)
     {
         if (_disposed)
@@ -44,8 +48,18 @@ public sealed class PiqSessionState : IDisposable
             return;
         }
 
+        // "No symbol" and "an empty symbol" are the same absence, so one representation reaches the drawer (DEC-075).
+        var recordedSymbol = string.IsNullOrWhiteSpace(symbol) ? null : symbol;
+
+        // The identifier alone is not enough: a ticker rename is a real change the shell must redraw (DEC-075).
+        if (SelectedOpportunityId == opportunityId
+            && string.Equals(SelectedSymbol, recordedSymbol, StringComparison.Ordinal))
+        {
+            return;
+        }
+
         SelectedOpportunityId = opportunityId;
-        SelectedSymbol = symbol;
+        SelectedSymbol = recordedSymbol;
         Changed?.Invoke();
     }
 
