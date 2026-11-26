@@ -15,9 +15,9 @@ options and what each one would need; it grants nothing.
 | Release build | **0 warnings / 0 errors** |
 | Test suite | **639 unit + 146 integration, 0 failed** |
 | Schema | **8 migrations**; the migration's own schema is **36 tables** (the host's 47 includes Hangfire's 11) |
-| Container image | **`piq/webapi:3.3.0`**, 103 files / 97 929 219 B in `/app`, built from the repository |
-| Hosted check | `/health` 200, tokenless 401, analyst 403, pm read 200 — reproducible by one script |
-| Client | **232 files**, no host of its own, no CDN (`DEC-083`) |
+| Container image | **`piq/webapi:3.3.0`**, **335 files** (103 API + 232 `wwwroot`), built from the repository |
+| Hosted check | `/health` 200, tokenless 401, `/` 200, deep link 200, `/api/…` unmatched 404, analyst 403, pm read 200 — reproducible by one script |
+| Client | **232 files**, served by the API from the same origin (`DEC-124`), no CDN (`DEC-083`) |
 | Open items | `PROPOSED` list in `docs/backlog/backlog-index.md`; the newest are `WI-0158` … `WI-0160` |
 
 ## The options

@@ -134,7 +134,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 2** | `WAVE-2.4` | Multi-Domain Portfolio Risk Analytics | `EPIC-204` | 4 (+3 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.1` | Statistical Machine Learning Engine | `EPIC-301` | 5 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.2` | Automated Strategy Calibration Engine | `EPIC-302` | 4 (+1 discovered) | `DONE` |
-| **Stage 3** | `WAVE-3.3` | Containerized Microservices Infrastructure | `EPIC-303` | 7 (+3 discovered) | `DONE` |
+| **Stage 3** | `WAVE-3.3` | Containerized Microservices Infrastructure | `EPIC-303` | 7 (+3 discovered, +4 refinement) | `DONE` |
 
 ---
 
@@ -1063,6 +1063,7 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 | :--- | :--- | :--- | :--- |
 | `Session: Stage-3-Wave-3.1..3.2` | `WAVE-3.1`, `WAVE-3.2` | The calibration loop consumes the ML engine's scores; the engine's contract is the loop's input | `DONE` |
 | `Session: Stage-3-Wave-3.3` | `WAVE-3.3` | Deployment touches security, configuration and infrastructure — a `Significant` change on its own, and the wave that makes the app hosted. Opened and closed 2026-11-26 by `DEC-117` as the **image-only arm** | `DONE` |
+| `Session: Stage-3-Wave-3.3-Refinement` | `WAVE-3.3-Refinement` | The client is the application's interface; the first session left it out of the image, so the correction is a session of its own (`DEC-123`) | `DONE` |
 
 As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
 analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
@@ -1340,13 +1341,13 @@ client file or a stored fact.
     (`DEC-118`'s `sa` is a local fixture, not a production credential). Each is a `Significant` change with its own
     assessment.
   * *Status*: `PROPOSED`
-* `WI-0159` | `P2` | **Serve the WASM client from the hosted host — the payload the image does not carry**
-  * *Description*: verified absence: `src/PIQ.WebAPI` has no static-file middleware and no SPA fallback, so an image
-    that "serves the client" would need a product change, not a `COPY` (`DEC-121`). The client publish is 232 files /
-    46 283 129 B served by its own host today; the hosted group has no host for it. Adding one means static-file
-    serving, the SPA fallback, the `PiqApi:BaseAddress` decision (same origin), CORS consequences (`DEC-062`) and the
-    render evidence `DEC-091` still demands.
-  * *Status*: `PROPOSED`
+* `WI-0159` | `P2` | **Serve the WASM client from the hosted host — closed by the refinement session**
+  * *Description*: verified absence: `src/PIQ.WebAPI` had no static-file middleware and no SPA fallback, so an image
+    that "serves the client" needed a product change, not a `COPY` (`DEC-121`). **Delivered by
+    `Session: Stage-3-Wave-3.3-Refinement`** (`DEC-123`, `DEC-124`) as `WI-0161` … `WI-0164`: the bundle is staged
+    into the image, the API serves it same-origin, `/api` stays a JSON 404, and the client's address is rewritten at
+    build time.
+  * *Status*: `DONE`
 * `WI-0160` | `P3` | **One scheduler in a multi-replica deployment**
   * *Description*: Hangfire starts in the host and writes to the system of record, so N replicas enqueue the same
     recurring jobs N times. The hosted group sidesteps this by disabling the scheduler (`PIQ:Scheduling:Enabled=false`),
@@ -1354,6 +1355,64 @@ client file or a stored fact.
     documented single-replica limit is the fix, and it is adjacent to `WI-0127` (the test host's scheduler override) but
     not the same defect.
   * *Status*: `PROPOSED`
+
+---
+
+### WAVE-3.3-Refinement: The client in the container (`EPIC-303`, `DEC-123`)
+
+*Session Context*: `Session: Stage-3-Wave-3.3-Refinement` — a refinement session of its own (`AGENTS.md` §7), opened
+2026-11-26 after `WAVE-3.3` closed with the API as the only thing in the image
+*Focus*: the WebAssembly client is the application's interface; this session puts it **in the image** and has the API
+**serve it from the same origin** — static files and the SPA fallback, a JSON 404 for `/api`, a named absence when no
+bundle is present, and a bundle whose API address is the origin that served it. **No package, no migration, no new
+port, no CDN.**
+*Wave Status*: `DONE` — `WI-0161` … `WI-0164` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.3-Refinement`); closure record `docs/handoff/Wave-3-3-Refinement.md`.
+
+**Why a refinement and not a reopened wave.** `WAVE-3.3` had already closed and been committed (`6d19ba0`), and
+`AGENTS.md` §7 forbids re-opening it. The miss was in this repository's own scope framing: the option offered at the
+wave's open never mentioned the client, and the kickoff's "an image for the API and the WASM payload it serves"
+assumed the API already served it. The discovery became `WI-0159` instead of a delivered fact — so the correction is a
+session of its own, recorded as `DEC-123` (the human lead's direction) and designed in `DEC-124`.
+
+#### EPIC-303: The client's host
+
+* `WI-0161` | `P1` | **The host serves the bundle — static files, the SPA fallback and the named absence**
+  * *Description*: register default documents and static files **before** the application-token checkpoint (an asset
+    carries no platform credential, the same reasoning as a CORS preflight), map the SPA fallback so a navigation path
+    answers `index.html` and a path under `/api` (or `/hangfire`) answers a problem-document 404, and report at startup
+    whether the host carries a bundle (`ClientBundleHosting`, `DEC-124`).
+  * *Acceptance Criteria*: `GET /` answers **200** `text/html` with the shell and no credential; a deep link answers the
+    same shell; `GET /api/does-not-exist` answers **404** `application/problem+json` naming the path as API; a host with
+    no `wwwroot` answers the named absence and keeps `/health` at 200. Pinned by `ClientBundleHostingTests`
+    (**6 integration facts**).
+  * *Status*: `DONE`
+* `WI-0162` | `P1` | **The bundle's address is the origin that served it**
+  * *Description*: the client resolved `PiqApi:BaseAddress` as an absolute URI, which is right for the development
+    topology (client 5002, API 5100) and wrong for a host that serves both. Resolve a **relative** value against the
+    document base, and rewrite the staged bundle's `appsettings.json` to `/` as the image is built
+    (`tools/Build-PiqImage.ps1`), leaving the committed development file untouched.
+  * *Acceptance Criteria*: the served bundle carries `BaseAddress: "/"` and its API calls are same-origin
+    (`GET /` → shell; `GET /api/opportunities` with a pm token → **200** on the same origin); the committed
+    `src/PIQ.Client.Wasm/wwwroot/appsettings.json` still names `http://localhost:5100/`, so `dotnet run` on 5002 is
+    unchanged; no package and no CDN (`DEC-083`).
+  * *Status*: `DONE`
+* `WI-0163` | `P2` | **The image carries both publishes**
+  * *Description*: one image built from both publishes — the API at the root, the client's `wwwroot` beside it — with
+    the staging, the file counts and the digest printed by the build script, and the secret scan repeated over the
+    combined output (`DEC-124`).
+  * *Acceptance Criteria*: `tools/Build-PiqImage.ps1` stages **103 API + 232 client files** and builds
+    `piq/webapi:3.3.0` with **335** files in `/app`; `/app/wwwroot/index.html` present; **0** `.cs`, no `.env`;
+    **335 files × 8 credential values → 0 hits**; the new id and size are recorded.
+  * *Status*: `DONE`
+* `WI-0164` | `P2` | **The refined deployment check and its record**
+  * *Description*: the smoke test now asserts the shell, the deep link and the `/api` 404 beside the four API facts; the
+    runbook and the architecture record state that the image carries the client and that one origin serves both; the
+    gates are re-run and the refinement is recorded as its own session.
+  * *Acceptance Criteria*: `tools/Invoke-HostedSmokeTest.ps1` prints **9 claims** and exits 0, twice; Release **0/0**;
+    unit **639/0**; integration **152/0**; seam **7 checks, exit 0**; `docs/architecture/PIQ-04-Container-Environment.md`
+    §8 states the bundle, the `/api` exclusion and the address rewrite; closure and validation records exist.
+  * *Status*: `DONE`
 
 ---
 
@@ -1398,6 +1457,7 @@ Business Goal (IIM Platform)
       ├── WAVE-3.1: Statistical Machine Learning Engine (EPIC-301, FEAT-3011..FEAT-3012 -> WI-0140..WI-0144)
       ├── WAVE-3.2: Automated Strategy Calibration Engine (EPIC-302, FEAT-3021 -> WI-0145..WI-0148)
       └── WAVE-3.3: Containerized Microservices Infrastructure (EPIC-303 -> WI-0151..WI-0157, `DEC-117`)
+           └── WAVE-3.3-Refinement: the client in the container (`DEC-123`, `DEC-124` -> WI-0161..WI-0164)
 ```
 
 ---

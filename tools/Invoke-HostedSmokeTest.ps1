@@ -9,12 +9,18 @@
     hosted group that is already up, seeds one clearly-labelled fixture row into the disposable store and
     prints the status code and body of each claim.
 
-    The four claims:
+    The claims:
 
       GET  /health                                  200  the host answers, naming its environment and service
       GET  /api/opportunities          (no token)   401  the application-token checkpoint answers first
       GET  /api/analytics/correlation  (analyst)    403  the capability model: no `Risk.Execute`
       GET  /api/opportunities          (pm)         200  a recorded read returns the seeded row
+      GET  /                                        200  the client shell is served from the API's own origin
+      GET  /dashboard/{id}                          200  the SPA fallback answers a deep link
+      GET  /api/does-not-exist                      404  an unmatched API path stays JSON, never HTML
+
+    The last three are the `WAVE-3.3-Refinement` addition (`DEC-124`): the WebAssembly bundle is in the image's
+    `wwwroot`, and an API path is never answered with the shell.
 
     It fails loudly: a non-zero exit and the failing check named.
 
@@ -121,6 +127,11 @@ $healthBody = $health.Content | ConvertFrom-Json
 $anonymous = Invoke-Http -Uri "$BaseUrl/api/opportunities"
 $anonymousBody = try { $anonymous.Content | ConvertFrom-Json } catch { $null }
 
+# The served client (`DEC-124`): the shell at the root, the SPA fallback for a deep link, and a JSON 404 under /api.
+$shell = Invoke-Http -Uri "$BaseUrl/"
+$deepLink = Invoke-Http -Uri "$BaseUrl/dashboard/$FixtureId"
+$unknownApi = Invoke-Http -Uri "$BaseUrl/api/does-not-exist"
+
 $analystLogin = Invoke-Http -Method 'Post' -Uri "$BaseUrl/api/security/development-token" -ApplicationToken $applicationToken `
     -Body @{ userName = 'analyst'; password = $envValues['PIQ_DEV_ANALYST_PASSWORD'] }
 $analystToken = if ($analystLogin.StatusCode -eq 200) { ($analystLogin.Content | ConvertFrom-Json).accessToken } else { $null }
@@ -199,6 +210,15 @@ Add-Claim -Claim 'GET /health' -Expected 200 -Actual $health.StatusCode `
 Add-Claim -Claim 'GET /api/opportunities (no credential)' -Expected 401 -Actual $anonymous.StatusCode `
     -Detail ("title='{0}'" -f $anonymousBody.title)
 
+Add-Claim -Claim 'GET / (client shell)' -Expected 200 -Actual $shell.StatusCode `
+    -Detail ("content-type={0} shell={1} same-origin={2}" -f ($shell.Headers['Content-Type'] -join ','), ($shell.Content -match '<div id="app">'), ($shell.Content -match '<base href="/" />'))
+
+Add-Claim -Claim 'GET /dashboard/{id} (SPA fallback)' -Expected 200 -Actual $deepLink.StatusCode `
+    -Detail ("content-type={0} shell={1}" -f ($deepLink.Headers['Content-Type'] -join ','), ($deepLink.Content -match '<div id="app">'))
+
+Add-Claim -Claim 'GET /api/does-not-exist (never the shell)' -Expected 404 -Actual $unknownApi.StatusCode `
+    -Detail ("content-type={0} named={1}" -f ($unknownApi.Headers['Content-Type'] -join ','), ($unknownApi.Content -match 'No API route matches this path'))
+
 Add-Claim -Claim 'GET /api/analytics/correlation (analyst, no Risk.Execute)' -Expected 403 -Actual $analystRisk.StatusCode `
     -Detail 'capability model, not a routing accident (DEC-109)'
 
@@ -224,3 +244,4 @@ if ($failed.Count -gt 0) {
 
 Write-Host ("PASS — {0} claims held. This is the deployment evidence; a running container alone is not (DEC-122)." -f $results.Count) -ForegroundColor Green
 exit 0
+

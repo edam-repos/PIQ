@@ -16,8 +16,10 @@
 # **Secrets arrive from `.env` at run time and nowhere else** (`DEC-120`). Every value is declared `KEY: ${KEY:?}`
 # so a missing variable stops the group instead of starting it with a blank. Nothing here is baked into the image.
 #
-# **The client is not in this group.** The API has no static-file middleware (`DEC-121`), so the WASM payload has
-# no host here; serving it is `WI-0159`.
+# **The client is served from the same origin.** The image carries the Blazor WebAssembly bundle under `wwwroot` and
+# the API serves it (`DEC-124`): `/` answers the shell, a deep link answers the same shell, and a path under `/api`
+# that matches nothing stays a JSON 404. `tools/Build-PiqImage.ps1` stages both publishes and rewrites the bundle's
+# `PiqApi:BaseAddress` to `/`, so no origin is baked in and the development copy is untouched.
 
 name: piq-hosted
 

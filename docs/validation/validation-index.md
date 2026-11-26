@@ -1808,3 +1808,68 @@ fixed.
   vulnerability policy is part of `WI-0158`.
 * **The fixture row is not data.** `SMOKE-ZZ` exists to prove a read returns a recorded row; its company name says
   so, and `down -v` deletes it.
+
+---
+
+## WAVE-3.3-Refinement · Work Items `WI-0161` – `WI-0164` (validated 2026-11-26)
+
+*Session*: `Stage-3-Wave-3.3-Refinement` — a refinement session of its own (`AGENTS.md` §7), opened by `DEC-123` after
+the human lead saw that the container ran the API only. *Scope*: the WebAssembly client joins the image and the API
+serves it from the same origin (`DEC-124`). **No package, no migration, no new port, no CDN, no new service.**
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** (21.6 s) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **639 passed / 0 failed** (unchanged — the change is host behaviour) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **152 passed / 0 failed** — the 146 of the wave plus **6 new facts** |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.0`**, id `sha256:0ee9d3c4565080ef80a95bf54b0723e0a4e894b611fac49d3b7a410a4a472fab`, **157 973 174 B** |
+| Image `/app` | **335 files** — **103** API + **232** `wwwroot`; `index.html` present; `appsettings.json` inside the bundle `{"PiqApi":{"BaseAddress":"/"}}`; **0** `.cs`; no `.env` |
+| Secret scan over the staged output | **335 files × 8 credential values → 0 hits** |
+
+### The refined deployment facts
+
+`pwsh -File tools/Invoke-HostedSmokeTest.ps1` — **nine claims**, run twice (the second run printed `present`, `items=1`):
+
+| Claim | Expected | Actual | Body / detail |
+| :--- | ---: | ---: | :--- |
+| `GET /health` | 200 | **200** | `{"status":"healthy","environment":"Development","service":"PIQ.WebAPI"}` |
+| `GET /api/opportunities` — no credential | 401 | **401** | the application-token checkpoint answers first |
+| `GET /` — no credential | 200 | **200** | `content-type=text/html`, the shell (`<div id="app">`, `<base href="/" />`) |
+| `GET /dashboard/{id}` — deep link | 200 | **200** | `content-type=text/html`, the same shell via the SPA fallback |
+| `GET /api/does-not-exist` | 404 | **404** | `content-type=application/problem+json`, "No API route matches this path" — never the shell |
+| `GET /api/analytics/correlation` — analyst | 403 | **403** | `Risk.Execute` is absent from the identity (`DEC-109`) |
+| `POST /api/security/development-token` — analyst | 200 | **200** | the development issuer (`DEC-119`) |
+| seed the `SMOKE-ZZ` fixture | 0 | **0** | `seeded` first run, `present` second |
+| `GET /api/opportunities?symbol=SMOKE-ZZ` — pm | 200 | **200** | `items=1 totalCount=1 symbol=SMOKE-ZZ` |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0161` | The host serves the bundle, a deep link gets the shell, `/api` stays JSON, a host without a bundle says so | `src/PIQ.WebAPI/ClientHosting/ClientBundleHosting.cs` (+ `Program.cs`: static files before the gateway, fallback last, startup report). **6 integration facts** in `ClientBundleHostingTests` / `ClientBundleAbsenceTests`: `/` **200** `text/html` with no credential; a deep link serves the shell; `/api/does-not-exist` **404** `application/problem+json` naming the path; `/api/opportunities` still **401** without a credential; `/dashboard/{id}` on a host with no `wwwroot` is the named absence **404**; `/health` still **200** there |
+| `WI-0162` | The bundle calls the API on the origin that served it, and development is unchanged | `src/PIQ.Client.Wasm/Program.cs` resolves the configured value against `HostEnvironment.BaseAddress`; `tools/Build-PiqImage.ps1` stages `appsettings.json` as `{"PiqApi":{"BaseAddress":"/"}}`; the image's bundle carries it (verified by reading the file inside the image); the committed `wwwroot/appsettings.json` still says `http://localhost:5100/`; no package and no CDN |
+| `WI-0163` | The image carries both publishes, scanned | Build script prints **103 API + 232 client** files; image `/app` **335 files**; `wwwroot` **232**; index present; **335 × 8 → 0 hits**; new id and **157 973 174 B** recorded |
+| `WI-0164` | Nine claims, gates green, records updated | The table above; Release **0/0**, unit **639/0**, integration **152/0**, seam **7/0**; `PIQ-04` §8.4 and §8.6 updated; closure `docs/handoff/Wave-3-3-Refinement.md`; this section |
+
+### Correction recorded
+
+`WAVE-3.3`'s record states that the image "does not carry the WASM payload" and that serving it is `WI-0159`
+(`PROPOSED`). **That is superseded here, not rewritten:** the wave's own section keeps the earlier statement visible,
+and the refinement adds the bundle. The reason for the miss is recorded in `DEC-123` — the option offered at the
+wave's open never mentioned the client, and the kickoff's "the WASM payload it serves" assumed a host that did not
+exist.
+
+### Limits
+
+* **No browser claim.** The facts above are HTTP: status, content type and body. Whether the shell renders in a
+  browser is still not evidence this repository accepts (`DEC-091`).
+* **One server host is the only host.** A CDN or a static host would reintroduce an origin boundary and needs its own
+  decision; `DEC-124` is the single-origin record.
+* **CORS is now a development-topology setting.** The served client is same-origin, so `PIQ:Cors:AllowedOrigins` is
+  only exercised by the 5002 → 5100 development pair (`DEC-062`'s tests are unchanged).
+* **The client's own gaps are unchanged.** It still holds no token in storage, still asks for two credentials, and a
+  deployed browser still cannot hold the application token (`WI-0097`, open).
+* **The image is still local, unhardened and unpushed** — `WI-0158`, unchanged by this session.

@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.3` |
-| **Wave range covered** | `WAVE-3.3` — **single wave**, opened by `DEC-117` (the human lead's Level-1 direction: the image-only arm) |
-| **Work-item range** | `WI-0151` … `WI-0157` (+ `WI-0158`, `WI-0159`, `WI-0160` discoveries, `PROPOSED`) — seven items allocated in one block by this session's analysis |
-| **Wave status** | **`DONE`** — `WAVE-3.3` closed 2026-11-26. **All three stages are closed; the backlog's roadmap is exhausted — there is no Stage 4 and no `WAVE-3.4`** |
+| **Session** | `Session: Stage-3-Wave-3.3-Refinement` |
+| **Wave range covered** | `WAVE-3.3` and its `-Refinement` — `DEC-117` opened the wave as the image-only arm; `DEC-123` opened the refinement that put the client in the image |
+| **Work-item range** | `WI-0161` … `WI-0164` in this session (the wave's `WI-0151` … `WI-0157` closed before it); `WI-0159` closed here, `WI-0158` and `WI-0160` remain `PROPOSED` |
+| **Wave status** | **`DONE`** — `WAVE-3.3` and `WAVE-3.3-Refinement` closed 2026-11-26. **All three stages are closed; the backlog's roadmap is exhausted — there is no Stage 4 and no `WAVE-3.4`** |
 | **Last updated** | 2026-11-26 |
-| **Completed in this session** | A reproducible API image (`piq/webapi:3.3.0`) · a hosted compose group with its own containerised system of record · the repository's 8 migrations applied to it (36 tables) · a recorded deployment check (200 / 401 / 403 / 200) · the image's secret scan · six decisions (`DEC-117`…`DEC-122`) · **no route, migration, package, client file or stored fact changed** |
-| **Next work item** | **None is `READY`.** The next session needs a **Level-1 decision** first, because the roadmap it could be seeded from is complete: a new stage, a `-Refinement` session over a closed wave, or a carry-over item. `docs/handoff/Post-Stage-3-Decision.md` states the options; it is a seed for a decision, not an authorization |
+| **Completed in this session** | The WebAssembly client in the image (**335 files**, 103 API + 232 `wwwroot`) · the API serving it from the same origin — shell, SPA fallback, JSON 404 under `/api`, named absence without a bundle · the bundle's API address rewritten at build time · **6 integration facts** · a nine-claim deployment check · two decisions (`DEC-123`, `DEC-124`) · the image rebuilt and scanned (**335 × 8 → 0 hits**) |
+| **Next work item** | **None is `READY`.** The next session needs a **Level-1 decision** first, because the roadmap it could be seeded from is complete: a new stage, another `-Refinement` session over a closed wave, or a carry-over item. `docs/handoff/Post-Stage-3-Decision.md` states the options; it is a seed for a decision, not an authorization |
 
 ---
 
@@ -30,8 +30,12 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0156` | The runbook and the architecture record | `DONE` | `docs/architecture/PIQ-04-Container-Environment.md` §7 (switch taken) and §8 (hosted group runbook, migration, smoke, image, secrets, what is not there); every command in §8 was run |
 | `WI-0157` | Prove the deployment changed no platform fact | `DONE` | Release **0/0**; unit **639/0**; integration **146/0**; migrations **8**; **no** `src/` or `tests/` file changed; client still **232 files** |
 | `WI-0158` | The cloud arm — AKS/Container Apps, registry, ingress, Key Vault, tenant, identities, production DB | `PROPOSED` | `DEC-117` declined it for this wave; each piece is `Significant` and needs its own authorization |
-| `WI-0159` | Serve the WASM client from the hosted host | `PROPOSED` | The API has no static-file middleware (`DEC-121`); adding one is a product change, not a `COPY` |
+| `WI-0159` | Serve the WASM client from the hosted host — closed by the refinement | `DONE` | Delivered as `WI-0161` … `WI-0164` (`DEC-123`, `DEC-124`): the bundle is in the image and the API serves it same-origin |
 | `WI-0160` | One scheduler across replicas | `PROPOSED` | The hosted group disables Hangfire (`PIQ__Scheduling__Enabled=false`); N replicas would enqueue N copies |
+| `WI-0161` | The host serves the bundle — static files, the SPA fallback, the named absence | `DONE` | `src/PIQ.WebAPI/ClientHosting/ClientBundleHosting.cs` + `Program.cs`; **6 integration facts** in `ClientBundleHostingTests` (shell at `/` with no credential, deep link, `/api/…` 404 JSON, API still 401, named absence without a bundle, `/health` still 200) |
+| `WI-0162` | The bundle's address is the origin that served it | `DONE` | `src/PIQ.Client.Wasm/Program.cs` resolves a relative value against `HostEnvironment.BaseAddress`; the staged bundle carries `{"PiqApi":{"BaseAddress":"/"}}`; the committed development file still names `http://localhost:5100/` |
+| `WI-0163` | The image carries both publishes | `DONE` | `tools/Build-PiqImage.ps1`: **103 API + 232 client** staged; image **335 files**, **157 973 174 B**, id `sha256:0ee9d3c4…`; **335 × 8 → 0 hits** |
+| `WI-0164` | The refined deployment check and its record | `DONE` | `tools/Invoke-HostedSmokeTest.ps1` **9 claims**, twice; Release **0/0**; unit **639/0**; integration **152/0**; seam **7/0**; PIQ-04 §8; closure `docs/handoff/Wave-3-3-Refinement.md` |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.3` section). Wave closure:
 `docs/handoff/Wave-3-3.md`. Decisions: `DEC-117` … `DEC-122` in `docs/handoff/decisions-log.md`.
@@ -83,7 +87,7 @@ The client reads its API address from `wwwroot/appsettings.json` (`PiqApi:BaseAd
 `http://localhost:5002` through `PIQ:Cors:AllowedOrigins` in `appsettings.Development.json` and logs the allowed origins at
 startup. Sign in with the application token from `.env` (`PIQ_LOCAL_DEV_APPLICATION_TOKEN`) plus a local identity
 (`analyst` / `pm` / `admin` and their `PIQ_DEV_*_PASSWORD` values). Nothing in the bundle or the image carries a secret —
-after this wave the image's **103 files** were scanned for all **8** credential values (0 hits). No chart, diagram or
+after the refinement the image's **335 files** were scanned for all **8** credential values (0 hits). No chart, diagram or
 workbench asset comes from a CDN. Deep links are answered by the SPA fallback: `/dashboard/{id}` **200**,
 `/surfaces/{id}` **200**, `/thesis-map/{id}` **200**, `/opportunities/{id}` **200**, `/workbench/screening` **200**,
 `/workbench/memory` **200**, `/workbench/thesis/{id}` **200**, `/workbench/risk/{id}` **200**.
@@ -123,7 +127,7 @@ curl -s -X POST ... /api/analytics/moif/calibration?ids={id},{id}          # rec
 PIQ.slnx · global.json (SDK 11.0.100 / latestPatch, DEC-077) · Directory.Build.props (C# 13, nullable,
                           warnings-as-errors) · compose.yaml (postgres, catalog-mssql, rabbitmq) ·
                           compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3) · .env.example
-deploy/Dockerfile        the runtime image: aspnet:10.0, publish output only, non-root, 8080 (DEC-121)
+deploy/Dockerfile        the runtime image: aspnet:10.0, API at the root + client under wwwroot, non-root, 8080 (DEC-121, DEC-124)
 tools/Build-PiqImage.ps1 publish + build + digest          tools/Invoke-HostedSmokeTest.ps1  the four facts (DEC-122)
 src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
                          Interfaces (… IOpportunityBarRepository (ReadRecent/ReadAll), IOptionChainRepository,
@@ -144,17 +148,18 @@ src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, 23 entit
 src/PIQ.Application/     AddPiqApplication · Opportunities/ · Financials/ · Thesis/ · Scheduling/ · Analytics/ ·
                          Memory/
 src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus transport, search, catalog, connectors,
-                                     scheduler; the 501 names WI-0092/95/91) · Security/ · Contracts/ · Scheduling/ ·
+                                     scheduler, client bundle; the 501 names WI-0092/95/91) · Security/ · Contracts/ ·
+                         Scheduling/ · ClientHosting/ (ClientBundleHosting) ·
                          Endpoints/ (Opportunity, Thesis, Analytics, Attribution, Expectation, EventIntelligence,
                                      Memory, ForecastVariance, BarSeries, OptionChain, Backtest, RiskAnalytics,
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · wwwroot/js (price chart, mermaid, vendored assets)
-tests/PIQ.UnitTests/     639 tests      tests/PIQ.IntegrationTests/ 146 tests
-docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group), PIQ-05, PIQ-06, PIQ-07
+tests/PIQ.UnitTests/     639 tests      tests/PIQ.IntegrationTests/ 152 tests
+docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Invoke-HostedSmokeTest.ps1
-docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3 · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-122)
+docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement ·
+                         Post-Stage-3-Decision.md · decisions-log (DEC-001 … DEC-124)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
@@ -169,8 +174,17 @@ docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3 · Post-Stage-
 - **The API never migrates at startup.** `dotnet ef database update` is an operator step; a skipped migration makes
   the first read fail loudly instead of half-applying under a running host.
 - **The image is built in two documented steps, not one.** The compile references the sibling `Edam` checkout, which
-  no build context can carry; `tools/Build-PiqImage.ps1` publishes then builds (`DEC-121`). A bare `docker build` on
-  the repository root is not supported, and that is recorded rather than papered over.
+  no build context can carry; `tools/Build-PiqImage.ps1` publishes **both** projects, stages the client under
+  `wwwroot`, rewrites its API address to `/`, then builds (`DEC-121`, `DEC-124`). A bare `docker build` on the
+  repository root is not supported, and that is recorded rather than papered over.
+- **One origin serves both the API and the client** (`DEC-124`). When the image carries a bundle, `/` answers the
+  shell, a deep link answers the same shell through the SPA fallback, and a path under `/api` stays a JSON 404 — the
+  shell is never served over an API path. Static files are served **before** the application-token checkpoint, because
+  an asset download carries no platform credential (`DEC-062`'s preflight precedent).
+- **A bundle that is absent is a named absence.** A host with no `wwwroot` says so at startup and answers a problem
+  document at the first navigation (`DEC-090`); it never returns an empty 200 or an HTML page over `/api`.
+- **The client's API address is rewritten at build time.** The staged bundle carries `{"PiqApi":{"BaseAddress":"/"}}`;
+  the committed development file still names `http://localhost:5100/`, so `dotnet run` on 5002 is unchanged.
 - **Secrets are environment variables from `.env`, never baked** (`DEC-120`). A missing value stops the group; the
   image's scan is part of the evidence.
 - **The identity model in the hosted group is the development one** — mocked issuer, three development users,
@@ -227,7 +241,7 @@ It is a **seed for a decision, not an authorization**; nothing in it opens a ses
 | — | — | **No wave is defined ahead.** Stage 3 is complete; the next session is a human decision |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
-`WI-0159` (serve the client from the hosted host), `WI-0160` (one scheduler across replicas), `WI-0149` (the
+`WI-0160` (one scheduler across replicas), `WI-0149` (the
 `ML.NET` package), `WI-0150` (a durable applied-weights record), `WI-0136` (bulk historical EOD ingestion), `WI-0137`
 (a portfolio/position model), `WI-0138` (an options ingestion path), `WI-0139` (a risk surface), `WI-0127` (the
 test-host scheduler override), `WI-0112` (the thesis write path), `WI-0113` (a catalog read), `WI-0115` (the memory
@@ -246,7 +260,7 @@ narrative), `WI-0114` (the component-system procurement), `WI-0109`, `WI-0110`, 
 | One replica, scheduler disabled | A scaled deployment would need `WI-0160`, and a single replica has no failover | The group is a check, not a deployment; `DEC-118` |
 | The base image is pinned but not hardened or CVE-scanned | A base-image vulnerability is invisible to this wave's evidence | The exact tag and digest are recorded; scanning is `WI-0158` |
 | `WI-0097` still open | A deployed browser cannot hold the application token | Unchanged by this wave; the image serves no browser (`DEC-121`) |
-| The client has no host in the group | The 232-file bundle is not served by the hosted API | `WI-0159`, a product change with its own assessment |
+| The API is the only host of the client (`DEC-124`) | A CDN or a separate static host would need its own decision and origin boundary | The served bundle is same-origin; `DEC-083` still forbids a CDN |
 | The system of record holds **no recorded bars** | The risk model answers a named absence in production | `WI-0136` (`DEC-104`, `DEC-113`) |
 | `ML.NET` is declined but the title names it (`WI-0149`) | A later reader may read the decline as an omission | `DEC-112` records the trade |
 | A weight proposal is recorded but cannot be applied (`WI-0150`) | The loop informs a human; it cannot change the contract | `DEC-115`; the stored record is `WI-0150` |
@@ -271,9 +285,9 @@ narrative), `WI-0114` (the component-system procurement), `WI-0109`, `WI-0110`, 
 
 `WAVE-3.3` logged **three** `PROPOSED` items and absorbed nothing else. **`WI-0158`** — the cloud arm the wave
 title names: AKS or Container Apps, a registry and a push, ingress and TLS, Key Vault, per-service managed identities,
-a real tenant and a production database. **`WI-0159`** — serving the WASM client from the hosted host, since the API
-has no static-file middleware and the image deliberately carries no client payload. **`WI-0160`** — one scheduler
-across replicas, which the hosted group sidesteps by disabling Hangfire.
+a real tenant and a production database. **`WI-0159`** — serving the WASM client from the hosted host — was **closed
+by the refinement session** (`DEC-123`, `DEC-124`), which is why the client is in the image now. **`WI-0160`** — one
+scheduler across replicas, which the hosted group sidesteps by disabling Hangfire.
 
 Still `PROPOSED` from earlier waves: `WI-0149`, `WI-0150`, `WI-0136`, `WI-0137`, `WI-0138`, `WI-0139`, `WI-0127`,
 `WI-0112`, `WI-0113`, `WI-0114`, `WI-0115`, `WI-0111`, `WI-0110`, `WI-0109`, `WI-0108`, `WI-0107`, `WI-0106`,

@@ -10,7 +10,8 @@
 #   this repository and 43 997 files / 4.8 GB. A Docker build context cannot reach it, and vendoring it or
 #   turning it into a submodule is an external change this wave was not authorized to make (`DEC-121`).
 #   The compile therefore stays the repository's documented `dotnet publish` on the host — the same command
-#   the gate runs — and this image carries its output only: no SDK, no source, no test project, no `.env`.
+#   the gate runs — and this image carries its output only: the API at the root, the Blazor WebAssembly
+#   bundle under `wwwroot` (`DEC-124`), and no SDK, no source, no test project, no `.env`.
 #
 # The tag is pinned to the TFM: the projects target `net10.0` (`Directory.Build.props`) while `global.json`
 # pins SDK 11.0.100 (`DEC-077`), so the runtime base is 10.0 and the compile happens with 11.0.100 on the host.

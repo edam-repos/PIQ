@@ -14,6 +14,7 @@ using PIQ.Infrastructure.Persistence;
 using PIQ.Infrastructure.Search;
 using PIQ.Messaging.RabbitMq;
 using PIQ.WebAPI.Contracts;
+using PIQ.WebAPI.ClientHosting;
 using PIQ.WebAPI.Endpoints;
 using PIQ.WebAPI.Scheduling;
 using PIQ.WebAPI.Security;
@@ -120,6 +121,12 @@ app.UseRouting();
 // the policy must answer it rather than the gateway refusing it (DEC-062).
 app.UseCors(PiqCorsOptions.PolicyName);
 
+// The Blazor WebAssembly bundle, when this deployment carries one in wwwroot (WAVE-3.3-Refinement, DEC-124). Static
+// files are served before the application-token checkpoint because an asset download carries no platform credential,
+// exactly as a CORS preflight does not (DEC-062). A host with no wwwroot is unchanged: the middleware finds nothing and
+// the API answers exactly as before.
+app.UsePiqClientBundle();
+
 app.UsePiqSecurity();
 
 app.MapGet("/health", (IHostEnvironment environment) => Results.Ok(new
@@ -172,6 +179,10 @@ app.MapPiqMemoryEndpoints();
 
 // Forecasting variance (WAVE-1.5, WI-0034): what the recorded forecasts got right, recorded as a learning log.
 app.MapPiqForecastVarianceEndpoints();
+
+// The SPA fallback (WAVE-3.3-Refinement, DEC-124): a navigation path the API does not own answers the bundle's
+// index.html, while an unmatched path under /api stays a JSON 404. Mapped last, so it never shadows a real route.
+app.MapPiqClientFallback();
 
 var search = app.MapGroup("/api/search").WithTags("Search");
 
@@ -259,6 +270,18 @@ app.Logger.LogInformation(
     corsOptions.AllowedOrigins.Count == 0
         ? "none — a cross-origin browser client will be refused"
         : string.Join(", ", corsOptions.AllowedOrigins));
+
+// A bundle that is absent is a named absence, not an empty page (DEC-090, DEC-094): the deployment says here whether
+// it serves the client, and the first navigation to a non-API path answers the same fact as a problem document.
+var clientBundleFiles = ClientBundleHosting.CountBundleFiles(app.Environment);
+
+app.Logger.LogInformation(
+    "Client bundle {State}: {Files} file(s) under {Root}",
+    clientBundleFiles == 0
+        ? "not hosted here — this host answers the API only"
+        : "hosted from this origin",
+    clientBundleFiles,
+    app.Environment.WebRootPath ?? "(no wwwroot)");
 
 if (schedulingOptions.Enabled)
 {

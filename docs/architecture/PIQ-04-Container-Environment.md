@@ -231,22 +231,41 @@ pwsh -File tools/Invoke-HostedSmokeTest.ps1
 ```
 
 It prints each claim with its status code, seeds one clearly-labelled fixture opportunity (`SMOKE-ZZ`, company name
-"PIQ deployment check fixture - not investment data") idempotently, and exits non-zero naming a failed claim. The
-recorded result of the wave's own run is in `docs/validation/validation-index.md` § `WAVE-3.3`.
+"PIQ deployment check fixture - not investment data") idempotently, and exits non-zero naming a failed claim. Nine
+claims: the four API facts of `DEC-122` plus the shell at `/`, a deep link through the SPA fallback, and a JSON 404
+under `/api` (`DEC-124`). The recorded result of the sessions' own runs is in `docs/validation/validation-index.md`
+§ `WAVE-3.3` and § `WAVE-3.3-Refinement`.
 
 ### 8.4 The image
 
-`deploy/Dockerfile` is the **runtime stage only**: `mcr.microsoft.com/dotnet/aspnet:10.0` (the TFM), the publish
-output copied in, `ASPNETCORE_HTTP_PORTS=8080`, `USER $APP_UID`. The compile is `dotnet publish` on the host because
+`deploy/Dockerfile` is the **runtime stage only**: `mcr.microsoft.com/dotnet/aspnet:10.0` (the TFM), the staged output
+copied in, `ASPNETCORE_HTTP_PORTS=8080`, `USER $APP_UID`. The compile is `dotnet publish` on the host because
 `src/PIQ.Infrastructure` references the sibling `Edam` checkout — outside this repository and 43 997 files / 4.8 GB —
-which no build context can carry (`DEC-121`). `tools/Build-PiqImage.ps1` runs both steps and prints the artefact's
-id, size and digest; the publish output is the only build context, so nothing else can enter the image.
+which no build context can carry (`DEC-121`). `tools/Build-PiqImage.ps1` publishes **both** projects, stages the client
+under `wwwroot`, rewrites the staged `PiqApi:BaseAddress` to `/`, prints both counts and the artefact's id/size/digest;
+the staging directory is the only build context, so nothing else can enter the image.
 
-**Measured (2026-11-26):** publish **103 files / 97 929 219 B**; image **103 files / 97 929 219 B** inside `/app`,
-id `sha256:e0f6cac1…`, **131 339 416 B** on disk; **0** `.cs` files, **0** SDKs (`dotnet --list-sdks` empty), no
-`.env`, user `app`.
+**Measured (2026-11-26, after `WAVE-3.3-Refinement`):** staged **103 API + 232 client files**; image **335 files** in
+`/app` (`wwwroot` **232**, `index.html` present, bundle `appsettings.json` = `{"PiqApi":{"BaseAddress":"/"}}`), id
+`sha256:0ee9d3c4…`, **157 973 174 B** on disk; **0** `.cs` files, **0** SDKs (`dotnet --list-sdks` empty), no `.env`,
+user `app`. The pre-refinement image (API only) was 103 files / **131 339 416 B**, id `sha256:e0f6cac1…`.
 
-### 8.5 Secrets, rotation and shutdown
+### 8.5 One origin — the API serves the client
+
+`DEC-124`. When the image carries a bundle, the API is its host:
+
+| Behaviour | Fact |
+| :--- | :--- |
+| `GET /` | **200** `text/html`, the shell, **no platform credential** — static files are served before the application-token checkpoint |
+| `GET /dashboard/{id}` | **200** the same shell, through the SPA fallback (mapped last, so it never shadows a route) |
+| `GET /api/does-not-exist` | **404** `application/problem+json`, "No API route matches this path" — the shell is never served under `/api` |
+| a host with no `wwwroot` | **404** problem document at the first navigation and a startup line saying no bundle is hosted (`DEC-090`) |
+| the bundle's API address | `/`, rewritten at build time; the client resolves a relative value against the document base, so the development file keeps `http://localhost:5100/` |
+
+No CDN (`DEC-083`), no second service, no new port. `PIQ:Cors:AllowedOrigins` now describes the development topology
+only (client 5002 → API 5100); the served client is same-origin.
+
+### 8.6 Secrets, rotation and shutdown
 
 `DEC-120`: every secret is an environment variable from the git-ignored `.env`, declared `${KEY:?}` so an unset value
 stops the group instead of starting it blank. Nothing is baked into the image or written into `compose.hosted.yaml`.
@@ -256,10 +275,10 @@ stops the group instead of starting it blank. Nothing is baked into the image or
 | rotate a secret | edit `.env`, then `docker compose -f compose.hosted.yaml up -d --force-recreate api` |
 | stop, keep the store | `docker compose -f compose.hosted.yaml down` |
 | **destroy the hosted store** | `docker compose -f compose.hosted.yaml down -v` (irreversible, and safe by design) |
-| inspect the API | `docker logs piq-hosted-api` — it names the environment, the scheduler state and the connector set |
+| inspect the API | `docker logs piq-hosted-api` — it names the environment, the scheduler state, the connector set and whether it hosts a client bundle |
 | SQL shell | `docker exec -it piq-hosted-sor /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -C -d PIQ_SystemOfRecord` |
 
-### 8.6 Deliberately not in this group
+### 8.7 Deliberately not in this group
 
 | Concern | Where it is |
 | :--- | :--- |
@@ -267,7 +286,7 @@ stops the group instead of starting it blank. Nothing is baked into the image or
 | Key Vault and production secret delivery | `WI-0158` (`DEC-120` keeps `.env` the local path only) |
 | A real Entra tenant, managed identities | `WI-0158`, `WI-0042` (`DEC-017`, `DEC-119`) |
 | A production database (Azure SQL, backup, failover) | `WI-0158` (`DEC-118`'s `sa` is a local fixture) |
-| Serving the WASM client | `WI-0159` — the API has no static-file middleware |
+| A CDN or a second static host for the client | `DEC-083` forbids a CDN; the API is the one host (`DEC-124`) |
 | One scheduler across replicas | `WI-0160` — the group disables it instead |
 | The development system of record, on the host | §7 and `compose.yaml`, unchanged |
 

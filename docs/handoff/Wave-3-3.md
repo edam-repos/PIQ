@@ -65,8 +65,9 @@ Full evidence: `docs/validation/validation-index.md` § `WAVE-3.3`.
 - **`WI-0158`** (`PROPOSED`) — the cloud arm: AKS or Container Apps, registry and push, ingress and TLS, Key Vault,
   per-service managed identities, a real tenant and a production database. `DEC-117` declined all of it for this
   session; each is `Significant` and needs its own authorization.
-- **`WI-0159`** (`PROPOSED`) — serving the WASM client from the hosted host. The API has no static-file middleware,
-  so the 232-file bundle has no host here; adding one is a product change, not a `COPY`.
+- **`WI-0159`** (`PROPOSED` at the time) — serving the WASM client from the hosted host. The API had no static-file
+  middleware, so the 232-file bundle had no host here. **Delivered by `Session: Stage-3-Wave-3.3-Refinement`**
+  (`DEC-123`, `DEC-124`); the wave's own statement is kept above as history.
 - **`WI-0160`** (`PROPOSED`) — one scheduler across replicas. The hosted group disables Hangfire instead; that is
   honest for one replica and false for a scaled one.
 - **Two corrections are recorded, not hidden** — the 47-table claim was 36 + Hangfire's 11, and a client rebuild
