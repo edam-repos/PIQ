@@ -25,7 +25,7 @@
 | `WI-0098` | Pin the SDK the gate runs on | `DONE` | Repository-root `global.json`: `11.0.100`, `rollForward: latestPatch`, `allowPrerelease: false` (`DEC-077`). `dotnet --version` from the root reports **11.0.100**; with the pin set to an absent band the same command says *"A compatible .NET SDK was not found."* — the pin fails closed. The gate was re-run once against the pin |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-1.21` section). Wave closure: `docs/handoff/Wave-1-21.md`.
-Decisions taken: `DEC-074` … `DEC-077` in `docs/handoff/decisions-log.md`; discovery `WI-0106` (`PROPOSED`).
+Decisions taken: `DEC-074` … `DEC-077` in `docs/handoff/decisions-log.md`; discoveries `WI-0106`, `WI-0107` (`PROPOSED`).
 
 ## 2. Verification Commands
 
@@ -33,11 +33,14 @@ Decisions taken: `DEC-074` … `DEC-077` in `docs/handoff/decisions-log.md`; dis
 dotnet --version                                 # 11.0.100 — pinned by global.json (DEC-077)
 dotnet build PIQ.slnx -c Release                 # 0 warnings, 0 errors                    → verified 2026-11-26
 
-# The gate needs named pipes. Inside a confined sandbox MSBuild reports "MSBuild server unavailable" and then
-# "Build FAILED … 0 Error(s)" with no project output — run it where the server can open a pipe.
-# `dotnet test` CANNOT start the VSTest host (Win32Exception (5)); the supported gate is tools/Run-PiqTests.ps1
-# (WI-0073, DEC-050). It executes tests/<Suite>/bin/Debug/net10.0, so BUILD DEBUG FIRST and read the printed
-# build timestamp — a green Release build plus a stale Debug folder reports yesterday's numbers.
+# A build server is not required. If a sandbox denies the pipes the default build servers use, the whole solution
+# builds in-process — `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` (verified
+# 0/0 with no VBCSCompiler left behind, 2026-11-26). A denied pipe otherwise shows up as MSB3883 or as
+# "Build FAILED … 0 Error(s)" with no project output.
+# `dotnet test` CANNOT start the VSTest host (Win32Exception (5) at Process.GetOrOpenProcessHandle — a process-handle
+# denial, not a pipe); the supported gate is tools/Run-PiqTests.ps1 (WI-0073, DEC-050), which runs the tests in-process.
+# It executes tests/<Suite>/bin/Debug/net10.0, so BUILD DEBUG FIRST and read the printed build timestamp — a green
+# Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
 pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 437 passed / 0 failed → verified
@@ -214,8 +217,8 @@ docs/handoff/            Wave-1-1 … Wave-1-7, Wave-1-10 … Wave-1-18, Wave-1-
 
 | Risk | Impact | Mitigation |
 | :--- | :--- | :--- |
-| The build gate needs named pipes, which a confined sandbox denies (`MSB3883`, or "MSBuild server unavailable" then "0 Errors" with no output) | A build fails with no diagnostic | Run the gate where the MSBuild/Roslyn servers can open a pipe; an environment constraint, not a code defect (recorded 2026-11-21, 2026-11-22, 2026-11-26) |
-| `dotnet test` cannot start the VSTest host (`Win32Exception (5)`) | Gate numbers come from the in-process runner in `tools/` | `tools/Run-PiqTests.ps1` is repository-owned and passes a real `-Filter`; it runs **Debug** output, so build Debug first and read the printed build time |
+| The default `dotnet build` uses out-of-process helpers (MSBuild server, `VBCSCompiler`, MSBuild worker nodes above `/m:1`) that talk over named pipes, which a confined sandbox can deny | The failure surfaces as `MSB3883` or as "Build FAILED … 0 Error(s)" with no diagnostic | No server is required: `dotnet build … --disable-build-servers -m:1 -nodeReuse:false` builds the whole solution in-process — verified **0 warnings / 0 errors** on 11.0.100 over a full rebuild (2026-11-26). Otherwise run the gate where pipes are permitted |
+| `dotnet test` cannot start the VSTest host (`Win32Exception (5)` at `Process.GetOrOpenProcessHandle` — a process-handle denial, **not** a pipe) | VSTest aborts before running a single test | `tools/Run-PiqTests.ps1` runs the tests in-process (`DEC-050`); it runs **Debug** output, so build Debug first and read the printed build time |
 | The client's "the charts render" claim rests on build + payload + interop + host facts | A rendering defect would not be caught by the suite (no browser instrument) | `WI-0096` (a component-test package) is the recorded route; the served-asset, deep-link, trim and secret-scan checks are the current evidence |
 | `OptionContracts` has no ingestion path | `/surfaces/{id}` shows the empty-chain note on a real opportunity | The read is correct over an empty table; options ingestion is a separate item (not yet logged — log it when a wave needs a real chain) |
 | The Plotly wrapper assembly is **5 082 393 B** (852 728 brotli) of the client — larger than the engine it wraps | Every analyst downloads ~0.85 MB compressed so three trace types can be declared in C# | `WI-0106` (`PROPOSED`): a `DEC-069`-style interop module, or a recorded decision to keep the wrapper |

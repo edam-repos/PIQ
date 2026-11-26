@@ -110,7 +110,10 @@ configuration, it is a `PIQ:` key with a default in `appsettings.json` and no se
 dotnet --version                                   # 11.0.100 — pinned by global.json (DEC-077)
 dotnet build PIQ.slnx -c Release                   # 0 warnings, 0 errors
 
-# The gate needs named pipes; a confined sandbox fails as MSB3883 with "0 errors".
+# A build server is a convenience, not a requirement. If a sandbox denies the pipes the default build servers use,
+# this builds the whole solution in-process: add --disable-build-servers -m:1 -nodeReuse:false (verified 0/0 on
+# 11.0.100). `dotnet test` is a separate problem — it cannot start the VSTest host here (Win32Exception (5)), which
+# is why the suites run through the repository runner (DEC-050).
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
 pwsh -File tools/Run-PiqTests.ps1 -Suite Unit           # 437 passed / 0 failed at the wave's open
@@ -133,10 +136,20 @@ local identity.
    so the oldest point of the page has no predecessor inside the page. Read `take + window - 1` from the repository (or
    accept a gap and say so), and prove the choice with a fact — this is the trap most likely to produce a line that starts
    at the wrong place.
-2. **`MSB3883 … \\.\pipe\LOCAL\dotnet_…`** or, in a sandbox, `MSBuild server unavailable` then `Build FAILED … 0 Error(s)`
-   with no project output. Run the gate where the compiler server can open a pipe.
-3. **`dotnet test` cannot start the VSTest host** (`Win32Exception (5)`) — use `tools/Run-PiqTests.ps1` (`DEC-050`), build
-   **Debug** first, and read the printed build timestamp.
+2. **`MSB3883 … \\.\pipe\LOCAL\dotnet_…`**, or in a sandbox `MSBuild server unavailable` then `Build FAILED … 0 Error(s)`
+   with no project output. **A build server is not required to build this solution.** The default `dotnet build` uses
+   out-of-process helpers — the MSBuild server, the Roslyn compiler server (`VBCSCompiler`) and, above `/m:1`, MSBuild
+   worker nodes — which talk over named pipes; where pipes are denied, the failure arrives as a pipe path or, worse, as a
+   build error carrying no diagnostic. Remedy, verified on SDK 11.0.100 at `WAVE-1.21`'s close:
+   `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` builds the whole solution in the entry
+   process — a **full** rebuild measured **0 warnings / 0 errors in 26 s**, with no `VBCSCompiler` and no lingering
+   `dotnet` process afterwards. Same Roslyn, same analyzers, so the zero-warning gate is unchanged; only speed is. If the
+   environment still refuses pipes, run the gate where it does not.
+3. **`dotnet test` cannot start the VSTest host** (`Win32Exception (5)`). This is **not** the pipe problem and
+   `--disable-build-servers` does not fix it: the test host asks the OS for a handle to its parent process
+   (`Process.GetOrOpenProcessHandle` → access denied) and aborts before running a single test, in under two seconds.
+   The supported gate is `tools/Run-PiqTests.ps1` (`DEC-050`), which runs the tests in the entry process; it executes the
+   **Debug** output, so build Debug first and read the printed build timestamp.
 4. **A running dev server locks the client's output folder** — stop it before `dotnet build`/`dotnet publish`.
 5. **A machine without an 11.0.1xx SDK now fails loudly** with *"A compatible .NET SDK was not found."* (`DEC-077`). That
    is the pin working; install the band or record a decision to move it, do not delete `global.json`.
