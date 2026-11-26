@@ -1,0 +1,257 @@
+@inject IJSRuntime Javascript
+@implements IAsyncDisposable
+
+@*
+    WI-0039: one Mermaid diagram, drawn from source the caller composed out of recorded rows (DEC-083, DEC-084, DEC-088).
+
+    Three rules show up in this file:
+
+    * The component invents nothing. It receives Mermaid source built by PiqThesisDiagram / PiqEventFlowDiagram in
+      PIQ.Client.Shared — a pure, unit-tested projection of recorded assumptions and recorded recalibrations — and hands it
+      to the vendored engine unchanged. It adds no node, no edge and no colour of its own.
+    * Every absence is visible (DEC-044): a source that cannot be drawn, an engine that cannot load and a render that
+      fails each replace the canvas with a sentence naming the reason and the caller's recorded fallback.
+    * The interop surface is disposed (DEC-071): the SVG node, every listener the module attached, the handle and the
+      module are released on teardown, and a disposed component publishes nothing.
+*@
+
+@if (diagramProblem is null && !string.IsNullOrWhiteSpace(Source))
+{
+    <div class="piq-mermaid-toolbar" role="group" aria-label="Diagram zoom">
+        <button type="button" class="piq-button" @onclick="() => ZoomAsync(ZoomIn)">Zoom in</button>
+        <button type="button" class="piq-button" @onclick="() => ZoomAsync(ZoomOut)">Zoom out</button>
+        <button type="button" class="piq-button" @onclick="() => ZoomAsync(ResetZoom)">Reset</button>
+    </div>
+
+    <div id="@CanvasElementId"
+         class="piq-mermaid-canvas"
+         role="img"
+         aria-label="@Description"></div>
+
+    @if (Caption is not null)
+    {
+        <p class="piq-muted">@Caption</p>
+    }
+}
+else if (diagramProblem is not null)
+{
+    <p class="piq-absent">@diagramProblem</p>
+    @Fallback
+}
+else
+{
+    <p class="piq-absent">@(EmptyReason ?? "There is nothing recorded to draw.")</p>
+    @Fallback
+}
+
+@code {
+    private const double ZoomIn = 1.2;
+
+    /// <summary>One step out, the exact inverse of <see cref="ZoomIn"/>.</summary>
+    private const double ZoomOut = 1 / ZoomIn;
+
+    /// <summary>The module's own "reset to the drawn size" factor (<c>DEC-083</c>).</summary>
+    private const double ResetZoom = 0;
+
+    private IJSObjectReference? module;
+    private long diagramHandle;
+    private string? diagramProblem;
+    private string? renderedSource;
+    private bool needsDraw;
+    private bool disposed;
+
+    /// <summary>The Mermaid source, composed from recorded rows by the caller's payload builder.</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Source { get; set; } = string.Empty;
+
+    /// <summary>What the diagram shows, spoken by a screen reader in place of the picture.</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Description { get; set; } = string.Empty;
+
+    /// <summary>The sentence printed under the canvas, normally the recorded facts the diagram is made of.</summary>
+    [Parameter]
+    public string? Caption { get; set; }
+
+    /// <summary>Why there is nothing to draw, when the caller has an absence to name instead of a diagram.</summary>
+    [Parameter]
+    public string? EmptyReason { get; set; }
+
+    /// <summary>
+    /// The recorded panel shown when the diagram cannot be drawn — a list of the same rows, so a failed render is a
+    /// different view of the record rather than a blank box (<c>DEC-088</c>).
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Fallback { get; set; }
+
+    /// <summary>Identifier of the container this instance owns; the interop module draws into it.</summary>
+    private string CanvasElementId { get; } = $"piq-mermaid-{Guid.NewGuid():N}";
+
+    /// <inheritdoc />
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Drawing waits for the render that put the container in the DOM, which is what lets a failed diagram be replaced
+        // by a fresh attempt when the read behind it changes (DEC-044, DEC-088).
+        return needsDraw ? DrawPendingAsync() : Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (disposed || string.Equals(Source, renderedSource, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        // A re-read is a fresh attempt: a previous failure is cleared and the canvas is rendered again before the new
+        // source is drawn into it.
+        diagramProblem = null;
+        needsDraw = true;
+    }
+
+    private async Task DrawPendingAsync()
+    {
+        needsDraw = false;
+
+        if (disposed || string.IsNullOrWhiteSpace(Source))
+        {
+            return;
+        }
+
+        await ReleaseAsync();
+        await DrawAsync();
+    }
+
+    /// <summary>
+    /// Releases the diagram, its listeners and the interop module (<c>WI-0045</c>, <c>DEC-071</c>). A disposed component
+    /// publishes nothing, and every failure here is a teardown already in progress, not a defect.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+
+        await ReleaseAsync();
+
+        var release = module;
+        module = null;
+
+        if (release is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await release.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser context is gone; the module went with it.
+        }
+    }
+
+    private async Task ReleaseAsync()
+    {
+        var release = module;
+        var handle = diagramHandle;
+        diagramHandle = 0;
+
+        if (release is null || handle == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await release.InvokeVoidAsync("dispose", handle);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser context is gone; the diagram went with it.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Same: nothing left to release.
+        }
+        catch (JSException)
+        {
+            // A module that cannot remove its own node must not turn teardown into an unhandled exception.
+        }
+    }
+
+    private async Task DrawAsync()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            module ??= await Javascript.InvokeAsync<IJSObjectReference>("import", "./js/piq-mermaid.js");
+
+            if (!await module.InvokeAsync<bool>("isAvailable"))
+            {
+                diagramProblem =
+                    "The vendored Mermaid engine could not be loaded in this browser, so the diagram is not drawn. " +
+                    "The recorded rows it would have drawn are listed below instead (DEC-083, DEC-088).";
+
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+
+            diagramProblem = null;
+            diagramHandle = await module.InvokeAsync<long>("render", CanvasElementId, Source);
+            renderedSource = Source;
+
+            if (diagramHandle == 0)
+            {
+                diagramProblem =
+                    "The diagram could not be drawn from the source this page composed, so the recorded rows are " +
+                    "listed below instead (DEC-084, DEC-088).";
+
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (JSException exception)
+        {
+            diagramProblem =
+                "The diagram could not be drawn in this browser, so the recorded rows are listed below instead " +
+                $"({exception.Message}).";
+
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The browser context went away while the engine was loading; there is nothing left to draw into.
+        }
+        catch (InvalidOperationException)
+        {
+            // No JS runtime during prerendering; the diagram renders on the first interactive pass.
+        }
+    }
+
+    private async Task ZoomAsync(double factor)
+    {
+        if (module is null || diagramHandle == 0 || disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            await module.InvokeVoidAsync("zoom", diagramHandle, factor);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        catch (JSException)
+        {
+            // A zoom that fails changes no recorded fact; the diagram stays at its current scale.
+        }
+    }
+}

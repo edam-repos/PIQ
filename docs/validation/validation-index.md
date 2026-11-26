@@ -1167,3 +1167,155 @@ table count is the unchanged part, and this wave adds neither a table nor a migr
   decision for a later wave.
 * **One window per read** (`DEC-079`): the label is the platform's, but a chart that wants two windows needs a read-shape
   change, not a client change.
+
+## WAVE-1.19 · `WI-0039` — Mermaid: the recorded thesis map (validated 2026-11-26)
+
+*Session*: `Session: Stage-1-Wave-1.19` · *Wave*: `WAVE-1.19` · *Item*: `WI-0039` (`DONE`).
+**Change tier: Standard for the client, with one package decision.** A vendored JavaScript engine, one hand-written
+interop module, two pure payload builders, one component and one page — **no migration, no schema change, no new route**.
+Six decisions were recorded **before the first edit** (`DEC-083` … `DEC-088`), including the one that decided what the
+item is allowed to draw. The package decision is `DEC-069`'s shape (vendor, do not link a CDN) with a new element: the
+engine is **5 537 838 B**, so *when* it loads is part of the decision.
+
+### Gate
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| SDK | `dotnet --version` (repository root) | **11.0.100** (`global.json`, `DEC-077`) |
+| Release build | `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| Unit suite | `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` (Debug, built 10:08:36) | **475 passed / 0 failed** (451 at the wave's open + **24** new facts) |
+| Integration suite | `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` (Debug, built 10:03:52) | **121 passed / 0 failed** (no new fact: no route was added) |
+| Session seam | `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+
+The gate ran through the repository runner (`DEC-050`), against the pinned SDK, with the in-process build flags
+`WAVE-1.21` verified. The integration suite is unchanged in number **on purpose**: this wave adds a client composition of
+two reads that already existed, and a test that asserted nothing new would be a number pretending to be evidence.
+
+### The package: Mermaid 12.3.0, vendored and lazily loaded (`DEC-083`)
+
+`wwwroot/js/vendor/mermaid.min.js` — **5 537 838 B**, SHA-256
+`336DF803D87A38B70A01E736E666C8F7601D2CE42F5E47C8FAFE5D721074B9A3`, **MIT** (copyright Knut Sveidqvist), licence beside it
+at `wwwroot/js/vendor/mermaid.LICENSE` (**1 089 B**). The full UMD distribution ships; a trimmed build was refused because
+it means a bundler in the delivery chain or a hand-built artifact, and was logged as **`WI-0111`** with the numbers
+attached.
+
+The engine is fetched **only when a diagram is rendered**: `piq-mermaid.js` appends a same-origin
+`<script src="js/vendor/mermaid.min.js">` on first use. This is also a correctness point, not only a cost one: the bundle
+assigns `globalThis.mermaid` from a top-level `var`, which only resolves in a classic script — verified against the
+distribution while writing the module. No Mermaid `<script>` tag is in `index.html`, and no asset is fetched from a CDN.
+
+### What the assumption diagram draws (`DEC-084`, `DEC-085`)
+
+`PIQ.Client.Shared.PiqThesisDiagram.From(RecordedThesis)` is a pure projection: it groups the recorded assumptions by
+their recorded `ValidationStatus`, in `AssumptionValidationStatus.All`'s own order, and emits the Mermaid source. **The
+only edge it can emit is the grouping** — a root→group arrow labelled with the recorded status and count — because the
+platform records no parent/child link between assumptions. **Seventeen unit facts** (`PiqDiagramPayloadTests`) pin it:
+
+| Fact | What it pins |
+| :--- | :--- |
+| `AThesisWithNoRecordedAssumptionDrawsNoDiagram` | no thesis or no assumption → `null`; the view states the absence, no empty root |
+| `OneGroupPerRecordedStatusInThePlatformVocabularyOrder` | groups follow the platform's vocabulary, and an empty group is absent rather than drawn |
+| `EveryRecordedAssumptionBecomesExactlyOneNodeWithAUniqueKey` | one node per recorded row, stable keys |
+| `TheGroupingIsTheOnlyEdgeTheAssumptionDiagramEmits` | every `-->` starts at the root and ends at a `g` group; no edge between two assumptions (`DEC-084`) |
+| `ANodeColourIsTheRecordedConfidenceThroughTheOneThresholdTable` | 82 → Healthy, 60 → Caution, 20 → Critical, and 74/75 fall either side of `PiqScoreScale.HealthyFloor` |
+| `AnAssumptionNobodyEvaluatedIsUnknownRatherThanCritical` | `LastEvaluatedDate` absent → Unknown, and the label says "not evaluated" instead of printing the stored 0 (`DEC-044`) |
+| `AStatementWithQuotesAnglesAndAmpersandsIsEscapedIntoTheGrammar` | `&quot; &lt; &gt; &amp;`; exactly two raw quotes remain on the node line |
+| `AStatementWithANewlineStaysOneLineOfText` | whitespace collapsed, so a multi-line statement stays one node |
+| `EveryDiagramCarriesAnAccessibleTitleAndTheStatementAboutWhatTheEdgesMean` | `accTitle`/`accDescr` name the grouping and say no parent/child link is recorded |
+| `TheFourToneClassesAreDistinctIdentifierSafeNamesWithAColourEach` | four distinct `classDef`s, identifier-safe for Mermaid's own tokeniser |
+
+The colour rule is `PiqScoreScale`'s answer for the recorded confidence and nothing else — no second threshold table — and a
+node's recorded **status** stays legible as its group and in its label (`DEC-085`). A "Contradicted" assumption recorded at
+82 confidence is drawn green *in the confidence reading* and sits in the Contradicted group: two recorded facts, shown as
+two recorded facts.
+
+### What the event flow draws (`DEC-086`)
+
+`PiqEventFlowDiagram.From(recalibrations, thesis)` emits **exactly the two edges recorded columns back**:
+`event → recalibration` where `EventRecalibration.TriggerEventId` is recorded, and `recalibration → assumption` for each
+`ImpactedAssumptionIdsJson` entry that names an assumption of this thesis. **No event→expectation edge exists in the
+schema** — `ExpectationRecord` has no event identifier and the recalibration has no expectation identifier — so none is
+drawn and the page says so; the missing read is **`WI-0110`**. Six further facts pin it: a recalibration with no recorded
+trigger is drawn alone and counted; an implicated identifier that names no recorded assumption is counted, never labelled;
+the flow reuses the assumption graph's node keys; the drawing is bounded to the six most recent recalibrations and says
+when it truncated; and the edge-kind enum has exactly two members, so a third kind needs a third recorded column.
+
+### The interop surface and its disposal (`DEC-088`)
+
+`wwwroot/js/piq-mermaid.js` — **9 213 B**, four exports: `isAvailable()`, `render(elementId, source)`, `zoom(handle,
+factor)`, `dispose(handle)`. The module forwards the source unchanged, initialises the engine
+`securityLevel: 'strict'` + `htmlLabels: true` (so the escaper's entities decode into text rather than printing
+literally), and inserts the SVG the library produced — **no `MarkupString` carries a diagram anywhere in the client**.
+**Seven interop-contract facts** (`PiqMermaidInteropContractTests`) pin the four exports and the component's calls to them,
+the lazy same-origin path and the absent shell tag, the vendored file and licence, the strict/`htmlLabels` initialisation,
+disposal (`diagrams.delete`, `detachListeners`, `replaceChildren`) with **every** `addEventListener` matched by a
+`removeEventListener`, that the only markup inserted is `result.svg`, and that the module never rewrites the source or
+grows a `MarkupString`.
+
+A one-off **Node control-flow smoke** over a stubbed engine and DOM (in `%TEMP%`, not committed) exercised the whole
+surface: `isAvailable()` true and initialised strict with HTML labels; `render` returned handle 1 and sized the SVG
+**400 × 200 px** from its `viewBox`; `zoom(1.2)` → **480 px**, `zoom(100)` clamped at **1 600 px** (4×), `zoom(0)` reset to
+**400 px**; `dispose` cleared the container and returned every listener count to **0**; a second `dispose` was safe; an
+empty source and a missing element both returned **0**. It is a check of the module's control flow, **not** a browser
+instrument — `WI-0096` is unchanged, and Mermaid's own layout engine cannot run in a headless DOM without SVG measurement
+it does not provide.
+
+**The grammar was proved against the engine itself.** Both sources the builders produce for a recorded fixture — a thesis
+with three assumptions (one containing a quote, an angle bracket, an ampersand and a newline; one never evaluated) and one
+recalibration with a trigger and two implicated ids, one of them not recorded — were parsed by the vendored engine's own
+parser under a real DOM (`mermaid.parse`, jsdom, `securityLevel: 'strict'`, `htmlLabels: true`): both reported
+**`flowchart-v2`**, parse **OK**. That is evidence the rendered grammar is valid — quoted subgraph titles, entity-escaped
+labels, `classDef`s, edge labels and an `accDescr` containing a colon all survive — without which "the diagram draws" would
+rest on the builder's intent alone. It does not prove layout or paint; nothing without a browser does.
+
+### Where it lives (`DEC-087`) and the host facts
+
+`Pages/ThesisMap.razor` at `/thesis-map/{opportunityId:guid}`, linked from zone 2 and from the dashboard header. It reads
+`GET /api/thesis/{id}` and `GET …/recalibrations?take=` and computes nothing. Development, `http://localhost:5002`:
+
+| Check | Result |
+| :--- | :--- |
+| `GET /js/vendor/mermaid.min.js` | **200 · 5 537 838 B · text/javascript** |
+| `GET /js/piq-mermaid.js` | **200 · 9 213 B** |
+| `GET /thesis-map/{id}` (deep link) | **200** (SPA fallback) |
+| The source shell's script tags | **no Mermaid tag**: the engine is fetched on the diagram page, not on every page |
+
+The built shell does list the engine in its **import map** — Blazor fingerprints every JavaScript asset under `wwwroot`
+into one — but an import-map entry is a name mapping, not a fetch, and the module loads the engine through a classic
+same-origin `<script>`, which the import map does not intercept.
+
+### Client publish and secret scan
+
+Published with `dotnet publish src/PIQ.Client.Wasm/PIQ.Client.Wasm.csproj -c Release -o .tmp\piqclient-w119`, measured as
+**all files under `<publish>\wwwroot`, including `.br`/`.gz`** (`WAVE-1.21`'s method):
+
+| Measure | `WAVE-1.22` | `WAVE-1.19` | Delta |
+| :--- | ---: | ---: | ---: |
+| Files | 225 | **232** | **+7** |
+| Bytes | 37 402 706 | **45 840 825** (43.72 MB) | **+8 438 119** |
+
+The growth is the diagram stack and is itemised: the vendored engine with its two compressed variants **8 340 128 B**
+(`5 537 838` raw, **`1 188 818` brotli**, `1 613 472` gzip), the licence **1 089 B**, the interop module with its variants
+**15 072 B**; the remaining **81 830 B** is the stylesheet and the recompiled assemblies. The brotli figure is the cost an
+analyst pays **once, on the diagram page** — the dashboard and every other page still download nothing for it. Secret scan:
+**232 files**, the same **9** non-trivial `.env` values → **0 hits**.
+
+### Schema
+
+No migration was taken and the schema is unchanged: **47 tables**, `__EFMigrationsHistory` **8** rows (the figure
+`WAVE-1.22` corrected and `WI-0108` reconciles across the older records). This wave adds neither a table nor a migration.
+
+### Honest limits
+
+* **No browser instrument** (`WI-0096`). The rendered diagram is evidenced by the payload facts, the interop-contract
+  facts, the Node control-flow smoke and the host facts — not by a painted page. Mermaid's layout engine needs SVG
+  measurement a stubbed DOM does not provide, so the Node smoke stubs the engine rather than rendering with it.
+* **The diagram is a grouping, not a dependency tree** (`DEC-084`). The item's title is amended, not the data; the recorded
+  parent/child edge is **`WI-0109`**, a Significant-tier schema change.
+* **The event flow has two legs, not three** (`DEC-086`). No row records an event→expectation link; the missing recorded
+  relationship is **`WI-0110`**.
+* **The publish carries a 5.28 MB engine** (`WI-0111`). It is lazy and compressed to 1.13 MB on the wire, but a trimmed
+  build is the recorded route to a smaller one.
+* **Escaping is coupled to one engine setting.** The labels are HTML entities, which decode because the module initialises
+  Mermaid with `htmlLabels: true`; an upgrade that changed the label path would need the escaper re-checked, which is why
+  the initialisation is pinned by an interop fact.

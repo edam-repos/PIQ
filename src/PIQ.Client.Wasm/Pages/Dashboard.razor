@@ -45,6 +45,7 @@ else
                 <PiqStatusTag Label="Lifecycle" Value="@tagged.Thesis.LifecycleState.ToString()" />
                 <PiqStatusTag Label="Industry" Value="@tagged.Industry" />
             }
+            <a class="piq-button" href="@($"thesis-map/{OpportunityId}")">Thesis map</a>
             <a class="piq-button" href="@($"surfaces/{OpportunityId}")">Risk surfaces</a>
             <a class="piq-button" href="@($"opportunities/{OpportunityId}")">Recorded opportunity</a>
         </div>
@@ -256,6 +257,11 @@ else
                         </table>
                     </div>
                 }
+
+                <p class="piq-muted">
+                    The assumption diagram (<code>WI-0039</code>) groups these recorded rows by their recorded validation
+                    status and draws only the recorded event flow. <a class="piq-button" href="@($"thesis-map/{OpportunityId}")">Open the thesis map</a>
+                </p>
 
                 @if (recordedThesis.Risks.Count > 0)
                 {

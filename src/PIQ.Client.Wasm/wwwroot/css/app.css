@@ -1074,3 +1074,31 @@ code {
     border: 1px solid var(--piq-border);
     border-radius: var(--piq-radius);
 }
+/* WAVE-1.19 (WI-0039): the Mermaid diagram surfaces. The module sizes the SVG and the container scrolls/pans it
+   (DEC-083, DEC-088); the canvas is a reading surface for recorded rows, not a picture with its own numbers. */
+.piq-mermaid-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0.5rem;
+}
+
+.piq-mermaid-canvas {
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+    cursor: grab;
+    max-height: 34rem;
+    min-height: 14rem;
+    overflow: auto;
+    padding: 0.5rem;
+}
+
+.piq-mermaid-canvas:active {
+    cursor: grabbing;
+}
+
+.piq-mermaid-canvas svg {
+    display: block;
+    max-width: none;
+}

@@ -2064,3 +2064,180 @@ the one place a browser could quietly average, so the contract fact pins exactly
 be mistaken for a computed one. `DEC-071`'s disposal contract (one handle, one owner, released once) is unchanged, and
 the line shares the chart's single handle, so teardown still releases everything once.
 
+### DEC-083 — Mermaid 12.3.0 (MIT) is vendored and lazily loaded from this application's own origin, behind one hand-written interop module
+
+*Date*: 2026-11-26 (WAVE-1.19) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `WI-0039` names Mermaid and no Mermaid decision exists: `DEC-061` left the package question open, `DEC-063`
+declined every chart package, and `WAVE-1.18` approved three engines *without* this one because a rendering engine is its
+own decision (`DEC-068`, `DEC-069`, `DEC-072` are the precedent). Mermaid is a JavaScript library with no NuGet wrapper, so
+the question is `DEC-069`'s shape — vendored file or CDN, and how it reaches the browser — plus one this wave adds: the
+distribution ships every diagram type in a single **5 537 838 B** file, so *when* it loads is a decision of its own.
+
+**Decision.** **Mermaid 12.3.0** (**MIT**, copyright Knut Sveidqvist) is vendored at `wwwroot/js/vendor/mermaid.min.js`
+(SHA-256 `336DF803D87A38B70A01E736E666C8F7601D2CE42F5E47C8FAFE5D721074B9A3`), with its licence at
+`wwwroot/js/vendor/mermaid.LICENSE` beside it, and driven by one hand-written module, `wwwroot/js/piq-mermaid.js`, with
+four exports: `isAvailable()`, `render(elementId, source)`, `zoom(handle, factor)` and `dispose(handle)`. The engine is
+loaded **lazily**: the module appends a same-origin `<script src="js/vendor/mermaid.min.js">` the first time a diagram is
+rendered, so the 5.28 MB engine is fetched on the diagram page and nowhere else. No Mermaid `<script>` tag goes into
+`index.html` and no CDN is used — a CDN is a second origin and a third party that observes every analyst's page load
+(`DEC-069`, `WAVE-1.18` constraint 5). The **full UMD distribution** ships rather than a trimmed build: a trim means either
+a bundler in the delivery chain or a hand-built, unreviewable artifact in the repository, and neither is honest at this
+wave; the measured cost is recorded in the wave's validation and a trimmed build is logged as `WI-0111`.
+
+**Rationale.** The library renders a string the platform composed from recorded rows; it computes nothing. Vendoring keeps
+the origin boundary exactly where `DEC-069` put it, and one small module rather than a wrapper dependency keeps the
+disposal contract auditable (`DEC-071`). Lazy loading is what makes a 5.28 MB engine acceptable at all: the dashboard and
+every other page pay nothing for a diagram they do not draw, and the cost lands on the one page that asks for it, where it
+is measured. Refusing a trim today is not a refusal to trim — it is a refusal to ship an artifact this repository cannot
+rebuild, and `WI-0111` keeps the option open with a number attached.
+
+**Consequences.** Upgrading is a deliberate act: replace the vendored file, update the version, hash and licence reference
+in this decision, and re-run the interop contract test. `PiqMermaidInteropContractTests` pins the four exports, the vendored
+file and its licence, the lazy same-origin script path, and that no script in the shell points at another origin. The
+client publish grows by the engine plus its `.br`/`.gz` variants; the before/after figures are measured under the standing
+method (`WAVE-1.21`'s rule) rather than assumed.
+
+### DEC-084 — The assumption "tree" is the recorded status grouping, labelled as a grouping; the dependency edge is logged, not drawn
+
+*Date*: 2026-11-26 (WAVE-1.19) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** The item's title says "thesis dependency trees", which implies a recorded parent/child relationship. The domain
+records none: `Assumption` is a flat row — `AssumptionId`, `Statement`, `ValidationStatus`, `ConfidenceScore`,
+`LastEvaluatedDate` — hanging off `InvestmentThesis.Assumptions` with no self-reference, and `GET /api/thesis/{opportunityId}`
+serves exactly those five fields through `RecordedAssumption`. A tree drawn from that data is a structure the platform never
+recorded — the same failing `DEC-070` refused for a number, and the one `DEC-073` recorded while planning this wave.
+
+**Decision.** The diagram is a **status-grouped graph and it says so**. One root node stands for the living thesis (labelled
+with its recorded health score); one Mermaid `subgraph` is emitted per **recorded** `ValidationStatus` value, in
+`AssumptionValidationStatus.All`'s own order (`Unverified`, `Validated`, `Challenged`, `Contradicted`); one node sits inside
+its group per recorded assumption; and one root→group edge per group is drawn, **labelled with the recorded status and its
+recorded count**. That edge is the grouping and nothing else — the diagram's `accTitle`/`accDescr`, the sentence above the
+canvas and this decision all state that the platform records no parent/child link between assumptions, so no dependency
+edge is drawn. The Mermaid **source text is composed in C#** by a pure, unit-tested function with a tested label escaper;
+the library's SVG output is inserted by the interop module, so no `MarkupString` ever carries a diagram and no recorded
+statement is ever spliced into HTML by hand. A status outside the vocabulary cannot be stored (`ThesisInvariants` rejects
+it) and would group under its own recorded name rather than be dropped.
+
+**Rationale.** The kickoff allows exactly three honest answers — a flat list grouped by recorded status, a
+generated-and-labelled grouping, or an amended item naming the missing link — and the second is the one that both draws
+something and tells the truth. Drawing a plausible tree over a flat list is the failure mode the kickoff names, and a
+decline would leave `WI-0039` with no evidence at all. Building the source in C# rather than in JavaScript is what makes
+"no invented edge" a unit fact instead of a code-review opinion: the builder is the only thing that emits `-->`, and a test
+asserts every edge it emits terminates at a group.
+
+**Consequences.** "Thesis dependency trees" is amended in the item, not in the data. A real dependency tree needs a recorded
+parent/child column, a migration and a **Significant**-tier decision; `WI-0109` carries the discovery with its acceptance
+criterion. The grouping is deterministic, so the same thesis always produces the same source and the same picture.
+
+### DEC-085 — A node's colour is its recorded confidence through `PiqScoreScale`, and an unassessed assumption is unknown, not red
+
+*Date*: 2026-11-26 (WAVE-1.19) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** The item names green = valid, amber = strained, red = invalidated; the kickoff binds the colour to the one
+threshold table (`PiqScoreScale`, `HealthyFloor = 75`, `CautionFloor = 50`) and to `DEC-044`'s rule that "never assessed" is
+`Unknown`, not `Critical`. `ConfidenceScore` is a non-nullable column, so an assumption nobody evaluated stores `0` — which
+the scale alone would paint red, claiming the platform measured something and found it wanting.
+
+**Decision.** The **node class is `PiqScoreScale`'s answer for the recorded confidence**, and only when the assumption was
+assessed: `LastEvaluatedDate is not null` → `PiqScoreScale.ToneFor(ConfidenceScore)` and
+`PiqScoreScale.CssClass(tone)`; `LastEvaluatedDate is null` → `PiqScoreTone.Unknown`. No second threshold table is written:
+the Mermaid `classDef` block uses the same four palette values the stylesheet already defines (`--piq-healthy`,
+`--piq-caution`, `--piq-critical`, `--piq-unknown`). The recorded status stays fully legible — it is the group the node sits
+in and it is printed in the node's label together with the recorded confidence — but it does not choose a colour.
+
+**Rationale.** One answer to "what colour is 74" is worth more than two, and `DEC-063`/`DEC-070` already refused a second
+numeric rule in the client. A status→colour map would be a second table with its own boundaries, its own tests and its own
+way of disagreeing with the gauge beside it. The item's green/amber/red reading survives as text: the Contradicted group is
+where every invalidated assumption visibly sits.
+
+**Consequences.** An assumption recorded "Contradicted" with a confidence of 82 is drawn green *in the confidence reading* and
+sits in the Contradicted group — two recorded facts shown as two recorded facts, and the panel says which is which. An
+assumption recorded "Validated" with no `LastEvaluatedDate` is grey: the platform has no measurement to colour.
+
+### DEC-086 — The event flow draws the two recorded edges and names the third that no row records
+
+*Date*: 2026-11-26 (WAVE-1.19) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** The item asks for event-to-expectation flowcharts. Reading the schema and the reads settles what exists:
+`EventRecalibration` records `TriggerEventId` (the event), `ImpactedAssumptionIdsJson` (the assumptions the event's text
+implicated) and `AssessmentId` (the composite assessment it produced); `ExpectationRecord` records `CreatedDate`,
+`ExpectationType`, `ExpectedValue`, `ActualValue`, `Variance` and `Status` and **no event identifier**, and the
+recalibration row carries **no expectation identifier**. There is therefore no recorded event→expectation edge: the
+kickoff's reading of `TriggerEventId` as an event→expectation link is not borne out — it supplies event→*recalibration*.
+`GET /api/events/metadata` and `GET …/recalibrations?take=` serve those rows as they stand.
+
+**Decision.** The flow draws **exactly the recorded edges**: `event → recalibration`, only where `TriggerEventId` is
+recorded (`e0 -->|triggered| r0`), and `recalibration → assumption`, only for an impacted id that names an assumption in this
+thesis's recorded list (`r0 -->|implicated| a3`). Assumption node keys are the keys the assumption graph uses, so the two
+diagrams name the same recorded assumption identically. **No event→expectation edge is drawn**; the page states that no row
+records one; and the missing read is logged as **`WI-0110`**. A recalibration with no recorded trigger is drawn alone and
+counted; an impacted id that matches no recorded assumption is counted and stated, never given an invented label; and the
+drawing is bounded to the **six most recent recalibrations**, a limit the page states beside the diagram.
+
+**Rationale.** `DEC-070` refused a number the platform did not compute for the same reason the kickoff refuses a line
+between two things that merely happened near each other: a flowchart's whole claim is that the arrow means something. The
+two edges that *are* recorded are strong enough to be worth drawing — they answer "which event moved this score, and which
+assumption did it implicate" from the audit row alone — and the third leg becomes a named absence and a backlog item rather
+than a plausible arrow.
+
+**Consequences.** When `WI-0110` lands a recorded event→expectation edge, the diagram grows one edge kind and its builder one
+branch; nothing in this wave has to be undone. The bound of six keeps the diagram legible and is a presentation limit, not a
+data limit — the route still serves twenty.
+
+### DEC-087 — Both diagrams live on a dedicated page; zone 2 keeps its table and gains a link
+
+*Date*: 2026-11-26 (WAVE-1.19) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** The kickoff calls zone 2 the natural home for an assumption diagram and names `/surfaces/{id}` as the
+alternative. The dashboard's zone grid is `repeat(auto-fit, minmax(26rem, 1fr))`: a zone is a ~26rem column, and zone 2
+already carries the thesis statement, three gauges, the assessment paragraph, the assumption table, risks and catalysts.
+A Mermaid graph of `n` assumptions laid out in 26rem is either unreadable or a horizontal scrollbar inside a table-width
+column, and two diagrams would double that.
+
+**Decision.** A dedicated page, `Pages/ThesisMap.razor` at **`/thesis-map/{opportunityId:guid}`**, carries both diagrams at
+full width. It reads two **existing** routes — `GET /api/thesis/{id}` and `GET …/recalibrations?take=` — and computes
+nothing. Zone 2 of the dashboard gains a link to it beside the assumption table, the dashboard header gains one beside
+"Risk surfaces", and the nav drawer's stale note (which still says the charting stack is pending) is corrected to describe
+what exists. The page does not call `SelectOpportunity`.
+
+**Rationale.** `/surfaces/{id}` is the precedent the kickoff names for "a component too large for a zone", and this is
+larger: two diagrams, each of which needs the width of the page and a zoom control. Splitting the diagrams between the
+dashboard and a page would make the flow unreachable from the graph and double the read surface; one page keeps both
+diagrams, both absences and one sentence about what was recorded in the same place. The zone keeps the table it already
+has — the table is the readable list of full statements, and the diagram is the shape.
+
+**Consequences.** No new route and no new read: the page is a client composition of three reads that already exist, so the
+integration surface is unchanged. Deep links are answered by the SPA fallback (`/thesis-map/{id}` → `200`), and the page's
+empty states are its own: no thesis (`404`) → "no living thesis is recorded"; a thesis with no assumption → the named
+absence; no recalibration → the flow's named absence.
+
+### DEC-088 — Render evidence stays build + unit + contract + host facts, and "disposed" for a static SVG means node, listeners and handle gone
+
+*Date*: 2026-11-26 (WAVE-1.19) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** Mermaid produces an SVG string at run time, which is exactly the kind of output build + geometry facts cannot
+prove; `WI-0096` (a component-test package) is still `PROPOSED`, and the kickoff asks for the choice again. `DEC-071`'s
+disposal contract already fixes one handle, one owner, released once — but its subject was a chart object with its own
+`remove()`; a diagram whose output is a static SVG string has no such object, so "disposed" needs a definition before the
+module is written.
+
+**Decision.** **No bUnit and no new test package**; `WI-0096` is unchanged. The evidence is (1) **unit facts** over the
+source builder — grouping, ordering, escaping, the absence of invented edges, colours and the unassessed rule; (2)
+**interop contract facts** over `piq-mermaid.js` and the shell — the four exports, the vendored file and licence, the lazy
+same-origin path, no CDN, and the disposal calls; (3) **host facts** — the published asset served from this origin with its
+measured bytes, the deep link answering `200`; (4) a one-off **Node smoke** over a stubbed DOM (not committed), as
+`WAVE-1.22` did for its interop. **"Disposed"** means: the handle is forgotten, the SVG node is removed from the container,
+the appended `<script>` is left in place (the engine is process-wide and re-usable) but every listener the module attached —
+wheel, pointer, keyboard — is removed, and the module reference is released. `dispose` is idempotent, safe with a stale
+handle, swallows a library teardown failure, and a disposed component publishes nothing. The fallback names its reason and
+renders the recorded list instead of an empty box.
+
+**Rationale.** A component-test package would be a dependency decision of its own, and this wave has one package decision
+already; adding a second because one component would be nicer to test is how procurement decisions get made by accident.
+Defining "disposed" as *everything the module created* — node, listeners, handle — is `DEC-071`'s contract restated for an
+output that has no object to call `remove()` on.
+
+**Consequences.** Whether the diagrams paint remains build + unit + contract + host evidence (`DEC-066`). If `WI-0096` is
+taken up, these two components are the natural first assertions: a container that receives an `<svg>` after render, and a
+container that is empty after dispose.

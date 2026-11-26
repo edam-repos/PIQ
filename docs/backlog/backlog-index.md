@@ -124,7 +124,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.16` | Session Seam Contract (one wave = one session, enforced) | — | 1 | `DONE` |
 | **Stage 1** | `WAVE-1.17` | Primary Dashboard Six Zones (hand-written SVG; no package, `DEC-063`) | `EPIC-111` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.18` | Charting Stack: ApexCharts, TradingView, Plotly | `EPIC-112` | 2 | `DONE` |
-| **Stage 1** | `WAVE-1.19` | Mermaid: Thesis Trees & Event Flow | `EPIC-112` | 1 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.19` | Mermaid: Thesis Trees & Event Flow | `EPIC-112` | 1 | `DONE` |
 | **Stage 1** | `WAVE-1.20` | Analyst Workbenches 1–4 | `EPIC-113` | 2 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.21` | Hardening & Cost Closure (delivered 2026-11-26; `DEC-073`) | — | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.22` | Chart Completion: the recorded moving-average line (`DEC-073`) | `EPIC-112` | 1 | `DONE` |
@@ -630,9 +630,39 @@ its place in the epics below with a `Re-scoped` note pointing at its new wave.
       so a real chain renders the platform's empty-chain note until options ingestion lands.
   * `WI-0039` | `P2` | **Integrate Mermaid for Blazor (Living Thesis Trees & Flowcharts)**
     * *Description*: Integrate the Mermaid rendering engine for dynamic living-thesis assumption trees with colour-coded health nodes (green = valid, yellow = strained, red = invalidated) and event-to-expectation flowcharts.
-    * *Acceptance Criteria*: Mermaid renders interactive, zoomable thesis dependency trees with dynamic state updates.
+    * *Acceptance Criteria*: **As delivered** (`DEC-084` … `DEC-088`): Mermaid renders the living thesis's recorded
+      assumptions grouped by their recorded validation status, each node's colour taken from the recorded confidence
+      through the one threshold table, and an assumption nobody evaluated shown as unknown rather than red; the diagram is
+      interactive and zoomable (zoom in/out/reset, wheel zoom, drag pan) and redraws when the read behind it changes; the
+      event flow draws the recorded event → recalibration → implicated-assumption edges and no others; every diagram has a
+      named empty state and a named failure state, and the interop surface is disposed. **The original criterion — an
+      interactive, zoomable thesis *dependency* tree — is not met and cannot be met from recorded data**: the platform
+      records no parent/child link, so the item was amended at the wave's open and the recorded edge is `WI-0109`.
     * *Note*: **Re-scoped to `WAVE-1.19`** (`DEC-061`).
-    * *Status*: `PROPOSED`
+    * *Note*: **Amended at the wave's open** (`DEC-084`): the platform records no parent/child link between assumptions
+      (`Assumption` carries `AssumptionId`, `Statement`, `ValidationStatus`, `ConfidenceScore`, `LastEvaluatedDate` and
+      nothing else), so a dependency tree is a structure the platform did not record. The item delivers the
+      **status-grouped graph** the recorded column supports — the thesis at the root, one group per recorded
+      `ValidationStatus`, one node per recorded assumption — with the grouping labelled as a grouping; the missing
+      recorded edge is `WI-0109`. The event flow draws the two recorded edges (`EventRecalibration.TriggerEventId`,
+      `ImpactedAssumptionIdsJson`) and names the event→expectation leg it cannot draw (`DEC-086`, `WI-0110`).
+    * *Status*: `DONE` (WAVE-1.19, 2026-11-26)
+    * *Evidence*: **Mermaid 12.3.0** (MIT) vendored at `wwwroot/js/vendor/mermaid.min.js` with its licence, driven by one
+      hand-written module (`wwwroot/js/piq-mermaid.js`, four exports) and **loaded lazily from this application's own
+      origin** — no CDN, no shell `<script>` (`DEC-083`). **The tree question answered with a structure the platform
+      records** (`DEC-084`): `PiqThesisDiagram` groups the recorded assumptions by their recorded `ValidationStatus` in the
+      vocabulary's own order and emits **only** root→group grouping edges, labelled with the recorded status and count; the
+      Mermaid source is composed in C# with a tested escaper and the library's SVG is inserted by the module, so no
+      diagram ever travels as `MarkupString`. **The colour is the one threshold table's answer for the recorded
+      confidence** and an assumption with no recorded evaluation is `Unknown` rather than red (`DEC-044`, `DEC-085`).
+      **The event flow draws exactly the two recorded edges** — `TriggerEventId` and `ImpactedAssumptionIdsJson` — and
+      names the event→expectation leg no row records (`DEC-086`, `WI-0110`). A dedicated page (`/thesis-map/{id}`) carries
+      both diagrams, linked from zone 2 and the dashboard header (`DEC-087`). 17 payload facts and 7 interop-contract
+      facts; both generated sources **parsed by the vendored engine's own parser** (`flowchart-v2`, parse OK under a real
+      DOM); a one-off Node control-flow smoke over a stubbed engine (`render → zoom → clamp → reset → dispose ×2`) and
+      host facts (`/js/vendor/mermaid.min.js` **200 · 5 537 838 B**, `/js/piq-mermaid.js` **200 · 9 213 B**,
+      `/thesis-map/{id}` **200**); publish **232 files / 45 840 825 B**; secret scan **232 files → 0 hits**. See
+      `docs/validation/validation-index.md` § `WAVE-1.19` and `docs/handoff/Wave-1-19.md`.
 
 #### EPIC-113: Specialized Analyst Workbenches & Client State Management
 * **FEAT-1131: Specialized Analyst Workbenches (PIQ 08 Taxonomy)**
@@ -1132,6 +1162,23 @@ Edam providers for the buffering).
     * *Acceptance Criteria*: The historical validation sections and `handoff-history.md` either carry the corrected count with a one-line note of the measurement behind it, or state the convention being counted (total migrations versus migrations after `InitialCreate`), so no wave record can be read as describing a different schema than the database has; the forward baseline names the command used to count.
     * *Status*: `PROPOSED`
 
+#### Discoveries logged by `WAVE-1.19`, not absorbed
+
+* `WI-0109` | `P2` | **Record the assumption dependency the thesis map cannot draw**
+    * *Description*: `WI-0039`'s title asks for a thesis dependency tree and the diagram draws the **status grouping** instead, because the platform records no parent/child link: `Assumption` is a flat row (`AssumptionId`, `Statement`, `ValidationStatus`, `ConfidenceScore`, `LastEvaluatedDate`) under `InvestmentThesis.Assumptions` with no self-reference, and `GET /api/thesis/{opportunityId}` serves exactly those five fields. A tree drawn from that data is a structure the platform never recorded — the failing `DEC-070` refused for a number and `DEC-084` refused for an edge. This is a **Significant**-tier item: a schema change and a human `GO` (`AGENTS.md` §4, §5).
+    * *Acceptance Criteria*: A recorded decision picks the shape (a self-referencing parent column or an explicit edge table with its own identity) and states what a cycle, a missing parent and a deleted parent do; a migration adds it; the thesis read serves the recorded edge; `PiqThesisDiagram` draws a dependency only from a recorded row, and a unit fact fails if any emitted edge has no recorded source; the existing grouping stays as the fallback for a thesis with no recorded edge.
+    * *Status*: `PROPOSED`
+
+* `WI-0110` | `P3` | **Record the event-to-expectation link, or record that the platform has none**
+    * *Description*: the second half of `WI-0039` asks for event-to-expectation flowcharts. No row records that edge: `ExpectationRecord` carries `CreatedDate`, `ExpectationType`, `ExpectedValue`, `ActualValue`, `Variance` and `Status` and **no event identifier**, and `EventRecalibration` carries `TriggerEventId`, `ImpactedAssumptionIdsJson` and `AssessmentId` and **no expectation identifier**. `DEC-086` therefore draws the two edges that do exist — event → recalibration → implicated assumption — and names the missing leg instead of inventing it, which is what `WI-0103` and `WI-0104` did in `WAVE-1.18`.
+    * *Acceptance Criteria*: Either the platform records the link (an expectation identifier on the recalibration, or an event identifier on the expectation, with a write path and a migration) and `PiqEventFlowDiagram` grows one recorded edge kind, or a recorded decision states that the platform does not model the relationship and names what answers the question instead; in either case no diagram draws an expectation arrow without a recorded row behind it.
+    * *Status*: `PROPOSED`
+
+* `WI-0111` | `P3` | **The vendored Mermaid distribution is 5.28 MB (1.13 MB brotli) for two diagram types**
+    * *Description*: `DEC-083` ships Mermaid's full UMD build — `mermaid.min.js` **5 537 838 B**, **1 188 818 B** brotli — because a trimmed build means either a bundler in the delivery chain or a hand-built artifact in the repository. It is loaded lazily, so the cost lands only on `/thesis-map/{id}`, and the wave's publish grew from **225 files / 37 402 706 B** to **232 files / 45 840 825 B**. The engine carries every diagram type the package supports; the client uses fewer than two.
+    * *Acceptance Criteria*: Either a trimmed bundle is built reproducibly by a documented command (a bundler pinned in the repository, its own licence record, and the same lazy same-origin load) and the publish is re-measured, or a recorded decision states why the whole distribution is the right price for two diagram types; the interop contract test still pins the vendored file, its size floor and its licence; the secret scan stays clean.
+    * *Status*: `PROPOSED`
+
 ---
 
 ### Wave 1.17: Primary Dashboard Six Zones (`WAVE-1.17`)
@@ -1175,8 +1222,17 @@ successor seed `docs/handoff/Wave-1-19-Kickoff.md`.
 *Focus*: `WI-0039` — living-thesis assumption trees with health-coloured nodes and event-to-expectation flowcharts, rendered from
 recorded assumption health rather than a client-side judgement. The health colouring reuses the `PIQ.Client.Shared` threshold
 rules delivered in `WAVE-1.6`, so there is one answer to "what colour is 74".
-*Day-one decision*: Mermaid package approval.
-*Entry*: `WI-0039` (`PROPOSED`). *Wave Status*: `PROPOSED`.
+*Day-one decisions*: six, taken in writing before the first edit (`DEC-083` … `DEC-088`) — the package (Mermaid 12.3.0, MIT,
+vendored and lazily loaded from this origin), what the "tree" is allowed to draw (the recorded status grouping, not a
+dependency tree), the colour rule, the two recorded flow edges and the third that does not exist, the placement (a dedicated
+page, not zone 2), and the render-evidence/disposal contract for a static SVG.
+*Entry*: `WI-0039` (`READY` 2026-11-26). *Wave Status*: `DONE` — opened and closed 2026-11-26 with `WI-0039` `DONE`; six
+decisions recorded before the first edit (`DEC-083` Mermaid 12.3.0 vendored and lazily loaded from this origin, `DEC-084`
+the status grouping instead of an unrecorded dependency edge, `DEC-085` the colour from the one threshold table and
+unknown-not-red, `DEC-086` the two recorded flow edges and the named third, `DEC-087` a dedicated page, `DEC-088` render
+evidence and the disposal contract for a static SVG). No migration, no new route, no secret. Closure record:
+`docs/handoff/Wave-1-19.md`; evidence: `docs/validation/validation-index.md` § `WAVE-1.19`; discoveries `WI-0109`, `WI-0110`
+and `WI-0111` logged `PROPOSED`; successor seed `docs/handoff/Wave-1-20-Kickoff.md`.
 
 ### Wave 1.20: Analyst Workbenches 1–4 (`WAVE-1.20`)
 

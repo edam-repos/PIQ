@@ -1,0 +1,312 @@
+@page "/thesis-map/{OpportunityId:guid}"
+@implements IDisposable
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+
+@*
+    WI-0039: the recorded thesis map. Two diagrams, both composed from recorded rows by pure payload builders in
+    PIQ.Client.Shared and both drawn by the vendored Mermaid engine (DEC-083):
+
+      * the assumption graph — the recorded assumptions grouped by their recorded validation status, coloured by their
+        recorded confidence through the one threshold table. The platform records no parent/child link, so the diagram
+        has no dependency edge and says so (DEC-084, DEC-085);
+      * the event flow — event → recalibration → the assumptions it implicated. Those are the only two recorded edges;
+        no row records an event-to-expectation link, so none is drawn (DEC-086).
+
+    The page reads two existing routes and computes nothing. A dedicated page rather than zone 2 because a zone is a
+    ~26rem grid column and a diagram needs the page (DEC-087).
+*@
+
+<PageTitle>PIQ · Thesis map</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to read this thesis map.</p>
+    </div>
+}
+else if (loading)
+{
+    <p class="piq-muted">Reading the recorded thesis and event recalibrations this map draws…</p>
+}
+else
+{
+    <header class="piq-dashboard-header">
+        <div>
+            <h1>Living thesis map</h1>
+            <p class="piq-muted">
+                @if (thesis is { } recordedThesis)
+                {
+                    <text>@recordedThesis.ThesisStatement</text>
+                }
+                else
+                {
+                    <text>Nothing recorded is available to group or to flow.</text>
+                }
+            </p>
+        </div>
+        <div class="piq-detail-tags">
+            <a class="piq-button" href="@($"dashboard/{OpportunityId}")">Dashboard</a>
+            <a class="piq-button" href="@($"surfaces/{OpportunityId}")">Risk surfaces</a>
+        </div>
+    </header>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-thesis-map-assumptions">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">1</span>
+            <h2 id="piq-thesis-map-assumptions">Recorded assumptions, grouped by their recorded validation status</h2>
+        </header>
+
+        <p class="piq-muted">
+            Each node is one recorded assumption and each group is one recorded validation status. The colour is the
+            recorded confidence through the one threshold table (<code>DEC-085</code>), and an assumption nobody evaluated
+            is grey rather than red (<code>DEC-044</code>). <strong>The platform records no parent/child link between
+            assumptions</strong>, so this diagram groups them and draws no dependency edge (<code>DEC-084</code>).
+        </p>
+
+        @if (assumptionSource.Length == 0)
+        {
+            <p class="piq-absent">
+                @(thesisProblem ?? "No assumption is recorded for this thesis, so there is nothing to group. The platform " +
+                  "does not draw an empty root.")
+            </p>
+        }
+        else
+        {
+            <PiqMermaidDiagram Source="assumptionSource"
+                               Description="@AssumptionDescription"
+                               Caption="@assumptionCaption">
+                <Fallback>
+                    <ul class="piq-plain-list">
+                        @foreach (var node in AssumptionNodes())
+                        {
+                            <li>@AssumptionFact(node)</li>
+                        }
+                    </ul>
+                </Fallback>
+            </PiqMermaidDiagram>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-thesis-map-flow">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">2</span>
+            <h2 id="piq-thesis-map-flow">Recorded event flow: event, recalibration, implicated assumption</h2>
+        </header>
+
+        <p class="piq-muted">
+            Two arrows exist in the platform's records and only those two are drawn: the event a recalibration recorded
+            as its trigger (<code>EventRecalibration.TriggerEventId</code>) and the assumptions the recalibration
+            recorded as implicated (<code>ImpactedAssumptionIdsJson</code>). <strong>No row records an
+            event-to-expectation link</strong> — the expectation record carries no event identifier — so no expectation
+            is drawn (<code>DEC-086</code>, <code>WI-0110</code>).
+        </p>
+
+        @if (flowSource.Length == 0)
+        {
+            <p class="piq-absent">
+                @(recalibrationsProblem ?? "No event recalibration is recorded for this opportunity, so there is no " +
+                  "recorded flow to draw. The dashboard's event timeline reports the same absence.")
+            </p>
+        }
+        else
+        {
+            <PiqMermaidDiagram Source="flowSource"
+                               Description="@FlowDescription"
+                               Caption="@flowCaption">
+                <Fallback>
+                    <ul class="piq-plain-list">
+                        @foreach (var node in FlowNodes())
+                        {
+                            <li>@node.Label</li>
+                        }
+                    </ul>
+                </Fallback>
+            </PiqMermaidDiagram>
+        }
+    </section>
+}
+
+@code {
+    private bool loading;
+
+    private RecordedThesis? thesis;
+    private string? thesisProblem;
+
+    private IReadOnlyList<RecordedRecalibration>? recalibrations;
+    private string? recalibrationsProblem;
+
+    private string assumptionSource = string.Empty;
+    private string? assumptionCaption;
+    private string flowSource = string.Empty;
+    private string? flowCaption;
+
+    private IReadOnlyList<PiqAssumptionNode>? assumptionNodes;
+    private IReadOnlyList<PiqEventFlowNode>? flowNodes;
+
+    private const string AssumptionDescription =
+        "Living thesis assumption groups. Each node is one recorded assumption, each group one recorded validation " +
+        "status, and the node colour the recorded confidence through the platform's threshold table. The platform " +
+        "records no parent/child link between assumptions, so no dependency edge is drawn.";
+
+    private const string FlowDescription =
+        "Recorded event flow. Arrows show the event a recalibration recorded as its trigger and the assumptions the " +
+        "recalibration recorded as implicated. No row records an event-to-expectation link, so no expectation is drawn.";
+
+    /// <summary>Canonical opportunity identifier from the route.</summary>
+    [Parameter]
+    public Guid OpportunityId { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>Stops listening when the page is torn down (WI-0045).</summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        try
+        {
+            var thesisRead = Api.GetThesisAsync(OpportunityId);
+            var recalibrationsRead = Api.GetRecalibrationsAsync(OpportunityId);
+
+            // One failing read must not blank the other diagram: each section reports its own surface.
+            await Task.WhenAll(thesisRead, recalibrationsRead);
+
+            var thesisResult = await thesisRead;
+            thesis = thesisResult.Value;
+            thesisProblem = thesisResult.IsSuccess
+                ? null
+                : thesisResult.StatusCode == 404
+                    ? "No living thesis is recorded for this opportunity, so no assumption can be grouped or coloured."
+                    : Problem(thesisResult);
+
+            var recalibrationsResult = await recalibrationsRead;
+            recalibrations = recalibrationsResult.Value;
+            recalibrationsProblem = Problem(recalibrationsResult);
+
+            var thesisDiagram = PiqThesisDiagram.From(thesis);
+            assumptionSource = thesisDiagram?.ToMermaidSource() ?? string.Empty;
+            assumptionCaption = thesisDiagram is null ? null : AssumptionCaption(thesisDiagram);
+            assumptionNodes = thesisDiagram?.AllNodes.ToArray();
+
+            var flow = PiqEventFlowDiagram.From(recalibrations, thesis);
+            flowSource = flow?.ToMermaidSource() ?? string.Empty;
+            flowCaption = flow is null ? null : FlowCaption(flow);
+            flowNodes = flow?.Nodes;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string AssumptionCaption(PiqThesisDiagram diagram)
+    {
+        var groups = diagram.Groups.Count;
+        var unassessed = diagram.UnassessedCount;
+
+        var caption = string.Format(
+            CultureInfo.InvariantCulture,
+            "{0} recorded assumption{1} in {2} group{3} of their recorded validation status. ",
+            diagram.NodeCount,
+            diagram.NodeCount == 1 ? string.Empty : "s",
+            groups,
+            groups == 1 ? string.Empty : "s");
+
+        caption += unassessed == 0
+            ? "Every one of them carries a recorded evaluation date, so every node's colour is a recorded measurement."
+            : string.Format(
+                CultureInfo.InvariantCulture,
+                "{0} of them {1} never evaluated, so {2} drawn grey rather than red: an absent measurement is not a bad " +
+                "one (DEC-044).",
+                unassessed,
+                unassessed == 1 ? "was" : "were",
+                unassessed == 1 ? "it is" : "they are");
+
+        return caption + " The grouping is the recorded status; the platform records no parent/child link, so no " +
+               "dependency edge is drawn (DEC-084).";
+    }
+
+    private static string FlowCaption(PiqEventFlowDiagram flow)
+    {
+        var caption = string.Format(
+            CultureInfo.InvariantCulture,
+            "{0} recorded recalibration{1} drawn oldest first, {2} recorded edge{3}.",
+            flow.RecalibrationsDrawn,
+            flow.RecalibrationsDrawn == 1 ? string.Empty : "s",
+            flow.Edges.Count,
+            flow.Edges.Count == 1 ? string.Empty : "s");
+
+        caption += flow.RecalibrationsWithoutTrigger == 0
+            ? string.Empty
+            : string.Format(
+                CultureInfo.InvariantCulture,
+                " {0} of them recorded no trigger event, so {1} drawn without a trigger arrow.",
+                flow.RecalibrationsWithoutTrigger,
+                flow.RecalibrationsWithoutTrigger == 1 ? "it is" : "they are");
+
+        caption += flow.UnresolvedImpactCount == 0
+            ? string.Empty
+            : string.Format(
+                CultureInfo.InvariantCulture,
+                " {0} implicated identifier{1} named no assumption of this thesis and {2} counted rather than labelled.",
+                flow.UnresolvedImpactCount,
+                flow.UnresolvedImpactCount == 1 ? string.Empty : "s",
+                flow.UnresolvedImpactCount == 1 ? "is" : "are");
+
+        caption += flow.IsTruncated
+            ? string.Format(
+                CultureInfo.InvariantCulture,
+                " The read held more than {0} recalibrations; the most recent {0} are drawn.",
+                PiqEventFlowDiagram.MaximumRecalibrations)
+            : string.Empty;
+
+        return caption + " No event-to-expectation edge is drawn, because no recorded row carries one (DEC-086).";
+    }
+
+    private IEnumerable<PiqAssumptionNode> AssumptionNodes() => assumptionNodes ?? [];
+
+    private IEnumerable<PiqEventFlowNode> FlowNodes() => flowNodes ?? [];
+
+    /// <summary>One assumption as the fallback list prints it: the recorded statement, status, confidence and tone.</summary>
+    private static string AssumptionFact(PiqAssumptionNode node)
+    {
+        var statement = string.IsNullOrWhiteSpace(node.Statement) ? "No statement recorded" : node.Statement;
+
+        return node.IsAssessed
+            ? string.Format(
+                CultureInfo.InvariantCulture,
+                "{0} — {1}, {2:0.##} recorded confidence ({3})",
+                statement,
+                node.Status,
+                node.Confidence,
+                PiqScoreScale.Label(node.Tone))
+            : string.Format(
+                CultureInfo.InvariantCulture,
+                "{0} — {1}, never evaluated ({2})",
+                statement,
+                node.Status,
+                PiqScoreScale.Label(node.Tone));
+    }
+
+    private static string? Problem<T>(PiqResult<T> result) => result.IsSuccess
+        ? null
+        : result.ProblemDetail ?? $"The platform answered {result.StatusCode} without saying why.";
+}
