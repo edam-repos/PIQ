@@ -130,7 +130,8 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.22` | Chart Completion: the recorded moving-average line (`DEC-073`) | `EPIC-112` | 1 | `DONE` |
 | **Stage 2** | `WAVE-2.1` | Distributed Message Bus Infrastructure | `EPIC-201` | 7 | `DONE` |
 | **Stage 2** | `WAVE-2.2` | Multi-Agent Collaboration Pipelines | `EPIC-202` | 4 | `DONE` |
-| **Stage 2** | `WAVE-2.3–2.4` | Historical Backtesting & Portfolio Risk Analytics | `EPIC-203`, `EPIC-204` | 5 (not analysed) | `DEFERRED` |
+| **Stage 2** | `WAVE-2.3` | Historical Backtesting Engine | `EPIC-203` | 4 (+1 discovered) | `DONE` |
+| **Stage 2** | `WAVE-2.4` | Multi-Domain Portfolio Risk Analytics | `EPIC-204` | 4 (+3 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
 ---
@@ -725,8 +726,8 @@ its place in the epics below with a `Re-scoped` note pointing at its new wave.
 | :--- | :--- | :--- | :--- | :--- |
 | `WAVE-2.1` | `EPIC-201` | Distributed Message Bus Infrastructure | Integrate **MassTransit** paired with **RabbitMQ** for high-volume inter-agent messaging queues. | `DONE` |
 | `WAVE-2.2` | `EPIC-202` | Multi-Agent Collaboration Pipelines | Implement cross-agent negotiation workflows and automated multi-agent consensus protocols. | `DONE` |
-| `WAVE-2.3` | `EPIC-203` | Historical Backtesting Engine | Build historical backtesting engine validating strategy setups against 10+ years of EOD data. | `DEFERRED` |
-| `WAVE-2.4` | `EPIC-204` | Multi-Domain Portfolio Risk Analytics | Implement portfolio-level correlation heatmaps, sector concentration alerts, and Greeks exposure analysis. | `DEFERRED` |
+| `WAVE-2.3` | `EPIC-203` | Historical Backtesting Engine | Build historical backtesting engine validating strategy setups against 10+ years of EOD data. | `DONE` |
+| `WAVE-2.4` | `EPIC-204` | Multi-Domain Portfolio Risk Analytics | Implement portfolio-level correlation heatmaps, sector concentration alerts, and Greeks exposure analysis. | `DONE` |
 
 **Session plan (`DEC-095`, human lead, 2026-11-26).** Stage 2 is delivered in two grouped sessions, each covering coupled
 neighbours and each grouped here rather than at the end:
@@ -734,11 +735,9 @@ neighbours and each grouped here rather than at the end:
 | Session | Waves | Why grouped | Status |
 | :--- | :--- | :--- | :--- |
 | `Session: Stage-2-Wave-2.1..2.2` | `WAVE-2.1`, `WAVE-2.2` | The bus exists for the pipelines: one architecture decision (transport, envelope, security) covers both | **closed 2026-11-26** — both waves `DONE`; closure `docs/handoff/Wave-2-1-2-2.md` |
-| `Session: Stage-2-Wave-2.3..2.4` | `WAVE-2.3`, `WAVE-2.4` | Both consume recorded history; independently shippable, so the session may split if `2.3` outgrows its budget | `DEFERRED` |
+| `Session: Stage-2-Wave-2.3..2.4` | `WAVE-2.3`, `WAVE-2.4` | Both consume recorded history; independently shippable, so the session may split if `2.3` outgrows its budget | **closed 2026-11-26** — both waves `DONE`; closure `docs/handoff/Wave-2-3-2-4.md` |
 
-**The item block exists (`WI-0116`–`WI-0126`, `DEC-095`).** Stage 2's first group opened by turning `EPIC-201`/`EPIC-202` into
-eleven work items in one block, plus one discovery. The next group (`Stage-2-Wave-2.3..2.4`) allocates from **`WI-0128`**
-and cannot collide. The two wave sections below carry their master-table rows, their acceptance criteria and their evidence.
+**The item blocks exist (`DEC-095`, `DEC-102`).** Stage 2's first group turned `EPIC-201`/`EPIC-202` into eleven work items (`WI-0116`–`WI-0126`); the second group turned `EPIC-203`/`EPIC-204` into **eight** (`WI-0128`–`WI-0135`) plus **four** discoveries (`WI-0136`–`WI-0139`). Both blocks were allocated in one act at their session's open, so neither collides with the other or with `WI-0127`. Each wave section below carries its master-table row, its acceptance criteria and its evidence. The next allocation is from **`WI-0140`**.
 
 **Discovered, not executed — `WI-0127`** | `P3` | **The integration host's scheduler override is applied after
 `AddPiqScheduling` reads it**. `PiqWebApplicationFactory` sets `PIQ:Scheduling:Enabled=false`, but `AddPiqScheduling` reads
@@ -850,6 +849,202 @@ two pumps and two recorded turn rows. Evidence: `docs/validation/validation-inde
 | `WI-0125` | `IAgentCollaborationAuditSink` + `InMemoryAgentCollaborationAuditSink` registered once; every completed negotiation records exactly one outcome; a cancelled negotiation records zero |
 | `WI-0126` | Broker negotiation passed (2 pumps, `Consensus`, 2 turn rows, 1 outcome); in-process consensus fact; eight pre-existing agent files unchanged |
 
+### Wave 2.3: Historical Backtesting Engine (`WAVE-2.3`)
+
+*Session Context*: `Session: Stage-2-Wave-2.3..2.4` — grouped range with `WAVE-2.4` (`DEC-095`, `DEC-102`, `AGENTS.md` §7).
+*Grouping reason*: both waves consume the platform's recorded history and each is independently shippable, so the session
+may split at `2.3` if it outgrows its budget — decided at the open and stated here, not discovered at the end (`DEC-102`).
+*Focus*: a **recorded rule set replayed over the bars the platform actually recorded** — the coverage it read, the trades
+the window supports, the closed-trade statistics and an evidence fingerprint — with the "10+ years" question answered as a
+measurement rather than a promise, and with no field that could be read as a forecast or a recommendation (`DEC-103`,
+`DEC-104`).
+*Entry*: `WI-0128` (`READY` 2026-11-26, created by this session's analysis).
+*Wave Status*: `DONE` — `WI-0128`…`WI-0131` `DONE`. **Four new routes, no package, no migration.** Release **0 warnings /
+0 errors**; unit **614 passed / 0 failed** (+17 for this wave); integration **138 passed / 0 failed** (+5); seam **7
+checks passed, exit 0**. The read is bounded at **6 000** recorded sessions and reports what it did not evaluate. Evidence:
+`docs/validation/validation-index.md` § `WAVE-2.3..2.4`; closure record: `docs/handoff/Wave-2-3-2-4.md`.
+
+#### EPIC-203: Historical Backtesting Engine
+* **FEAT-2031: Recorded Rule Sets and Their Deterministic Replay**
+  * `WI-0128` | `P1` | **Define the recorded backtest contracts and the rule set the platform evaluates**
+    * *Description*: `BacktestRuleSet` names a moving-average crossover by its two windows, validates them without throwing
+      (`BacktestRuleSetValidation`) and throws the same named reason from `Create`; `RecordedHistoryCoverage`,
+      `BacktestTrade`, `BacktestStatistics` and `RecordedBacktestResult` in `PIQ.Domain/Analytics/` carry the window read,
+      the trades, the closed-trade ratios and a content-derived fingerprint. The rule set is a **recorded parameter set,
+      not a code callback** (`DEC-103`): a delegate would make the result unreproducible and would let a caller smuggle an
+      arbitrary computation behind a route that claims to replay recorded data.
+    * *Acceptance Criteria*: a fast window below 2, a slow window above 200, a fast window equal to the slow one and a fast
+      window longer than the slow one are each refused with a named reason; `Create` throws the same reason; every served
+      trade names both the signal session and the execution session; the coverage reports first and last recorded session,
+      sessions held, calendar span and sessions that could carry a signal; the result carries a 64-hex fingerprint; no field
+      can carry a score, a target, a rating or a recommendation.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Domain/Analytics/BacktestRuleSet.cs`, `RecordedBacktest.cs`; **5 cases** in
+      `BacktestEngineTests` cover the labelled rule set and the four refusals; the contracts carry no write or forecast field.
+  * `WI-0129` | `P1` | **Implement the deterministic replay: rolling averages, next-open execution, open trades and closed-trade statistics**
+    * *Description*: `BacktestEngine.Evaluate` computes both rolling means over recorded closes, reads a signal from session
+      `t`'s close and executes at session `t + 1`'s recorded **open** — there is no other fill price (`DEC-105`). A signal on
+      the last recorded session opens nothing because there is no session to execute in; a trade with no usable recorded
+      open is left **open** rather than filled from a fabricated price; a trade still open when the window ends is served
+      open, with no exit price and no return, and is excluded from every ratio. The statistics state the compounding
+      assumption: one fully invested long position at a time, no cost, no benchmark.
+    * *Acceptance Criteria*: no trade is executed at or before the session that produced its signal; an open trade carries
+      no exit session, no exit price and no return and contributes nothing to the ratios; the closed-trade statistics are
+      exact over a known fixture (two −50% trades → win rate 0, mean −50, median −50, compounded −75%, drawdown 75%); a
+      history shorter than the rule set produces no trade and a note naming the shortfall; a truncated read says how many of
+      how many sessions it evaluated; the same rows and rule set produce the same fingerprint and a changed close changes
+      it; every trade carries its own fingerprint.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Domain/Analytics/BacktestEngine.cs`; **12 cases** in `BacktestEngineTests` (next-open execution
+      with opens separated from closes, last-session signal, open trade, exact statistics, coverage, empty history, short
+      history, flat history, fingerprint stability and change, per-trade fingerprints, no-look-ahead across many crossings,
+      truncation note).
+  * `WI-0130` | `P1` | **Build the recorded backtest read and its route over the whole recorded history**
+    * *Description*: `IOpportunityBarRepository.ReadAllAsync` reads the recorded history oldest first under a **6 000**-session
+      ceiling and reports the true total beside the page, so a backtest evaluates a window rather than a chart page.
+      `BacktestService` projects the engine's result into `OpportunityBacktestModel`, and
+      `GET /api/opportunities/{opportunityId}/backtest?fast=&slow=` serves it under **`Analytics.Execute`** (`DEC-109`).
+      A rule set the crossover cannot evaluate answers `400` with the reason; an unknown opportunity answers `404`; an
+      opportunity with no recorded bar answers `200` with a named absence and no trade.
+    * *Acceptance Criteria*: the route answers the platform's coverage, trades, statistics and fingerprint for a seeded
+      history; `fast=50&slow=20` answers `400` naming the fast window; an opportunity whose bars were removed answers `200`
+      with `BacktestEngine.NoBarsNote` and no trade; an unknown identifier answers `404`; an unauthenticated call answers
+      `401`; two calls over the same rows return the same fingerprint.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Application/Analytics/BacktestModels.cs`, `BacktestService.cs`;
+      `src/PIQ.WebAPI/Endpoints/BacktestEndpoints.cs`; `IOpportunityBarRepository.ReadAllAsync` and
+      `OpportunityBarRepository.MaximumHistorySessions = 6000`; **5 cases** in `BacktestRouteTests`.
+  * `WI-0131` | `P2` | **Prove the analytic over the real system of record, not over a fixture in memory**
+    * *Description*: the pure engine and the three calculators are pinned by unit facts; the routes are proved by an
+      integration host whose bars arrive through the production ingestion path, so the suite reads what the ingestion
+      wrote rather than rows appended to a table.
+    * *Acceptance Criteria*: every unit fact above passes with no database; the integration facts seed through
+      `ICanonicalIngestionService` and assert the served coverage, the no-look-ahead invariant, the deterministic
+      fingerprint, the `400`/`404`/`401` answers; the pre-existing 125 integration facts still pass.
+    * *Status*: `DONE`
+    * *Evidence*: `tests/PIQ.UnitTests/Analytics/BacktestEngineTests.cs` (**17 cases**);
+      `tests/PIQ.IntegrationTests/MarketData/BacktestRouteTests.cs` (**5 facts**).
+
+**Acceptance evidence (`WAVE-2.3`)**
+
+| WI | Evidence |
+| :--- | :--- |
+| `WI-0128` | `BacktestRuleSet`/`BacktestRuleSetValidation`/`RecordedHistoryCoverage`/`BacktestTrade`/`BacktestStatistics`/`RecordedBacktestResult`; the four refusals and the labelled default are pinned in `BacktestEngineTests`; `DEC-103` records that a backtest is a replay and not a forecast |
+| `WI-0129` | `BacktestEngine.Evaluate`; the exact-statistics fixture (two −50% round trips → −75% compounded, 75% drawdown) and the next-open fixture (entry 13.5, exit 12.5, −7.4074%) pin the arithmetic; `DEC-105` records the fill rule |
+| `WI-0130` | `GET /api/opportunities/{id}/backtest`; `ReadAllAsync` bounded at 6 000 with the total reported; `BacktestRouteTests` proves `200`/`400`/`404`/`401` and the stable fingerprint over the real system of record |
+| `WI-0131` | 17 unit cases and 5 integration facts; `docs/validation/validation-index.md` § `WAVE-2.3..2.4` |
+
+### Wave 2.4: Multi-Domain Portfolio Risk Analytics (`WAVE-2.4`)
+
+*Session Context*: `Session: Stage-2-Wave-2.3..2.4` — grouped with `WAVE-2.3`; the session opened both waves on the human
+lead's direction and may split at `2.3` (`DEC-102`).
+*Grouping reason*: both waves consume recorded history, and `2.4` is the analytic arm `2.3`'s recorded bars make possible;
+a second session would re-decide what a recorded cohort is and what the platform may claim about one.
+*Focus*: the three risk analytics the recorded inputs allow — a **recorded correlation matrix** over a named cohort, a
+**recorded sector concentration** on a stated equal-weight basis, and a **recorded option-chain exposure** weighted by
+recorded open interest — with **no portfolio entity, no position model and no migration**, and with every result stating
+what it is not (`DEC-106`, `DEC-107`).
+*Entry*: `WI-0132` (`READY` 2026-11-26, created by this session's analysis).
+*Wave Status*: `DONE` — `WI-0132`…`WI-0135` `DONE`. **Three new routes, no package, no migration.** Release **0 warnings /
+0 errors**; unit **614 passed / 0 failed** (+27 for this wave); integration **138 passed / 0 failed** (+8); seam **7
+checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and closed; `WI-0104` is **not** consumed and stays
+`PROPOSED`. Evidence: `docs/validation/validation-index.md` § `WAVE-2.3..2.4`; closure record:
+`docs/handoff/Wave-2-3-2-4.md`.
+
+#### EPIC-204: Multi-Domain Portfolio Risk Analytics
+* **FEAT-2041: Recorded Cohort Risk — Correlation, Concentration and Chain Exposure**
+  * `WI-0132` | `P2` | **Compute the recorded correlation matrix over a named cohort**
+    * *Description*: `CorrelationMatrixCalculator` computes pairwise Pearson coefficients over **simple daily returns** on
+      the sessions both series recorded (each series' returns computed on its own consecutive sessions, then intersected by
+      `TradingDate`), with a floor of **20** aligned return-bearing sessions below which a pair is `null` with a reason
+      (`DEC-107`). `IPortfolioRiskRepository.ReadCohortAsync` resolves 2…10 opportunity ids to their recorded tickers;
+      `CorrelationService` joins both and serves `GET /api/analytics/correlation?ids=…` under **`Risk.Execute`**.
+    * *Acceptance Criteria*: identical recorded closes produce `1.0000`, opposite returns `−1.0000`; fewer than 20 shared
+      returns produces `null` and a note naming the floor, never zero; only off-diagonal pairs are served; members are
+      sorted ordinally; a constant series has no defined coefficient; the fingerprint is stable and changes with a close;
+      an id that resolves to nothing is reported in `missingOpportunityIds`; a cohort of one answers `400`; an identity
+      without `Risk.Execute` answers `403`.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Domain/Analytics/CorrelationMatrix.cs`; `src/PIQ.Application/Analytics/CorrelationService.cs`;
+      `Endpoints/RiskAnalyticsEndpoints.cs`; **9 cases** in `CorrelationMatrixCalculatorTests`; 4 facts in
+      `PortfolioRiskRouteTests`. Consumes and closes `WI-0103`.
+  * `WI-0133` | `P2` | **Compute the recorded sector concentration on a stated equal-weight basis**
+    * *Description*: `SectorConcentrationCalculator` groups a cohort by its **recorded** top-level sector (the field the
+      ticker-profile ingestion path writes), weights each group equally because no position or market value is recorded,
+      and compares each weight with a caller-set limit clamped to 1…100 (default 25). A member with a blank recorded sector
+      is the **Unclassified** group, which is counted and can breach. `GET /api/analytics/sector-concentration?ids=…&limit=…`
+      serves it under `Risk.Execute`, with the weight basis stated in the response.
+    * *Acceptance Criteria*: a sector's weight is its members' share of the cohort with four-place rounding; a group
+      exactly at the limit does not breach; the unclassified group is counted, is marked unclassified and can breach;
+      nothing is dropped (the slices' member count equals the cohort); an empty cohort is a named absence; the limit is
+      clamped and the effective value is served; the basis names equal weight and says it is not a portfolio
+      concentration; the fingerprint is stable and changes with a recorded sector.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Domain/Analytics/SectorConcentration.cs`; `SectorConcentrationService`;
+      `IPortfolioRiskRepository`/`PortfolioRiskRepository`; **10 cases** in `SectorConcentrationCalculatorTests`; 2 facts in
+      `PortfolioRiskRouteTests` (the breach and the unclassified member).
+  * `WI-0134` | `P2` | **Aggregate the recorded option-chain exposure weighted by recorded open interest**
+    * *Description*: `OptionChainExposureCalculator` buckets a recorded chain's contracts by their **recorded** option type
+      into calls, puts and an unclassified bucket, and sums each recorded Greek multiplied by that contract's recorded open
+      interest (`DEC-106`). The result carries its `Basis` because no position is recorded: it is an aggregate of the
+      recorded chain, not a portfolio exposure. `GET /api/opportunities/{id}/option-exposure` serves it under `Risk.Execute`.
+    * *Acceptance Criteria*: each bucket's exposure is the sum of recorded Greek × recorded open interest; a contract whose
+      recorded type is neither call nor put is counted in the unclassified bucket and in the total open interest; an empty
+      chain answers a named absence with no zero exposure; a chain whose recorded open interest is all zero says why the
+      exposure is zero; the fingerprint ignores contract order and changes with a Greek; the expirations are served oldest
+      first; the basis says no position is recorded; an unknown opportunity answers `404`.
+    * *Status*: `DONE`
+    * *Evidence*: `src/PIQ.Domain/Analytics/OptionChainExposure.cs`; `OptionExposureService`;
+      `Endpoints/OptionExposureEndpoints.cs`; **8 cases** in `OptionChainExposureCalculatorTests`; 2 facts in
+      `PortfolioRiskRouteTests` (the summed chain and the empty chain).
+  * `WI-0135` | `P2` | **Prove the group's analytics over the real system of record**
+    * *Description*: the three calculators are pinned by unit facts; the routes are proved by an integration host whose
+      cohorts, sectors and contracts are seeded through the production ingestion path where one exists — the correlation
+      and concentration fixtures ingest bars and a ticker profile — and appended directly only where no ingestion path
+      exists at all (`OptionContracts`, logged as `WI-0138`).
+    * *Acceptance Criteria*: every unit fact above passes with no database; the integration facts assert the served matrix,
+      concentration and exposure, the missing-id reporting, the empty-chain absence and the `400`/`403` answers; the
+      pre-existing 125 integration facts still pass.
+    * *Status*: `DONE`
+    * *Evidence*: `CorrelationMatrixCalculatorTests` (9), `SectorConcentrationCalculatorTests` (10),
+      `OptionChainExposureCalculatorTests` (8); `PortfolioRiskRouteTests` (8 facts);
+      `docs/validation/validation-index.md` § `WAVE-2.3..2.4`.
+
+**Acceptance evidence (`WAVE-2.4`)**
+
+| WI | Evidence |
+| :--- | :--- |
+| `WI-0132` | `CorrelationMatrix.cs` — 1.0000 / −1.0000 / absent-pair facts, alignment by session, ordinal members, off-diagonal only; route returns the matrix and `missingOpportunityIds`; `DEC-107`; `WI-0103` closed |
+| `WI-0133` | `SectorConcentration.cs` — equal weight, limit boundary, unclassified group, clamp, fingerprint; route serves the basis and the breach count; `DEC-106` |
+| `WI-0134` | `OptionChainExposure.cs` — recorded Greek × recorded open interest, three buckets, empty/zero-open-interest absences, order-independent fingerprint; route serves `basis`; `DEC-106` |
+| `WI-0135` | 27 unit cases and 8 integration facts; the sector fixtures ingest a Yahoo ticker profile, so the concentration groups a sector the write path recorded |
+
+#### Discovered, not executed — `WAVE-2.3..2.4`
+
+* `WI-0136` | `P2` | **Bulk historical EOD ingestion — a provider-agnostic dataset and its data-source decision**
+  * *Description*: `WAVE-2.3` evaluates the `TradeBars` rows the connectors recorded, and says so. "10+ years of EOD" needs a
+    dataset the platform does not procure today: a historical-bars capability on the provider-agnostic connector contract,
+    a backfill with provenance and idempotency, and a **data-source decision** (terms, licence, cost, retention). Not
+    started here because it is a procurement, not a loop (`DEC-104`).
+  * *Status*: `PROPOSED`
+* `WI-0137` | `P3` | **A recorded portfolio and position model — schema, migration, capability and write path**
+  * *Description*: `WAVE-2.4` serves **cohort** analytics on an equal-weight basis because no portfolio, position, quantity or
+    market value is recorded. A real portfolio concentration and a real Greek exposure need a recorded entity, a migration,
+    a capability and a write path with its own validation — a `Significant` change with a full impact assessment, and the
+    decision `DEC-106` explicitly deferred.
+  * *Status*: `PROPOSED`
+* `WI-0138` | `P3` | **An ingestion path for `OptionContracts`, so an exposure is computed over a recorded chain**
+  * *Description*: the options table has a reader (`WI-0038`) and now an exposure aggregate (`WI-0134`), but no connector
+    payload reader writes a contract: every chain is empty in production, and the risk suite appends rows directly as the
+    financial suites do. Needs a provider dataset, a normalizer and a chain-level idempotency rule.
+  * *Status*: `PROPOSED`
+* `WI-0139` | `P3` | **A risk workbench surface over the cohort reads — composition, not arithmetic**
+  * *Description*: the four routes this group added have no screen. A surface that draws the backtest, the matrix, the
+    concentration and the exposure composes the recorded reads and must name its absences (`DEC-090`, `DEC-094`); it waits
+    for the component-system question (`WI-0114`) and the render-evidence question (`WI-0096`, `DEC-091`), which `DEC-108`
+    declined to settle by adding a fifth hand-written page.
+  * *Status*: `PROPOSED`
+
 ---
 
 ## 5. Stage 3: Predictive Intelligence Roadmap (Phase 3 - Deferred)
@@ -868,7 +1063,7 @@ two pumps and two recorded turn rows. Evidence: `docs/validation/validation-inde
 | `Session: Stage-3-Wave-3.3` | `WAVE-3.3` | Deployment touches security, configuration and infrastructure — a `Significant` change on its own, and the wave that makes the app hosted | `DEFERRED` |
 
 As with Stage 2, **no work items exist below these waves**: each group's session opens with the analysis that creates them,
-allocating after whatever id the Stage-2 blocks ended on.
+allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
 
 ---
 
@@ -1484,3 +1679,32 @@ in-process bus.
 unit **570 passed / 0 failed**; integration **125 passed / 0 failed** (the broker negotiation records `Consensus`, two
 turn rows and one outcome). Closure record: `docs/handoff/Wave-2-1-2-2.md`; evidence:
 `docs/validation/validation-index.md` § `WAVE-2.1..2.2`; successor seed: `docs/handoff/Wave-2-3-2-4-Kickoff.md`.
+
+
+### Wave 2.3: Historical Backtesting Engine (`WAVE-2.3`) — closed 2026-11-26
+
+*Session Context*: `Session: Stage-2-Wave-2.3..2.4` — grouped with `WAVE-2.4`; both consume recorded history and the session
+may split at `2.3` (`DEC-095`, `DEC-102`).
+*Focus*: a recorded rule set (a moving-average crossover, long only) replayed over the bars the platform actually recorded,
+with the coverage it read, the trades the window supports, the closed-trade statistics and a content-derived fingerprint —
+and the data question answered as a measurement ("32 sessions over 31 days") rather than a "10+ years" claim (`DEC-103`,
+`DEC-104`).
+*Entry*: `WI-0128` (`READY` 2026-11-26, created by this session's analysis).
+*Wave Status*: `DONE` — `WI-0128`…`WI-0131` `DONE`. Four new routes, no package, no migration. Release **0 warnings /
+0 errors**; unit **614 passed / 0 failed** (+17); integration **138 passed / 0 failed** (+5). Closure record:
+`docs/handoff/Wave-2-3-2-4.md`; evidence: `docs/validation/validation-index.md` § `WAVE-2.3..2.4`; discovery `WI-0136`
+logged `PROPOSED` (bulk historical EOD ingestion is a data-source decision).
+
+### Wave 2.4: Multi-Domain Portfolio Risk Analytics (`WAVE-2.4`) — closed 2026-11-26
+
+*Session Context*: `Session: Stage-2-Wave-2.3..2.4` — grouped with `WAVE-2.3`; the analytics it serves are the risk arm the
+same recorded bars make possible.
+*Focus*: a recorded correlation matrix over a named cohort, a recorded sector concentration on a stated equal-weight basis
+and a recorded option-chain exposure weighted by recorded open interest — **no portfolio entity, no position model, no
+migration**, and every result stating what it is not (`DEC-106`, `DEC-107`).
+*Entry*: `WI-0132` (`READY` 2026-11-26, created by this session's analysis).
+*Wave Status*: `DONE` — `WI-0132`…`WI-0135` `DONE`. Three new routes, no package, no migration. Release **0 warnings /
+0 errors**; unit **614 passed / 0 failed** (+27); integration **138 passed / 0 failed** (+8). `WI-0103` is consumed and
+closed; `WI-0104` stays `PROPOSED`. Closure record: `docs/handoff/Wave-2-3-2-4.md`; evidence:
+`docs/validation/validation-index.md` § `WAVE-2.3..2.4`; discoveries `WI-0137` (a recorded portfolio model), `WI-0138`
+(an options ingestion path) and `WI-0139` (a risk surface over the reads) logged `PROPOSED`.

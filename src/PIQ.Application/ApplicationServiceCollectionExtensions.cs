@@ -43,6 +43,10 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IForecastVarianceService, ForecastVarianceService>();
         services.TryAddScoped<IOpportunityBarService, OpportunityBarService>();
         services.TryAddScoped<IOptionChainService, OptionChainService>();
+        services.TryAddScoped<IBacktestService, BacktestService>();
+        services.TryAddScoped<ICorrelationService, CorrelationService>();
+        services.TryAddScoped<ISectorConcentrationService, SectorConcentrationService>();
+        services.TryAddScoped<IOptionExposureService, OptionExposureService>();
 
         return services;
     }

@@ -1542,3 +1542,95 @@ broker.
 * **Discovered, not executed: `WI-0127`.** The integration host's `PIQ:Scheduling:Enabled=false` override is composed
   after `AddPiqScheduling` reads configuration at registration, so a test host still starts Hangfire (observed during the
   filtered bus run). Pre-existing and outside this wave; logged `PROPOSED`.
+
+## WAVE-2.3..2.4 · Work Items `WI-0128` – `WI-0135` (validated 2026-11-26)
+
+**Session**: `Session: Stage-2-Wave-2.3..2.4` — grouped range of 2 waves (`WAVE-2.3` Historical Backtesting Engine,
+`WAVE-2.4` Multi-Domain Portfolio Risk Analytics), opened on the human lead's direction (`DEC-102`). **Environment**: .NET
+SDK **11.0.100** (`DEC-077`) · Windows · `PIQ.slnx` · compose group with `postgres` 5432, `catalog-mssql` 1434 and
+`rabbitmq` 5672 healthy · host SQL Server `PIQ_SystemOfRecord`.
+
+### Build gate
+
+| Command | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **Build succeeded — 0 warnings, 0 errors** |
+| `dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug` | 0 warnings, 0 errors |
+| `dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug` | 0 warnings, 0 errors |
+
+### Test gate
+
+| Suite | Before | After | Delta |
+| :--- | :--- | :--- | :--- |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | 570 passed / 0 failed | **614 passed / 0 failed** | **+44** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | 125 passed / 0 failed | **138 passed / 0 failed** | **+13** |
+| Total | 695 | **752 passed, 0 failed, 0 skipped** | +57 |
+
+The integration suite ran against the compose group and the host SQL Server; the 13 new facts seed their own recorded
+opportunities through `ICanonicalIngestionService` and remove them in `finally`.
+
+### Container, bundle and secret gate
+
+| Check | Result |
+| :--- | :--- |
+| `docker compose ps` | `piq-postgres` healthy, `piq-catalog-mssql` healthy, **`piq-rabbitmq` healthy** |
+| Client publish (`dotnet publish src/PIQ.Client.Wasm -c Release`) | **232 `wwwroot` files / 46 151 102 B (44.01 MB)**; published directory 236 files / 46 743 849 B. File count **unchanged** — no client page and no package — and **+98 174 B** over the hand-over, which is the `PIQ.Domain` assembly the bundle carries (`WI-0101`) |
+| Secret scan over the publish | **236 files × 10 non-trivial `.env` values → 0 hits** (`wwwroot`: 232 files × 10 → 0 hits) |
+| Schema | **47 tables / 8 applied migrations** — none added |
+| New routes | **4** — backtest, correlation, sector concentration, option exposure — and **0** new packages |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0128` | The rule set validates its windows with a named reason; every trade names its signal and execution sessions; the result carries coverage and a fingerprint; no forecast field exists | `src/PIQ.Domain/Analytics/BacktestRuleSet.cs`, `RecordedBacktest.cs`. **5 cases**: the labelled default (`MA-20/MA-50 long-only crossover`, 50 sessions needed) and the four refusals (fast < 2, fast = slow, fast > slow, slow > 200), `Create` throwing the same reason. The contracts' property sets contain no score, target, rating or recommendation |
+| `WI-0129` | No trade executes at or before its signal; an open trade has no exit or return and no ratio includes it; the statistics are exact; empty and short histories are named; the fingerprint is stable and changes with a close | `src/PIQ.Domain/Analytics/BacktestEngine.cs`. **12 cases**: the next-open fixture (signal on session 2, entry at session 3's open 13.5, exit 12.5, −7.4074%), a last-session signal opening nothing, an open trade excluded from every ratio, the exact −75% compounded / 75% drawdown fixture, coverage 13 sessions / 12 days / 11 evaluated, `NoBarsNote`, the short-history note, a flat series, fingerprint stability and change, per-trade fingerprints, the no-look-ahead invariant over 12+ crossings, and the truncation note |
+| `WI-0130` | The whole recorded history is read under a bound; the route serves the result under `Analytics.Execute`; `400` names an invalid rule set, `404` an unknown opportunity, `200` an empty history with its note | `IOpportunityBarRepository.ReadAllAsync` + `OpportunityBarRepository.MaximumHistorySessions = 6000`; `BacktestService`; `Endpoints/BacktestEndpoints.cs`. **5 integration facts**: 32 recorded sessions → 30 evaluated, trades present, every entry/exit strictly after its signal, identical fingerprint on a second call; `fast=50&slow=20` → **400** naming the fast window; bars removed → **200** + `BacktestEngine.NoBarsNote`; unknown id → **404**; no token → **401** |
+| `WI-0131` | The analytic is proved over the system of record, not only in memory | 17 unit cases over the pure engine + 5 integration facts seeded through the ingestion path; the 125 pre-existing integration facts still pass |
+| `WI-0132` | Pearson over aligned daily returns; a pair below the 20-session floor is absent with a reason; off-diagonal only; members sorted; a constant series has no coefficient; the fingerprint is stable and content-derived; missing ids reported; cohort of one refused; `Risk.Execute` required | `src/PIQ.Domain/Analytics/CorrelationMatrix.cs` (**9 cases**: 1.0000 identical, −1.0000 opposite returns, absent pair at 9 sessions naming the floor, session alignment with a skipped date → 28 sessions, off-diagonal ordinal pairs, single member, constant series, fingerprint stability and change, the bounds). `CorrelationService` + route; **4 integration facts** (matrix over a 3-member cohort with a 1.0000 pair, missing id reported, cohort of one → **400**, analyst → **403**) |
+| `WI-0133` | Recorded sectors grouped and weighted on a stated basis; a group exactly at the limit does not breach; unclassified counted and able to breach; nothing dropped; empty cohort named; limit clamped and reported; fingerprint stable and content-derived | `src/PIQ.Domain/Analytics/SectorConcentration.cs` (**10 cases**: 50/25/25 against a 30% limit with one breach, the unclassified group breaching and no member dropped, the 25% boundary, the clamp −10/0/500 → 1/1/100, the empty cohort, the stated basis, fingerprint stability and change, ordering). `SectorConcentrationService` + route; **2 integration facts**: Technology 66.6667 / Energy 33.3333 at limit 50 → **1** breach; a member with no recorded sector → **Unclassified 33.3333**, `IsClassified = false` |
+| `WI-0134` | Each bucket sums recorded Greek × recorded open interest; an unrecognised type is counted not dropped; an empty chain is a named absence; a zero-open-interest chain says why; the fingerprint ignores order and changes with a Greek; expirations oldest first; the basis says no position is recorded | `src/PIQ.Domain/Analytics/OptionChainExposure.cs` (**8 cases**: calls 17 / puts −6 delta over 60 open interest, the `Strangle` bucket, `NoContractsNote`, `NoOpenInterestNote`, the exact ×open-interest arithmetic, the basis text, order-independent fingerprint, expirations). `OptionExposureService` + route; **2 integration facts**: a seeded 3-contract chain → 17 / −6 / 60 and the basis text; an empty chain → the named absence |
+| `WI-0135` | The group's analytics are proved over the real system of record | 27 unit cases (9 + 10 + 8) and 8 integration facts; the sector fixtures ingest a Yahoo **ticker-profile** payload so the concentration groups a sector the write path recorded; `OptionContracts` rows are appended directly because no ingestion path exists (`WI-0138`) |
+
+### The measured data answer
+
+| Measurement | Value |
+| :--- | :--- |
+| The backtest fixture's recorded window | **32 sessions over 31 calendar days** (two aggregate bars plus 30 ingested) |
+| Sessions that could carry a signal at `MA-2/MA-3` | **30** |
+| The platform's claim about "10+ years" | **none** — the result reports the coverage it read; `WI-0136` is the bulk-history decision |
+| A pair's correlation floor | **20** aligned return-bearing sessions; below it the pair is `null` with a reason |
+| A risk cohort's bounds | **2 … 10** distinct opportunity ids |
+| The concentration's default limit | **25%**, clamped to 1 … 100, on an **equal-weight** basis |
+| The exposure's weight | recorded **open interest**; no position, quantity or notional is recorded |
+
+### 44 new unit facts
+
+| File | Cases | What they pin |
+| :--- | :--- | :--- |
+| `BacktestEngineTests` | **17** | the labelled rule set and four refusals; next-open execution separated from the signal close; a last-session signal opening nothing; an open trade excluded from every ratio; the exact two-loss statistics; coverage; empty, short, flat and truncated histories; fingerprint stability and change; per-trade fingerprints; the no-look-ahead invariant across many crossings |
+| `CorrelationMatrixCalculatorTests` | **9** | perfect and inverse correlation; the 20-session floor; alignment by session rather than position; ordinal members and off-diagonal pairs only; a single member; a constant series; fingerprint stability and change; the bounds |
+| `SectorConcentrationCalculatorTests` | **10** | equal-weight shares and the breach; the unclassified group; the exact-limit boundary; the clamp theory (3); the empty cohort; the stated basis; fingerprint stability and change; slice ordering |
+| `OptionChainExposureCalculatorTests` | **8** | separate call/put sums; the unclassified bucket; the empty chain; the zero-open-interest chain; Greek × open interest; the basis text; order-independent fingerprint; expiration ordering |
+
+### Limits
+
+* **No bulk historical data.** The platform evaluates the `TradeBars` rows it recorded and reports the coverage; the
+  6 000-session read ceiling is the only expansion, and "10+ years" is **`WI-0136`** (`PROPOSED`), a data-source decision.
+* **One rule set.** A moving-average crossover, long only, fully invested, no cost, no borrowing and no benchmark. A second
+  strategy is a new recorded parameter set plus a decision (`DEC-103`).
+* **A backtest is not a forecast.** The result replays the recorded window; no field is a rating, a target or a
+  recommendation (`AGENTS.md` §1, §4).
+* **No portfolio and no position.** `WAVE-2.4` serves **cohort** analytics: equal-weight concentration, a chain's
+  open-interest-weighted Greeks. A recorded portfolio is **`WI-0137`** (`PROPOSED`), a `Significant` change with its own
+  migration and write path (`DEC-106`).
+* **No options ingestion.** `OptionContracts` still has no connector writer, so a production chain is empty and the
+  exposure is a named absence; the integration suite appends rows directly (`WI-0138`, `PROPOSED`).
+* **No screen.** The four routes have no page; a risk surface is **`WI-0139`** (`PROPOSED`), behind `WI-0114` and
+  `WI-0096` (`DEC-108`).
+* **The correlation matrix has no diagonal and no claim.** Off-diagonal pairs only, a 20-session floor, and the sessions
+  used are served so a reader can judge the cell (`DEC-107`).
+* **`WI-0104` is not consumed.** A simulated distribution or a recorded decline remains `PROPOSED`; `WAVE-2.4` declined to
+  simulate one (`DEC-106`).
+* **The bundle grew by 98 174 B** with no client change: the `PIQ.Domain` assembly the bundle carries (`WI-0101`) gained the
+  new analytics types. The file count is unchanged.

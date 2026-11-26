@@ -59,6 +59,7 @@ public static class PersistenceServiceCollectionExtensions
         services.TryAddScoped<IEventRecalibrationRepository, EventRecalibrationRepository>();
         services.TryAddScoped<IOpportunityBarRepository, OpportunityBarRepository>();
         services.TryAddScoped<IOptionChainRepository, OptionChainRepository>();
+        services.TryAddScoped<IPortfolioRiskRepository, PortfolioRiskRepository>();
 
         return services;
     }

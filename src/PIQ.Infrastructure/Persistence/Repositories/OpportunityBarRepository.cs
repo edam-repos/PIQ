@@ -16,6 +16,13 @@ public sealed class OpportunityBarRepository : IOpportunityBarRepository
     /// <summary>Upper bound on a single page, so a caller cannot ask the host to materialise an unbounded history.</summary>
     public const int MaximumPageSize = 2000;
 
+    /// <summary>
+    /// Upper bound on one full-history read (<c>WI-0130</c>). Six thousand recorded sessions is roughly twenty-four years
+    /// of trading days, so a backtest over the platform's recorded history is never truncated inside a plausible window,
+    /// and a corrupt table cannot make the host materialise it.
+    /// </summary>
+    public const int MaximumHistorySessions = 6000;
+
     private readonly SqlServerDbContext _db;
 
     /// <summary>Creates the repository.</summary>
@@ -27,10 +34,26 @@ public sealed class OpportunityBarRepository : IOpportunityBarRepository
     }
 
     /// <inheritdoc />
-    public async Task<RecordedBarSeries?> ReadRecentAsync(
+    public Task<RecordedBarSeries?> ReadRecentAsync(
         Guid opportunityId,
         int take,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReadAsync(opportunityId, Math.Clamp(take, 1, MaximumPageSize), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<RecordedBarSeries?> ReadAllAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        ReadAsync(opportunityId, MaximumHistorySessions, cancellationToken);
+
+    /// <summary>
+    /// Reads up to <paramref name="limit"/> recorded sessions, counted back from the latest, oldest first, plus the count
+    /// of everything recorded so the caller can tell a bounded read from a short history.
+    /// </summary>
+    private async Task<RecordedBarSeries?> ReadAsync(
+        Guid opportunityId,
+        int limit,
+        CancellationToken cancellationToken)
     {
         var opportunity = await _db.Opportunities
             .AsNoTracking()
@@ -44,15 +67,13 @@ public sealed class OpportunityBarRepository : IOpportunityBarRepository
             return null;
         }
 
-        var limit = Math.Clamp(take, 1, MaximumPageSize);
-
         var total = await _db.TradeBars
             .AsNoTracking()
             .CountAsync(bar => EF.Property<Guid>(bar, "OpportunityId") == opportunityId, cancellationToken)
             .ConfigureAwait(false);
 
-        // Newest first so the page limit keeps the sessions nearest today, then reversed: the caller draws a series
-        // from its oldest point, and a limit applied to the oldest rows would show a chart that stops years ago.
+        // Newest first so the limit keeps the sessions nearest today, then reversed: the caller reads a series from its
+        // oldest point, and a limit applied to the oldest rows would show a chart that stops years ago.
         var page = await _db.TradeBars
             .AsNoTracking()
             .Where(bar => EF.Property<Guid>(bar, "OpportunityId") == opportunityId)

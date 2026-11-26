@@ -2598,3 +2598,100 @@ that is `DEC-046`'s decision, not this wave's.
 **Consequences.** The deterministic stub grounds every participant, so the broker fact records `Consensus`; dissent and
 `QuorumOnly`/`NoQuorum` are pinned by unit facts with a bus double that returns a tampered evidence fingerprint or no
 reply. The consensus status is advisory: no route and no score depends on it, and no capability is granted by it.
+
+
+### DEC-102 — This session opens on the human lead's Level-1 direction; `WAVE-2.3` and `WAVE-2.4` open together and may split at `2.3`
+
+*Date*: 2026-11-26 (WAVE-2.3..2.4) · *Status*: Accepted (Level-1 direction, human lead — recorded at session open, before the first edit)
+
+**Context.** `docs/handoff/Wave-2-3-2-4-Kickoff.md` was written `DEFERRED`: it said the group opens "only when a human decision records its Level-1 authorization, as `DEC-095` did for `WAVE-2.1..2.2`". The human lead then opened `Session: Stage-2-Wave-2.3..2.4` with that session's declaration — the grouped range, both waves, and the entry act ("the analysis that creates `WI-0128`…"). `DEC-095` already grouped the four Stage-2 waves into two sessions and authorised Stage 2 to open; it did not allocate this group's items.
+
+**Decision.** The session is **authorized** by the human lead's opening direction of 2026-11-26, recorded here rather than inferred from silence. It covers `WAVE-2.3` (`EPIC-203`) and `WAVE-2.4` (`EPIC-204`) as one grouped range of two waves, and it **may split at `2.3`** if the first wave consumes the session's budget — the split `DEC-095` anticipated, decided at the open, not discovered at the end. The work-item block is allocated from **`WI-0128`** in one act, so it cannot collide with the completed `WI-0116`…`WI-0126` block or the `WI-0127` discovery.
+
+**Rationale.** `AGENTS.md` §7 asks the session to state its extent and §3 puts explicit human direction above every derived artifact. A kickoff brief that waits for a decision it does not name is a brief nobody can open; the human's opening message is the direction, and recording it keeps the seam checkable — the handoff, the history row and the backlog all name the same session and the same range.
+
+**Consequences.** The wave sections land **with** their master-table rows (seam check 4). If the session splits, `WAVE-2.4` closes with its own session and seed rather than inheriting `2.3`'s leftovers. No scope beyond the two waves is opened by this decision.
+
+### DEC-103 — A backtest is a recorded rule set replayed over recorded bars, not a prediction and not a recommendation
+
+*Date*: 2026-11-26 (WAVE-2.3) · *Status*: Accepted (taken at session open, before the first backtest edit)
+
+**Context.** `EPIC-203` asks for "a historical backtesting engine validating strategy setups against 10+ years of EOD data". Two words in that title are traps: "validating" could mean "the platform declares a strategy good", and "strategy" could mean an arbitrary computation supplied by a caller. `AGENTS.md` §1 forbids PIQ becoming a prediction engine, and §4 forbids fabricated performance claims; `DEC-035` forbids a number a screen computes.
+
+**Decision.** A backtest is **a deterministic replay of a recorded rule set over recorded bars**, and its result is exactly: the rule set evaluated, the recorded coverage it read, the trades the window supports, statistics over the **closed** trades, and a content-derived evidence fingerprint. "Validated" means the rule set was evaluated over every recorded session in the window with no look-ahead and the inputs are recorded — it does **not** mean the strategy is good, and no field in the result is a rating, a target, a forecast or a recommendation. The rule set is a **recorded parameter set** (fast window, slow window), never a code callback: a delegate would make the result unreproducible and would let a caller smuggle an arbitrary computation behind a route that claims to replay recorded data. Two assumptions are stated in the result's own documentation rather than hidden: the equity path puts the whole notional into one long position at a time, and it compounds each closed trade's recorded price move — no cost, no borrowing, no position sizing and no benchmark is modelled.
+
+**Rationale.** The platform may replay what it recorded and must not conclude from it. A narrow, named rule set keeps the claim as small as the evidence: the reader sees the two windows, the trades, the coverage and the digest, and can disagree with the rule instead of arguing with a score. Compounding an unnamed notional is the classic way a backtest reports a number nobody can reproduce; stating the assumption is cheaper than pretending there is none.
+
+**Consequences.** `WAVE-2.3` ships one rule set (a moving-average crossover, long only) and no strategy-authoring surface. A second rule set is a new recorded parameter set plus a decision, not a plugin. The non-goal is restated in the route summary and the wave section so a reader cannot mistake the result for advice.
+
+### DEC-104 — The history is what the platform recorded; the wave ingests no bulk archive and makes no ten-year claim
+
+*Date*: 2026-11-26 (WAVE-2.3) · *Status*: Accepted (taken at session open, before the first read)
+
+**Context.** The kickoff's §2 states the honest problem: "10+ years" is a **data-availability and procurement** question, not a loop. There is no bulk-history ingestion path; `TradeBars` holds whatever the connectors recorded, and the system of record is empty after the suite's cleanup. A backtest that promised a decade would either fabricate a series or silently evaluate two months.
+
+**Decision.** `WAVE-2.3` evaluates **the `TradeBars` rows the platform recorded**, read whole through a bounded full-history read (`ReadAllAsync`, ceiling **6 000** sessions, the most recent kept when the table holds more). The result carries the coverage it actually read — first and last session, sessions held, calendar span, sessions that could carry a signal — and the served route says the window is a replay, not a decade. **No bulk historical ingestion lands in this wave**, and the platform makes no "10+ years" claim anywhere. The connector capability that would change that answer is logged as **`WI-0136`** (`PROPOSED`): a provider-agnostic historical-EOD dataset, its data-source decision, its backfill and its provenance — a procurement decision, not a loop.
+
+**Rationale.** A number is only as good as the rows behind it. Reporting coverage makes the data question impossible to skip: a reader sees 32 sessions and reads "32 sessions". Buying or backfilling history is a `Significant` data-source decision that `AGENTS.md` §4 puts in a human's hands; it cannot be smuggled into an analytic wave.
+
+**Consequences.** The read is bounded, so a corrupted table cannot make the host materialise it; when the ceiling bites, the result says how many of how many sessions it evaluated. `WI-0136` is the only path to a longer window, and it needs its own authorization and terms.
+
+### DEC-105 — A signal executes at the next recorded open, and a trade that cannot execute is reported open, never filled from a price the platform did not record
+
+*Date*: 2026-11-26 (WAVE-2.3) · *Status*: Accepted (taken at session open, before the first engine edit)
+
+**Context.** The single way a backtest lies is look-ahead: computing a signal from a session's close and then "buying" at that same close, which no trader could have done. The recorded data has a second hazard: a session can exist with no usable open, and the end of the series always arrives with a position still on.
+
+**Decision.** A signal is read from the recorded **close** of session `t` and executed at the recorded **open** of session `t + 1`. There is no other fill price. When the signal falls on the last recorded session there is no session to execute in, so **no trade is reported**; when the session that would execute a trade has no positive recorded open, the trade is **left open** rather than filled from a fabricated price. A trade still open when the window ends is served with `IsOpen = true`, no exit session, no exit price and no return, and it is **excluded** from every closed-trade statistic: the platform does not mark it to the final close and call that realised.
+
+**Rationale.** The rule is checkable: every trade's entry and exit sessions are strictly later than the signals that produced them, and the prices are the recorded opens. An open position is a fact about the window; marking it to market would silently import a result the rule set never produced. Reporting zero closed trades as zero — not "100% of nothing" — is the same honesty applied to the ratios.
+
+**Consequences.** A trade can be one session long. The tests pin the invariant across many crossings rather than one lucky fixture, and a unit fact pins the open-trade case. The route returns the recorded open it used, so a reader can re-derive the return from the bars.
+
+### DEC-106 — No portfolio or position model is created: `WAVE-2.4` serves cohort analytics on a stated equal-weight basis, and the portfolio is its own decision
+
+*Date*: 2026-11-26 (WAVE-2.4) · *Status*: Accepted (taken at session open, before the first risk edit)
+
+**Context.** `EPIC-204` asks for "portfolio-level correlation heatmaps, sector concentration alerts, and Greeks exposure analysis". The platform records **no portfolio, no position, no quantity and no market value** — `OptionContracts` carries Greeks but no position either, and its table has no ingestion path. The kickoff calls the portfolio model "the largest decision in the group" and explicitly allows `2.4` to deliver "only the analytics its recorded inputs allow".
+
+**Decision.** **No portfolio entity, no position table and no migration land in this wave.** `WAVE-2.4` serves three analytics over a **cohort** the caller names by opportunity id (2 to 10 distinct ids): a recorded correlation matrix, a recorded sector concentration on an **equal-weight** basis with the basis stated in every response, and a recorded option-chain exposure weighted by **recorded open interest**. Every result says what it is not: a cohort concentration is not a portfolio concentration, and an open-interest-weighted chain aggregate is not a portfolio exposure. A recorded portfolio/position model is logged as **`WI-0137`** (`PROPOSED`) with its `Significant` assessment — schema, migration, capability and write path are exactly the four things this wave would have had to decide in a hurry.
+
+**Rationale.** Inventing a position to make a "portfolio" number appear is the fabrication `AGENTS.md` §4 forbids, and a migration is a `Significant` change that deserves its own analysis rather than a corner of an analytics wave. Equal weight is deterministic and honest: it is a property of the named cohort, and the reader is told so. Open interest is the only size the chain records; multiplying by it is arithmetic over recorded facts, not an estimate of exposure.
+
+**Consequences.** `WI-0103` (a recorded correlation) is consumed and closed by this decision. Value-weighted concentration, true Greek exposure and any "my portfolio" surface wait for `WI-0137`. The unclassified sector group is counted and can breach: a risk the platform cannot attribute is not one it may drop.
+
+### DEC-107 — Correlation is the platform's Pearson coefficient over aligned daily returns, with a floor and a named absence
+
+*Date*: 2026-11-26 (WAVE-2.4) · *Status*: Accepted (taken at session open, before the first correlation edit)
+
+**Context.** A correlation heatmap is exactly the surface `DEC-035` was written about: two series, a coefficient, and an obvious place to compute it in the browser. `WI-0103` has been `PROPOSED` since `WAVE-1.18` because the platform recorded no correlation and `DEC-072` refused to draw a number it could not reproduce.
+
+**Decision.** The platform computes **pairwise Pearson coefficients over simple daily returns** (`close_t / close_t-1 - 1`), each series' returns computed on its **own consecutive recorded sessions** and then intersected on `TradingDate`, so a session only one series recorded is absent from the calculation rather than shifting the other series by a day. A pair with fewer than **20** aligned return-bearing sessions is served with a `null` coefficient and a reason — never zero, which would claim the series are unrelated. The **diagonal is not served**: it is a definition, not a measurement. The matrix is recomputed on read from the recorded bars, carries a per-pair and a whole-matrix content-derived fingerprint, and no coefficient is computed in the client.
+
+**Rationale.** Correlating closes rather than returns reports two trending series as correlated because both trend; aligning by array position reports a coefficient about the calendar. The floor exists to keep a two-point "correlation" out of the platform. Serving the sessions used, the aligned window and the digest lets a reader check the cell instead of trusting it.
+
+**Consequences.** `WI-0103` is `DONE` by this wave. A cohort of 2 to 10 members keeps one request bounded; a heatmap is a client of this read, not a second computation. A semantic claim about diversification still needs a portfolio (`WI-0137`) — the matrix describes the recorded series, not a position.
+
+### DEC-108 — The group delivers reads and recorded analytics, proved by unit and integration facts; the screen is its own item
+
+*Date*: 2026-11-26 (WAVE-2.3..2.4) · *Status*: Accepted (taken at session open, before the first route)
+
+**Context.** The kickoff's §3.5 asks whether `2.3`/`2.4` add only a read plus a recorded analytic, or also a client page — and notes that `WI-0114` (the component-system procurement) and `WI-0096` (component-render assertions) are still open, while `DEC-091` limits "it renders" to build + unit + host facts. The workbench is read-only (`DEC-090`) and every absence must be named (`DEC-094`).
+
+**Decision.** This group delivers **the platform reads and analytics on HTTP**, proved by unit facts over the pure calculators and integration facts over the real system of record: the backtest route, the correlation route, the sector-concentration route and the option-exposure route. **No client page is added** in this wave. A surface that draws these reads is logged as **`WI-0139`** (`PROPOSED`), where `WI-0114`'s component-system question and `WI-0096`'s render evidence can be answered together instead of being settled by a chart.
+
+**Rationale.** The failure this ordering prevents is a screen over a number the platform cannot reproduce. Once the numbers are recorded, served, fingerprinted and proved, a screen is composition — and composition is what `DEC-069`/`DEC-072` already govern. Adding a fifth hand-written page in a wave whose subject is analytics would grow the client's unproved surface without a render gate.
+
+**Consequences.** The client publish is unchanged by this wave (no package, no page). The routes are usable by a future page and by any analyst with a token; the absence of a screen is stated in the backlog and the closure record, not left to be discovered.
+
+### DEC-109 — Each route is guarded by the capability whose vocabulary names it: backtest is `Analytics.Execute`, cohort risk is `Risk.Execute`
+
+*Date*: 2026-11-26 (WAVE-2.3..2.4) · *Status*: Accepted (taken at session open, before the first authorization attribute)
+
+**Context.** The new routes compute numbers over recorded facts, so none of them is a plain `Opportunity.Read` projection. The platform's capability vocabulary already separates "execute analytics, scoring and expectation governance computations" (`Analytics.Execute`) from "perform risk analysis across position, portfolio, thesis and event domains" (`Risk.Execute`), and the development identities hold them differently: the analyst holds `Analytics.Execute`, the portfolio manager holds both.
+
+**Decision.** The backtest route requires **`Analytics.Execute`** — it is a computation over one opportunity's recorded history, the same grant the forecast-variance read uses. The correlation, sector-concentration and option-exposure routes require **`Risk.Execute`** — they are the risk analysis the vocabulary names, and a read-only analyst must not be able to call them merely because they are `GET`s. Both facts are pinned by integration tests that expect `403` for a valid identity without the grant and `401` without a token.
+
+**Rationale.** A capability that is never exercised is a comment. Splitting the grants keeps the analyst's read-only surface read-only and makes the risk reads a deliberate entitlement, which is what `PIQ 06`'s capability model is for.
+
+**Consequences.** The analyst can run a documented backtest but cannot pull a cohort correlation; the portfolio manager can do both. A future screen inherits the same grants by calling the same routes.

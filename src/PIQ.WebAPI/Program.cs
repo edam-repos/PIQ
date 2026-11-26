@@ -152,6 +152,15 @@ app.MapPiqBarSeriesEndpoints();
 // volatility surface and the Greeks heatmap plot. A read over OptionContracts; no migration and no write path.
 app.MapPiqOptionChainEndpoints();
 
+// Recorded backtesting (WAVE-2.3, WI-0128 … WI-0131): the platform evaluates a recorded rule set over recorded bars.
+// An analytic over TradeBars with its inputs and evidence; no migration and no write path.
+app.MapPiqBacktestEndpoints();
+
+// Recorded portfolio-risk analytics (WAVE-2.4, WI-0132 … WI-0135): correlation over a named cohort, concentration over
+// recorded sectors and exposure over a recorded option chain. Reads and platform arithmetic; no position model exists.
+app.MapPiqRiskAnalyticsEndpoints();
+app.MapPiqOptionExposureEndpoints();
+
 // Digital Investment Memory (WAVE-1.5, WI-0033): the post-mortems, lessons and outcome narratives the platform writes
 // down, searched together with the facts it indexed.
 app.MapPiqMemoryEndpoints();

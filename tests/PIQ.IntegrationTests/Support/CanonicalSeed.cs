@@ -109,6 +109,130 @@ internal static class CanonicalSeed
     }
 
     /// <summary>
+    /// Ingests a Yahoo ticker-profile payload against an existing opportunity, so the recorded <c>Sector</c> and
+    /// <c>Industry</c> arrive through the single write path (the profile reader writes a <see cref="SecurityIdentity"/>
+    /// which ingestion merges). The sector concentration read (<c>WI-0133</c>) groups by exactly this field.
+    /// </summary>
+    /// <param name="factory">Host owning the ingestion service.</param>
+    /// <param name="opportunityId">Opportunity the profile belongs to.</param>
+    /// <param name="symbol">Ticker the payload is filed under.</param>
+    /// <param name="sector">Recorded top-level sector.</param>
+    /// <param name="industry">Recorded industry.</param>
+    /// <returns>What the ingestion wrote.</returns>
+    public static async Task<IngestionResult> IngestTickerProfileAsync(
+        PiqWebApplicationFactory factory,
+        Guid opportunityId,
+        string symbol,
+        string sector,
+        string industry = "Software")
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sector);
+
+        using var scope = factory.Services.CreateScope();
+        var ingestion = scope.ServiceProvider.GetRequiredService<ICanonicalIngestionService>();
+
+        var payload = new ProviderResponse
+        {
+            ProviderId = "yahoo",
+            Category = DataCategory.MarketData,
+            Format = ProviderPayloadFormat.Json,
+            Dataset = ProviderDatasets.YahooTickerProfile,
+            Symbol = symbol,
+            Payload = $$"""
+                {
+                  "quotes": [
+                    {
+                      "symbol": "{{symbol}}",
+                      "longname": "{{symbol}} Holdings",
+                      "shortname": "{{symbol}}",
+                      "exchDisp": "NASDAQ",
+                      "quoteType": "EQUITY",
+                      "sector": "{{sector}}",
+                      "industry": "{{industry}}"
+                    }
+                  ]
+                }
+                """,
+            Provenance = new ProviderProvenance(
+                "yahoo",
+                "ticker-profile-v1",
+                "yahoo-public-terms-2026-11",
+                DateTimeOffset.UtcNow,
+                "integration-test"),
+        };
+
+        return await ingestion
+            .IngestAsync(new IngestionRequest(payload, opportunityId), CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Appends recorded option contracts to an opportunity. <c>OptionContracts</c> has <b>no ingestion path</b> yet — no
+    /// connector payload reader produces a contract — so the risk suites append the rows directly, exactly as the
+    /// financial suites append reported periods for the same reason. The gap is logged as a <c>PROPOSED</c> backlog item
+    /// (<c>WI-0138</c>) rather than papered over here.
+    /// </summary>
+    /// <param name="factory">Host owning the persistence services.</param>
+    /// <param name="opportunityId">Opportunity the contracts belong to.</param>
+    /// <param name="contracts">Contracts to append; the recorded option type decides their exposure bucket.</param>
+    public static async Task AddOptionContractsAsync(
+        PiqWebApplicationFactory factory,
+        Guid opportunityId,
+        params OptionContract[] contracts)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(contracts);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
+
+        foreach (var contract in contracts)
+        {
+            db.OptionContracts.Add(contract);
+
+            // The options table carries a shadow foreign key and no navigation on the aggregate, as the financial tables
+            // do; the link is set on the entry rather than through a property.
+            db.Entry(contract).Property("OpportunityId").CurrentValue = opportunityId;
+        }
+
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>Builds a recorded option contract with the fields the exposure read sums.</summary>
+    /// <param name="contractId">Provider or internally assigned contract identifier; unique per opportunity.</param>
+    /// <param name="optionType">Recorded option type ("Call" or "Put").</param>
+    /// <param name="openInterest">Recorded open interest, the weight every Greek is multiplied by.</param>
+    /// <param name="delta">Recorded delta.</param>
+    /// <param name="strike">Recorded strike.</param>
+    /// <param name="expiration">Recorded expiration.</param>
+    /// <returns>A contract ready to append.</returns>
+    public static OptionContract Option(
+        string contractId,
+        string optionType,
+        long openInterest,
+        decimal delta,
+        decimal strike = 100m,
+        DateTime? expiration = null) =>
+        new()
+        {
+            ContractId = contractId,
+            OptionType = optionType,
+            Strike = strike,
+            ExpirationDate = expiration ?? new DateTime(2026, 3, 20, 0, 0, 0, DateTimeKind.Utc),
+            Bid = 1m,
+            Ask = 1.2m,
+            LastPrice = 1.1m,
+            Volume = 100,
+            OpenInterest = openInterest,
+            ImpliedVolatility = 0.25m,
+            Delta = delta,
+            Gamma = 0.1m,
+            Theta = -0.05m,
+            Vega = 0.2m,
+            Rho = 0.01m,
+        };
+
+    /// <summary>
     /// Ingests one FRED observation through the single write path, the way the macro connector delivers it: a series
     /// identifier names the payload and each observation carries a date and a value. Two opportunities ingesting the
     /// same observation is the case that used to record nothing for the second one (WI-0079).
