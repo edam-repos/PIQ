@@ -2006,5 +2006,5 @@ validation sections are deliberately **not** rewritten.
   three tracks. The deliverable of this wave is a truthful record, not new capability.
 * **The README's figures will date.** They are the close's numbers, and the convention it names — "the newest validation
   section" — is what keeps them honest; the next wave that changes them owns them.
-* **No tag was created.** `DEC-126` allows one as a release marker; it is a separate, reversible act and was left to the
-  human lead with the container shutdown.
+* **The release marker is `v0.3.0-stage3`** — an annotated tag on the programme-close commit, created on the human lead's
+  direction after this record was written. It is local and reversible (`DEC-126`); nothing is pushed.

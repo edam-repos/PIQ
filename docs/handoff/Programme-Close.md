@@ -29,6 +29,7 @@ host (**36** in a freshly migrated store — the difference is Hangfire's 11) ·
 | Image and client | `pwsh -File tools/Build-PiqImage.ps1` (prints id, size, digest) |
 | Deployment check | `pwsh -File tools/Start-HostedGroup.ps1` → nine claims, exit 0 |
 | Session seam | `pwsh -File tools/Verify-SessionSeam.ps1` |
+| Release marker | `v0.3.0-stage3` — an annotated tag on the programme-close commit (`git show v0.3.0-stage3`), local and reversible; nothing is pushed (`DEC-126`) |
 
 Per-wave evidence is in `docs/validation/validation-index.md`; every wave's closure has a record in
 `docs/handoff/Wave-<stage>-<wave>.md`.
