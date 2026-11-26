@@ -168,7 +168,8 @@ exist**; the secret scan stays clean; and if a migration was taken, the human `G
 ## 10. First three moves
 
 1. Declare the session, set `WI-0102` `READY`, take the five decisions in §3 **in writing** (`DEC-078` onward) before the
-   first edit — starting with persisted-vs-recomputed, because it decides whether this wave needs a human `GO`.2. Build the arithmetic first, in `PIQ.Domain.Analytics`, with its unit facts — including the leading gap and the
+   first edit — starting with persisted-vs-recomputed, because it decides whether this wave needs a human `GO`.
+2. Build the arithmetic first, in `PIQ.Domain.Analytics`, with its unit facts — including the leading gap and the
    `window - 1` history it needs. Then the service, then the route, then the chart; the line is drawn last.
 3. Close the wave: replace the absence paragraph with the line and its window, re-run the gate, record the numbers in
    `docs/validation/validation-index.md` § `WAVE-1.22`, and seed `WAVE-1.19` (Mermaid, `WI-0039`).
