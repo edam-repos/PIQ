@@ -95,7 +95,13 @@ untouched and still `PROPOSED`.
 
 `WAVE-1.20` closes **Stage 1**. There is no successor wave in `DEC-073`'s delivery order and no kickoff brief is written for a
 wave nobody has authorized: **Stage 2 (`WAVE-2.1–2.4`) is `DEFERRED`** and opening it is a Level-1 decision, not a session's.
-What the next session needs is in `docs/handoff/current-handoff.md`:
+
+**Update, later the same day (2026-11-26).** That Level-1 decision has since been taken: `DEC-095` authorized Stage 2, grouped the
+remaining programme into four sessions, and seeded the first one at `docs/handoff/Wave-2-1-2-2-Kickoff.md` (`WAVE-2.1..2.2`).
+The statement above was true at the moment of this closure and is left as written; the live resume point is
+`docs/handoff/current-handoff.md` §5.
+
+What the next session needed was in `docs/handoff/current-handoff.md`:
 
 1. a Stage-2 authorization (a human decision) if the advanced-intelligence work is to start, or
 2. a Stage-1 refinement session named for the item it closes (`AGENTS.md` §7), seeded by `current-handoff.md` §5's

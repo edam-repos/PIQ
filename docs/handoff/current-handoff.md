@@ -14,7 +14,7 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | **Wave status** | `DONE` — `WAVE-1.20` closed 2026-11-26. **It was the last wave of Stage 1's delivery order (`DEC-073`); Stage 1 is complete and Stage 2 (`WAVE-2.1–2.4`) is `DEFERRED`** |
 | **Last updated** | 2026-11-26 |
 | **Completed in this session** | Four analyst workbenches (`WI-0040`, `WI-0044`) over four pure projections and two client reads of existing routes · six decisions before the first edit (`DEC-089` … `DEC-094`) · 54 new unit facts · publish **232 files / 46 052 732 B** · secret scan **0 hits** · no package, no migration, no new route |
-| **Next work item** | **None in Stage 1.** There is no successor wave: opening Stage 2 is a Level-1 human decision, and a Stage-1 refinement session would open with **`WI-0112`** (`PROPOSED` — the thesis-authoring write path) or **`WI-0113`** (`PROPOSED` — a catalog read). The resume point is §5 below |
+| **Next work item** | **`Session: Stage-2-Wave-2.1..2.2`** (authorized by `DEC-095`) — wave range `WAVE-2.1 … WAVE-2.2`, grouped range of 2 waves, seed `docs/handoff/Wave-2-1-2-2-Kickoff.md`. **Item range: none yet** — that session's first act is the analysis that allocates `WI-0116` onward. Stage 1 has no open item; the carry-over list is §5 |
 
 ---
 
@@ -239,26 +239,32 @@ docs/handoff/            Wave-1-1 … Wave-1-7, Wave-1-10 … Wave-1-22 closures
 
 ## 5. Next Steps
 
-**Stage 1 is complete.** `WAVE-1.20` was the last wave of `DEC-073`'s delivery order, so there is **no successor wave and no
-kickoff brief for one** — writing a seed for a wave nobody has authorized would invent the decision. What comes next is one of
-two things, and both start from this document:
+**The next session is `Session: Stage-2-Wave-2.1..2.2`.** `DEC-095` (human lead, 2026-11-26) authorized Stage 2 to open, grouped
+`WAVE-2.1` (the MassTransit/RabbitMQ message bus) with `WAVE-2.2` (multi-agent collaboration pipelines), and fixed the whole
+remaining programme at **four grouped sessions**:
 
-1. **Stage 2 (`WAVE-2.1–2.4`) — `DEFERRED`, and opening it is a Level-1 human decision.** Advanced Intelligence & Messaging
-   Collaboration (`EPIC-201`–`EPIC-204`, 16 items). Its seed would be `AGENTS.md`, `project-specifications.md`, the backlog's
-   Stage 2 sections and this handoff; nothing in Stage 1 blocks it, and nothing in Stage 2 has been sized yet.
-2. **A Stage-1 refinement session** (`Session: Stage-1-Wave-1.20-Refinement`, the name `AGENTS.md` §7 prescribes), seeded with
-   this document and §1's `PROPOSED` rows. The two that the workbenches' own limits point at first are **`WI-0112`** (the
-   thesis write path — it is what makes Workbench 1 an editor) and **`WI-0113`** (a catalog read — it is what makes the
-   catalogue viewer a viewer). Both are `Standard`-to-`Significant` and neither can be absorbed by a client change.
+| Session | Waves | State |
+| :--- | :--- | :--- |
+| `Stage-2-Wave-2.1..2.2` | bus + collaboration pipelines | **authorized — next**; seed `docs/handoff/Wave-2-1-2-2-Kickoff.md` |
+| `Stage-2-Wave-2.3..2.4` | backtesting + portfolio risk analytics | `DEFERRED` (may split at `2.3`) |
+| `Stage-3-Wave-3.1..3.2` | ML engine + calibration loop | `DEFERRED` |
+| `Stage-3-Wave-3.3` | Docker/AKS deployment — the wave that makes the app hosted | `DEFERRED` |
 
-Carry-over candidates, unchanged and still `PROPOSED`: `WI-0115` (the memory narrative), `WI-0114` (the component-system
-procurement), `WI-0109` (the recorded assumption dependency), `WI-0110` (the recorded event→expectation link), `WI-0111` (a
-trimmed Mermaid build), `WI-0108` (the stale migration count across older records), `WI-0106` (the 5.08 MB Plotly wrapper
-assembly), `WI-0107` (the README's stale delivery state and test command), `WI-0103` (a recorded correlation), `WI-0104` (a
-simulated distribution, or a decision to decline it), `WI-0101` (the domain assembly in the bundle), `WI-0096`
-(component-render assertions), `WI-0095` (recorded turns), `WI-0097` (how a deployed browser client obtains an application
-credential), `WI-0091`, `WI-0092`, `WI-0093`, `WI-0094`, `WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`, `WI-0090`,
-`WI-0071`–`WI-0072`, `WI-0074` and `WI-0041`–`WI-0043`.
+**Stage 2 has no work items.** The backlog holds a wave table per stage and nothing below it, so the next session opens with the
+analysis that creates its items — from **`WI-0116`** — and writes the `WAVE-2.1`/`WAVE-2.2` sections *with* their master-table
+rows (seam check 4 fails otherwise). Its first three moves are in the kickoff; the first decision is the package and its licence,
+because that answer decides whether the wave exists in this form at all.
+
+Carry-over candidates, unchanged and still `PROPOSED` (not in the four sessions' scope): `WI-0112` (the thesis write path),
+`WI-0113` (a catalog read), `WI-0115` (the memory narrative), `WI-0114` (the component-system procurement), `WI-0109` (the
+recorded assumption dependency), `WI-0110` (the recorded event→expectation link), `WI-0111` (a trimmed Mermaid build), `WI-0108`
+(the stale migration count across older records), `WI-0106` (the 5.08 MB Plotly wrapper assembly), `WI-0107` (the README's stale
+delivery state and test command), `WI-0103` (a recorded correlation), `WI-0104` (a simulated distribution, or a decision to
+decline it), `WI-0101` (the domain assembly in the bundle), `WI-0096` (component-render assertions), `WI-0095` (recorded turns),
+`WI-0097` (how a deployed browser client obtains an application credential), `WI-0091`, `WI-0092`, `WI-0093`, `WI-0094`,
+`WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`, `WI-0090`, `WI-0071`–`WI-0072`, `WI-0074` and `WI-0041`–`WI-0043`. `WI-0092` (the
+hosted turn loop) is the one the next session is most likely to pull in, because a bus with nothing pumping it demonstrates
+nothing.
 
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`), the
 agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — `DEC-061`/`DEC-089`/`WI-0114`).

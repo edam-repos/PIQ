@@ -2390,3 +2390,46 @@ projection owns the rule and a unit fact pins it rather than leaving it to which
 **Consequences.** `PiqApiClient` carries 14 read methods; `PiqApiClientTests` pins the two new paths and their query shape.
 The catalogue absence is a sentence with the reason and a link to the memory search that *does* work — not an empty box — and
 `WI-0113` records what a catalog read would need (a route, a projection, and Edam's own identity rules).
+
+### DEC-095 — Stage 2 and Stage 3 run as four grouped sessions, and Stage 2 is authorized to open
+
+*Date*: 2026-11-26 · *Status*: Accepted (human lead, explicit direction) · *Authority*: Level 1
+
+**Context.** `AGENTS.md` §7 fixes one Wave per session, and Stage 1 held that boundary for 22 waves over 23 sessions (two of
+them refinements). Stage 2 (`EPIC-201`–`EPIC-204`, 16 items across four waves) and Stage 3 (`EPIC-301`–`EPIC-303`, 12 items
+across three waves) are `DEFERRED` and have **no work-item breakdown at all** — the backlog holds a wave table per stage and
+nothing below it. The human lead proposed running each *stage* as one session to reduce session count. A stage-sized session is
+the monolith §7 was written against: Stage 2 alone carries four package decisions (MassTransit, RabbitMQ, ML.NET, Docker/AKS),
+each **Significant**-tier under `AGENTS.md` §4/§5, and a session that runs 16 items would write its own closure from a context
+that has moved on.
+
+**Decision.** Stage 2 and Stage 3 are delivered in **four grouped sessions**, each covering coupled neighbour waves, each
+grouped **up front** in the backlog's stage section (never discovered at the end):
+
+| Session | Wave range | Waves | Why grouped |
+| :--- | :--- | :--- | :--- |
+| `Stage-2-Wave-2.1..2.2` | `WAVE-2.1` … `WAVE-2.2` | 2 | The bus exists for the pipelines; one architecture decision (transport, envelope, security) covers both |
+| `Stage-2-Wave-2.3..2.4` | `WAVE-2.3` … `WAVE-2.4` | 2 | Both consume recorded history; each is independently shippable, so the session may split if the first outgrows its budget |
+| `Stage-3-Wave-3.1..3.2` | `WAVE-3.1` … `WAVE-3.2` | 2 | The calibration loop consumes the ML engine's scores; the engine's contract is the loop's input |
+| `Stage-3-Wave-3.3` | `WAVE-3.3` | 1 | Deployment touches security, configuration and infrastructure; it is a `Significant` change on its own |
+
+`Stage-2-Wave-2.1..2.2` is **authorized to open** (this decision is that Level-1 authorization, `AGENTS.md` §4). Its seed is
+`docs/handoff/Wave-2-1-2-2-Kickoff.md`; `WAVE-2.1` and `WAVE-2.2` move from `DEFERRED` to `PROPOSED` in the master table, and
+the remaining three groups stay `DEFERRED` until their own authorization. **Each group opens with an analysis that creates its
+work items** — Stage 2/3 have none — allocating from **`WI-0116`** onward in one block, so two groups cannot collide on ids.
+`AGENTS.md` is not amended: §7's right-sizing clause already permits a grouped range, and this decision is the recording it
+requires.
+
+**Rationale.** Grouping saves the per-wave closing ceremonies (validation section, closure record, kickoff, handoff) — four of
+those instead of seven — while keeping a hand-off point between architecture shifts. Running a whole stage as one session would
+save three more documents and lose the two things that make the seam work: a closure written while the wave's context is still
+live, and a next session that starts from a document rather than from the previous session's memory. The package decisions are
+the real cost in Stage 2/3, and each one needs its own recorded answer; a stage-sized session would batch them, which is exactly
+how `DEC-061`'s procurement question stayed open for three waves.
+
+**Consequences.** Stage 2/3 waves gain **session-plan blocks** in `backlog-index.md` §4 and §5 and per-wave master-table rows
+**when** their analysis writes the wave sections (the rows and the sections must land in the same edit, or
+`Verify-SessionSeam.ps1` check 4 fails). Each group still closes the full seam: a validation section or closure record, the
+handoff and history row, and a kickoff for the next group. A group that outgrows its budget splits mid-session and says so
+(`AGENTS.md` §7), which is why `2.3..2.4` is the first candidate for a split. `WI-0116` is reserved as the start of the Stage-2
+item block.

@@ -128,7 +128,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.20` | Analyst Workbenches 1–4 | `EPIC-113` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.21` | Hardening & Cost Closure (delivered 2026-11-26; `DEC-073`) | — | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.22` | Chart Completion: the recorded moving-average line (`DEC-073`) | `EPIC-112` | 1 | `DONE` |
-| **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
+| **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `PROPOSED` (authorized: `WAVE-2.1..2.2`) |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
 
 ---
@@ -721,10 +721,23 @@ its place in the epics below with a `Re-scoped` note pointing at its new wave.
 
 | Wave ID | Epic ID | Epic Title | Focus Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `WAVE-2.1` | `EPIC-201` | Distributed Message Bus Infrastructure | Integrate **MassTransit** paired with **RabbitMQ** for high-volume inter-agent messaging queues. | `DEFERRED` |
-| `WAVE-2.2` | `EPIC-202` | Multi-Agent Collaboration Pipelines | Implement cross-agent negotiation workflows and automated multi-agent consensus protocols. | `DEFERRED` |
+| `WAVE-2.1` | `EPIC-201` | Distributed Message Bus Infrastructure | Integrate **MassTransit** paired with **RabbitMQ** for high-volume inter-agent messaging queues. | `PROPOSED` |
+| `WAVE-2.2` | `EPIC-202` | Multi-Agent Collaboration Pipelines | Implement cross-agent negotiation workflows and automated multi-agent consensus protocols. | `PROPOSED` |
 | `WAVE-2.3` | `EPIC-203` | Historical Backtesting Engine | Build historical backtesting engine validating strategy setups against 10+ years of EOD data. | `DEFERRED` |
 | `WAVE-2.4` | `EPIC-204` | Multi-Domain Portfolio Risk Analytics | Implement portfolio-level correlation heatmaps, sector concentration alerts, and Greeks exposure analysis. | `DEFERRED` |
+
+**Session plan (`DEC-095`, human lead, 2026-11-26).** Stage 2 is delivered in two grouped sessions, each covering coupled
+neighbours and each grouped here rather than at the end:
+
+| Session | Waves | Why grouped | Status |
+| :--- | :--- | :--- | :--- |
+| `Session: Stage-2-Wave-2.1..2.2` | `WAVE-2.1`, `WAVE-2.2` | The bus exists for the pipelines: one architecture decision (transport, envelope, security) covers both | **authorized to open** — seed `docs/handoff/Wave-2-1-2-2-Kickoff.md` |
+| `Session: Stage-2-Wave-2.3..2.4` | `WAVE-2.3`, `WAVE-2.4` | Both consume recorded history; independently shippable, so the session may split if `2.3` outgrows its budget | `DEFERRED` |
+
+**No work items exist for either wave.** Stage 2 has only the table above, so the first group's session **opens with the
+analysis** that turns `EPIC-201`/`EPIC-202` into work items with acceptance criteria (`PROPOSED` → `ANALYZED`), allocating from
+**`WI-0116`** in one block. When that analysis writes the `### Wave 2.1`/`### Wave 2.2` sections it must add their per-wave
+master-table rows in the same edit, or `tools/Verify-SessionSeam.ps1` check 4 fails on a section with no row.
 
 ---
 
@@ -735,6 +748,16 @@ its place in the epics below with a `Re-scoped` note pointing at its new wave.
 | `WAVE-3.1` | `EPIC-301` | Statistical Machine Learning Engine | Introduce **ML.NET** for predictive risk scoring, confidence calibration, and analogue pattern discovery. | `DEFERRED` |
 | `WAVE-3.2` | `EPIC-302` | Automated Strategy Calibration Engine | Build adaptive model feedback loops automatically refining MOIF scoring weights based on DIM outcomes. | `DEFERRED` |
 | `WAVE-3.3` | `EPIC-303` | Containerized Microservices Infrastructure | Package solution into **Docker** containers and deploy to **Azure Kubernetes Service (AKS)** or Azure Container Apps. | `DEFERRED` |
+
+**Session plan (`DEC-095`, human lead, 2026-11-26).** Stage 3 is delivered in two grouped sessions:
+
+| Session | Waves | Why grouped | Status |
+| :--- | :--- | :--- | :--- |
+| `Session: Stage-3-Wave-3.1..3.2` | `WAVE-3.1`, `WAVE-3.2` | The calibration loop consumes the ML engine's scores; the engine's contract is the loop's input | `DEFERRED` |
+| `Session: Stage-3-Wave-3.3` | `WAVE-3.3` | Deployment touches security, configuration and infrastructure — a `Significant` change on its own, and the wave that makes the app hosted | `DEFERRED` |
+
+As with Stage 2, **no work items exist below these waves**: each group's session opens with the analysis that creates them,
+allocating after whatever id the Stage-2 blocks ended on.
 
 ---
 
