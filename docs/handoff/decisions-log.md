@@ -1799,3 +1799,138 @@ valid and says it now follows `WAVE-1.21` and `WAVE-1.22`. `WAVE-1.21` adds no p
 evidence is a defect fixed (one event per real change, none for a repeat, pages audited), a recorded decision on the bundle's
 unused weight, and a pinned SDK the gate is re-measured against. If `WI-0105` cannot be trimmed without loosening the package,
 the wave records the accepted cost rather than pretending it is zero.
+
+### DEC-074 — The `SelectOpportunity` reload loop is fixed in the container; the pages are audited and left in place
+
+*Date*: 2026-11-26 (WAVE-1.21) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `WI-0100` is a live defect: `PiqSessionState.SelectOpportunity` raises `Changed` on every call, changed or not,
+and `Pages/OpportunityDetail.razor` subscribes to `Changed`, loads the opportunity, and then selects the one it just
+loaded — so every successful load schedules another read, unbounded, for as long as the page is open. Two places can carry
+the fix: the container (publish only on a real change) or the pages (never select what you loaded). The item's acceptance
+criterion is the container's behaviour, but the caller audit is owed either way.
+
+**Decision.** The fix is **in the container**; the pages keep their markup and their calls. `SelectOpportunity` publishes
+only when the selection actually changes (`DEC-075`). Every caller in the client was audited, and the result is the
+authority for "the pages that select what they loaded":
+
+| Caller | What it does | Verdict |
+| :--- | :--- | :--- |
+| `Pages/SignIn.razor` `SubmitAsync` | Selects `null` after a successful sign-in, so a new session starts with nothing selected | Correct — a real change when something was selected, silent when nothing was. Keep. |
+| `Pages/OpportunityDetail.razor` `LoadAsync` | Selects the opportunity it just loaded, while subscribed to `Changed` | **The defect's trigger.** With the container fixed the first selection is a real change (a deep link still updates the shell, the breadcrumbs and the drawer) and the second load publishes nothing, so the page settles after one extra read. Keep: on a deep link the page is the only place that knows the canonical identifier and symbol. |
+| `Pages/Dashboard.razor` `OpenAgentDrawer` | Selects only when the analyst opens the agent drawer | Correct — a user action. Keep. |
+
+`Shared/PiqNavDrawer.razor`, `Shared/PiqBreadcrumbs.razor` and `Shared/PiqAgentDrawer.razor` are **readers** of
+`SelectedOpportunityId` / `SelectedSymbol` and never select; they are unaffected and keep receiving the event.
+
+**Rationale.** The defect is the container publishing a non-change, and a page-level rule ("never select what you loaded")
+leaves that contract wrong for the next caller while making the fix depend on every future page remembering a rule — the
+class of defect that recurs. Fixing the container closes the class for every caller, present and future, and keeps the
+event in its `WI-0045` role: one publish per real change, which is what the shell, the breadcrumbs and the drawer consume.
+The page must keep selecting because it is the only component that knows the canonical identifier behind a route
+parameter; without it a refresh would leave the shell showing nothing selected. What the fix removes is only the *unbounded*
+part — the page costs at most one redundant read per navigation, and it stops there.
+
+**Consequences.** `PiqSessionStateTests` gains facts that pin one event per real change and none for a repeat, so the loop
+cannot be reintroduced silently. A page that selects what it loaded may read once more after a navigation; a page that
+wants a re-render without a selection change asks the renderer, not the container. No page markup changed, so
+`WAVE-1.18`'s components are untouched.
+
+### DEC-075 — "The same selection" is the `(OpportunityId, Symbol)` pair, and a disposed container stays silent
+
+*Date*: 2026-11-26 (WAVE-1.21) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `DEC-074` decides *where* the dedupe lives; this decides *what counts as a change*. An identifier alone is not
+enough: a symbol can change while the identifier does not (a ticker rename, a corrected record), and a selection that
+redraws the shell for a renamed ticker is a real change the analyst must see. The container also forgets its credentials
+and stops publishing once `Dispose` runs (`WI-0045`), and the fix must not resurrect that path.
+
+**Decision.** The selection is the tuple `(SelectedOpportunityId, SelectedSymbol)` and a call publishes **iff** the
+incoming pair differs from the stored one — the identifier as `Guid?`, the symbol with `StringComparison.Ordinal`. In
+full:
+
+* A symbol that is `null` or whitespace is stored as `null`: "no symbol" and "an empty symbol" are the same absence, and
+  `PiqAgentDrawer` already renders `SelectedSymbol is { Length: > 0 }`.
+* A repeated identical selection publishes nothing and stores nothing; both properties keep their values.
+* A clear (identifier `null`, symbol `null`) when nothing is selected publishes nothing; when something is selected it
+  publishes once.
+* The `_disposed` early return stays the **first** statement, so a disposed container neither stores nor publishes;
+  `Dispose` still drops `Credentials.Changed`, forgets the token and clears the event.
+* `SignOut` keeps its single publish through `Credentials.Forget()`: it clears both fields before the credentials raise,
+  so the one event the drawer receives already sees the cleared selection.
+* The four existing facts in `PiqSessionStateTests` keep passing **unchanged**.
+
+**Rationale.** Publishing on a non-change is the defect; publishing on a real change is the contract every consumer
+already assumes, and both halves of the pair are values the shell displays. Comparing the pair is the smallest rule that
+cannot hide a visible change. Treating a blank symbol as absent keeps one representation of "nothing selected", so a
+`null` and an `""` cannot make the container publish a change no user can see.
+
+**Consequences.** `PiqSessionState` becomes the single answer to "did the selection change", and a future caller cannot
+reintroduce the loop by selecting what it read. A consumer that needs a nudge regardless of change must ask for a render,
+not for a selection. The disposal contract is unchanged and pinned by the existing facts.
+
+### DEC-076 — The chart publish is trimmed: three artefacts the client cannot load leave the static web assets
+
+*Date*: 2026-11-26 (WAVE-1.21) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** `WAVE-1.18` measured the cost it created — **10 primary chart files / 7.27 MB** in a **381-file / 37.52 MB**
+publish — and `WI-0105` asks whether that weight is trimmed or accepted. Reading the two packages decides it: what ships
+is not what the wrapper can load. `Plotly.Blazor`'s `PlotlyChart` loads exactly **one** build, `plotly-3.7.0.min.js`
+(**4 851 164** B, the full build, which is what a 3D surface and a heatmap trace need) or `plotly-basic-3.7.0.min.js`
+(**1 119 926** B, scatter/bar/pie only) according to `UseBasicVersion`, which defaults to `false` and which **no PIQ
+component sets**. `Blazor-ApexCharts`' wrapper is an ES module that imports `apexcharts.esm.js`, which imports
+`apexcharts.full.min.js` — so that **1 362 629**-byte file *is* loadable and stays. The **49** locale JSON files (the
+`WAVE-1.18` record says 62; the package ships 49) are not fetched by any PIQ chart: the engine carries its locales inside
+the minified build, so only a configured locale path — and no PIQ chart sets one — reaches the files.
+`js/features/ignite-ui.js` is imported lazily by `loadIgniteUI()` and only when the Ignite UI add-on is used, and
+`css/apexcharts-ignite-ui.css` is referenced by nothing (`index.html` loads `css/app.css` and the styles bundle only).
+
+**Decision.** **Trim**, by removing those `StaticWebAsset` items from the client project, with a comment naming this
+decision. The removals are exactly three families:
+
+* `plotly-basic-3.7.0.min.js` — the build the wrapper is not told to load and could not draw a surface with;
+* `Blazor-ApexCharts/locales/*.json` — the 49 files nothing fetches;
+* `Blazor-ApexCharts` `ignite-ui` — the feature script and its stylesheet.
+
+Everything else the chart packages ship **stays**: the plotly full build, `apexcharts.full.min.js` with its ES-module entry
+and wrapper, `apexcharts.css`, `plotly-interop`, and the vendored `lightweight-charts` with its licence. No package
+version changes, nothing is downgraded, nothing is forked or re-vendored, and no chart behaviour changes.
+
+**Rationale.** Trimming only what the client structurally cannot load leaves the approved packages (`DEC-068`, `DEC-069`,
+`DEC-072`) untouched and removes a cost with no story. The alternative — accepting the whole distribution — was allowed by
+the item, but "we ship a build we cannot load" is the one part of the 7.27 MB that is neither an engine nor a licence
+question. What remains after the trim is two engines the client genuinely loads: plotly's full build (surface and heatmap)
+and the ApexCharts engine, which are the price of the two surfaces and the attribution chart.
+
+**Consequences.** The before/after count and size are measured and recorded in `docs/validation/validation-index.md`
+(§ `WAVE-1.21`), not assumed. `PiqChartBundleTrimTests` pins the three exclusions, that the kept engines are *not*
+excluded, and that no component sets `UseBasicVersion` or a chart locale — so restoring an artefact is a visible act with
+a failing test, not a quiet config flip. A later wave that wants the basic build, a locale or the Ignite UI add-on removes
+the corresponding exclusion and records why. `DEC-068`'s note that "the client bundle grows by the engine plus its locale
+files" is superseded on the locale point by this decision.
+
+### DEC-077 — `global.json` pins the 11.0.100 SDK feature band with `rollForward: latestPatch`
+
+*Date*: 2026-11-26 (WAVE-1.21) · *Status*: Accepted (taken at session open, before the first edit)
+
+**Context.** The repository has no `global.json` and two SDKs are installed (**10.0.404**, **11.0.100**), so `dotnet build`
+resolves the newest and the "zero-warning Release build" that gates every wave runs on whichever SDK the machine happens to
+have. Older wave records were taken on 10.0.404; every gate since `WAVE-1.6`, including `WAVE-1.18`'s baseline and this
+wave's, was measured on 11.0.100.
+
+**Decision.** A repository-root `global.json` pins SDK **11.0.100** with `rollForward: latestPatch` and
+`allowPrerelease: false`. That fixes the feature band to **11.0.1xx**: a later 11.0.1xx patch is accepted, and a different
+feature band (11.0.2xx+) or a different major is refused with a message naming the pinned version. Pinning 10.0.404 was
+rejected in this record: it would silently change the compiler and the analyzer set the "zero warnings" claim refers to, and
+a rollback to 10.x is a bigger decision than this item.
+
+**Rationale.** A gate is only a gate if the tool it measures with is the tool the record names. `latestPatch` is the
+narrowest roll-forward that still accepts security and bug-fix patches of the validated band, so a rebuild next month does
+not silently become a different compiler; a machine with only a different band fails loudly at the command line instead of
+quietly producing a different warning set. The trade is deliberate: installing a newer feature band means editing the pin,
+which is the act this item exists to require.
+
+**Consequences.** `dotnet --version` from the repository root reports **11.0.100**, and the gate is re-run once against the
+pin and recorded in the validation index. A machine without an 11.0.1xx SDK now fails with the SDK resolver's message
+rather than building on 10.x; the fix is to install the band, and a future band bump is a recorded decision.
+

@@ -126,7 +126,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 1** | `WAVE-1.18` | Charting Stack: ApexCharts, TradingView, Plotly | `EPIC-112` | 2 | `DONE` |
 | **Stage 1** | `WAVE-1.19` | Mermaid: Thesis Trees & Event Flow | `EPIC-112` | 1 | `PROPOSED` |
 | **Stage 1** | `WAVE-1.20` | Analyst Workbenches 1–4 | `EPIC-113` | 2 | `PROPOSED` |
-| **Stage 1** | `WAVE-1.21` | Hardening & Cost Closure (executes **next**; `DEC-073`) | — | 3 | `PROPOSED` |
+| **Stage 1** | `WAVE-1.21` | Hardening & Cost Closure (delivered 2026-11-26; `DEC-073`) | — | 3 | `DONE` |
 | **Stage 1** | `WAVE-1.22` | Chart Completion: the recorded moving-average line (`DEC-073`) | `EPIC-112` | 1 | `PROPOSED` |
 | **Stage 2** | `WAVE-2.1–2.4` | Advanced Intelligence & Messaging Collaboration | `EPIC-201`–`EPIC-204` | 16 | `DEFERRED` |
 | **Stage 3** | `WAVE-3.1–3.3` | Predictive Intelligence & AKS Containerization | `EPIC-301`–`EPIC-303` | 12 | `DEFERRED` |
@@ -1060,7 +1060,8 @@ Edam providers for the buffering).
 * `WI-0098` | `P3` | **Pin the SDK the gate runs on**
     * *Description*: The repository has no `global.json`, and two SDKs are installed (`10.0.404`, `11.0.100`); `dotnet build` resolves the newest, so the "zero-warning Release build" that gates every wave runs on whichever SDK the machine happens to have. `WAVE-1.6` built and passed on **11.0.100** while earlier wave records say **10.0.404** — the same command, a different compiler and analyzer set.
     * *Acceptance Criteria*: A `global.json` pins the SDK band the solution is validated on; `dotnet --version` from the repository root reports the pinned version; the gate is re-run and recorded once against the pin.
-    * *Status*: `PROPOSED`
+    * *Status*: `DONE` (WAVE-1.21, 2026-11-26)
+    * *Evidence*: Repository-root `global.json` pins `11.0.100` with `rollForward: latestPatch` and `allowPrerelease: false` (`DEC-077`), fixing the validated **11.0.1xx** feature band; pinning 10.0.404 was rejected because it would silently change the compiler and analyzer set the "zero warnings" claim refers to. `dotnet --version` from the repository root answers **11.0.100**. The pin bites: with the version temporarily set to an absent band (`10.0.999`) the same command answers *"A compatible .NET SDK was not found."* instead of building on 10.0.404 — the failure is loud, not silent. The gate was re-run once against the pin: Release **0 warnings / 0 errors**, unit **437 passed / 0 failed**, integration **119 passed / 0 failed**. `README.md`'s prerequisite table, which still named 10.0.404, now names the pinned band — the contradiction this item created is not left standing in the entry point.
 
 * `WI-0099` | `P1` | **Expose the recorded bar series the quote panel must draw**
     * *Description*: Zone 3 of `WI-0036` is a real-time technical quote and volume panel, and `GET /api/opportunities/{id}` returns the aggregate but no bar series: `TradeBars` are recorded and the technical dimension reads them, yet **no route serves them**. `WAVE-1.18` cannot draw a candlestick from data it cannot fetch, and the client must not reach the database. Found while writing the `WAVE-1.17` seed.
@@ -1076,7 +1077,8 @@ Edam providers for the buffering).
 * `WI-0100` | `P2` | **A page that selects what it loaded reloads forever**
     * *Description*: `PiqSessionState.SelectOpportunity` assigns the selection and raises `Changed` on every call, changed or not. `Pages/OpportunityDetail.razor` subscribes to `Changed`, loads an opportunity, and then selects the one it just read — so each successful load schedules another one, and the page issues an unbounded sequence of reads for as long as it is open. Found while building `WI-0036`'s Zone 6, which needed the same selection: the dashboard selects only when the analyst opens the drawer, so it does not trigger the loop, but the existing detail page still does. No test caught it because nothing in the suite renders a component and asserts how often it calls the API (`WI-0096`).
     * *Acceptance Criteria*: `SelectOpportunity` publishes only when the selection actually changes (identifier **and** symbol), a repeated identical selection publishes nothing, a unit test pins one event per real change and none for a repeat, and the pages that select what they loaded are audited.
-    * *Status*: `PROPOSED`
+    * *Status*: `DONE` (WAVE-1.21, 2026-11-26)
+    * *Evidence*: `PiqSessionState.SelectOpportunity` compares `(SelectedOpportunityId, SelectedSymbol)` before publishing — the identifier as `Guid?`, the symbol with `StringComparison.Ordinal`, and a blank symbol stored as `null` (`DEC-075`); the `_disposed` early return is still the first statement, so a disposed container neither stores nor publishes (`WI-0045`), and the four original facts pass **unchanged**. Five facts in `PiqSessionStateTests`: three identical selections publish **one** event, a renamed symbol with the same identifier is a real change, a different identifier is a real change, clearing an empty selection and a blank symbol publish nothing new, and a page shaped like `OpportunityDetail.razor` (subscribed to `Changed`, selecting what it loaded) loads **twice** and stops rather than recursing. Caller audit in `DEC-074`: `SignIn.razor` (clear on sign-in — a real change), `OpportunityDetail.razor` (selects what it loaded — now bounded to one extra read per navigation), `Dashboard.razor` (selects only on a user action); `PiqNavDrawer`, `PiqBreadcrumbs` and `PiqAgentDrawer` only read the selection. **No page markup changed.**
 
 * `WI-0101` | `P3` | **The client bundle carries the canonical domain assembly so two enums can travel as names**
     * *Description*: `PIQ.Client.Shared` references `PIQ.Domain` so `ThesisLifecycleState` and `MoifDimension` are the platform's own enums rather than a second copy. The consequence is visible in the published bundle: `PIQ.Domain.*.wasm` is **326 933 bytes** (117 297 gzipped) of the 428 files the client serves, plus an **83 900-byte** `.pdb` — the whole canonical model is downloadable so a browser can name two vocabularies. It is not a secret leak (`DEC-062`'s scan is clean), but it is dead weight and it couples a client contract to a domain change.
@@ -1105,6 +1107,21 @@ Edam providers for the buffering).
 * `WI-0105` | `P3` | **The chart packages publish every build and locale they ship, not only the ones the client uses**
     * *Description*: `WAVE-1.18` adds three chart engines and the published client grows by **10 primary asset files / 7.27 MB** (3.97 MB of pre-compressed variants on top): `plotly-3.7.0.min.js` **4 851 164** bytes *and* `plotly-basic-3.7.0.min.js` **1 119 926** bytes (the client's `PlotlyChart` loads one of them), `apexcharts.full.min.js` **1 362 629** bytes plus **62 locale JSON files** and an `ignite-ui` feature script the client never references, and the vendored `lightweight-charts` **198 600** bytes. This wave's publish folder holds **381 files / 37.52 MB** including `.br`/`.gz` variants, so the count is not directly comparable to the 428-file scan `WAVE-1.17` recorded — but the chart engines above are the whole of the growth. This is the same class of cost `WI-0101` recorded for `PIQ.Domain`, an order of magnitude larger.
     * *Acceptance Criteria*: Either the publish excludes the unused chart artefacts (the `plotly-basic` build the wrapper does not load, the unused locales and feature script), or a recorded decision states why the whole distribution ships; the published asset count and size are re-measured and the secret scan stays clean.
+    * *Status*: `DONE` (WAVE-1.21, 2026-11-26)
+    * *Evidence*: **Trimmed, not accepted** (`DEC-076`). `PIQ.Client.Wasm.csproj` removes three `StaticWebAsset` families no state of the client can reach — `plotly-basic-3.7.0.min.js` (`PlotlyChart` loads it only when `UseBasicVersion` is true, which no component sets, and the basic build cannot draw the surface or heatmap traces the risk surfaces need), the **49** ApexCharts `locales/*.json` (the engine carries its locales inside `apexcharts.full.min.js`; no PIQ chart sets a locale path — the `WAVE-1.18` record's "62 locale files" was wrong), and the Ignite UI add-on script and stylesheet (imported lazily only when the add-on is used). The publish fell from **381 files / 39 343 143 B (37.52 MB)** to **225 files / 37 369 717 B (35.64 MB)**: **156 files / 1 973 426 B** removed — `plotly-basic` 1 810 249 B, locale files 135 260 B, Ignite UI 27 917 B. Kept: plotly's full build, `apexcharts.full.min.js` with its ES-module entry and wrapper, `apexcharts.css`, `plotly-interop`, the vendored `lightweight-charts` with its licence. Host facts (Development, `http://localhost:5002`): the seven loadable chart/wrapper assets answer **200** and the four excluded paths answer **404**; `/appsettings.json`, `/css/app.css` and the three deep links still **200**, so nothing in the trim drops the configuration file or the SPA fallback. Secret scan: **225 files**, 9 non-trivial `.env` values → **0 hits**. Three facts in `PiqChartBundleTrimTests` pin the three exclusions, that the kept engines are not excluded, and that no component sets `UseBasicVersion` or a chart locale.
+
+---
+
+#### Discoveries logged by `WAVE-1.21`, not absorbed
+
+* `WI-0106` | `P3` | **The Plotly wrapper assembly is 5.08 MB of the client bundle so three trace types can be declared in C#**
+    * *Description*: `WI-0105`'s trim removed **1.88 MB** of chart assets nothing loads (`DEC-076`), and the measurement that followed showed where the weight actually is: the published `_framework/Plotly.Blazor.2qvhy004bc.wasm` is **5 082 393** bytes (**852 728** brotli) — larger than the engine it wraps (`plotly-3.7.0.min.js` 4 851 164 B / 1 098 607 br) and the largest compressed download in the client, beside `Blazor-ApexCharts.*.wasm` (325 909 B). The wrapper generates a C# class per plotly trace family so an analyst can name a chart in C#; `PiqRiskSurfaces` uses **three** trace types (`Surface`, `HeatMap`, `Bar`) and the rest is unused IL. This is the same class of cost as `WI-0101`, an order of magnitude larger.
+    * *Acceptance Criteria*: Either the client drives plotly.js through one hand-written same-origin interop module (the `DEC-069` pattern already used for `lightweight-charts`) and drops the wrapper, or a recorded decision states why a 5 MB wrapper assembly is the right price for three trace types; the published count and size are re-measured and the secret scan stays clean.
+    * *Status*: `PROPOSED`
+
+* `WI-0107` | `P3` | **The README's delivery state and test command predate the waves that replaced them**
+    * *Description*: `README.md` says the next wave is `WAVE-1.4` "starting at `WI-0024`", eight waves after `WAVE-1.17`…`WAVE-1.21` closed, and its getting-started section still offers `dotnet test PIQ.slnx -c Debug` as the test gate — the command `WI-0073` recorded as unable to start the VSTest host (`Win32Exception (5)`), which is why `tools/Run-PiqTests.ps1` exists (`DEC-050`). Found while correcting the prerequisite table for `WI-0098` (the README still named SDK 10.0.404 after `global.json` pinned 11.0.100). The delivery-state paragraph is the same duplication `AGENTS.md` §2 forbids: it restates `current-handoff.md` and drifted by eight waves.
+    * *Acceptance Criteria*: The README's delivery-state paragraph names the latest closed wave and then points at `docs/handoff/current-handoff.md` for the resume point instead of enumerating waves, so it cannot drift again; the getting-started section names `tools/Run-PiqTests.ps1` (with the Debug-build prerequisite and the printed build timestamp) as the gate and explains why `dotnet test` is not it; no figure in the README contradicts `global.json` or the newest validation section.
     * *Status*: `PROPOSED`
 
 ---
@@ -1163,7 +1180,7 @@ Workbenches 2–4 (`WI-0044`: screening grid, options/Greeks explorer, memory an
 *Day-one decision*: the component-system approval (MudBlazor or an equivalent) if `WAVE-1.6`'s package-free arm still stands, plus
 `WI-0096` (a render-assertion route) if it has not landed.
 *Entry*: `WI-0040` (`PROPOSED`). *Wave Status*: `PROPOSED`.
-### Wave 1.21: Hardening & Cost Closure (`WAVE-1.21`) — executes next, ahead of `WAVE-1.19`
+### Wave 1.21: Hardening & Cost Closure (`WAVE-1.21`) — closed 2026-11-26
 
 *Session Context*: `Session: Stage-1-Wave-1.21` · *Grouping reason*: three closure items, each created or exposed by an
 earlier wave and each too small to justify a session of its own — a live defect (`WI-0100`), a measured cost this wave
@@ -1175,7 +1192,13 @@ labels, the delivery order is this table's, exactly as `WAVE-1.8` runs before `W
 *Focus*: `WI-0100` (`SelectOpportunity` publishes only when the selection changes; the pages that select what they loaded
 are audited), `WI-0105` (the chart packages publish 10 primary files / 7.27 MB the client does not load — trim the
 publish or record the accepted cost), `WI-0098` (`global.json` pinning the SDK the gate is actually measured on).
-*Entry*: `WI-0100` (`PROPOSED`). *Wave Status*: `PROPOSED`.
+*Entry*: `WI-0100` (`READY` 2026-11-26). *Wave Status*: `DONE` — opened and closed 2026-11-26 with `WI-0100`, `WI-0105`
+and `WI-0098` `DONE`; four decisions recorded before the first edit (`DEC-074` the fix lives in the container and the
+callers are audited, `DEC-075` the selection is the `(OpportunityId, Symbol)` pair and a disposed container stays silent,
+`DEC-076` the chart publish is trimmed, `DEC-077` `global.json` pins the 11.0.1xx band). No package, no migration, no
+route. Closure record: `docs/handoff/Wave-1-21.md`; evidence: `docs/validation/validation-index.md` § `WAVE-1.21`;
+discovery `WI-0106` logged `PROPOSED` (the 5.08 MB Plotly wrapper assembly) and `WI-0107` (`PROPOSED`, the README's stale delivery state); successor seed
+`docs/handoff/Wave-1-22-Kickoff.md`.
 
 ### Wave 1.22: Chart Completion — the recorded moving-average line (`WAVE-1.22`)
 

@@ -909,3 +909,153 @@ SQL Server unchanged — **47 tables / 7 migrations**; this wave adds no migrati
   chain renders the platform's empty-chain note until options ingestion lands. The integration suite seeds the rows directly.
 * **No moving average**, by decision (`DEC-070`), and **no correlation matrix** or **simulated distribution**
   (`WI-0103`, `WI-0104`): each would be a number the platform did not record.
+
+## WAVE-1.21 · `WI-0100`, `WI-0105`, `WI-0098` (validated 2026-11-26)
+
+*Session*: `Session: Stage-1-Wave-1.21` · *No package, no migration, no route* — three closure items: a live defect, a
+measured cost and a standing ambiguity in the gate. Decisions taken before the first edit: `DEC-074` … `DEC-077`.
+
+### Gate (run once, against the `global.json` pin)
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| SDK | `dotnet --version` (repository root) | **11.0.100** (`global.json`, `DEC-077`) |
+| Release build | `dotnet build PIQ.slnx -c Release` | **0 warnings / 0 errors** |
+| Unit suite | `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` (Debug, built 07:37:03) | **437 passed / 0 failed** (429 at the wave's open + 8 new facts) |
+| Integration suite | `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` (Debug) | **119 passed / 0 failed** (unchanged) |
+| Session seam | `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+
+### `WI-0100` — the reload loop is closed in the container, not in the page
+
+**Before.** `SelectOpportunity` assigned the selection and raised `Changed` on **every** call, changed or not.
+`Pages/OpportunityDetail.razor` subscribes to `Changed` and selects the opportunity it just loaded, so every successful
+load published a change and scheduled the next load — an unbounded read sequence for as long as the page was open.
+
+**After.** The container compares the selection `(SelectedOpportunityId, SelectedSymbol)` before it publishes — the
+identifier as `Guid?`, the symbol with `StringComparison.Ordinal`, a blank symbol stored as `null` (`DEC-075`). A
+repeated identical selection stores nothing and raises nothing. Five new facts in `PiqSessionStateTests` (the four
+`WI-0045` facts pass **unchanged**):
+
+| Fact | What it pins |
+| :--- | :--- |
+| `RepeatingTheSameSelectionPublishesNothing` | Three identical selections → **one** event |
+| `ARenamedSymbolWithTheSameIdentifierIsARealChange` | Same identifier, new symbol → **two** events |
+| `ADifferentIdentifierIsARealChange` | New identifier → **two** events |
+| `ClearingAnEmptySelectionAndABlankSymbolPublishNothingNew` | Clearing nothing → no event; `"  "` stores `null`; a later `null` raises nothing |
+| `APageThatSelectsWhatItLoadedLoadsOnceMoreAndStops` | A loop shaped like `OpportunityDetail.razor` performs **2** loads, not an unbounded sequence |
+
+**Disposal.** The `_disposed` early return is still the first statement, so a disposed container neither stores a
+selection nor publishes; `Dispose` still drops the credential subscription, forgets the token and clears `Changed`. The
+existing `ADisposedContainerHoldsNoTokenAndPublishesNothing` fact passes unchanged.
+
+**Caller audit** (`DEC-074`) — every `SelectOpportunity` in the client:
+
+| Caller | Behaviour | Verdict |
+| :--- | :--- | :--- |
+| `Pages/SignIn.razor` | Selects `null` after a successful sign-in | Correct — a real change when something was selected |
+| `Pages/OpportunityDetail.razor` | Selects the opportunity it loaded | The trigger; now bounded to one extra read per navigation |
+| `Pages/Dashboard.razor` | Selects when the analyst opens the agent drawer | Correct — a user action |
+
+`PiqNavDrawer`, `PiqBreadcrumbs` and `PiqAgentDrawer` read `SelectedOpportunityId` / `SelectedSymbol` and never select.
+**No page markup changed**, so no closed wave's component was re-opened.
+
+### `WI-0105` — the publish is trimmed, and the numbers are measured not assumed
+
+`DEC-076` removes three `StaticWebAsset` families from `PIQ.Client.Wasm.csproj` because no state of the client can reach
+them. Method (the same shape `WAVE-1.18` used): `dotnet publish src/PIQ.Client.Wasm/PIQ.Client.Wasm.csproj -c Release -o
+<dir>`, then every file under `wwwroot`, **including** the `.br`/`.gz` variants the publish generates.
+
+| Measure | Before | After | Removed |
+| :--- | ---: | ---: | ---: |
+| Files under `wwwroot` | **381** | **225** | **156** (−41 %) |
+| Total bytes | **39 343 143** (37.52 MB) | **37 369 717** (35.64 MB) | **1 973 426** (1.88 MB) |
+
+The 156 removed files are exactly the three families, and nothing else:
+
+| Family | Why it cannot be loaded | Files | Bytes |
+| :--- | :--- | ---: | ---: |
+| `plotly-basic-3.7.0.min.js` (+ br/gz) | `PlotlyChart` loads it only when `UseBasicVersion` is true — no component sets it — and the basic build cannot draw the surface or heatmap traces the risk surfaces need | 3 | 1 810 249 |
+| `Blazor-ApexCharts/locales/*.json` (+ br/gz) | The engine carries its locales inside `apexcharts.full.min.js`; no PIQ chart sets a locale path | 147 | 135 260 |
+| `ignite-ui` feature script + stylesheet (+ br/gz) | Imported lazily by `loadIgniteUI()` only when the add-on is used | 6 | 27 917 |
+
+**Kept**, because the client loads it: `plotly-3.7.0.min.js` (4 851 164 B), `apexcharts.full.min.js` (1 362 629 B) with
+its ES-module entry (238 B) and wrapper (58 088 B), `apexcharts.css` (53 815 B), `plotly-interop-7.2.0.js` (10 472 B), and
+the vendored `lightweight-charts` (198 600 B) — **7 primary chart files / 6 535 006 B (6.23 MB)** after the trim, against
+the 10 primary files / 7.27 MB `WAVE-1.18` recorded. No package version changed, nothing was downgraded or re-vendored.
+
+**Correction to the earlier record.** `WAVE-1.18` recorded "62 locale JSON files"; the package ships **49**, and the
+publish confirms 147 locale files only when the `.br`/`.gz` variants are counted (49 × 3). The earlier number was wrong and
+is corrected in `WI-0105`'s evidence and `DEC-076`.
+
+### Host facts (Development client on `http://localhost:5002`)
+
+The trim is only safe if every asset the client loads is still served and the excluded paths are gone. Both directions
+measured:
+
+| Path | Status | Bytes |
+| :--- | ---: | ---: |
+| `/` | **200** | 6 678 |
+| `/dashboard/{id}` (deep link, SPA fallback) | **200** | 6 678 |
+| `/surfaces/{id}` (deep link, SPA fallback) | **200** | 6 678 |
+| `/opportunities/{id}` (deep link, SPA fallback) | **200** | 6 678 |
+| `/appsettings.json` | **200** | 66 |
+| `/css/app.css` | **200** | 20 046 |
+| `/js/vendor/lightweight-charts.standalone.production.js` | **200** | 198 600 |
+| `/js/piq-price-chart.js` | **200** | 4 086 |
+| `/_content/Blazor-ApexCharts/js/blazor-apexcharts.js` | **200** | 58 088 |
+| `/_content/Blazor-ApexCharts/js/apexcharts.esm.js` | **200** | 238 |
+| `/_content/Blazor-ApexCharts/js/apexcharts.full.min.js` | **200** | 1 362 629 |
+| `/_content/Blazor-ApexCharts/css/apexcharts.css` | **200** | 53 815 |
+| `/_content/Plotly.Blazor/plotly-interop-7.2.0.js` | **200** | 10 472 |
+| `/_content/Plotly.Blazor/plotly-3.7.0.min.js` | **200** | 4 851 164 |
+| `/_content/Plotly.Blazor/plotly-basic-3.7.0.min.js` | **404** | — |
+| `/_content/Blazor-ApexCharts/locales/en.json` | **404** | — |
+| `/_content/Blazor-ApexCharts/js/features/ignite-ui.js` | **404** | — |
+| `/_content/Blazor-ApexCharts/css/apexcharts-ignite-ui.css` | **404** | — |
+
+The `/` byte count differs from `WAVE-1.18`'s 7 416 because this measurement is the **Debug** dev server's `index.html`
+(no Release fingerprint substitution); the file count method and the asset paths are the comparable part.
+
+### `WI-0098` — the SDK is pinned and the pin bites
+
+`global.json` pins `11.0.100` with `rollForward: latestPatch` and `allowPrerelease: false` (`DEC-077`), so the validated
+**11.0.1xx** feature band is what builds. `dotnet --version` from the repository root answers **11.0.100**. The pin was
+proved to fail closed, not open: with the version temporarily set to an absent band (`10.0.999`) the same command answers
+*"A compatible .NET SDK was not found."* instead of building on the installed 10.0.404 — the silence `WI-0098` described is
+gone. The gate above was then run once against the restored pin.
+
+### Bundle tests
+
+`PiqChartBundleTrimTests` (3 facts) pins the trim so it cannot be undone quietly: the three exclusions are present as
+`<StaticWebAsset Remove=` items, the engines the client loads (`plotly-3.7.0.min.js`, `apexcharts.full.min.js`, the
+vendored `lightweight-charts`) are **not** excluded, and no `.razor` file sets `UseBasicVersion` or a chart locale — the
+two facts the trim's safety rests on. The test reads the project's markup with XML comments stripped, so an explanatory
+comment cannot impersonate an exclusion.
+
+### Secret scan
+
+Published client after the trim: **225 files**, each searched for each of the **9** non-trivial `.env` values → **0 hits**.
+The trim removed only package assets, and `wwwroot/appsettings.json` (66 B) still carries `PiqApi:BaseAddress` and nothing
+else.
+
+### Schema
+
+SQL Server unchanged — **47 tables / 7 migrations**; PostgreSQL unchanged. This wave adds no migration, no write path and
+no route.
+
+### Honest limits
+
+* **No browser instrument** (`WI-0096` unchanged). The host facts above prove the assets are served, not that a chart
+  paints. The trim's browser-level claim is therefore "every asset the components load answers 200" plus the
+  `PiqChartBundleTrimTests` facts — not a painted canvas.
+* **The publish was measured on this machine only**, and a publish file count is not comparable across waves unless the
+  method matches: this section states "all files under `wwwroot` including `.br`/`.gz`", the same method as `WAVE-1.18`.
+* **The trim is an exclusion of package assets**, so a package upgrade that renames a file silently restores the weight
+  rather than failing the build; `PiqChartBundleTrimTests` fails on the exclusions disappearing, but a renamed asset is
+  caught only by re-measuring at the next wave that touches the chart stack.
+* **The Plotly wrapper assembly is now the largest single download** (5 082 393 B / 852 728 B brotli) and is **not**
+  touched by this wave: logged as `WI-0106` (`PROPOSED`) rather than bundled into a cost item that had already decided its
+  scope.
+* The `Plotly.Blazor` and `Blazor-ApexCharts` versions are unchanged, so `DEC-068` and `DEC-072` still describe the stack
+  exactly; only what is published from them changed.
+

@@ -6,13 +6,13 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-1-Wave-1.18` |
-| **Wave range covered** | `WAVE-1.18` — two work items (`WI-0037`, `WI-0038`); `WI-0038` was amended on the day-one decision to build the option-chain read it needed (`DEC-072`) |
-| **Work-item range** | `WI-0037`, `WI-0038`; discoveries `WI-0102`, `WI-0103`, `WI-0104`, `WI-0105` logged `PROPOSED` |
-| **Wave status** | `DONE` — `WAVE-1.18` closed 2026-11-26; `WAVE-1.19` is the next session |
+| **Session** | `Session: Stage-1-Wave-1.21` |
+| **Wave range covered** | `WAVE-1.21` — three work items (`WI-0100`, `WI-0105`, `WI-0098`); a hardening wave, no package, no migration, no route |
+| **Work-item range** | `WI-0100`, `WI-0105`, `WI-0098`; discoveries `WI-0106`, `WI-0107` logged `PROPOSED` |
+| **Wave status** | `DONE` — `WAVE-1.21` closed 2026-11-26; `WAVE-1.22` is the next session |
 | **Last updated** | 2026-11-26 |
-| **Completed in this session** | `WI-0037` the dual charting stack and `PiqPriceChart` (candles, volume, return attribution) · `WI-0038` the Plotly risk surfaces and the recorded option-chain read · five decisions before the first component (`DEC-068` … `DEC-072`) · `PiqCandleSeries`, `PiqAttributionBreakdown`, `PiqSurfaceGrid` (pure, unit-tested) · `PiqReturnAttribution`, `PiqRiskSurfaces`, the `/surfaces/{id}` page · one hand-written JS interop module with the vendored library · two client read methods and four contract families |
-| **Next work item** | `WI-0100` (`PROPOSED` → set `READY`) — in a **new** session (`Session: Stage-1-Wave-1.21`, Hardening & Cost Closure); open with `docs/handoff/Wave-1-21-Kickoff.md`. Order recorded in `DEC-073`: `1.21` → `1.22` (`WI-0102`) → `1.19` (Mermaid) → `1.20` |
+| **Completed in this session** | `WI-0100` the `SelectOpportunity` reload loop (fixed in the container, callers audited) · `WI-0105` the chart publish trimmed (**381 → 225 files**, **39 343 143 → 37 369 717 B**) · `WI-0098` `global.json` pins the **11.0.1xx** SDK band · four decisions before the first edit (`DEC-074` … `DEC-077`) · 8 new unit facts |
+| **Next work item** | `WI-0102` (`PROPOSED` → set `READY`) — in a **new** session (`Session: Stage-1-Wave-1.22`, Chart Completion); open with `docs/handoff/Wave-1-22-Kickoff.md`. Order recorded in `DEC-073`: `1.21` → `1.22` (`WI-0102`) → `1.19` (Mermaid) → `1.20` |
 
 ---
 
@@ -20,15 +20,17 @@
 
 | WI | Title | Status | Evidence |
 | :--- | :--- | :--- | :--- |
-| `WI-0037` | Dual charting stack and `PiqPriceChart` | `DONE` | `Components/PiqPriceChart.razor` (zone 3: latest recorded close + session, one candle per recorded session and a volume strip through `wwwroot/js/piq-price-chart.js`, the recorded attribution beside it, `PiqRecordedBarSeries` kept as the failure fallback) and `Components/PiqReturnAttribution.razor` (three recorded components, the platform's total, `SharpeRatio: null` → "not measured", an unreconciled total left as recorded). `Blazor-ApexCharts` **8.0.0** (MIT, self-hosted) and `lightweight-charts` **5.3.0** (Apache-2.0, vendored with its licence) are the approved packages (`DEC-068`, `DEC-069`). **No moving average is drawn** (`DEC-070`; `WI-0102`). Disposal is one handle, one owner, released once (`DEC-071`). 13 payload facts + 4 interop-contract facts + 3 recorded-contract reads |
-| `WI-0038` | Plotly risk surfaces and the recorded option-chain read | `DONE` | `Components/PiqRiskSurfaces.razor` (volatility surface and Greeks heatmap from recorded columns, recorded expectation bands, a gap for an unrecorded cell, collisions counted) on `Plotly.Blazor` **7.2.0** (MIT, self-hosted; `DEC-072`); `Pages/RiskSurfaces.razor` at `/surfaces/{id}`; `GET /api/opportunities/{id}/option-chain` (`Opportunity.Read`) over the existing `OptionContracts` table — no migration, no write path — with `OptionChainService.NoContractsRecordedNote` for an empty chain. 6 surface facts + 4 route integration facts. **Deferred, logged**: correlation matrix (`WI-0103`), simulated distribution (`WI-0104`) |
+| `WI-0100` | `SelectOpportunity` publishes only on a real change; the pages audited | `DONE` | `PiqSessionState.cs` compares `(SelectedOpportunityId, SelectedSymbol)` — identifier as `Guid?`, symbol ordinal, blank stored as `null` — and returns without raising `Changed` when nothing changed (`DEC-074`, `DEC-075`). The `_disposed` early return is still first, so a disposed container publishes nothing (`WI-0045`). **No page markup changed**: `OpportunityDetail.razor` still selects what it loaded (a deep link is the only place that knows the canonical pair) and now settles after **one** extra read; the caller audit is in `DEC-074`. 5 facts in `PiqSessionStateTests`, one shaped like the page (**2** loads, not unbounded) |
+| `WI-0105` | The chart packages publish builds and locales the client never loads | `DONE` | Trimmed, not accepted (`DEC-076`): `PIQ.Client.Wasm.csproj` removes three `StaticWebAsset` families — `plotly-basic-3.7.0.min.js` (loaded only when `UseBasicVersion`, which no component sets, and it cannot draw the surface/heatmap traces), the **49** ApexCharts `locales/*.json`, and the Ignite UI add-on. **381 → 225 files**, **39 343 143 → 37 369 717 B** (−156 files / −1 973 426 B). Kept: plotly's full build, `apexcharts.full.min.js` with its ES-module entry and wrapper, `apexcharts.css`, `plotly-interop`, the vendored `lightweight-charts`. Host facts: every loaded asset **200**, every excluded path **404**, deep links **200**. 3 facts in `PiqChartBundleTrimTests` |
+| `WI-0098` | Pin the SDK the gate runs on | `DONE` | Repository-root `global.json`: `11.0.100`, `rollForward: latestPatch`, `allowPrerelease: false` (`DEC-077`). `dotnet --version` from the root reports **11.0.100**; with the pin set to an absent band the same command says *"A compatible .NET SDK was not found."* — the pin fails closed. The gate was re-run once against the pin |
 
-Full evidence record: `docs/validation/validation-index.md` (`WAVE-1.18` section). Wave closure: `docs/handoff/Wave-1-18.md`.
-Decisions taken: `DEC-068` … `DEC-072` in `docs/handoff/decisions-log.md`.
+Full evidence record: `docs/validation/validation-index.md` (`WAVE-1.21` section). Wave closure: `docs/handoff/Wave-1-21.md`.
+Decisions taken: `DEC-074` … `DEC-077` in `docs/handoff/decisions-log.md`; discovery `WI-0106` (`PROPOSED`).
 
 ## 2. Verification Commands
 
 ```powershell
+dotnet --version                                 # 11.0.100 — pinned by global.json (DEC-077)
 dotnet build PIQ.slnx -c Release                 # 0 warnings, 0 errors                    → verified 2026-11-26
 
 # The gate needs named pipes. Inside a confined sandbox MSBuild reports "MSBuild server unavailable" and then
@@ -38,7 +40,7 @@ dotnet build PIQ.slnx -c Release                 # 0 warnings, 0 errors         
 # build timestamp — a green Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 429 passed / 0 failed → verified
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 437 passed / 0 failed → verified
 pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 119 passed / 0 failed → verified
 
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj       # http://localhost:5100 (Development)
@@ -49,11 +51,11 @@ pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, e
 The client reads its API address from `wwwroot/appsettings.json` (`PiqApi:BaseAddress`); the API allows
 `http://localhost:5002` through `PIQ:Cors:AllowedOrigins` in `appsettings.Development.json` and logs the allowed origins at
 startup. Sign in with the application token from `.env` (`PIQ_LOCAL_DEV_APPLICATION_TOKEN`) plus a local identity
-(`analyst` / `pm` / `admin` and their `PIQ_DEV_*_PASSWORD` values). Nothing in the bundle carries a secret — verified by
-scanning all **381** published files for each of the 9 non-trivial `.env` values (0 hits). The two chart packages load their
-engines from this application's own origin (`_content/…`), the vendored candlestick library is served from `js/vendor/`, and
-no chart asset comes from a CDN. Deep links are answered by the SPA fallback: `/dashboard/{id}` **200**, `/surfaces/{id}`
-**200**.
+(`analyst` / `pm` / `admin` and their `PIQ_DEV_*_PASSWORD` values). Nothing in the bundle carries a secret — verified after
+the trim by scanning all **225** published files for each of the 9 non-trivial `.env` values (0 hits). The two chart
+packages load their engines from this application's own origin (`_content/…`), the vendored candlestick library is served
+from `js/vendor/`, and no chart asset comes from a CDN. Deep links are answered by the SPA fallback: `/dashboard/{id}`
+**200**, `/surfaces/{id}` **200**, `/opportunities/{id}` **200**.
 
 Database (SQL Server, integrated security, `PIQ_SystemOfRecord` — **47 tables, 7 migrations**; this wave added none):
 
@@ -96,15 +98,17 @@ curl -s -X POST ... /api/opportunities/{id}/forecast-variance/calibration   # re
 ## 3. What Exists Now
 
 ```
-PIQ.slnx · Directory.Build.props (C# 13, nullable, warnings-as-errors) · compose.yaml · .env.example
+PIQ.slnx · global.json (SDK 11.0.100 / latestPatch, DEC-077) · Directory.Build.props (C# 13, nullable,
+                          warnings-as-errors) · compose.yaml · .env.example
 src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
                          Interfaces (… IOpportunityBarRepository, IOptionChainRepository)
                          Analytics/ (… RecordedBarSeries, RecordedOptionChain, ForecastVarianceCalculator)
 src/PIQ.Client.Shared/   package-free (DEC-061): Opportunity/Thesis/Metrics/Expectation/Event/Bar/Attribution/
                          OptionChain contracts, PiqClientJson (camelCase + name-only enums), PiqApiClient
-                         (12 read methods), PiqResult, PiqCredentials, PiqSessionState, PiqAgentDrawerState,
-                         PiqScoreScale/PiqScoreTone, PiqChartGeometry (radar + series), PiqChartPayloads
-                         (candles, attribution breakdown, surface grid), PiqTimeline, PiqDimensionLabels
+                         (12 read methods), PiqResult, PiqCredentials, PiqSessionState (publishes only on a real
+                         change, DEC-074/075), PiqAgentDrawerState, PiqScoreScale/PiqScoreTone, PiqChartGeometry
+                         (radar + series), PiqChartPayloads (candles, attribution breakdown, surface grid),
+                         PiqTimeline, PiqDimensionLabels
 src/PIQ.AgentEngine/     Model/ · Channels/ · Audit/ · Guardrails/ · Roles/ · Tools/ · Runtime/ · AddPiqAgentEngine
 src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, 23 entity configurations, 7 migrations,
                                      Repositories/ … OpportunityBarRepository, OptionChainRepository)
@@ -125,24 +129,31 @@ src/PIQ.Client.Wasm/     Layout/ · Shared/ (top bar, nav drawer, breadcrumbs, a
                          wwwroot/js/vendor/lightweight-charts(.LICENSE)
                          wwwroot/appsettings.json holds the API base address only; css/app.css carries the
                          zone grid and the chart canvases
-tests/PIQ.UnitTests/     429 tests (82 client facts: score scale, contracts, api client, session state,
-                                     drawer state, radar/series geometry, timeline, chart payloads, interop contract)
+                         PIQ.Client.Wasm.csproj carries the chart-asset trim (DEC-076)
+tests/PIQ.UnitTests/     437 tests (90 client facts: score scale, contracts, api client, session state,
+                                      drawer state, radar/series geometry, timeline, chart payloads, interop contract,
+                                      chart bundle trim)
 tests/PIQ.IntegrationTests/ 119 tests (6 CORS, 5 bars-route, 4 option-chain-route, 1 scoped-notification)
 docs/architecture/       PIQ-02 (×2), PIQ-04, PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 (the gate; DEC-050) · piq-test-runner/
-docs/handoff/            Wave-1-1 … Wave-1-7, Wave-1-10 … Wave-1-18 closures;
-                         Wave-1-2 … Wave-1-6, Wave-1-17, Wave-1-18 and Wave-1-19 Kickoffs;
-                         decisions-log.md (DEC-001 … DEC-072)
+docs/handoff/            Wave-1-1 … Wave-1-7, Wave-1-10 … Wave-1-18, Wave-1-21 closures;
+                         Wave-1-2 … Wave-1-6, Wave-1-17 … Wave-1-19 and Wave-1-21, Wave-1-22 Kickoffs;
+                         decisions-log.md (DEC-001 … DEC-077)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
 
 - **The client has no data of its own.** Every number on screen came from the API; an empty list is rendered as a named
   empty state, and a failed call as its own reason. There are no fixtures, no samples and no client-side scores.
+- **The selection publishes on a real change only** (`DEC-074`, `DEC-075`). `SelectOpportunity` compares
+  `(OpportunityId, Symbol)` and raises `Changed` only when the pair moves, so a page that selects the opportunity it just
+  loaded reads once more and then stops. The shell, breadcrumbs and drawer still hear every real change; nothing about
+  the event was silenced.
 - **No chart line is computed in the browser** (`DEC-035`, `DEC-070`). `PiqPriceChart` draws recorded OHLCV; the
   attribution chart draws three recorded columns and the platform's recorded total; the surfaces plot recorded implied
-  volatility and Greeks at recorded strikes and expirations. **There is no moving average**, no return series, no
-  volatility, no correlation and no simulation in the client, and each absence says why.
+  volatility and Greeks at recorded strikes and expirations. **There is no moving average yet**, no return series, no
+  volatility, no correlation and no simulation in the client, and each absence says why. The moving average is `WI-0102`
+  (`WAVE-1.22`), and it will be a platform-computed series when it lands.
 - **A cell the option chain does not cover is empty.** `PiqSurfaceGrid` leaves it `null` — no zero, no interpolation — and
   two recorded contracts in one cell plot the last one and are counted.
 - **Zone 3 is not "real-time".** It shows the **latest recorded close** with its session, because the platform holds no live
@@ -163,8 +174,12 @@ docs/handoff/            Wave-1-1 … Wave-1-7, Wave-1-10 … Wave-1-18 closures
 - **`/components` is a component preview, not the dashboard.** The dashboard is `/dashboard/{id}`.
 - **The Mermaid and workbench surfaces do not exist yet.** `WI-0039`, `WI-0040` and `WI-0044` are `PROPOSED` in
   `WAVE-1.19`–`WAVE-1.20`; the nav drawer names them rather than linking nowhere.
-- **The chart packages ship more than the client loads.** The publish folder carries **10 primary chart files / 7.27 MB**
-  including both `plotly` builds, 62 ApexCharts locale files and an unused `ignite-ui` script (`WI-0105`).
+- **The chart packages now publish only what the client can load** (`DEC-076`). The publish is **225 files / 35.64 MB**;
+  `plotly-basic`, the 49 ApexCharts locale files and the Ignite UI add-on are excluded by a `StaticWebAsset` removal in
+  `PIQ.Client.Wasm.csproj`, and the two engines the charts load are untouched. Restoring one of them is a decision, not a
+  config flip — `PiqChartBundleTrimTests` fails if an exclusion disappears.
+- **The SDK is pinned.** `global.json` fixes the **11.0.1xx** band; a machine without it fails with *"A compatible .NET SDK
+  was not found."*, which is the pin working, not a broken checkout (`DEC-077`).
 - **`GET …/bars` applies its limit to the newest sessions**, so a chart always reads the most recent window; the total
   recorded count travels beside the page. `GET …/option-chain` is bounded at 5 000 recorded contracts and ordered by
   expiration, then strike, then option type.
@@ -177,21 +192,20 @@ docs/handoff/            Wave-1-1 … Wave-1-7, Wave-1-10 … Wave-1-18 closures
 
 ## 5. Next Steps
 
-`WAVE-1.18` is closed. **Do not extend this session** — per `AGENTS.md` §7, open a new session and seed it with `AGENTS.md`,
-`project-specifications.md`, the backlog's `Wave 1.18` and `Wave 1.19` sections, `Wave-1-18.md`, `decisions-log.md`
-(`DEC-068` … `DEC-072`) and `Wave-1-19-Kickoff.md`.
+`WAVE-1.21` is closed. **Do not extend this session** — per `AGENTS.md` §7, open a new session and seed it with `AGENTS.md`,
+`project-specifications.md`, the backlog's `Wave 1.22` and `Wave 1.19` sections, `Wave-1-21.md`, `decisions-log.md`
+(`DEC-074` … `DEC-077`) and `Wave-1-22-Kickoff.md`.
 
-1. **`WAVE-1.21`** (`Session: Stage-1-Wave-1.21`) — Hardening & Cost Closure: `WI-0100` (the `SelectOpportunity` reload loop),
-   `WI-0105` (10 primary chart files / 7.27 MB published, unused) and `WI-0098` (pin the SDK). Entry point `WI-0100`; seed
-   `Wave-1-21-Kickoff.md`. Then `WAVE-1.22` (`WI-0102`, the recorded moving-average line), then `WAVE-1.19` (Mermaid), then
-   `WAVE-1.20` (workbenches) — the order `DEC-073` records: Mermaid's honest scope is a status-grouped graph and a one-hop
-   flow, while a live defect and a measured cost were open.
-2. **Carry-over candidates** — `WI-0102` (a recorded moving-average series), `WI-0100` (the `SelectOpportunity` reload loop:
-   a real defect in a page that exists), `WI-0103` (a recorded correlation), `WI-0105` (the chart bundle's unused weight),
-   `WI-0096` (component-render assertions), `WI-0101` (the domain assembly in the bundle), `WI-0095` (recorded turns),
-   `WI-0097` (how a deployed browser client obtains an application credential), `WI-0098` (pin the SDK), `WI-0104` (simulate a
-   distribution, or decline it), `WI-0091`, `WI-0092`, `WI-0093`, `WI-0094`, `WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`,
-   `WI-0090`, `WI-0071`–`WI-0072`, `WI-0074` and `WI-0041`–`WI-0043`.
+1. **`WAVE-1.22`** (`Session: Stage-1-Wave-1.22`) — Chart Completion: `WI-0102`, the recorded moving-average line. It is a
+   **platform analytic** (the platform computes over recorded bars and serves the series with its evidence; the client only
+   draws it), entry point `WI-0102`, seed `Wave-1-22-Kickoff.md`. Then `WAVE-1.19` (Mermaid, `WI-0039`), then `WAVE-1.20`
+   (workbenches) — the order `DEC-073` records.
+2. **Carry-over candidates** — `WI-0106` (the 5.08 MB Plotly wrapper assembly), `WI-0107` (the README's stale delivery
+   state and test command), `WI-0102` (the recorded moving-average series), `WI-0103` (a recorded correlation), `WI-0101`
+   (the domain assembly in the bundle), `WI-0096` (component-render assertions), `WI-0095` (recorded turns), `WI-0097`
+   (how a deployed browser client obtains an application credential), `WI-0104` (simulate a distribution, or decline it),
+   `WI-0091`, `WI-0092`, `WI-0093`, `WI-0094`, `WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`, `WI-0090`, `WI-0071`–`WI-0072`,
+   `WI-0074` and `WI-0041`–`WI-0043`.
 3. **Deferred, not scheduled** — a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`,
    a Level-1 decision), the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit).
    Mermaid is `WAVE-1.19`'s decision; the component system is `WAVE-1.20`'s.
@@ -202,15 +216,15 @@ docs/handoff/            Wave-1-1 … Wave-1-7, Wave-1-10 … Wave-1-18 closures
 | :--- | :--- | :--- |
 | The build gate needs named pipes, which a confined sandbox denies (`MSB3883`, or "MSBuild server unavailable" then "0 Errors" with no output) | A build fails with no diagnostic | Run the gate where the MSBuild/Roslyn servers can open a pipe; an environment constraint, not a code defect (recorded 2026-11-21, 2026-11-22, 2026-11-26) |
 | `dotnet test` cannot start the VSTest host (`Win32Exception (5)`) | Gate numbers come from the in-process runner in `tools/` | `tools/Run-PiqTests.ps1` is repository-owned and passes a real `-Filter`; it runs **Debug** output, so build Debug first and read the printed build time |
-| The client's "the charts render" claim rests on build + payload + interop + host facts | A rendering defect would not be caught by the suite (no browser instrument) | `WI-0096` (a component-test package) is the recorded route; the served-asset, deep-link and secret-scan checks are the current evidence |
+| The client's "the charts render" claim rests on build + payload + interop + host facts | A rendering defect would not be caught by the suite (no browser instrument) | `WI-0096` (a component-test package) is the recorded route; the served-asset, deep-link, trim and secret-scan checks are the current evidence |
 | `OptionContracts` has no ingestion path | `/surfaces/{id}` shows the empty-chain note on a real opportunity | The read is correct over an empty table; options ingestion is a separate item (not yet logged — log it when a wave needs a real chain) |
-| The chart packages publish **7.27 MB** across 10 primary files, including a `plotly` build and 62 locale files the client never loads | Every analyst downloads more than the charts need | `WI-0105` (`PROPOSED`): trim the publish or record why the whole distribution ships |
-| No moving-average series is recorded | `WI-0037`'s title overstates the chart; an analyst asking for the line gets a stated reason | `DEC-070` is the decision, `WI-0102` the item that would serve it from the platform |
+| The Plotly wrapper assembly is **5 082 393 B** (852 728 brotli) of the client — larger than the engine it wraps | Every analyst downloads ~0.85 MB compressed so three trace types can be declared in C# | `WI-0106` (`PROPOSED`): a `DEC-069`-style interop module, or a recorded decision to keep the wrapper |
+| The chart trim is an exclusion of package assets by name | A package upgrade that renames a file restores the weight without failing the build | `PiqChartBundleTrimTests` fails when an exclusion disappears; re-measure at the next wave that touches the chart stack (`DEC-076`) |
+| No moving-average series is recorded | `WI-0037`'s title overstates the chart; an analyst asking for the line gets a stated reason | `DEC-070` is the decision, `WI-0102` (`WAVE-1.22`) the item that serves it from the platform |
 | No recorded correlation or simulation | The two `WI-0038` surfaces that would imply one are absent | Logged as `WI-0103` and `WI-0104`; the recorded bands are drawn instead, labelled as recorded bands |
-| `PiqSessionState.SelectOpportunity` publishes on every call (`WI-0100`) | `OpportunityDetail.razor` re-reads the opportunity in a loop while open; a browser shows a request storm | Select only on a user action (the dashboard does), or fix the container: publish only when the selection changes |
 | A deployed browser client cannot hold the application token | The sign-in form asks an analyst for a shared secret | `WI-0097`: BFF, a gateway that separates the credential kinds, or Entra ID client credentials |
 | CORS allow-list is configuration | A new client origin fails as a browser network error | `PIQ:Cors:AllowedOrigins` is logged at startup; `ClientCorsTests` pin allow/deny behaviour |
-| No `global.json` pins the SDK | The "0-warning" gate runs on whichever SDK the machine has (11.0.100 here) | `WI-0098` |
+| The SDK pin refuses a machine without an 11.0.1xx SDK | A new checkout fails loudly instead of building on 10.x | Intended (`DEC-077`): install the band, or record a decision to move the pin — do not delete `global.json` |
 | No agent runtime is approved (`DEC-046` open) | A real model cannot be called | The seam, channels, roles, guardrail and audit row are complete and proven against the deterministic stub |
 | Nothing runs a role's turn loop in the host (`WI-0092`) | The engine is composed but idle; `POST /api/agents/execute` is still 501 | The dispatcher is a sequence a hosted service can drive; turns are not durable either (`WI-0095`) |
 | Nothing bounds a role's turn *rate* (`WI-0091`) | A real provider would be billed per turn with no ceiling | Queue size is bounded; the rate budget is the next gap before a provider is added |
@@ -224,10 +238,12 @@ docs/handoff/            Wave-1-1 … Wave-1-7, Wave-1-10 … Wave-1-18 closures
 
 ## 7. Discovered Items Logged, Not Executed
 
-`WAVE-1.18` logged four `PROPOSED` items and absorbed none: `WI-0102` (a recorded moving-average series, because the chart
-may not compute one), `WI-0103` (a correlation the platform records, which the matrix needs), `WI-0104` (a simulated scenario
-distribution, or a decision to decline it), and `WI-0105` (the chart packages publish every build and locale they ship —
-10 primary files / 7.27 MB). `WI-0096` stays `PROPOSED` (no component-test package was approved). Still `PROPOSED` from
-earlier waves: `WI-0091`, `WI-0092`, `WI-0093`, `WI-0094`, `WI-0095`, `WI-0097`, `WI-0098`, `WI-0100`, `WI-0101`, `WI-0071`,
-`WI-0072`, `WI-0074`, `WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`, `WI-0090` and the older `WI-0041`–`WI-0043`. See
+`WAVE-1.21` logged two `PROPOSED` items and absorbed neither. **`WI-0106`** — the published Plotly wrapper assembly is
+**5 082 393 B** (852 728 brotli), larger than the engine it wraps, because the wrapper generates a C# class per trace family
+and `PiqRiskSurfaces` uses three; it is the largest remaining single download after `WI-0105`'s trim. **`WI-0107`** — the
+README's delivery-state paragraph still says `WAVE-1.4` is next (eight waves stale) and its test command is `dotnet test`,
+which cannot start the VSTest host; only the prerequisite line that this wave's `global.json` falsified was corrected here.
+`WI-0096` stays `PROPOSED` (no component-test package was approved). Still `PROPOSED` from earlier waves: `WI-0091`,
+`WI-0092`, `WI-0093`, `WI-0094`, `WI-0095`, `WI-0097`, `WI-0101`, `WI-0102`, `WI-0103`, `WI-0104`, `WI-0071`, `WI-0072`,
+`WI-0074`, `WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`, `WI-0090` and the older `WI-0041`–`WI-0043`. See
 `docs/backlog/backlog-index.md`.
