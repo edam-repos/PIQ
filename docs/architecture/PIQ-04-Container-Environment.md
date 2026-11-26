@@ -272,6 +272,11 @@ user `app`. The pre-refinement image (API only) was 103 files / **131 339 416 B*
 | `GET /api/does-not-exist` | **404** `application/problem+json`, "No API route matches this path" — the shell is never served under `/api` |
 | a host with no `wwwroot` | **404** problem document at the first navigation and a startup line saying no bundle is hosted (`DEC-090`) |
 | the bundle's API address | `/`, rewritten at build time; the client resolves a relative value against the document base, so the development file keeps `http://localhost:5100/` |
+| every bundle file | served, whatever its extension — a known type keeps its media type, anything else travels as `application/octet-stream`; skipping an unknown type was how the client failed to boot (`WAVE-3.6`) |
+| a missing asset | **404** `application/problem+json`, never a 401: a missing file is not a missing credential (`WI-0168`) |
+
+Static files are registered **before** routing: a catch-all endpoint is selected during routing, and the static-file
+middleware defers to any selected endpoint (`WAVE-3.6`).
 
 No CDN (`DEC-083`), no second service, no new port. `PIQ:Cors:AllowedOrigins` now describes the development topology
 only (client 5002 → API 5100); the served client is same-origin.

@@ -114,6 +114,14 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 
+// The Blazor WebAssembly bundle, when this deployment carries one in wwwroot (WAVE-3.3-Refinement, DEC-124).
+// It must be registered BEFORE routing: the SPA fallback is a catch-all endpoint, and the static-file middleware
+// defers to any endpoint routing has already selected — so an asset requested after routing would reach the fallback
+// instead of the file (the boot failure WAVE-3.6 fixed). Static files also come before the application-token
+// checkpoint, because an asset download carries no platform credential, exactly as a CORS preflight does not
+// (DEC-062). A host with no wwwroot is unchanged: the middleware finds nothing and the API answers as before.
+app.UsePiqClientBundle();
+
 // Application token validation must precede authentication so no caller reaches identity resolution or
 // business functions without a valid platform credential (PIQ 06, §3.1).
 app.UseRouting();
@@ -121,12 +129,6 @@ app.UseRouting();
 // CORS runs before the application-token checkpoint: a browser preflight carries no credential by design, so
 // the policy must answer it rather than the gateway refusing it (DEC-062).
 app.UseCors(PiqCorsOptions.PolicyName);
-
-// The Blazor WebAssembly bundle, when this deployment carries one in wwwroot (WAVE-3.3-Refinement, DEC-124). Static
-// files are served before the application-token checkpoint because an asset download carries no platform credential,
-// exactly as a CORS preflight does not (DEC-062). A host with no wwwroot is unchanged: the middleware finds nothing and
-// the API answers exactly as before.
-app.UsePiqClientBundle();
 
 app.UsePiqSecurity();
 

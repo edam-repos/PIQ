@@ -2884,6 +2884,14 @@ reply. The consensus status is advisory: no route and no score depends on it, an
 
 **Consequences.** The served client is same-origin, so `PIQ:Cors:AllowedOrigins` remains a development-topology setting rather than a production one. `ClientBundleHostingTests` pins the shell, the deep link, the static-asset path, the JSON 404 and the named absence (**6 integration facts**); the smoke test adds the shell, the deep link and the `/api` 404 (**9 claims**). A future decision to serve the client from a CDN or a static host would have to replace this record, not bolt onto it.
 
+**Correction (`WAVE-3.6`, 2026-11-26).** This record's hosting shape was right and its proof was incomplete: the shell was served, but the client could not boot, because two rules were missing and one order was wrong.
+
+1. **Every file in the bundle is served, whatever its extension.** `UseStaticFiles` skips a file whose media type is not registered; `.dat` is the ICU data the WebAssembly runtime loads, so it was skipped and the request fell through to the application-token checkpoint as a 401. The bundle now uses a content-type provider that serves a known type with its real media type and anything else as `application/octet-stream` (`WI-0169`).
+2. **Static files are registered before routing.** A catch-all fallback is an endpoint selected during `UseRouting`, and the static-file middleware defers to a selected endpoint — so once the fallback covered file-like paths, static files stopped serving them altogether.
+3. **A file-like path with no file is a 404, not a 401** (`WI-0168`): the fallback's default `{*path:nonfile}` pattern let missing assets reach the gateway, where a missing file was reported as a missing credential.
+
+The smoke test grew the claim this exposed: it now reads a framework script out of the served shell and fetches it (**10 claims**). The original consequence — "no browser claim" — still stands; what changed is that the asset layer is proved file by file, not inferred from the shell.
+
 ### DEC-125 — The hosted group keeps two projects; the friction is fixed with one command and one honest log line, and self-containment waits for its trigger
 
 *Date*: 2026-11-26 (`WAVE-3.4`) · *Status*: Accepted (Level-1 direction, human lead — "go" on the recommended option)

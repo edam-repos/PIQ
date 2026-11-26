@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.5` |
-| **Wave range covered** | `WAVE-3.5` — single wave, opened by `DEC-126`: the programme close (README, counting conventions, hand-over record) |
-| **Work-item range** | `WI-0107`, `WI-0108`, `WI-0167` in this session (the operability wave's `WI-0165`, `WI-0166` closed before it); **40 items remain `PROPOSED`** and are registered in `Programme-Close.md` §3 |
-| **Wave status** | **`CLOSED`** — `WAVE-3.5` closes the programme on 2026-11-26: Stages 1–3 delivered, 31 waves, 127 work items `DONE`, 40 deferred with triggers. **There is no Stage 4 and no wave ahead; the next session needs its own Level-1 decision** |
+| **Session** | `Session: Stage-3-Wave-3.6` |
+| **Wave range covered** | `WAVE-3.6` — single wave, opened 2026-11-26 on the human lead's defect report: the served client did not boot |
+| **Work-item range** | `WI-0169` (the asset layer) and `WI-0168` (the honest 404); the close's `WI-0107`, `WI-0108`, `WI-0167` closed before it. **40 items remain `PROPOSED`** in `Programme-Close.md` §3 |
+| **Wave status** | **`DONE`** — `WAVE-3.6` fixes the served client on 2026-11-26; the programme remains closed (Stages 1–3, 32 waves, 129 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-26 |
-| **Completed in this session** | `README.md` rewritten (it cannot drift behind the waves; the runner is the gate) · the validation index's *Counting conventions* (47/8 vs 36/8, with the commands) · `docs/handoff/Programme-Close.md` (delivered scope, evidence, the 40 deferred items in six themes, accepted risks, next tracks) · the backlog PIN replaced · `DEC-126` |
-| **Next work item** | **None is `READY` — the programme is closed.** A next session needs a **Level-1 decision** (`DEC-126` §5): deployability and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), or the agent runtime (`WI-0092`, `WI-0095`, `WI-0091`, `DEC-046`). `docs/handoff/Programme-Close.md` is the hand-over; `Post-Stage-3-Decision.md` remains as the earlier options note |
+| **Completed in this session** | The bundle is served whatever its extension (the ICU `.dat` was skipped by the static-file middleware and refused as 401 — the boot blocker) · static files registered before routing · a missing asset is a 404 named as such · **2 new integration facts** · a tenth smoke claim that fetches a real framework script · image `piq/webapi:3.3.6` · `DEC-124` corrected |
+| **Next work item** | **None is `READY`.** A next session needs a **Level-1 decision** (`DEC-126` §5): deployability and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), or the agent runtime (`WI-0092`, `WI-0095`, `WI-0091`, `DEC-046`). `docs/handoff/Programme-Close.md` is the hand-over |
 
 ---
 
@@ -41,6 +41,8 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0107` | The README's delivery state and test command predate the waves | `DONE` | `README.md` rewritten: names `WAVE-3.5` and points at this handoff instead of enumerating waves; `tools/Run-PiqTests.ps1` with the Debug prerequisite as the gate; SDK 11.0.100 and the Edam clone pinned; counts **643 / 152** |
 | `WI-0108` | The migration count is one behind the database | `DONE` | `docs/validation/validation-index.md` § *Counting conventions*: both figures, both commands, the 2026-11-21 date of the eighth migration, the historical sections left as written, and the baseline **47 / 8** vs **36 / 8** |
 | `WI-0167` | The programme close record and the current PIN | `DONE` | `docs/handoff/Programme-Close.md` (§1 scope + totals, §2 commands, §3 the 40 items in six themes, §4 risks, §5 next); `DEC-126`; the backlog PIN is now 2026-11-26 |
+| `WI-0169` | The bundle's assets are served whatever their extension, so the runtime can boot | `DONE` | `ClientBundleHosting`'s `BundleContentTypeProvider` + static files registered **before** routing; `_framework/icudt_*.dat` **200** `application/octet-stream` (was 401), every extension in the bundle **200**; **2 new integration facts**; image `piq/webapi:3.3.6` |
+| `WI-0168` | An unmatched asset path answers 404, not 401 | `DONE` | `MapPiqClientFallback` uses `{*path}` and answers a problem 404 for a file-like path with no file; `/missing.js` **404** (was 401); integration fact `AMissingAssetIsA404AndNotAnAuthenticationFailure` |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.3` section). Wave closure:
 `docs/handoff/Wave-3-3.md`. Decisions: `DEC-117` … `DEC-122` in `docs/handoff/decisions-log.md`.
@@ -167,7 +169,7 @@ tests/PIQ.UnitTests/     643 tests      tests/PIQ.IntegrationTests/ 152 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1
-docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5 ·
+docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5, Wave-3-6 ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
                          decisions-log (DEC-001 … DEC-126)
 ```
@@ -195,6 +197,7 @@ docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refi
   shell, a deep link answers the same shell through the SPA fallback, and a path under `/api` stays a JSON 404 — the
   shell is never served over an API path. Static files are served **before** the application-token checkpoint, because
   an asset download carries no platform credential (`DEC-062`'s preflight precedent).
+- **Every bundle file is served, and a miss is a 404.** An extension the framework does not know (the ICU `.dat`) travels as `application/octet-stream`; a missing asset is a problem 404, never a 401 (`WAVE-3.6`). Static files are registered before routing, because a catch-all endpoint is selected during routing and static files defer to it.
 - **A bundle that is absent is a named absence.** A host with no `wwwroot` says so at startup and answers a problem
   document at the first navigation (`DEC-090`); it never returns an empty 200 or an HTML page over `/api`.
 - **The client's API address is rewritten at build time.** The staged bundle carries `{"PiqApi":{"BaseAddress":"/"}}`;

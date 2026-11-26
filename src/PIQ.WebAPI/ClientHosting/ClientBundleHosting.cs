@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.StaticFiles;
 
 namespace PIQ.WebAPI.ClientHosting;
 
@@ -35,6 +36,15 @@ public static class ClientBundleHosting
         "The path is under /api, which is answered as JSON. The client shell is never served here, so a mistyped " +
         "route fails as a 404 rather than as an HTML page a caller would try to parse as JSON.";
 
+    /// <summary>Title of the problem document served when a file-like path matches no static file.</summary>
+    public const string NoStaticFileTitle = "No static file matches this path";
+
+    /// <summary>Detail of the problem document served when a file-like path matches no static file.</summary>
+    public const string NoStaticFileDetail =
+        "The path names a file (it carries an extension) and no such file exists in this bundle. It is a 404 and " +
+        "not an authentication failure: a stale or mistyped asset URL is a missing file, not a missing credential " +
+        "(WAVE-3.6, WI-0168).";
+
     /// <summary>
     /// Adds the static-file middleware, default documents included. Call this <b>before</b> the application-token
     /// checkpoint: an asset download carries no platform credential, exactly as a CORS preflight does not
@@ -47,14 +57,23 @@ public static class ClientBundleHosting
         ArgumentNullException.ThrowIfNull(app);
 
         app.UseDefaultFiles();
-        app.UseStaticFiles();
+
+        // Every file in the bundle is served, including extensions the framework's provider does not know. The
+        // WebAssembly runtime asks for `_framework/icudt_*.dat`; an unknown type skipped by the middleware falls
+        // through to the gateway and is refused as unauthenticated, which is how a served client failed to boot
+        // (`WAVE-3.6`).
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            ContentTypeProvider = new BundleContentTypeProvider(),
+        });
 
         return app;
     }
 
     /// <summary>
-    /// Maps the SPA fallback: a navigation path the API does not own answers the bundle's <c>index.html</c>, while a
-    /// path under <c>/api</c> (or <c>/hangfire</c>) stays a JSON 404. Map it after every API endpoint.
+    /// Maps the SPA fallback: a navigation path the API does not own answers the bundle's <c>index.html</c>, a path
+    /// under <c>/api</c> (or <c>/hangfire</c>) stays a JSON 404, and a file-like path with no file stays a **404**
+    /// rather than reaching the application-token checkpoint. Map it after every API endpoint.
     /// </summary>
     /// <param name="app">Application to extend.</param>
     /// <returns>The same application for chaining.</returns>
@@ -62,7 +81,9 @@ public static class ClientBundleHosting
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapFallback(async (HttpContext context, IWebHostEnvironment environment) =>
+        // The explicit `{*path}` pattern replaces the default `{*path:nonfile}`: a missing asset must be answered as
+        // missing, not skipped and then refused as unauthenticated (WAVE-3.6, WI-0168).
+        app.MapFallback("{*path}", async (HttpContext context, IWebHostEnvironment environment) =>
             {
                 if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) ||
                     context.Request.Path.StartsWithSegments("/hangfire", StringComparison.OrdinalIgnoreCase))
@@ -70,6 +91,14 @@ public static class ClientBundleHosting
                     return Results.Problem(
                         title: NoApiRouteTitle,
                         detail: NoApiRouteDetail,
+                        statusCode: StatusCodes.Status404NotFound);
+                }
+
+                if (Path.HasExtension(context.Request.Path.Value))
+                {
+                    return Results.Problem(
+                        title: NoStaticFileTitle,
+                        detail: NoStaticFileDetail,
                         statusCode: StatusCodes.Status404NotFound);
                 }
 
@@ -109,5 +138,29 @@ public static class ClientBundleHosting
         return string.IsNullOrEmpty(environment.WebRootPath) || !Directory.Exists(environment.WebRootPath)
             ? 0
             : Directory.EnumerateFiles(environment.WebRootPath, "*", SearchOption.AllDirectories).Count();
+    }
+
+    /// <summary>
+    /// A content-type provider that serves <b>every</b> file in the bundle: a known extension keeps its real media
+    /// type, and anything else is served as <c>application/octet-stream</c> instead of being skipped. Skipping was
+    /// the boot failure: the ICU data file (<c>.dat</c>) has no registered type, so the static-file middleware passed
+    /// the request on and the gateway answered 401 (`WAVE-3.6`).
+    /// </summary>
+    private sealed class BundleContentTypeProvider : IContentTypeProvider
+    {
+        private static readonly FileExtensionContentTypeProvider Known = new();
+
+        /// <inheritdoc />
+        public bool TryGetContentType(string subpath, out string contentType)
+        {
+            if (Known.TryGetContentType(subpath, out var known))
+            {
+                contentType = known;
+                return true;
+            }
+
+            contentType = "application/octet-stream";
+            return true;
+        }
     }
 }

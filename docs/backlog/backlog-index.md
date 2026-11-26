@@ -137,6 +137,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.3` | Containerized Microservices Infrastructure | `EPIC-303` | 7 (+3 discovered, +4 refinement) | `DONE` |
 | **Stage 3** | `WAVE-3.4` | Hosted-Group Operability (one command, visible dependencies) | `EPIC-303` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.5` | Programme Close (README, counting conventions, hand-over record) | `EPIC-303` | 3 (+1 discovered) | `DONE` |
+| **Stage 3** | `WAVE-3.6` | The Served Client Boots (asset serving and honest 404s) | `EPIC-303` | 2 | `DONE` |
 
 ---
 
@@ -1068,6 +1069,7 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 | `Session: Stage-3-Wave-3.3-Refinement` | `WAVE-3.3-Refinement` | The client is the application's interface; the first session left it out of the image, so the correction is a session of its own (`DEC-123`) | `DONE` |
 | `Session: Stage-3-Wave-3.4` | `WAVE-3.4` | A second touch on a closed wave cannot be a second `-Refinement` session, so the operability follow-up is a wave of its own (`DEC-125`) | `DONE` |
 | `Session: Stage-3-Wave-3.5` | `WAVE-3.5` | The programme close: the README, the counting convention and the hand-over record with every deferred item and its trigger (`DEC-126`) | `DONE` |
+| `Session: Stage-3-Wave-3.6` | `WAVE-3.6` | A defect the close could not see: the served client did not boot, because an unknown file extension was skipped by the static-file middleware and refused as unauthenticated | `DONE` |
 
 As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
 analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
@@ -1535,10 +1537,60 @@ one — which, before this wave, was not possible from `README.md` or the handof
     stale or mistyped asset URL reports an authentication failure instead of naming the absence (`DEC-090`, `DEC-094`).
   * *Acceptance Criteria*: a request for a nonexistent path with an extension answers **404**; `/api/*` keeps its JSON
     problem 404; a navigation path still answers the shell; pinned by an integration fact.
-  * *Status*: `PROPOSED`
+  * *Status*: `DONE`
+  * *Evidence*: `MapPiqClientFallback` now takes an explicit `{*path}` pattern — the default `{*path:nonfile}` skipped
+    file-like paths — and a file-like path with no file answers a problem 404 naming the absence. **2 integration
+    facts** in `ClientBundleHostingTests` (`AMissingAssetIsA404AndNotAnAuthenticationFailure`, plus the unchanged
+    `/api` 404); against the running container `/missing.js` is **404** `application/problem+json` (was 401) and
+    `/api/does-not-exist` is **404**; the `WAVE-3.6` smoke test follows the shell's own framework-script reference and
+    gets **200** (claim 6 of 10).
 
 ---
 
+### WAVE-3.6: The Served Client Boots (`EPIC-303`)
+
+*Session Context*: `Session: Stage-3-Wave-3.6` — single wave, opened 2026-11-26 on the human lead's defect report
+*Focus*: the client the API serves must actually **boot**, and a missing file must be reported as missing. The asset
+layer is served whatever its extension, an unknown asset path is a **404**, and the smoke test now follows a real
+framework script the shell references. **No route, migration, package or client source changed.**
+*Wave Status*: `DONE` — `WI-0168`, `WI-0169` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.6`); closure record `docs/handoff/Wave-3-6.md`.
+
+**What the close could not see.** `WAVE-3.3-Refinement` proved the shell was *served* — HTTP status, content type and
+body — and said in its own limits that it made no browser claim (`DEC-091`). The human lead opened
+`http://localhost:5100` and got Blazor's *"An unhandled error has occurred"*. Three causes compounded:
+
+1. `UseStaticFiles` **skipped** `_framework/icudt_*.dat`, because `.dat` has no registered media type; the request
+   fell through to the application-token checkpoint and was refused **401**, so the runtime could not load its ICU
+   data and the app never started.
+2. The fallback's default pattern `{*path:nonfile}` matched no file-like path, so **any** missing asset was answered
+   **401** (`WI-0168`) — a missing file indistinguishable from a missing credential.
+3. Static files were registered **after** `UseRouting`, and a catch-all endpoint is selected during routing: once the
+   fallback pattern included files, static files deferred to it and stopped serving at all.
+
+#### EPIC-303: The bundle is served completely, and its misses are honest
+
+* `WI-0169` | `P1` | **The bundle's assets are served whatever their extension, so the WebAssembly runtime can boot**
+  * *Description*: `ClientBundleHosting` installs a content-type provider that serves **every** file in the bundle —
+    a known type with its real media type, anything else as `application/octet-stream` — and the static-file
+    middleware is registered **before** routing so a catch-all endpoint cannot take an asset path from it. The ICU
+    data file (`.dat`), the only extension in the bundle the framework's provider did not know, is the file whose
+    absence stopped the boot.
+  * *Acceptance Criteria*: `/_framework/icudt_*.dat` answers **200** `application/octet-stream` without a credential;
+    every extension present in the bundle answers 200; the shell and its framework script still answer 200; the smoke
+    test proves one framework script the shell itself references.
+  * *Status*: `DONE`
+  * *Evidence*: `UsePiqClientBundle` + `BundleContentTypeProvider`; `Program.cs` registers the bundle **before**
+    `UseRouting`. Probes against the running container: `.dat` **200** (`application/octet-stream`), `.wasm` **200**
+    (`application/wasm`), `.js` **200**, `.css`, `.json`, `.html`, `.png`, `.br`, `.gz` all **200** — one file per
+    extension found in the bundle. **8 integration facts** in the client-hosting suite (2 new for the asset layer);
+    the `WAVE-3.6` smoke test's first-framework-script claim is **200** (`_framework/dotnet.u8kqw8bbfh.js`, read from
+    the served shell).
+* `WI-0168` | `P3` | **An unmatched asset path answers 401, not 404** — closed here with its fix
+  * *Description*: see `§ WAVE-3.5` — logged at the close after being found while checking the served client.
+  * *Status*: `DONE` (evidence under `§ WAVE-3.5` and in the `WAVE-3.6` validation section)
+
+---
 ## 6. Traceability Matrix & ID Reference
 
 ```
@@ -1583,6 +1635,7 @@ Business Goal (IIM Platform)
            └── WAVE-3.3-Refinement: the client in the container (`DEC-123`, `DEC-124` -> WI-0161..WI-0164)
       └── WAVE-3.4: Hosted-Group Operability (`DEC-125` -> WI-0165, WI-0166)
       └── WAVE-3.5: Programme Close (`DEC-126` -> WI-0107, WI-0108, WI-0167)
+      └── WAVE-3.6: The Served Client Boots (-> WI-0168, WI-0169)
 ```
 
 ---

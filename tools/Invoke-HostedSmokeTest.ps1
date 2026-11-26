@@ -18,9 +18,11 @@
       GET  /                                        200  the client shell is served from the API's own origin
       GET  /dashboard/{id}                          200  the SPA fallback answers a deep link
       GET  /api/does-not-exist                      404  an unmatched API path stays JSON, never HTML
+      GET  (first framework script)                 200  the bundle's own assets load without a credential
 
-    The last three are the `WAVE-3.3-Refinement` addition (`DEC-124`): the WebAssembly bundle is in the image's
-    `wwwroot`, and an API path is never answered with the shell.
+    The last four are the client-hosting additions: `DEC-124` (`WAVE-3.3-Refinement`) for the shell, the deep link and
+    the JSON 404, and `WAVE-3.6` for the framework asset — the class whose absence stopped the client booting when the
+    static-file middleware skipped an unknown extension.
 
     It fails loudly: a non-zero exit and the failing check named.
 
@@ -127,10 +129,14 @@ $healthBody = $health.Content | ConvertFrom-Json
 $anonymous = Invoke-Http -Uri "$BaseUrl/api/opportunities"
 $anonymousBody = try { $anonymous.Content | ConvertFrom-Json } catch { $null }
 
-# The served client (`DEC-124`): the shell at the root, the SPA fallback for a deep link, and a JSON 404 under /api.
+# The served client (`DEC-124`): the shell at the root, the SPA fallback for a deep link, a JSON 404 under /api, and
+# the first framework script the shell itself references — the asset class whose absence stopped the client booting
+# (`WAVE-3.6`).
 $shell = Invoke-Http -Uri "$BaseUrl/"
 $deepLink = Invoke-Http -Uri "$BaseUrl/dashboard/$FixtureId"
 $unknownApi = Invoke-Http -Uri "$BaseUrl/api/does-not-exist"
+$frameworkScript = [regex]::Match($shell.Content, '_framework/[^"]+\.js').Value
+$asset = if ($frameworkScript) { Invoke-Http -Uri "$BaseUrl/$frameworkScript" } else { $null }
 
 $analystLogin = Invoke-Http -Method 'Post' -Uri "$BaseUrl/api/security/development-token" -ApplicationToken $applicationToken `
     -Body @{ userName = 'analyst'; password = $envValues['PIQ_DEV_ANALYST_PASSWORD'] }
@@ -218,6 +224,9 @@ Add-Claim -Claim 'GET /dashboard/{id} (SPA fallback)' -Expected 200 -Actual $dee
 
 Add-Claim -Claim 'GET /api/does-not-exist (never the shell)' -Expected 404 -Actual $unknownApi.StatusCode `
     -Detail ("content-type={0} named={1}" -f ($unknownApi.Headers['Content-Type'] -join ','), ($unknownApi.Content -match 'No API route matches this path'))
+
+Add-Claim -Claim 'GET (first framework script)' -Expected 200 -Actual $asset.StatusCode `
+    -Detail ("{0} content-type={1}" -f $frameworkScript, ($asset.Headers['Content-Type'] -join ','))
 
 Add-Claim -Claim 'GET /api/analytics/correlation (analyst, no Risk.Execute)' -Expected 403 -Actual $analystRisk.StatusCode `
     -Detail 'capability model, not a routing accident (DEC-109)'

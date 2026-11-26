@@ -24,12 +24,18 @@ public sealed class ClientBundleWebApplicationFactory : PiqWebApplicationFactory
         base.ConfigureWebHost(builder);
 
         // The image stages the client publish under wwwroot; the test stands a minimal shell in the same place rather
-        // than depending on a publish that the suite does not own.
+        // than depending on a publish that the suite does not own. The `.dat` file reproduces the extension the
+        // framework's content-type provider does not know, which is the file the WebAssembly runtime loads its ICU
+        // data from (WAVE-3.6).
         Directory.CreateDirectory(WebRoot);
         File.WriteAllText(
             Path.Combine(WebRoot, "index.html"),
             $"<!DOCTYPE html><html lang=\"en\"><head><base href=\"/\" /><title>PIQ</title></head>" +
             $"<body><div id=\"app\">{ShellMarker}</div></body></html>");
+
+        var framework = Path.Combine(WebRoot, "_framework");
+        Directory.CreateDirectory(framework);
+        File.WriteAllText(Path.Combine(framework, "icudt_fixture.dat"), "fixture-icu-data");
 
         builder.UseWebRoot(WebRoot);
     }
@@ -103,6 +109,35 @@ public sealed class ClientBundleHostingTests : IClassFixture<ClientBundleWebAppl
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);
         Assert.Contains("No API route matches this path", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFrameworkDataFileIsServedWithoutAPlatformCredential()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/_framework/icudt_fixture.dat");
+
+        // The WebAssembly runtime asks for its ICU data with an extension the framework's provider does not know.
+        // Skipping that file is how a served client failed to boot: the request fell through to the gateway and was
+        // answered 401 (WAVE-3.6). Every file in the bundle is served; an unknown type travels as octet-stream.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/octet-stream", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("fixture-icu-data", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AMissingAssetIsA404AndNotAnAuthenticationFailure()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/missing.js");
+
+        // A stale or mistyped asset URL is a missing file. It must not be reported as a missing credential
+        // (WI-0168): that turned every broken asset reference into a sign-in looking failure.
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("No static file matches this path", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     [Fact]

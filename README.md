@@ -65,7 +65,7 @@ pwsh -File tools/Start-HostedGroup.ps1
 ```
 
 One idempotent command: the development group and its healthchecks, the PostgreSQL `tsvector` schema, the image
-(`piq/webapi:3.3.0`, 335 files — API plus client), the containerised system of record, the repository's migrations, the
+(`piq/webapi:3.3.6`, 335 files — API plus client), the containerised system of record, the repository's migrations, the
 API, `/health`, then nine claims: `/health` 200, a tokenless 401, the shell at `/`, a deep link, the `/api` 404 as JSON,
 the analyst's 403, token issuance 200, the fixture seed and a recorded read. `-SkipSmoke` stops after `/health`.
 

@@ -2008,3 +2008,71 @@ validation sections are deliberately **not** rewritten.
   section" — is what keeps them honest; the next wave that changes them owns them.
 * **The release marker is `v0.3.0-stage3`** — an annotated tag on the programme-close commit, created on the human lead's
   direction after this record was written. It is local and reversible (`DEC-126`); nothing is pushed.
+
+---
+
+## WAVE-3.6 · Work Items `WI-0169`, `WI-0168` (validated 2026-11-26)
+
+*Session*: `Stage-3-Wave-3.6` — a defect fix opened on the human lead's report that `http://localhost:5100` showed
+Blazor's *"An unhandled error has occurred"*. *Scope*: the served bundle's asset layer and the status code for a missing
+asset. **No route, migration, package or client source changed.**
+
+### The defect, in three parts
+
+| Part | Cause | Proof it was real |
+| :--- | :--- | :--- |
+| The boot blocker | `UseStaticFiles` skips an extension with no registered media type; `.dat` is one, so `_framework/icudt_EFIGS.tptq2av103.dat` fell through to the application-token checkpoint and was answered **401** | `docker logs` showed `Application token validation failed for GET /_framework/icudt_EFIGS.tptq2av103.dat`; the file exists (550 832 B) |
+| The honest-404 defect (`WI-0168`) | the fallback's default pattern is `{*path:nonfile}`, so no file-like path matched an endpoint and the gateway refused it as unauthenticated | `/missing.js` answered **401**; every unfingerprinted asset name did too |
+| The ordering trap | static files were registered after `UseRouting`; a catch-all endpoint is selected during routing, and the static middleware defers to a selected endpoint | the first fix attempt answered **404** for the `.dat` file — the file was never reached |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **643 passed / 0 failed** (unchanged) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** — the 152 of the close plus **2 new facts** |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **10 claims held**, exit 0 (was 9) |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.6`**, id `sha256:a8064a32d5b121063146ba7e938522a26bad08d72c1d9992b4c5edd8d2539680`, **157 975 512 B** |
+
+### The bundle, served completely
+
+One file per extension found in the image's `wwwroot`, requested without a credential against the running container:
+
+| Extension | Status | Content type |
+| :--- | ---: | :--- |
+| `.dat` (ICU data — the boot blocker) | **200** | `application/octet-stream` |
+| `.wasm` | **200** | `application/wasm` |
+| `.js` | **200** | `text/javascript` |
+| `.css` | **200** | `text/css` |
+| `.json` | **200** | `application/json` |
+| `.html` | **200** | `text/html` |
+| `.png` | **200** | `image/png` |
+| `.br` / `.gz` | **200** | `application/octet-stream` / `application/x-gzip` |
+
+And the misses are honest now: `/missing.js` → **404** `application/problem+json` ("No static file matches this path"),
+`/api/does-not-exist` → **404** (unchanged), a navigation path → **200** the shell.
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0169` | The ICU data file is served without a credential; every extension in the bundle is served; the shell and a real framework script still answer 200; the smoke proves it | `BundleContentTypeProvider` serves a known type with its media type and anything else as `application/octet-stream`; `Program.cs` registers the bundle **before** `UseRouting`; the table above; **2 new integration facts** (`AFrameworkDataFileIsServedWithoutAPlatformCredential` pins the 200 and the octet-stream type over a `.dat` fixture); smoke claim 6 fetches the first `_framework/*.js` referenced by the served shell → **200** |
+| `WI-0168` | A file-like path with no file answers 404; `/api/*` keeps its JSON 404; a navigation path still answers the shell; pinned by an integration fact | `MapPiqClientFallback` uses the explicit `{*path}` pattern and answers a problem 404 naming the absence; `AMissingAssetIsA404AndNotAnAuthenticationFailure`; `/missing.js` and `/api/does-not-exist` both **404** in the container; a deep link **200** |
+
+### Correction recorded
+
+`WAVE-3.3-Refinement`'s record says the served client was proved by HTTP facts and that no browser claim was made —
+both still true, and both were true of a client that could not boot. `DEC-124` is corrected in place (additive note) so
+the decision now states the two rules the fix established: static files before routing, and every bundle file served
+whatever its extension. The limits of the refinement record are left as written.
+
+### Limits
+
+* **The boot is now proved by its asset layer, not by a browser.** The ICU file that stopped it answers 200 and the
+  runtime script the shell names is served; whether the page renders is still `DEC-091`'s open question (`WI-0096`).
+* **A dotted client route would be answered 404.** The fallback treats a path with an extension as an asset; no current
+  route has a dot in its last segment, and a future one would need the rule revisited.
+* **The tag `piq/webapi:3.3.6` is a rebuild of the same deliverable**, not a new feature line; the id above is the
+  artefact that was proved.
