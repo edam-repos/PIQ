@@ -242,6 +242,11 @@ Level-1 authorization, as `DEC-110` did for this session. Its seed is `docs/hand
 **`WAVE-3.3` has no work items.** Its session opens with the analysis that creates them from **`WI-0151`** (this session's
 blocks ended at `WI-0150`) and writes the section *with* its master-table row.
 
+**It is the last wave the backlog defines.** There is no Stage 4 and no `WAVE-3.4`; when `WAVE-3.3` closes, the next session is
+a human decision — a new stage, a `-Refinement` session over a closed wave, or one of the carry-overs — and it needs its own
+recorded authorization. The seed for `WAVE-3.3` states this at its head so a reader cannot mistake it for a stop in the
+middle of a roadmap.
+
 Carry-over candidates, unchanged and still `PROPOSED` (not in the completed sessions' scope): `WI-0149` (the `ML.NET`
 package decision), `WI-0150` (a durable applied-weights record), `WI-0136` (bulk historical EOD ingestion), `WI-0137` (a
 recorded portfolio/position model), `WI-0138` (an options ingestion path), `WI-0139` (a risk surface over the cohort reads),

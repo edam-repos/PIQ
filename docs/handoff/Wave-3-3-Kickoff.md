@@ -1,5 +1,22 @@
 # `WAVE-3.3` Kickoff · Containerized Microservices Infrastructure
 
+**Open the session with this declaration** (`AGENTS.md` §7 — a reader must never infer the extent of a session from its
+history):
+
+```
+Session: Stage-3-Wave-3.3        single wave
+wave range   WAVE-3.3
+item range   none yet — the analysis allocates from WI-0151
+seed         docs/handoff/Wave-3-3-Kickoff.md
+state        DEFERRED — needs a Level-1 authorization decision
+next item    the analysis that creates WI-0151… (nothing is READY)
+```
+
+**This is the last wave in the defined roadmap.** The backlog defines Stage 1, Stage 2 and Stage 3 (`WAVE-3.1`–`WAVE-3.3`,
+`EPIC-301`–`EPIC-303`); there is **no Stage 4 and no `WAVE-3.4`**. When `WAVE-3.3` closes, what comes next is a human
+decision — a new stage, a refinement of a closed wave (`AGENTS.md` §7's `-Refinement` form), or one of the carry-overs — and
+that decision needs its own recorded authorization, exactly as this one does.
+
 **Session**: `Session: Stage-3-Wave-3.3` — **single wave** (one wave per session, `AGENTS.md` §7).
 **Status**: **`DEFERRED`** — this brief is a seed, not an authorization. The wave opens only when a human decision records its
 Level-1 authorization, as `DEC-110` did for `WAVE-3.1..3.2`.
@@ -58,6 +75,13 @@ Three questions decide the wave:
    browser cannot hold an application token (`WI-0097`).
 3. **Who the platform is when nobody is at the keyboard.** `DEC-017` deferred the Entra tenant and Development mocks the
    issuer. A hosted deployment needs real identities — and `WI-0042` (per-service managed identities) is still `PROPOSED`.
+
+**Not in this wave** (`AGENTS.md` §7 perimeter control). A deployment does not authorize any of the open items:
+`WI-0149` (`ML.NET`), `WI-0150` (a durable applied-weights record), `WI-0136` (bulk historical EOD ingestion), `WI-0137` (a
+recorded portfolio/position model), `WI-0138` (an options ingestion path), `WI-0139` (a statistical or risk surface),
+`WI-0114` (the component-system procurement), `WI-0097` (the deployed client's application credential) and `WI-0127` (the
+test-host scheduler override). A deployment that needs one of them stops and logs it as its own authorized item rather than
+absorbing it — the perimeter rule that kept the earlier waves out of each other's scope.
 
 ## 3. Day-one decisions, before the first manifest (record them as `DEC-117` onward)
 
