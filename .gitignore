@@ -365,3 +365,6 @@ FodyWeavers.xsd.tmp/
 # PIQ container-group secrets (copy .env.example -> .env)
 .env
 
+# The publish output the container image is built from (tools/Build-PiqImage.ps1)
+.artifacts/
+

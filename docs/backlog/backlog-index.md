@@ -134,7 +134,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 2** | `WAVE-2.4` | Multi-Domain Portfolio Risk Analytics | `EPIC-204` | 4 (+3 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.1` | Statistical Machine Learning Engine | `EPIC-301` | 5 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.2` | Automated Strategy Calibration Engine | `EPIC-302` | 4 (+1 discovered) | `DONE` |
-| **Stage 3** | `WAVE-3.3` | Containerized Microservices Infrastructure | `EPIC-303` | not analysed | `DEFERRED` |
+| **Stage 3** | `WAVE-3.3` | Containerized Microservices Infrastructure | `EPIC-303` | 7 (+3 discovered) | `DONE` |
 
 ---
 
@@ -1062,12 +1062,18 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 | Session | Waves | Why grouped | Status |
 | :--- | :--- | :--- | :--- |
 | `Session: Stage-3-Wave-3.1..3.2` | `WAVE-3.1`, `WAVE-3.2` | The calibration loop consumes the ML engine's scores; the engine's contract is the loop's input | `DONE` |
-| `Session: Stage-3-Wave-3.3` | `WAVE-3.3` | Deployment touches security, configuration and infrastructure — a `Significant` change on its own, and the wave that makes the app hosted | `DEFERRED` |
+| `Session: Stage-3-Wave-3.3` | `WAVE-3.3` | Deployment touches security, configuration and infrastructure — a `Significant` change on its own, and the wave that makes the app hosted. Opened and closed 2026-11-26 by `DEC-117` as the **image-only arm** | `DONE` |
 
 As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
 analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
 `WAVE-3.1..3.2` was authorized by the human lead's "approved. go" of 2026-11-26 and recorded as `DEC-110`; it allocated
 `WI-0140` … `WI-0148` in one block, and its closure is `docs/handoff/Wave-3-1-3-2.md`.
+
+`WAVE-3.3` was authorized by the human lead's choice of the **image-only arm** and recorded as `DEC-117` — the
+kickoff's first of three options. It allocated `WI-0151` … `WI-0157` in one block (the previous block ended at
+`WI-0150`), logged `WI-0158` … `WI-0160` as discoveries, and closed the same day: closure
+`docs/handoff/Wave-3-3.md`, evidence `docs/validation/validation-index.md` § `WAVE-3.3`, and the decision that opens
+the next session in `docs/handoff/Post-Stage-3-Decision.md` — because **this was the last wave the roadmap defines**.
 
 ### WAVE-3.1: Statistical Machine Learning Engine (`EPIC-301`)
 
@@ -1216,11 +1222,138 @@ rather than rewritten.
 
 ### WAVE-3.3: Containerized Microservices Infrastructure (`EPIC-303`)
 
-*Session Context*: `Session: Stage-3-Wave-3.3` — **not opened**
-*Focus*: package the solution into containers and deploy to AKS or Azure Container Apps.
-*Wave Status*: `DEFERRED` — no work items exist below it. It opens with its own analysis, allocating from **`WI-0151`**,
-and needs the Level-1 authorization the kickoff `docs/handoff/Wave-3-3-Kickoff.md` must record. Packaging touches
-security, configuration and infrastructure, so it is a `Significant` change on its own (`AGENTS.md` §5).
+*Session Context*: `Session: Stage-3-Wave-3.3` — single wave, opened 2026-11-26 by `DEC-117` (the human lead's
+Level-1 direction: the **image-only arm**)
+*Focus*: prove that this repository's API runs as a container against a containerised system of record — a pinned
+image built from the source, the repository's own migrations applied to that store, and a smoke test recorded as status
+codes, bodies and counts. **No environment is created, nothing is pushed, and no client payload is shipped.**
+*Wave Status*: `DONE` — `WI-0151` … `WI-0157` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.3`); closure record `docs/handoff/Wave-3-3.md`.
+
+**The authorization, and what it declined (`DEC-117`).** The kickoff was written `DEFERRED` and was a seed, not a
+permission. The human lead was asked which scope to authorize and chose **"Authorize, image-only arm"**: build a
+reproducible image, prove it locally, and record the cloud arm as declined-for-now. `AGENTS.md` §4's sign-off for
+altering the deployment architecture is that direction and no more. Declined in the same record, each as its own
+`PROPOSED` item rather than absorbed: the AKS/Container Apps target, a registry push, ingress and TLS, Key Vault,
+per-service managed identities and a real Entra tenant (**`WI-0158`**); serving the WASM client from the hosted host
+(**`WI-0159`**); a single scheduler in a multi-replica deployment (**`WI-0160`**).
+
+**The six day-one decisions the kickoff required**, taken before the first manifest: the hosted group carries its own
+system of record on 1435 while the development instance keeps integrated security (`DEC-118`); the identity model is the
+development issuer, labelled non-production, and the image serves no browser (`DEC-119`); secrets arrive as environment
+variables from the git-ignored `.env` and are never baked (`DEC-120`); the image is a pinned multi-stage build of the
+publish output, tagged `piq/webapi:3.3.0`, kept local (`DEC-121`); and "deployed" is four HTTP facts, the migration
+counts and the image scan — never a running container (`DEC-122`).
+
+**What this wave does not do, by decision.** It does not create an Azure environment, push an image, create a tenant,
+assign a managed identity, write a Kubernetes manifest, serve the client bundle or change a route, a migration, a
+client file or a stored fact.
+
+#### EPIC-303: The image, the hosted group and the proof
+
+* **FEAT-3031: The image and the group it runs in**
+  * `WI-0151` | `P1` | **The runtime image — a pinned multi-stage build that ships the publish output and nothing else**
+    * *Description*: one `deploy/Dockerfile` builds `src/PIQ.WebAPI` in a `mcr.microsoft.com/dotnet/sdk:11.0.100` stage
+      (`global.json`, `DEC-077`) and copies only the Release publish output into
+      `mcr.microsoft.com/dotnet/aspnet:10.0` (the TFM is `net10.0`). The runtime stage has no SDK, no source and no
+      test host, runs as the image's non-root `APP_UID`, listens on `8080`, and is tagged `piq/webapi:3.3.0`
+      (`DEC-121`). A `.dockerignore` keeps `.env`, `bin/`, `obj/`, `.git/` and the test projects out of the build
+      context.
+    * *Acceptance Criteria*: `docker build -f deploy/Dockerfile -t piq/webapi:3.3.0 .` succeeds from a clean context;
+      the image's `/app` holds the published files and **no** `.cs`, no `.env` and no SDK (`dotnet --list-sdks` in the
+      image prints nothing); `docker run` serves `/health`; the image digest is recorded in the validation evidence.
+    * *Status*: `DONE`
+  * `WI-0152` | `P1` | **The hosted group — the system of record as a container and the API beside it**
+    * *Description*: `compose.hosted.yaml` adds the two services the development group deliberately lacks: a
+      `system-of-record` SQL Server 2025 container on **1435** with its own `piq_sor_mssql` volume, the
+      `catalog-mssql` healthcheck pattern and `MSSQL_SA_PASSWORD` from `.env`; and an `api` service built from
+      `deploy/Dockerfile` that joins the external `piq` network and reaches `postgres`, `catalog-mssql`, `rabbitmq` and
+      the system of record by service name. The API runs the development identity model, with scheduling disabled and
+      the bus pointed at the broker, every secret declared as `${KEY:?}` so a missing value stops the group (`DEC-118`,
+      `DEC-119`, `DEC-120`).
+    * *Acceptance Criteria*: with the development group up, `docker compose -f compose.hosted.yaml up -d --build`
+      reports both services healthy; the API's startup log names the environment, the four connection facts and the
+      disabled scheduler; `/health` answers 200 with a body naming `PIQ.WebAPI`; `docker compose -f compose.hosted.yaml
+      config` shows no literal secret.
+    * *Status*: `DONE`
+  * `WI-0153` | `P1` | **The hosted schema is the migration's — 47 tables and 8 applied migrations**
+    * *Description*: apply the repository's migrations to the containerised store with
+      `PIQ_SQLSERVER_CONNECTION` set to the hosted DSN (`SqlServerDbContextDesignTimeFactory`), proving the hosted
+      database is the same schema the gate verifies and not a second model (`DEC-118`). The host never migrates at
+      startup, so this is an explicit operator step, documented with its failure behaviour.
+    * *Acceptance Criteria*: `sys.tables` reports the **36** tables the migrations create — not the host's 47, which
+      is those 36 plus Hangfire's 11 runtime tables — and `__EFMigrationsHistory` reports **8** rows; a table-by-table
+      diff against the host instance returns exactly those 11 Hangfire tables and nothing else; a second
+      `dotnet ef database update` reports that no migrations were applied.
+    * *Status*: `DONE`
+
+* **FEAT-3032: The proof the deployment happened**
+  * `WI-0154` | `P1` | **The hosted smoke test, recorded as numbers**
+    * *Description*: `tools/Invoke-HostedSmokeTest.ps1` runs the four claims `DEC-122` fixed and prints each status code
+      and body: `/health` 200; `/api/opportunities` without a credential **401** (the application-token checkpoint);
+      the analyst identity on `/api/analytics/correlation` **403** (no `Risk.Execute`); the pm identity on
+      `/api/opportunities` **200** with the seeded fixture row. It seeds one clearly-labelled opportunity into the
+      disposable store idempotently, so a second run changes nothing.
+    * *Acceptance Criteria*: the script exits **0** and prints the four status codes and bodies; the `403` is the
+      analyst's capability and not a routing accident (the pm receives 200 on the same host); a second run prints the
+      same four facts and inserts no second fixture; the script fails loudly (non-zero, naming the check) when a host
+      is absent.
+    * *Status*: `DONE`
+  * `WI-0155` | `P1` | **No secret in the image — the scan over the runtime stage**
+    * *Description*: the published output is the base the secret scan has used since `WAVE-1.11`, and an image is
+      published output (`DEC-120`). Scan every file in the image's application directory for each non-trivial `.env`
+      value, prove `.env` is absent from the image, and prove the committed configuration still carries `${NAME}`
+      placeholders only.
+    * *Acceptance Criteria*: the image scan reports **0 hits** across its file count × the non-trivial `.env` values,
+      with both numbers recorded; `/app/.env` does not exist; `appsettings*.json` inside the image contains no
+      resolved value; `docker history` names no secret. The scan command is in the validation record and can be
+      re-run.
+    * *Status*: `DONE`
+
+* **FEAT-3033: The record and the unchanged platform**
+  * `WI-0156` | `P2` | **The runbook and the architecture record for the hosted group**
+    * *Description*: `docs/architecture/PIQ-04-Container-Environment.md` §7 prescribed this switch and said when it
+      should happen; it is now taken. Record the hosted group in the same document — the two-command first run, the
+      migration step and its failure behaviour, the DSN table, the ports, the shutdown that destroys the fixture and
+      the traps specific to a Linux container — and keep the development group's story intact.
+    * *Acceptance Criteria*: every command in the new section has been run in this session and matches the script;
+      the document names what is *not* containerised (the development system of record, the client, the cloud target)
+      and why; the traceability block names `WAVE-3.3` and `DEC-117` … `DEC-122`.
+    * *Status*: `DONE`
+  * `WI-0157` | `P1` | **Prove the deployment changed no platform fact**
+    * *Description*: a deployment wave must be able to say that the platform it packaged is the platform the tests
+      pin: no route added, no migration added, no client file changed, no package added, and the same suite counts.
+      Re-run the gates after the artefact exists and record the numbers.
+    * *Acceptance Criteria*: Release build **0 warnings / 0 errors**; unit suite **639 passed / 0 failed**, integration
+      suite **146 passed / 0 failed**; the route table and the migration list are unchanged; the client publish count
+      and size are unchanged; `pwsh -File tools/Verify-SessionSeam.ps1` exits 0.
+    * *Status*: `DONE`
+
+#### EPIC-303 discoveries (`PROPOSED`)
+
+* `WI-0158` | `P2` | **The cloud arm the wave title names — AKS or Container Apps, registry, ingress, Key Vault and a tenant**
+  * *Description*: `DEC-117` declined the cloud target for this session. What an environment would need, none of which
+    exists on this workstation today: an Azure subscription and `az` CLI, a registry (and a push, which is outside the
+    agent's `DEC-048` authorization), a hosting choice with its cost recorded (AKS cluster to keep vs. Container Apps
+    with no Kubernetes surface), ingress with TLS, Key Vault as the secret store (`DEC-120` declined it here), per-service
+    managed identities (`WI-0042`) and the real Entra tenant (`DEC-017`), plus a production database decision
+    (`DEC-118`'s `sa` is a local fixture, not a production credential). Each is a `Significant` change with its own
+    assessment.
+  * *Status*: `PROPOSED`
+* `WI-0159` | `P2` | **Serve the WASM client from the hosted host — the payload the image does not carry**
+  * *Description*: verified absence: `src/PIQ.WebAPI` has no static-file middleware and no SPA fallback, so an image
+    that "serves the client" would need a product change, not a `COPY` (`DEC-121`). The client publish is 232 files /
+    46 283 129 B served by its own host today; the hosted group has no host for it. Adding one means static-file
+    serving, the SPA fallback, the `PiqApi:BaseAddress` decision (same origin), CORS consequences (`DEC-062`) and the
+    render evidence `DEC-091` still demands.
+  * *Status*: `PROPOSED`
+* `WI-0160` | `P3` | **One scheduler in a multi-replica deployment**
+  * *Description*: Hangfire starts in the host and writes to the system of record, so N replicas enqueue the same
+    recurring jobs N times. The hosted group sidesteps this by disabling the scheduler (`PIQ:Scheduling:Enabled=false`),
+    which is honest for one replica and false for a scaled deployment. A leader election, a dedicated worker role or a
+    documented single-replica limit is the fix, and it is adjacent to `WI-0127` (the test host's scheduler override) but
+    not the same defect.
+  * *Status*: `PROPOSED`
 
 ---
 
@@ -1264,7 +1397,7 @@ Business Goal (IIM Platform)
  └── Stage 3: Predictive Intelligence Roadmap
       ├── WAVE-3.1: Statistical Machine Learning Engine (EPIC-301, FEAT-3011..FEAT-3012 -> WI-0140..WI-0144)
       ├── WAVE-3.2: Automated Strategy Calibration Engine (EPIC-302, FEAT-3021 -> WI-0145..WI-0148)
-      └── WAVE-3.3: Containerized Microservices Infrastructure (EPIC-303, not analysed) -> DEFERRED
+      └── WAVE-3.3: Containerized Microservices Infrastructure (EPIC-303 -> WI-0151..WI-0157, `DEC-117`)
 ```
 
 ---

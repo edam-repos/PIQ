@@ -1,7 +1,13 @@
 # PIQ-04 · Containerized Solution Environment (`compose.yaml`)
 
 *Derived from `docs/overview/PIQ 04 Technology Stack.docx`*  
-*Delivered by `WAVE-1.7` · Work Item `WI-0046` (`DEC-012`); `rabbitmq` added by `WAVE-2.1` (`WI-0118`, `DEC-096`)*
+*Delivered by `WAVE-1.7` · Work Item `WI-0046` (`DEC-012`); `rabbitmq` added by `WAVE-2.1` (`WI-0118`, `DEC-096`);
+the **hosted group**, the API image and the containerised system of record added by `WAVE-3.3` (`WI-0151` … `WI-0157`,
+`DEC-117` … `DEC-122`).*
+
+Two compose projects now exist and that is deliberate: `compose.yaml` is the **development group** (unchanged, the
+system of record stays on the host) and `compose.hosted.yaml` is the **hosted group** (§8), which adds the two
+containers a deployment check needs. Neither replaces the other.
 
 ---
 
@@ -152,13 +158,122 @@ needs a SQL Server instance plus the `InitialCreate` migration before `dotnet ru
 4. Add `system-of-record-db-init` following the `catalog-db-init` pattern, and delete the host-instance step from
    §2 of this runbook.
 
-**Not done now on purpose.** Integrated security disappears the moment the database moves, and the credentials
-that replace it would sit in `.env` next to the catalog password. Trading a working, backed-up instance for a
-container password in the tree is a net loss until reproducibility actually blocks someone.
+**What `WAVE-3.3` did with this position (`DEC-118`).** The switch was taken **without trading the development
+instance for a password in the tree**: the containerised system of record lives in the *hosted group* (§8), on a
+disposable volume, while `compose.yaml` and `dotnet run` keep the host instance and Windows integrated security
+exactly as this section describes. The condition this section named — "a second developer or machine must reproduce
+the environment without installing SQL Server" — is met by `compose.hosted.yaml`, which needs no host instance at all.
+The trade the section warned about is real and is contained: the hosted store's `sa` credential is a **local fixture**
+value in the git-ignored `.env`, the store holds no data of value, and `docker compose -f compose.hosted.yaml down -v`
+destroys it. It is **not** the production database decision; managed identity on Azure SQL is `WI-0158`.
 
 ---
 
-## 8. Traceability
+## 8. The Hosted Group — the switch, taken (`WAVE-3.3`)
+
+The hosted group is **the deployment check**, not a production environment. It answers one question: *does this
+repository's API run as a container against a database this repository's migrations built?* It answers it with an
+image, two containers, eight migrations and six recorded claims (`DEC-117` … `DEC-122`).
+
+```
+┌──────────────────────────── piq network (external) ────────────────────────────┐
+│                                                                                │
+│  piq-postgres            piq-catalog-mssql            piq-rabbitmq              │
+│  (development group)     (development group)          (development group)       │
+│        ▲                        ▲                            ▲                 │
+│        │                        │                            │                 │
+│  ┌─────┴────────────────────────┴────────────────────────────┴──────┐          │
+│  │ piq-hosted-api · piq/webapi:3.3.0 · :8080 → host :5100           │          │
+│  │ ASPNETCORE_ENVIRONMENT=Development · scheduler disabled          │          │
+│  └───────────────────────────────┬──────────────────────────────────┘          │
+│                                  │ SQL authentication                          │
+│  ┌───────────────────────────────▼──────────────────────────────────┐          │
+│  │ piq-hosted-sor · SQL Server 2025 · :1433 → host :1435            │          │
+│  │ volume piq_sor_mssql · 36 tables / 8 applied migrations          │          │
+│  └──────────────────────────────────────────────────────────────────┘          │
+└────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Service | Image | Host port | Volume | Purpose |
+| :--- | :--- | ---: | :--- | :--- |
+| `system-of-record` | `mcr.microsoft.com/mssql/server:2025-latest` | **1435** | `piq_sor_mssql` | `PIQ_SystemOfRecord`, the migration's schema |
+| `api` | `piq/webapi:3.3.0` built from this repository | **5100** → `8080` | — | the API, running as a non-root user |
+
+### 8.1 First run
+
+```powershell
+docker compose up -d                                   # the development group: postgres, catalog, rabbitmq
+pwsh -File tools/Build-PiqImage.ps1                    # publish + build; prints id, size and digest
+docker compose -f compose.hosted.yaml up -d            # system-of-record + api
+```
+
+### 8.2 The schema is the migration's — and it is applied by an operator, not at startup
+
+```powershell
+$env:PIQ_SQLSERVER_CONNECTION = 'Server=localhost,1435;Database=PIQ_SystemOfRecord;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=True;'
+dotnet ef database update --project src/PIQ.Infrastructure --startup-project src/PIQ.WebAPI --context SqlServerDbContext
+```
+
+The API never migrates at startup. A failed or forgotten migration therefore leaves the host serving the schema it
+was given and the first smoke read fails loudly; it cannot half-apply a migration under a running deployment.
+
+**Measured on the hosted store (2026-11-26):** `sys.tables` **36**, `__EFMigrationsHistory` **8**. The **47** the
+gate reports for the host instance is *these 36 plus Hangfire's 11 runtime tables* (`AggregatedCounter`, `Counter`,
+`Hash`, `Job`, `JobParameter`, `JobQueue`, `List`, `Schema`, `Server`, `Set`, `State`) — a table-by-table diff of the
+two stores returns exactly those eleven and nothing else. The hosted group disables the scheduler
+(`PIQ__Scheduling__Enabled=false`) because one replica owns the jobs (`WI-0160`), so its store is the migration's
+schema without a job runner's.
+
+### 8.3 The deployment check
+
+```powershell
+pwsh -File tools/Invoke-HostedSmokeTest.ps1
+```
+
+It prints each claim with its status code, seeds one clearly-labelled fixture opportunity (`SMOKE-ZZ`, company name
+"PIQ deployment check fixture - not investment data") idempotently, and exits non-zero naming a failed claim. The
+recorded result of the wave's own run is in `docs/validation/validation-index.md` § `WAVE-3.3`.
+
+### 8.4 The image
+
+`deploy/Dockerfile` is the **runtime stage only**: `mcr.microsoft.com/dotnet/aspnet:10.0` (the TFM), the publish
+output copied in, `ASPNETCORE_HTTP_PORTS=8080`, `USER $APP_UID`. The compile is `dotnet publish` on the host because
+`src/PIQ.Infrastructure` references the sibling `Edam` checkout — outside this repository and 43 997 files / 4.8 GB —
+which no build context can carry (`DEC-121`). `tools/Build-PiqImage.ps1` runs both steps and prints the artefact's
+id, size and digest; the publish output is the only build context, so nothing else can enter the image.
+
+**Measured (2026-11-26):** publish **103 files / 97 929 219 B**; image **103 files / 97 929 219 B** inside `/app`,
+id `sha256:e0f6cac1…`, **131 339 416 B** on disk; **0** `.cs` files, **0** SDKs (`dotnet --list-sdks` empty), no
+`.env`, user `app`.
+
+### 8.5 Secrets, rotation and shutdown
+
+`DEC-120`: every secret is an environment variable from the git-ignored `.env`, declared `${KEY:?}` so an unset value
+stops the group instead of starting it blank. Nothing is baked into the image or written into `compose.hosted.yaml`.
+
+| Intent | Command |
+| :--- | :--- |
+| rotate a secret | edit `.env`, then `docker compose -f compose.hosted.yaml up -d --force-recreate api` |
+| stop, keep the store | `docker compose -f compose.hosted.yaml down` |
+| **destroy the hosted store** | `docker compose -f compose.hosted.yaml down -v` (irreversible, and safe by design) |
+| inspect the API | `docker logs piq-hosted-api` — it names the environment, the scheduler state and the connector set |
+| SQL shell | `docker exec -it piq-hosted-sor /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -C -d PIQ_SystemOfRecord` |
+
+### 8.6 Deliberately not in this group
+
+| Concern | Where it is |
+| :--- | :--- |
+| AKS / Azure Container Apps, ingress and TLS, a registry push | `WI-0158` (`DEC-117` declined them for this wave) |
+| Key Vault and production secret delivery | `WI-0158` (`DEC-120` keeps `.env` the local path only) |
+| A real Entra tenant, managed identities | `WI-0158`, `WI-0042` (`DEC-017`, `DEC-119`) |
+| A production database (Azure SQL, backup, failover) | `WI-0158` (`DEC-118`'s `sa` is a local fixture) |
+| Serving the WASM client | `WI-0159` — the API has no static-file middleware |
+| One scheduler across replicas | `WI-0160` — the group disables it instead |
+| The development system of record, on the host | §7 and `compose.yaml`, unchanged |
+
+---
+
+## 9. Traceability
 
 ```
 DEC-012 (solution group supersedes the standalone container)
@@ -167,4 +282,14 @@ DEC-012 (solution group supersedes the standalone container)
        ├── WI-0047  Edam MS-SQL catalog provider (PIQ_Catalog)
        ├── WI-0048  catalog target switch + revalidation
        └── WI-0053  system-of-record position (§7)
+
+DEC-117 (image-only arm) … DEC-122 (what "deployed" is proved by)
+  └── WAVE-3.3 · EPIC-303 · FEAT-3031 … FEAT-3033
+       ├── WI-0151  deploy/Dockerfile + tools/Build-PiqImage.ps1   (DEC-121)
+       ├── WI-0152  compose.hosted.yaml                            (DEC-118, DEC-119, DEC-120)
+       ├── WI-0153  the migration step and the 36/8 counts         (DEC-118)
+       ├── WI-0154  tools/Invoke-HostedSmokeTest.ps1               (DEC-122)
+       ├── WI-0155  the image's secret scan                        (DEC-120)
+       ├── WI-0156  this document, §7 and §8
+       └── WI-0157  the unchanged gates
 ```

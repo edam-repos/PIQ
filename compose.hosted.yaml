@@ -1,0 +1,109 @@
+# PIQ hosted group — the deployment check, not a production environment (WAVE-3.3, `DEC-117` … `DEC-122`).
+#
+# The development group (`compose.yaml`) keeps postgres, catalog-mssql + its init, and rabbitmq. This file adds the
+# two services that group deliberately lacks — the system of record and the API itself — and joins the same `piq`
+# network, so the two compose projects behave as one solution without merging their lifecycles.
+#
+#   docker compose up -d                                   # the development group first: postgres, catalog, rabbitmq
+#   pwsh -File tools/Build-PiqImage.ps1                    # publish + build piq/webapi:3.3.0
+#   docker compose -f compose.hosted.yaml up -d            # the system of record + the API
+#   pwsh -File tools/Invoke-HostedSmokeTest.ps1            # the four facts `DEC-122` fixed, as numbers
+#
+# **Non-production, by decision.** The API runs the development identity model — the locally signed issuer and the
+# analyst/pm/admin development users — and the system of record is a disposable container on 1435 (`DEC-118`,
+# `DEC-119`). No tenant, no managed identity, no Key Vault, no registry, no ingress: those are `WI-0158`.
+#
+# **Secrets arrive from `.env` at run time and nowhere else** (`DEC-120`). Every value is declared `KEY: ${KEY:?}`
+# so a missing variable stops the group instead of starting it with a blank. Nothing here is baked into the image.
+#
+# **The client is not in this group.** The API has no static-file middleware (`DEC-121`), so the WASM payload has
+# no host here; serving it is `WI-0159`.
+
+name: piq-hosted
+
+services:
+  # The system of record, containerised (the switch `docs/architecture/PIQ-04-Container-Environment.md` §7
+  # prescribed). Port 1435 keeps it apart from the host instance on 1433, which stays the development default.
+  # `sa` is a local fixture credential, not a production one: the store holds no data of value and
+  # `docker compose -f compose.hosted.yaml down -v` destroys it (`DEC-118`).
+  system-of-record:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    container_name: piq-hosted-sor
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required (see .env.example)}
+    ports:
+      - "1435:1433"
+    volumes:
+      - piq_sor_mssql:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
+    networks:
+      - piq
+
+  # The API image built from this repository by `tools/Build-PiqImage.ps1`. The build context is the publish
+  # output, because the compile needs the sibling Edam checkout (`DEC-121`); `docker compose build` therefore
+  # only re-runs the runtime stage, and the publish is the documented command rather than a compose step.
+  api:
+    build:
+      context: .artifacts/publish/webapi
+      dockerfile: ../../deploy/Dockerfile
+    image: piq/webapi:3.3.0
+    container_name: piq-hosted-api
+    restart: unless-stopped
+    depends_on:
+      system-of-record:
+        condition: service_healthy
+    ports:
+      - "5100:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+
+      # The system of record is the container, not the host instance: SQL authentication with the fixture
+      # credential, and `TrustServerCertificate` because the container presents a self-signed certificate.
+      ConnectionStrings__SqlServerConnection: "Server=system-of-record,1433;Database=PIQ_SystemOfRecord;User Id=sa;Password=${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required (see .env.example)};TrustServerCertificate=True;Encrypt=True;"
+
+      # The three services of the development group, reached by service name over the `piq` network.
+      ConnectionStrings__PostgreSqlConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-piq_digital_memory};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (see .env.example)};"
+      ConnectionStrings__PiqCatalog: "Server=catalog-mssql,1433;Database=PIQ_Catalog;User Id=sa;Password=${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required (see .env.example)};TrustServerCertificate=True;"
+
+      # `appsettings.Development.json` carries the identity model as `${NAME}` placeholders; these are the
+      # values they resolve against (`DEC-119`). Nothing is written to a tracked file.
+      PIQ_LOCAL_DEV_SIGNING_KEY: ${PIQ_LOCAL_DEV_SIGNING_KEY:?PIQ_LOCAL_DEV_SIGNING_KEY is required (see .env.example)}
+      PIQ_LOCAL_DEV_APPLICATION_TOKEN: ${PIQ_LOCAL_DEV_APPLICATION_TOKEN:?PIQ_LOCAL_DEV_APPLICATION_TOKEN is required (see .env.example)}
+      PIQ_DEV_ANALYST_PASSWORD: ${PIQ_DEV_ANALYST_PASSWORD:?PIQ_DEV_ANALYST_PASSWORD is required (see .env.example)}
+      PIQ_DEV_PM_PASSWORD: ${PIQ_DEV_PM_PASSWORD:?PIQ_DEV_PM_PASSWORD is required (see .env.example)}
+      PIQ_DEV_ADMIN_PASSWORD: ${PIQ_DEV_ADMIN_PASSWORD:?PIQ_DEV_ADMIN_PASSWORD is required (see .env.example)}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS is required (see .env.example)}
+
+      # The bus connects to the development group's broker by service name; the transport stays `rabbitmq`
+      # from the Development settings. A host with no broker still answers, so this is a fact at startup.
+      PIQ__Agents__Bus__RabbitMq__Host: rabbitmq
+      PIQ__Agents__Bus__RabbitMq__Port: "5672"
+      PIQ__Agents__Bus__RabbitMq__UserName: ${RABBITMQ_DEFAULT_USER:-piq}
+
+      # One replica, no scheduler: Hangfire writes to the system of record and N replicas would enqueue the
+      # same jobs N times. A scaled deployment needs `WI-0160`, not a second cron.
+      PIQ__Scheduling__Enabled: "false"
+
+    networks:
+      - piq
+
+volumes:
+  # The disposable system of record. Destroying it is `down -v`, which is safe by design (`DEC-118`).
+  piq_sor_mssql:
+    name: piq_sor_mssql
+
+networks:
+  # The development group's network. `external` keeps the two compose projects separate while letting the
+  # API reach postgres, catalog-mssql and rabbitmq by their service names.
+  piq:
+    name: piq
+    external: true

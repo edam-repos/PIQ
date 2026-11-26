@@ -1727,3 +1727,84 @@ opportunities through `ICanonicalIngestionService` and remove them in `finally`.
   appends one `MOIF-WEIGHTS` record; the suite's canonical deletion removes the opportunities, not the lesson.
 * **No screen.** The three routes have no page; a statistical surface would follow `DEC-108`'s precedent and needs
   `WI-0114`/`WI-0096`.
+
+---
+
+## WAVE-3.3 · Work Items `WI-0151` – `WI-0157` (validated 2026-11-26)
+
+*Session*: `Stage-3-Wave-3.3` — single wave, opened by `DEC-117` (the human lead's Level-1 direction: the **image-only
+arm**) · *Tier*: `Significant` (`AGENTS.md` §5) · *Scope*: the API runs as a container against a containerised system
+of record. **No environment was created, nothing was pushed, no migration, route, package or client file changed.**
+
+### The gates, as numbers
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** (20.8 s) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **639 passed / 0 failed / 0 skipped** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **146 passed / 0 failed / 0 skipped** (105.5 s) |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| `dotnet ef migrations list … --context SqlServerDbContext` | **8** migrations, unchanged |
+| Client publish (no source change) | **232 files / 46 283 414 B** — see the correction below |
+| Image | **`piq/webapi:3.3.0`**, id `sha256:e0f6cac1aa3e80f708461b07f5e0082138bbe73bc5f6339111a68e1f7677aa9b`, **131 339 416 B** |
+| Image `/app` | **103 files / 97 929 219 B** — identical to the publish output it was built from |
+| Secret scan over that output | **103 files × 8 credential values → 0 hits** |
+
+### The deployment facts `DEC-122` fixed
+
+`pwsh -File tools/Invoke-HostedSmokeTest.ps1` (run twice; the second run printed `present`, `items=1`):
+
+| Claim | Expected | Actual | Body / detail |
+| :--- | ---: | ---: | :--- |
+| `GET /health` | 200 | **200** | `{"status":"healthy","environment":"Development","service":"PIQ.WebAPI"}` |
+| `GET /api/opportunities` — no credential | 401 | **401** | `title='Application token validation failed'` — the application-token checkpoint answers first |
+| `GET /api/analytics/correlation?ids=…` — analyst | 403 | **403** | the analyst holds `Analytics.Execute`, not `Risk.Execute` (`DEC-109`) |
+| `POST /api/security/development-token` — analyst | 200 | **200** | the development issuer is enabled (`DEC-119`) |
+| seed the `SMOKE-ZZ` fixture | 0 | **0** | `seeded` on the first run, `present` on the second |
+| `GET /api/opportunities?symbol=SMOKE-ZZ` — pm | 200 | **200** | `items=1 totalCount=1 symbol=SMOKE-ZZ` |
+
+Container facts: `piq-hosted-sor` **healthy** on 1435, `piq-hosted-api` **running** on 5100→8080; the API's own log
+names the environment, the bus transport, the disabled scheduler and the connector set (`docker logs piq-hosted-api`).
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0151` | An image built from this repository by one documented command, carrying the publish output and nothing else | `deploy/Dockerfile` + `tools/Build-PiqImage.ps1`: publish **103 files / 97 929 219 B** → `docker build` → `piq/webapi:3.3.0`. Inside the image: **103 files / 97 929 219 B** in `/app`, **0** `*.cs`, **0** SDKs (`dotnet --list-sdks` empty, 2 runtimes), no `.env`, `USER app` (non-root), 2 `appsettings*.json` holding **12** `${…}` placeholders |
+| `WI-0152` | The hosted group starts with the development group up and the API answers on it | `docker compose -f compose.hosted.yaml up -d` → `system-of-record` **healthy**, `api` **running**; `/health` **200**; `docker compose -f compose.hosted.yaml config` resolves every `${KEY:?}` with **0** unresolved placeholders and carries **no** literal secret in the committed file |
+| `WI-0153` | The hosted store is the migration's schema, applied by the operator, not at startup | `dotnet ef database update` with `PIQ_SQLSERVER_CONNECTION` applied **8** migrations to `piq-hosted-sor`; `sys.tables` **36**, `__EFMigrationsHistory` **8**; a table-by-table diff against the host instance returns exactly the **11** Hangfire tables and nothing else. No `Database.Migrate` call exists in the host |
+| `WI-0154` | Four claims recorded as numbers, idempotent, failing loudly | The table above: **200 / 401 / 403 / 200**, six claims, exit 0; a second run seeded nothing (`present`, `items=1`); with the group down the script polls and exits **1** naming `/health` |
+| `WI-0155` | No secret in the image | **103 files × 8 credential values → 0 hits** (the publish output the image copies byte-for-byte); `/app/.env` **absent**; `appsettings*.json` carry `${NAME}` placeholders only; the image's `/app` is the same 103 files / 97 929 219 B the scan covered |
+| `WI-0156` | The runbook and the architecture record match what was run | `docs/architecture/PIQ-04-Container-Environment.md` §7 (the switch, taken) and §8 (the hosted group: first run, migration, smoke, image, secrets, what is not there); every command in §8 was executed in this session |
+| `WI-0157` | The deployment changed no platform fact | Release **0/0**; unit **639/0**; integration **146/0**; migrations **8**; **no** file under `src/` or `tests/` changed (`git status`: docs, `.gitignore`, the new `deploy/`, `compose.hosted.yaml` and two `tools/` scripts only); client publish still **232 files** |
+
+### Corrections recorded
+
+Two claims made when the wave was planned were wrong, and the measurements are kept visible rather than quietly
+fixed.
+
+* **"The deployed database reports the same 47 tables as the gate."** It does not, and it should not. The host
+  instance reports **47** because it carries **36** migration tables plus Hangfire's **11** runtime tables; a fresh
+  migrated store carries the **36**. The hosted group disables the scheduler (`WI-0160`), so its store is the
+  migration's schema without a job runner's — which is the stronger claim the DoD wanted ("the schema is the one the
+  migrations produce"). `WI-0153`'s acceptance criterion was corrected from 47 to **36 + the diff**, and `DEC-122`'s
+  consequence carries the correction.
+* **"The client publish is unchanged at 46 283 129 B."** A rebuild in this session reports **46 283 414 B** — the
+  same **232 files**, +285 B. No client source changed (`git status` lists none); the delta is the PDB's embedded
+  output path, which follows the `-o` directory. The file count is the gate; the size is recorded with its cause.
+
+### Limits
+
+* **No environment exists.** No subscription, no registry push, no ingress, no TLS, no Key Vault and no tenant. The
+  image is a **local** tag; the digest recorded above is the image id, not a registry digest (`DEC-121`, `WI-0158`).
+* **The identity model is the development one** — the locally signed issuer and three development users — and the
+  compose file, the runbook and this record all say non-production (`DEC-119`). A real tenant is `WI-0158`.
+* **The system of record is a fixture.** `sa` from `.env`, a disposable volume, no backup and no production data
+  (`DEC-118`). Its schema is proved; its operation is not.
+* **One replica, no scheduler.** Scaling out needs `WI-0160`; Hangfire in N replicas would enqueue N copies.
+* **The client has no host.** The image serves the API only; the 232-file bundle is published and not served by this
+  group (`WI-0159`).
+* **The base image is not hardened or scanned for CVEs.** `aspnet:10.0` is pinned by tag and resolved digest, and a
+  vulnerability policy is part of `WI-0158`.
+* **The fixture row is not data.** `SMOKE-ZZ` exists to prove a read returns a recorded row; its company name says
+  so, and `down -v` deletes it.
