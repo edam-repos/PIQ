@@ -139,6 +139,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.5` | Programme Close (README, counting conventions, hand-over record) | `EPIC-303` | 3 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.6` | The Served Client Boots (asset serving and honest 404s) | `EPIC-303` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.7` | Light Theme by Default (`EPIC-111` — presentation follow-up) | `EPIC-111` | 2 (+1 discovered) | `DONE` |
+| **Stage 3** | `WAVE-3.8` | The Session Lasts (durable development sign-in) | `EPIC-111` | 2 | `DONE` |
 
 ---
 
@@ -1072,6 +1073,7 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 | `Session: Stage-3-Wave-3.5` | `WAVE-3.5` | The programme close: the README, the counting convention and the hand-over record with every deferred item and its trigger (`DEC-126`) | `DONE` |
 | `Session: Stage-3-Wave-3.6` | `WAVE-3.6` | A defect the close could not see: the served client did not boot, because an unknown file extension was skipped by the static-file middleware and refused as unauthenticated | `DONE` |
 | `Session: Stage-3-Wave-3.7` | `WAVE-3.7` | A presentation change the close did not cover: the client shipped one palette, and the lead asked for light in addition, as the default (`DEC-127`) | `DONE` |
+| `Session: Stage-3-Wave-3.8` | `WAVE-3.8` | A session that survives a refresh for thirty days, and a developer note removed from the navigation drawer (`DEC-128`) | `DONE` |
 
 As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
 analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
@@ -1649,6 +1651,44 @@ owns the attribute and announces every change with one document event; the two J
   * *Status*: `PROPOSED`
 
 ---
+### WAVE-3.8: The Session Lasts (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.8` — single wave, opened 2026-11-28 by `DEC-128` on the human lead's report
+and direction: the session should survive a refresh and expire after about a month, not every time
+*Focus*: the client kept both tokens **in memory only** and the platform issued a **60-minute** token, so a refresh signed
+the analyst out by design and an unrefreshed tab went stale within the hour. This wave makes the **development** session
+durable for thirty days, validates a restored session before trusting it, and removes a developer note from the
+navigation drawer. **No route, migration, package or recorded number changes.**
+*Wave Status*: `DONE` — `WI-0173`, `WI-0174` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.8`); closure record `docs/handoff/Wave-3-8.md`.
+
+**The report, and what was verified first.** The lead reported that `admin` would not sign in and that the session was
+not kept. The identities were checked against the running API before any change: `analyst`, `pm` and `admin` all answer
+**200** at `POST /api/security/development-token`, `admin` returns all eleven capabilities, and `/api/security/me` with
+that token answers **200**. The credentials handed over are valid; no identity-list defect exists in this repository. The
+"not kept" half was real and is what this wave fixes.
+
+#### EPIC-111: A session that lasts a working month
+
+* `WI-0173` | `P1` | **The session survives a refresh for thirty days**
+  * *Description*: `Authentication:LocalDevelopment:TokenLifetimeMinutes` becomes **43200** so the dev token lives thirty
+    days; the client stores one record (`PiqStoredSession`) in `localStorage` under `piq-session` — both tokens, display
+    name, capabilities and the expiry the platform reported — restores it on load, validates it once against
+    `/api/security/me`, and clears it on an HTTP refusal, on expiry, on sign-out or when the record cannot be parsed. A
+    server that cannot be reached keeps the session; a restart is not a refusal.
+  * *Acceptance Criteria*: the issued lifetime is **2592000** seconds; a refresh restores the session; an expired or
+    half-written record is refused and removed; a refused session is cleared and the sign-in page appears; signing out
+    removes the record. Pinned by `PiqSessionContractTests` (**5 unit facts**) and the deployment check's lifetime claim.
+  * *Status*: `DONE`
+* `WI-0174` | `P2` | **The developer note leaves the navigation drawer**
+  * *Description*: the drawer carried a release note ("All four analyst workbenches are live…"), which the lead asked to
+    remove if it is not needed. It is a developer note, not a reading aid: the links name themselves, and the drawer is
+    the first thing on screen. Removed with its now-unused `.piq-nav-note` rule.
+  * *Acceptance Criteria*: the drawer renders only the navigation links and the note's rule is gone from the stylesheet;
+    no other screen loses content.
+  * *Status*: `DONE`
+
+---
 ## 6. Traceability Matrix & ID Reference
 
 ```
@@ -1695,6 +1735,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.5: Programme Close (`DEC-126` -> WI-0107, WI-0108, WI-0167)
       └── WAVE-3.6: The Served Client Boots (-> WI-0168, WI-0169)
       └── WAVE-3.7: Light Theme by Default (`DEC-127` -> WI-0171, WI-0172)
+      └── WAVE-3.8: The Session Lasts (`DEC-128` -> WI-0173, WI-0174)
 ```
 
 ---

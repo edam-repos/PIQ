@@ -8,12 +8,12 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.7` |
-| **Wave range covered** | `WAVE-3.7` — single wave, opened 2026-11-26 by `DEC-127`: a light theme in addition to the dark one, and light as the default |
-| **Work-item range** | `WI-0171` (the palettes and the default) and `WI-0172` (the chart engines); the wave's `WI-0169`, `WI-0168` closed before it. `WI-0170` logged `PROPOSED`; **40 items remain `PROPOSED`** in `Programme-Close.md` §3 |
-| **Wave status** | **`DONE`** — `WAVE-3.7` ships the light default on 2026-11-26; the programme remains closed (Stages 1–3, 33 waves, 131 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
-| **Last updated** | 2026-11-26 |
-| **Completed in this session** | Light is the default and dark is one toggle away: both palettes are the same 28 colour tokens, the shell applies a stored choice before the first paint, `js/piq-theme.js` owns the attribute and the event, the price chart and the diagram engine follow it, **5 theme-contract facts**, an eleventh smoke claim · image `piq/webapi:3.3.6` rebuilt · `DEC-127` |
+| **Session** | `Session: Stage-3-Wave-3.8` |
+| **Wave range covered** | `WAVE-3.8` — single wave, opened 2026-11-28 by `DEC-128`: the development session survives a refresh and lasts thirty days |
+| **Work-item range** | `WI-0173` (the durable session) and `WI-0174` (the drawer note); the theme wave's `WI-0171`, `WI-0172` closed before it. `WI-0170` stays `PROPOSED`; **40 items remain `PROPOSED`** in `Programme-Close.md` §3 |
+| **Wave status** | **`DONE`** — `WAVE-3.8` ships the durable session on 2026-11-28; the programme remains closed (Stages 1–3, 34 waves, 133 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
+| **Last updated** | 2026-11-28 |
+| **Completed in this session** | The session is durable: a 30-day development token, one record in `localStorage` restored before the first render and validated once against `/api/security/me`, cleared on refusal, expiry or sign-out · **5 session facts** · the developer note removed from the navigation drawer · two more smoke claims (**13**) · image `piq/webapi:3.3.6` rebuilt · `DEC-128` |
 | **Next work item** | **None is `READY`.** A next session needs a **Level-1 decision** (`DEC-126` §5): deployability and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), or the agent runtime (`WI-0092`, `WI-0095`, `WI-0091`, `DEC-046`). `docs/handoff/Programme-Close.md` is the hand-over |
 
 ---
@@ -45,6 +45,8 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0168` | An unmatched asset path answers 404, not 401 | `DONE` | `MapPiqClientFallback` uses `{*path}` and answers a problem 404 for a file-like path with no file; `/missing.js` **404** (was 401); integration fact `AMissingAssetIsA404AndNotAnAuthenticationFailure` |
 | `WI-0171` | The light palette, the dark palette and the default | `DONE` | `app.css` (`:root` light, `html[data-theme="dark"]` dark, 28 colour tokens each), `index.html` (light default + pre-paint script), `js/piq-theme.js`, the top-bar toggle; **5 unit facts** in `PiqThemeContractTests` |
 | `WI-0172` | The chart engines follow the theme | `DONE` | `piq-price-chart.js` reads `--piq-chart-*` / `--piq-healthy` / `--piq-critical` and repaints on `piq-theme-changed`; `piq-mermaid.js` picks `dark`/`default` from the attribute and repaints stored diagrams; the four-export contract of each is unchanged |
+| `WI-0173` | The session survives a refresh for thirty days | `DONE` | `PiqStoredSession` + `PiqSessionStorage`/`PiqSessionPersistence` + `js/piq-session.js`; `TokenLifetimeMinutes` 43200; restore validated against `/api/security/me`; **5 unit facts**; smoke lifetime claim **2592000 s** |
+| `WI-0174` | The developer note leaves the navigation drawer | `DONE` | `PiqNavDrawer.razor` holds only the links; the `.piq-nav-note` rule is gone from `app.css` |
 | `WI-0170` | The ApexCharts and Plotly panels in dark mode | `PROPOSED` | They keep their library palettes (light by default); themed panels need each component to re-render on the event |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.3` section). Wave closure:
@@ -172,14 +174,15 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                          Endpoints/ (Opportunity, Thesis, Analytics, Attribution, Expectation, EventIntelligence,
                                      Memory, ForecastVariance, BarSeries, OptionChain, Backtest, RiskAnalytics,
                                      OptionExposure, RiskModel, CohortQuery)
-src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · wwwroot/js (theme, price chart, mermaid, vendored assets)
+src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence) ·
+                         wwwroot/js (theme, session, price chart, mermaid, vendored assets)
 tests/PIQ.UnitTests/     643 tests      tests/PIQ.IntegrationTests/ 152 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1
-docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5, Wave-3-6, Wave-3-7 ·
+docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5, Wave-3-6, Wave-3-7, Wave-3-8 ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-127)
+                         decisions-log (DEC-001 … DEC-128)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
@@ -205,6 +208,12 @@ docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refi
   shell, a deep link answers the same shell through the SPA fallback, and a path under `/api` stays a JSON 404 — the
   shell is never served over an API path. Static files are served **before** the application-token checkpoint, because
   an asset download carries no platform credential (`DEC-062`'s preflight precedent).
+- **The development session is durable for thirty days** (`DEC-128`). Both tokens live in one `localStorage` record
+  (`piq-session`), restored before the first render and validated once against `/api/security/me`; it is cleared on an
+  HTTP refusal, on expiry, on sign-out or when the record cannot be parsed. `PiqCredentials.IsSignedIn` honours the
+  expiry, so a month-old token reads as signed out everywhere. This supersedes `DEC-062`'s "nothing in browser storage"
+  **for the development identity model only** — production is still the Entra flow (`DEC-017`, `WI-0097`), and rotating
+  `PIQ_LOCAL_DEV_SIGNING_KEY` invalidates every stored session at once.
 - **Light is the default; dark is one click away** (`DEC-127`). Both palettes are the same 28 colour tokens — `:root` is
   light, `html[data-theme="dark"]` is dark — a stored choice is applied before the first paint, and `js/piq-theme.js`
   owns the attribute and the `piq-theme-changed` event. A colour added to one palette only is a defect

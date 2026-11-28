@@ -1,4 +1,4 @@
-﻿@page "/signin"
+@page "/signin"
 @inject PiqApiClient Api
 @inject PiqSessionState Session
 @inject NavigationManager Navigation
@@ -8,8 +8,9 @@
 <h1>Sign in</h1>
 <p class="piq-lede">
     The platform gateway requires two credentials: the application token that identifies this application, and a user
-    identity. Both are typed here and kept in memory for this tab only — nothing is written to the bundle or to browser
-    storage, and a refresh signs you out (<code>DEC-062</code>).
+    identity. Both are typed here once: the session is remembered in this browser until it expires (30 days in the
+    development configuration) or you sign out, so a refresh does not ask again (<code>WAVE-3.8</code>,
+    <code>DEC-128</code>).
 </p>
 
 <form class="piq-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>

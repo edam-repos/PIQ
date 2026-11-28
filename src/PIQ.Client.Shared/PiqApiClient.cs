@@ -69,7 +69,15 @@ public sealed class PiqApiClient
                 request,
                 (int statusCode, DevelopmentTokenBody body) =>
                 {
-                    _credentials.Remember(applicationToken, body.AccessToken, body.Name, body.Capabilities ?? Array.Empty<string>());
+                    // The session outlives the tab (WAVE-3.8): the expiry is the platform's own `expiresIn`, so the
+                    // client and the server agree on when to ask again rather than guessing.
+                    _credentials.Remember(
+                        applicationToken,
+                        body.AccessToken,
+                        body.Name,
+                        body.Capabilities ?? Array.Empty<string>(),
+                        body.ExpiresIn > 0 ? DateTimeOffset.UtcNow.AddSeconds(body.ExpiresIn) : null);
+
                     return PiqResult<SignedInPrincipal>.Success(
                         new SignedInPrincipal(body.Name, body.PrincipalType, body.Capabilities ?? Array.Empty<string>()),
                         statusCode);
@@ -296,8 +304,21 @@ public sealed class PiqApiClient
             $"api/memory/records/{memoryRecordId}",
             cancellationToken);
 
-    private async Task<PiqResult<T>> SendSignedInAsync<T>(string path, CancellationToken cancellationToken)
+    /// <summary>
+    /// Whether the platform still accepts the session this client holds (<c>WAVE-3.8</c>, <c>DEC-128</c>): one call to
+    /// the identity route. A network failure is not a refusal — the session is kept, so a restarted API does not sign
+    /// the analyst out — while an HTTP refusal ends it.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns><c>true</c> when the session may be kept.</returns>
+    public async Task<bool> IsSessionAcceptedAsync(CancellationToken cancellationToken = default)
     {
+        var result = await SendSignedInAsync<JsonElement>("api/security/me", cancellationToken).ConfigureAwait(false);
+
+        return result.IsSuccess || result.StatusCode == 0;
+    }
+
+    private async Task<PiqResult<T>> SendSignedInAsync<T>(string path, CancellationToken cancellationToken)    {
         if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
         {
             return PiqResult<T>.Failure(0, "Not signed in. Sign in to read what the platform recorded.");

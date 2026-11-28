@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using PIQ.Client.Shared;
 using PIQ.Client.Wasm;
+using PIQ.Client.Wasm.Services;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -22,15 +23,25 @@ builder.Services.AddScoped(_ => new HttpClient
     BaseAddress = apiBaseAddress,
 });
 
-// One credential store and one session container per tab, both in memory: a refresh drops the token by design. The
-// drawer state is per shell too, so a page can ask for the agent panel without a static or a JS round trip.
+// One credential store and one session container per browser: the session is restored on load and remembered until it
+// expires or the analyst signs out (WAVE-3.8). The drawer state is per shell too, so a page can ask for the agent
+// panel without a static or a JS round trip.
 builder.Services.AddScoped<PiqCredentials>();
 builder.Services.AddScoped<PiqSessionState>();
 builder.Services.AddScoped<PiqAgentDrawerState>();
 builder.Services.AddScoped<PiqApiClient>();
 
+// The session survives a page load (WAVE-3.8, DEC-128): one record in browser storage, owned by these two services.
+builder.Services.AddScoped<PiqSessionStorage>();
+
 // ApexCharts for Blazor (MIT, DEC-068) owns one chart service per scope; its JavaScript is served from this app's own
 // origin through the package's static web assets, so no CDN and no external origin is introduced.
 builder.Services.AddApexCharts();
 
-await builder.Build().RunAsync();
+var host = builder.Build();
+
+// Restore before the first render, so a refresh keeps the analyst signed in and an expired or refused record is cleared
+// instead of showing a session the platform will not accept.
+await PiqSessionPersistence.InitializeAsync(host.Services);
+
+await host.RunAsync();

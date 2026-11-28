@@ -2127,3 +2127,64 @@ changed**; the palette, the shell's default and two JavaScript engines moved.
   was "light by default"; `DEC-127` records that so it is not "fixed" silently later.
 * **A colour added to one palette only is a defect.** The contract test compares the colour-token sets, so a future
   colour must be added in both blocks.
+
+---
+
+## WAVE-3.8 · Work Items `WI-0173`, `WI-0174` (validated 2026-11-28)
+
+*Session*: `Stage-3-Wave-3.8` — opened by `DEC-128` on the human lead's report that `admin` would not sign in and that
+the session was not kept, with a direction that a session may expire after about a month rather than every time.
+*Scope*: the **development** session only — no route, migration, package or recorded number changed.
+
+### The report, checked before the change
+
+| Identity | `POST /api/security/development-token` | Capabilities | `/api/security/me` |
+| :--- | ---: | :--- | :--- |
+| `analyst` | **200** | `Opportunity.Read`, `Thesis.Read`, `Analytics.Execute` | **200** |
+| `pm` | **200** | those plus `Opportunity.Update`, `Thesis.Modify`, `Risk.Execute`, `Agent.Execute` | **200** |
+| `admin` | **200** | all eleven, including `Administration.Manage`, `User.Create`, `License.Modify` | **200** |
+
+No identity-list defect exists: the credentials handed over authenticate. The "not kept" half was real — the client kept
+both tokens in memory (`DEC-062`) and the platform issued a **60-minute** token — and this wave fixes it.
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **653 passed / 0 failed** — 648 plus **5 session facts** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** (unchanged) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **13 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed** |
+| Image | **`piq/webapi:3.3.6`**, id `sha256:187bb69945501df944d17d283bbf058d7a902e32658393987737b21033c61b97`, **158 006 128 B**, **341 files** (`wwwroot` **238**) |
+
+### The session facts
+
+| Claim | Evidence |
+| :--- | :--- |
+| The platform issues a thirty-day development token | smoke claim **`session lifetime (seconds)` = 2592000** (was 3600) |
+| A refresh restores the session | `PiqSessionPersistence.InitializeAsync` reads `piq-session`, restores into `PiqCredentials`, validates once against `/api/security/me`, then subscribes to every later change; the record carries the platform's own expiry |
+| An expired or half-written record is refused | `PiqStoredSession.IsUsable` requires the current shape, both tokens and a future expiry — the boundary is a refusal; **4 facts** cover the round-trip, the boundary, the missing tokens and an older shape; `PiqCredentials.IsSignedIn` honours `IsExpired` (**1 more fact**) |
+| Signing out clears it | `PiqSessionState.SignOut` → `Credentials.Forget` → `Changed` → the persistence layer removes the record |
+| The storage module is served | `/js/piq-session.js` **200** `text/javascript` |
+| The drawer note is gone | `PiqNavDrawer.razor` holds only the links; no `.piq-nav-note` rule remains in `app.css` |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0173` | Thirty-day lifetime, restore on load, refused/expired/cleared sessions end in a sign-in, sign-out removes the record | the six claims above; `PiqSessionContractTests` (**5 unit facts**); the smoke's lifetime claim |
+| `WI-0174` | The drawer holds only the links and the note's rule is gone | `PiqNavDrawer.razor`, `app.css`; the client rebuilds clean (**0/0**) |
+
+### Limits
+
+* **No browser test of the restore.** The record, its expiry and its refusal are unit facts and the lifetime is a
+  deployment claim; that a browser keeps the record across a reload is not something this suite can observe (`DEC-091`,
+  `WI-0096`).
+* **The trade is recorded, not hidden.** `localStorage` is readable by any script on this origin, so the record is a
+  month-long development session; `DEC-128` supersedes `DEC-062` for the development identity model only and says
+  production must not copy it (`DEC-017`, `WI-0097`).
+* **The `admin` symptom has no defect behind it here.** The exact credentials authenticate. If a browser still refuses
+  them, the red callout carries the platform's reason — that message is the next thing to report.
+* **The token is still a bearer token.** A month-long session means a month-long token; there is no refresh-token flow,
+  and rotating `PIQ_LOCAL_DEV_SIGNING_KEY` invalidates every stored session at once (which is the intended revocation).

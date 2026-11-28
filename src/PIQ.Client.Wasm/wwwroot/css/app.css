@@ -272,12 +272,6 @@ code {
     color: var(--piq-accent);
 }
 
-.piq-nav-note {
-    color: var(--piq-muted);
-    font-size: 0.75rem;
-    line-height: 1.45;
-    margin: 1.25rem 0.75rem 0 0.75rem;
-}
 
 @media (max-width: 900px) {
     .piq-nav.is-open {

@@ -2934,3 +2934,21 @@ The smoke test grew the claim this exposed: it now reads a framework script out 
 **Rationale.** A workbench is a reading surface for recorded numbers: a report-like light palette is the safer default in daylight and on a shared screen, and dark remains one click away for a low-light desk. Making the variables the contract means a panel cannot be "forgotten" — `PiqThemeContractTests` pins that both palettes define the same colour tokens, that no token refers to itself, and that neither chart module writes the attribute or keeps a private palette. Ignoring the operating system's preference is deliberate: the direction was "light by default", and a dark-OS user who has chosen nothing gets light.
 
 **Consequences.** Every colour added from now on must be a token defined in **both** palettes; a hard-coded colour in `app.css` or a chart module is a defect the contract tests catch. The two library-drawn panels (ApexCharts, Plotly) are light-friendly by default and stay as they were in dark mode — that inconsistency is recorded as `WI-0170`, not hidden. The chart engines repaint on a toggle; a diagram is re-rendered from its stored source, which keeps its zoom.
+
+### DEC-128 — A development session survives a refresh and lasts thirty days; production still needs the Entra flow
+
+*Date*: 2026-11-28 (`WAVE-3.8`) · *Status*: Accepted (Level-1 direction, human lead — the session should not ask again every day, and may expire after about a month)
+
+**Context.** The lead reported two things: the `admin` sign-in "does not work", and the session is not kept. The first was checked against the running API before anything changed — `analyst`, `pm` and `admin` all answer **200** at `POST /api/security/development-token`, `admin` comes back with all eleven capabilities, and `/api/security/me` with that token answers 200 — so the credentials that were handed over are valid and the refusal (if any) is not the identity list. The second is architectural: `DEC-062` kept both tokens **in memory only**, so a refresh signed the analyst out by design, and the bearer token itself lived **60 minutes**, so even an unrefreshed tab went stale within the hour.
+
+**Decision.** The **development** session is durable:
+
+1. `Authentication:LocalDevelopment:TokenLifetimeMinutes` is **43200** (30 days) in `appsettings.Development.json` — the platform issues a month-long dev token and reports its expiry in `expiresIn`.
+2. The client keeps **one record** in `localStorage` under `piq-session` (`PiqStoredSession`): both tokens, the display name, the granted capabilities and the expiry the platform reported. It is restored on load, **validated once** against `/api/security/me`, and cleared on an HTTP refusal, on expiry, on sign-out, or when the record cannot be parsed. A server that cannot be reached keeps the session (a restart is not a refusal).
+3. `PiqCredentials.IsSignedIn` now honours the expiry, so a token past its month reads as signed out everywhere the shell asks.
+
+This **supersedes `DEC-062`'s "nothing in browser storage" for the development identity model only**. Production is unchanged: the Entra ID flow and the browser-credential question remain `DEC-017`/`WI-0097`, and a deployment must not copy this record shape.
+
+**Rationale.** Persistence without a longer lifetime lasts an hour; a longer lifetime without persistence dies at the first refresh. The two are one decision. The trade is stated plainly: `localStorage` is readable by any script running on this origin, so a stolen browser profile yields a month-long development session — acceptable for a non-production identity model on a client that loads no third-party script and no CDN (`DEC-083`), and unacceptable for production, which is exactly why the record says so.
+
+**Consequences.** The sign-in page no longer claims a refresh signs you out, and the credentials type no longer says "in memory only". `PiqSessionContractTests` pins the record's round-trip, its expiry boundary, the refusal of half-written records and the store's expiry handling (**5 unit facts**), and the deployment check now asserts the issued lifetime (**13 claims**). The reported `admin` failure has no defect behind it in this repository: the exact strings authenticate, so if the browser still refuses them the callout carries the platform's reason and that is what to report next.

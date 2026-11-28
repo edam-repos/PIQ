@@ -138,10 +138,12 @@ $unknownApi = Invoke-Http -Uri "$BaseUrl/api/does-not-exist"
 $frameworkScript = [regex]::Match($shell.Content, '_framework/[^"]+\.js').Value
 $asset = if ($frameworkScript) { Invoke-Http -Uri "$BaseUrl/$frameworkScript" } else { $null }
 $themeModule = Invoke-Http -Uri "$BaseUrl/js/piq-theme.js"
+$sessionModule = Invoke-Http -Uri "$BaseUrl/js/piq-session.js"
 
 $analystLogin = Invoke-Http -Method 'Post' -Uri "$BaseUrl/api/security/development-token" -ApplicationToken $applicationToken `
     -Body @{ userName = 'analyst'; password = $envValues['PIQ_DEV_ANALYST_PASSWORD'] }
-$analystToken = if ($analystLogin.StatusCode -eq 200) { ($analystLogin.Content | ConvertFrom-Json).accessToken } else { $null }
+$analystBody = if ($analystLogin.StatusCode -eq 200) { $analystLogin.Content | ConvertFrom-Json } else { $null }
+$analystToken = $analystBody.accessToken
 
 $analystRisk = if ($analystToken) {
     Invoke-Http -Uri "$BaseUrl/api/analytics/correlation?ids=$FixtureId" -ApplicationToken $applicationToken -BearerToken $analystToken
@@ -229,6 +231,12 @@ Add-Claim -Claim 'GET /api/does-not-exist (never the shell)' -Expected 404 -Actu
 Add-Claim -Claim 'GET /js/piq-theme.js (theme module)' -Expected 200 -Actual $themeModule.StatusCode `
     -Detail ("content-type={0}" -f ($themeModule.Headers['Content-Type'] -join ','))
 
+Add-Claim -Claim 'GET /js/piq-session.js (session storage)' -Expected 200 -Actual $sessionModule.StatusCode `
+    -Detail ("content-type={0}" -f ($sessionModule.Headers['Content-Type'] -join ','))
+
+Add-Claim -Claim 'session lifetime (seconds)' -Expected 2592000 -Actual $analystBody.expiresIn `
+    -Detail '30 days, so a refresh does not ask again (WAVE-3.8)'
+
 Add-Claim -Claim 'GET (first framework script)' -Expected 200 -Actual $asset.StatusCode `
     -Detail ("{0} content-type={1}" -f $frameworkScript, ($asset.Headers['Content-Type'] -join ','))
 
@@ -257,4 +265,3 @@ if ($failed.Count -gt 0) {
 
 Write-Host ("PASS — {0} claims held. This is the deployment evidence; a running container alone is not (DEC-122)." -f $results.Count) -ForegroundColor Green
 exit 0
-

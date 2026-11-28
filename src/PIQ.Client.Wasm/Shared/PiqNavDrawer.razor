@@ -14,15 +14,6 @@
     <NavLink class="piq-nav-link" href="signin" @onclick="NotifyNavigated">
         Sign in
     </NavLink>
-
-    <p class="piq-nav-note">
-        All four analyst workbenches are live (<code>WI-0040</code>, <code>WI-0044</code>). The two here stand on their own —
-        screening reads a recorded page of opportunities, and the memory workbench searches the <code>tsvector</code> index.
-        The other two are per opportunity, reached from its dashboard: the thesis workbench (<code>WI-0040</code>: the
-        recorded thesis, its assumption meters and its recorded expectation bands) and the risk workbench
-        (<code>WI-0044</code>: recorded thesis risks, the recorded option chain and the recorded bands). Every screen draws a
-        recorded column; no component package was added (<code>DEC-089</code>).
-    </p>
 </nav>
 
 @code {

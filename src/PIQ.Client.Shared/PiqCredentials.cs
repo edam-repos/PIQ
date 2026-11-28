@@ -1,9 +1,15 @@
 namespace PIQ.Client.Shared;
 
 /// <summary>
-/// The credentials the client holds for the current tab: the platform's application token and the bearer token, both
-/// supplied at sign-in and kept <b>in memory only</b>. The WASM bundle is public, so nothing here may be compiled into
-/// it or written to browser storage (<c>DEC-062</c>, WAVE-1.6 constraint 5).
+/// The credentials the client holds for this browser: the platform's application token and the bearer token, supplied
+/// at sign-in and <b>kept across page loads</b> until the session expires or the analyst signs out (<c>WAVE-3.8</c>,
+/// <c>DEC-128</c>).
+/// <para>
+/// The WASM bundle is public, so nothing here may be compiled into it. The values live in the browser's
+/// <c>localStorage</c> as one session record (<see cref="PiqStoredSession"/>) written by the client's persistence
+/// layer, never in the bundle and never in a committed file (<c>DEC-062</c>). A production deployment replaces this
+/// with the Entra ID flow (<c>DEC-017</c>, <c>WI-0097</c>).
+/// </para>
 /// </summary>
 public sealed class PiqCredentials
 {
@@ -22,19 +28,27 @@ public sealed class PiqCredentials
     /// <summary>Capabilities the platform granted this session.</summary>
     public IReadOnlyList<string> Capabilities { get; private set; } = Array.Empty<string>();
 
-    /// <summary>Whether a bearer token is held.</summary>
-    public bool IsSignedIn => !string.IsNullOrWhiteSpace(AccessToken);
+    /// <summary>Instant the bearer token stops being accepted, when the platform reported one.</summary>
+    public DateTimeOffset? ExpiresOnUtc { get; private set; }
+
+    /// <summary>Whether the bearer token has passed its expiry.</summary>
+    public bool IsExpired => ExpiresOnUtc is { } expires && expires <= DateTimeOffset.UtcNow;
+
+    /// <summary>Whether a bearer token is held and has not expired.</summary>
+    public bool IsSignedIn => !string.IsNullOrWhiteSpace(AccessToken) && !IsExpired;
 
     /// <summary>Records the credentials a successful sign-in produced.</summary>
     /// <param name="applicationToken">Application token supplied at sign-in.</param>
     /// <param name="accessToken">Bearer token the platform issued.</param>
     /// <param name="displayName">Principal name the platform reported.</param>
     /// <param name="capabilities">Capabilities the platform granted.</param>
+    /// <param name="expiresOnUtc">Instant the bearer token stops being accepted, when known.</param>
     public void Remember(
         string applicationToken,
         string accessToken,
         string? displayName,
-        IReadOnlyList<string> capabilities)
+        IReadOnlyList<string> capabilities,
+        DateTimeOffset? expiresOnUtc = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(applicationToken);
         ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
@@ -43,17 +57,19 @@ public sealed class PiqCredentials
         AccessToken = accessToken;
         DisplayName = displayName;
         Capabilities = capabilities ?? Array.Empty<string>();
+        ExpiresOnUtc = expiresOnUtc;
 
         Changed?.Invoke();
     }
 
-    /// <summary>Drops every credential. A browser refresh does the same thing, by design.</summary>
+    /// <summary>Drops every credential. Signing out and an expired session both end here.</summary>
     public void Forget()
     {
         ApplicationToken = null;
         AccessToken = null;
         DisplayName = null;
         Capabilities = Array.Empty<string>();
+        ExpiresOnUtc = null;
 
         Changed?.Invoke();
     }
