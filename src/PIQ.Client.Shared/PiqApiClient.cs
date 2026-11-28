@@ -21,17 +21,20 @@ public sealed class PiqApiClient
 {
     private readonly HttpClient _http;
     private readonly PiqCredentials _credentials;
+    private readonly PiqDiagnostics _diagnostics;
 
     /// <summary>Creates the client.</summary>
     /// <param name="http">HTTP client whose base address is the API's origin.</param>
     /// <param name="credentials">Credentials for the current tab.</param>
-    public PiqApiClient(HttpClient http, PiqCredentials credentials)
+    /// <param name="diagnostics">Sink every failed call is reported to (WAVE-3.10).</param>
+    public PiqApiClient(HttpClient http, PiqCredentials credentials, PiqDiagnostics diagnostics)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(credentials);
 
         _http = http;
         _credentials = credentials;
+        _diagnostics = diagnostics;
     }
 
     /// <summary>
@@ -103,12 +106,27 @@ public sealed class PiqApiClient
     /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The opportunity, or the reason it could not be read.</returns>
-    public Task<PiqResult<OpportunitySummary>> GetOpportunityAsync(
+    public async Task<PiqResult<OpportunitySummary>> GetOpportunityAsync(
         Guid opportunityId,
-        CancellationToken cancellationToken = default) =>
-        SendSignedInAsync<OpportunitySummary>(
-            $"api/opportunities/{opportunityId}",
-            cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<OpportunitySummary>.Failure(0, "Not signed in. Sign in to read what the platform recorded.");
+        }
+
+        // The route answers with the detail envelope; the client renders the summary block, so it reads the envelope and
+        // hands back the summary — binding the detail payload as a summary is the deserialization error of WAVE-3.10.
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/opportunities/{opportunityId}");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<OpportunityDetail, OpportunitySummary>(
+                request,
+                (statusCode, body) => PiqResult<OpportunitySummary>.Success(body.Summary, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
 
     /// <summary>Reads the scores an opportunity currently holds and the last assessment that explains them.</summary>
     /// <param name="opportunityId">Canonical opportunity identifier.</param>
@@ -347,6 +365,12 @@ public sealed class PiqApiClient
         {
             // A browser reports a refused origin as a network error, which is why the CORS decision is a decision
             // about whether the client can reach the API at all (DEC-062). Say so instead of "unknown error".
+            _diagnostics.Report(
+                PiqDiagnosticSeverity.Error,
+                "API",
+                $"{request.Method} {Path(request)} could not be reached",
+                exception.ToString());
+
             return PiqResult<TResult>.Failure(0, $"The API could not be reached ({exception.Message}). Check that it is running and that this origin is allowed.");
         }
 
@@ -361,6 +385,12 @@ public sealed class PiqApiClient
                     ? "The platform refused the credentials. Sign in again."
                     : ReadProblem(payload);
 
+                _diagnostics.Report(
+                    status >= 500 ? PiqDiagnosticSeverity.Error : PiqDiagnosticSeverity.Warning,
+                    "API",
+                    $"{request.Method} {Path(request)} answered {status}",
+                    reason);
+
                 return PiqResult<TResult>.Failure(status, reason);
             }
 
@@ -368,16 +398,34 @@ public sealed class PiqApiClient
             {
                 var body = JsonSerializer.Deserialize<TBody>(payload, PiqClientJson.Options);
 
-                return body is null
-                    ? PiqResult<TResult>.Failure(status, "The platform answered with no body.")
-                    : onSuccess(status, body);
+                if (body is null)
+                {
+                    _diagnostics.Report(
+                        PiqDiagnosticSeverity.Warning,
+                        "API",
+                        $"{request.Method} {Path(request)} answered with no body",
+                        null);
+
+                    return PiqResult<TResult>.Failure(status, "The platform answered with no body.");
+                }
+
+                return onSuccess(status, body);
             }
             catch (JsonException exception)
             {
+                _diagnostics.Report(
+                    PiqDiagnosticSeverity.Error,
+                    "API",
+                    $"{request.Method} {Path(request)} answered with JSON this client could not read",
+                    exception.Message);
+
                 return PiqResult<TResult>.Failure(status, $"The platform's answer was not JSON this client understands ({exception.Message}).");
             }
         }
     }
+
+    private static string Path(HttpRequestMessage request) =>
+        request.RequestUri?.PathAndQuery ?? "(unknown path)";
 
     private static string ReadProblem(string payload)
     {

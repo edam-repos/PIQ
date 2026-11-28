@@ -1,0 +1,211 @@
+@implements IDisposable
+@inject PiqDiagnostics Diagnostics
+@inject IJSRuntime Javascript
+
+@*
+    WAVE-3.10 (DEC-129): the diagnostics panel. It is collapsed until something is wrong — a page that reports no issue
+    shows one thin bar — and it expands itself the moment a warning or an error is recorded, so a failure is visible
+    where it happened instead of only in a console nobody has open. The entries are the client's own sink
+    (PiqDiagnostics), fed by every failed API call and by the browser's uncaught errors through piq-diagnostics.js.
+*@
+
+<section class="piq-diagnostics @(expanded ? "is-open" : null)" aria-label="Diagnostics">
+    <header class="piq-diagnostics-bar">
+        <button type="button" class="piq-diagnostics-toggle" aria-expanded="@(expanded ? "true" : "false")" @onclick="Toggle">
+            <span class="piq-diagnostics-dot @ToneClass" aria-hidden="true"></span>
+            <span class="piq-diagnostics-title">Diagnostics</span>
+            <span class="piq-diagnostics-counts">@Counts</span>
+            <span class="piq-diagnostics-chevron" aria-hidden="true">@(expanded ? "▾" : "▸")</span>
+        </button>
+
+        @if (expanded)
+        {
+            <span class="piq-diagnostics-actions">
+                <button type="button" class="piq-button" @onclick="CopyAll" title="Copy every entry as text">Copy</button>
+                <button type="button" class="piq-button" @onclick="Clear" title="Drop the entries this browser holds">Clear</button>
+            </span>
+        }
+    </header>
+
+    @if (expanded)
+    {
+        @if (Diagnostics.Entries.Count == 0)
+        {
+            <p class="piq-muted piq-diagnostics-empty">
+                Nothing has been recorded since this page loaded. A failed call or a browser error would appear here.
+            </p>
+        }
+        else
+        {
+            <ol class="piq-diagnostics-list">
+                @foreach (var entry in Diagnostics.Entries)
+                {
+                    <li class="piq-diagnostics-entry @EntryClass(entry.Severity)">
+                        <span class="piq-diagnostics-time">@entry.RecordedAtUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture)</span>
+                        <span class="piq-diagnostics-severity">@entry.Severity</span>
+                        <span class="piq-diagnostics-source">@entry.Source</span>
+                        <span class="piq-diagnostics-message">@entry.Message</span>
+
+                        @if (entry.Detail is { Length: > 0 } detail)
+                        {
+                            <details class="piq-diagnostics-detail">
+                                <summary>Detail</summary>
+                                <pre>@detail</pre>
+                            </details>
+                        }
+                    </li>
+                }
+            </ol>
+        }
+
+        @if (copied is not null)
+        {
+            <p class="piq-diagnostics-copied">@copied</p>
+        }
+    }
+</section>
+
+@code {
+    private bool expanded;
+    private int lastIssueCount;
+    private string? copied;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<PiqDiagnosticsPanel>? self;
+
+    private string ToneClass => Diagnostics.ErrorCount > 0
+        ? "is-error"
+        : Diagnostics.WarningCount > 0
+            ? "is-warning"
+            : "is-quiet";
+
+    private string Counts => (Diagnostics.ErrorCount, Diagnostics.WarningCount) switch
+    {
+        (0, 0) => "no issues",
+        (0, var warnings) => $"{warnings} warning{(warnings == 1 ? string.Empty : "s")}",
+        (var errors, 0) => $"{errors} error{(errors == 1 ? string.Empty : "s")}",
+        (var errors, var warnings) => $"{errors} error{(errors == 1 ? string.Empty : "s")} · {warnings} warning{(warnings == 1 ? string.Empty : "s")}",
+    };
+
+    /// <summary>
+    /// Listens to the sink and to the browser. The panel expands itself when the number of issues grows: collapsed is
+    /// the default, an issue is not allowed to be silent.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        Diagnostics.Changed += OnDiagnosticsChanged;
+
+        try
+        {
+            module = await Javascript.InvokeAsync<IJSObjectReference>("import", "./js/piq-diagnostics.js");
+            self = DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("start", self);
+        }
+        catch (JSException)
+        {
+            // No browser module means no browser-level reports; the API reports still arrive through the sink.
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    /// <summary>Records an uncaught browser error or an unhandled rejection in the same sink as the API failures.</summary>
+    /// <param name="message">What the browser reported.</param>
+    /// <param name="detail">The stack, when the browser supplied one.</param>
+    [JSInvokable]
+    public void ReportBrowserIssue(string message, string? detail) =>
+        Diagnostics.Report(PiqDiagnosticSeverity.Error, "Browser", message, detail);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Diagnostics.Changed -= OnDiagnosticsChanged;
+
+        _ = StopAsync();
+
+        self?.Dispose();
+    }
+
+    private async Task StopAsync()
+    {
+        try
+        {
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("stop");
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private void OnDiagnosticsChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            var issues = Diagnostics.ErrorCount + Diagnostics.WarningCount;
+
+            // A new issue expands the panel; an unchanged list leaves whatever the reader chose alone.
+            if (issues > lastIssueCount)
+            {
+                expanded = true;
+            }
+
+            lastIssueCount = issues;
+            StateHasChanged();
+        });
+    }
+
+    private void Toggle() => expanded = !expanded;
+
+    private void Clear()
+    {
+        copied = null;
+        Diagnostics.Clear();
+        lastIssueCount = 0;
+        expanded = false;
+    }
+
+    private async Task CopyAll()
+    {
+        var text = string.Join(
+            Environment.NewLine,
+            Diagnostics.Entries.Select(entry =>
+                $"{entry.RecordedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} [{entry.Severity}] {entry.Source}: {entry.Message}" +
+                (entry.Detail is { Length: > 0 } detail ? Environment.NewLine + detail : string.Empty)));
+
+        copied = "Copying…";
+
+        try
+        {
+            if (module is null)
+            {
+                copied = "The clipboard is not reachable in this browser.";
+                return;
+            }
+
+            var accepted = await module.InvokeAsync<bool>("copy", text);
+            copied = accepted ? "Copied." : "The browser refused the clipboard.";
+        }
+        catch (JSException)
+        {
+            copied = "The browser refused the clipboard.";
+        }
+        catch (JSDisconnectedException)
+        {
+            copied = "The page is closing; nothing was copied.";
+        }
+    }
+
+    private static string EntryClass(PiqDiagnosticSeverity severity) => severity switch
+    {
+        PiqDiagnosticSeverity.Error => "is-error",
+        PiqDiagnosticSeverity.Warning => "is-warning",
+        _ => "is-info",
+    };
+}

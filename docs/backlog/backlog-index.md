@@ -141,6 +141,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.7` | Light Theme by Default (`EPIC-111` — presentation follow-up) | `EPIC-111` | 2 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.8` | The Session Lasts (durable development sign-in) | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.9` | The Banner Tells the Truth (a sign-in the shell never repainted) | `EPIC-111` | 2 | `DONE` |
+| **Stage 3** | `WAVE-3.10` | The Detail Page and the Diagnostics Panel | `EPIC-111` | 2 | `DONE` |
 
 ---
 
@@ -1076,6 +1077,7 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 | `Session: Stage-3-Wave-3.7` | `WAVE-3.7` | A presentation change the close did not cover: the client shipped one palette, and the lead asked for light in addition, as the default (`DEC-127`) | `DONE` |
 | `Session: Stage-3-Wave-3.8` | `WAVE-3.8` | A session that survives a refresh for thirty days, and a developer note removed from the navigation drawer (`DEC-128`) | `DONE` |
 | `Session: Stage-3-Wave-3.9` | `WAVE-3.9` | A successful sign-in left the banner saying "Not signed in": the shell displayed the session but never subscribed to it | `DONE` |
+| `Session: Stage-3-Wave-3.10` | `WAVE-3.10` | A click on the fixture opportunity failed in the serializer, and the failure had no place to be seen: the detail read binds its envelope, and every failure now reports to a diagnostics panel (`DEC-129`) | `DONE` |
 
 As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
 analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
@@ -1727,6 +1729,43 @@ showed data. The lesson is the one this repository keeps relearning: a display i
   * *Status*: `DONE`
 
 ---
+### WAVE-3.10: The Detail Page and the Diagnostics Panel (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.10` — single wave, opened 2026-11-28 on the human lead's report that clicking
+`SMOKE-ZZ` answered "The platform's answer was not JSON this client understands (… Path: $.industry …)", with a direction
+to surface all telemetry and diagnostics in an expandable panel that stays collapsed until an issue is found
+*Focus*: the detail read bound the **detail envelope** as a summary and failed on its `industry` object; the failure had
+no place to be seen. This wave fixes the binding and gives every failure a home: one sink, one panel, collapsed until it
+matters. **No route, migration or package changes.**
+*Wave Status*: `DONE` — `WI-0178`, `WI-0179` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.10`); closure record `docs/handoff/Wave-3-10.md`.
+
+**The click, explained.** `GET /api/opportunities/{id}` answers a **detail envelope** — `summary`, `company`, `industry`
+(an object), `metrics`, `market`, `recentFinancials` — and the client deserialized that envelope as an
+`OpportunitySummary`, whose `industry` is a string. The object could not become a string, so the serializer refused and
+the page showed the message instead of the opportunity. The read now deserializes `OpportunityDetail` (which declares
+the `summary` block and lets the serializer ignore the rest) and hands the page the summary.
+
+#### EPIC-111: What failed is visible where it failed
+
+* `WI-0178` | `P1` | **The detail read binds the envelope it is answered with**
+  * *Description*: `OpportunityDetail(OpportunitySummary Summary)` mirrors the block the page renders; `GetOpportunityAsync`
+    reads that type and returns `body.Summary`, keeping the method's signature and every page unchanged.
+  * *Acceptance Criteria*: the real detail payload binds (`symbol`, `industry`, `sector` from `summary`); binding it as
+    a summary still throws, so the defect stays named; the four pages that read it compile and behave as before.
+    Pinned by `PiqDiagnosticsTests` (**2 facts**).
+  * *Status*: `DONE`
+* `WI-0179` | `P1` | **A diagnostics sink and a panel that stays collapsed until something is wrong**
+  * *Description*: `PiqDiagnostics` (bounded at 200, newest first, severity/source/message/detail, error and warning
+    counters, `Changed`) is fed by every failed API call at `PiqApiClient.SendAsync` and by the browser's `error` and
+    `unhandledrejection` events through `piq-diagnostics.js`. `PiqDiagnosticsPanel` renders a thin bar with a severity
+    dot and the counts, expands itself when the issue count grows, and offers *Copy* and *Clear*.
+  * *Acceptance Criteria*: a failed call appears without a reload; the panel is collapsed on a quiet page and opens on a
+    new warning or error; the list is newest-first and bounded; *Copy* yields one line per entry with its detail;
+    *Clear* empties the sink. Pinned by `PiqDiagnosticsTests` (**4 facts**) and the deployment check's asset claim.
+  * *Status*: `DONE`
+
+---
 ## 6. Traceability Matrix & ID Reference
 
 ```
@@ -1775,6 +1814,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.7: Light Theme by Default (`DEC-127` -> WI-0171, WI-0172)
       └── WAVE-3.8: The Session Lasts (`DEC-128` -> WI-0173, WI-0174)
       └── WAVE-3.9: The Banner Tells the Truth (-> WI-0176, WI-0177)
+      └── WAVE-3.10: The Detail Page and the Diagnostics Panel (`DEC-129` -> WI-0178, WI-0179)
 ```
 
 ---

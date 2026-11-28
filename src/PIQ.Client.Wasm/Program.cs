@@ -31,6 +31,10 @@ builder.Services.AddScoped<PiqSessionState>();
 builder.Services.AddScoped<PiqAgentDrawerState>();
 builder.Services.AddScoped<PiqApiClient>();
 
+// One diagnostics sink for the page (WAVE-3.10, DEC-129): every failed call and every uncaught browser error is reported
+// here, and the panel in the shell reads it.
+builder.Services.AddScoped<PiqDiagnostics>();
+
 // The session survives a page load (WAVE-3.8, DEC-128): one record in browser storage, owned by these two services.
 builder.Services.AddScoped<PiqSessionStorage>();
 

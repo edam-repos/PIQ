@@ -139,6 +139,7 @@ $frameworkScript = [regex]::Match($shell.Content, '_framework/[^"]+\.js').Value
 $asset = if ($frameworkScript) { Invoke-Http -Uri "$BaseUrl/$frameworkScript" } else { $null }
 $themeModule = Invoke-Http -Uri "$BaseUrl/js/piq-theme.js"
 $sessionModule = Invoke-Http -Uri "$BaseUrl/js/piq-session.js"
+$diagnosticsModule = Invoke-Http -Uri "$BaseUrl/js/piq-diagnostics.js"
 
 $analystLogin = Invoke-Http -Method 'Post' -Uri "$BaseUrl/api/security/development-token" -ApplicationToken $applicationToken `
     -Body @{ userName = 'analyst'; password = $envValues['PIQ_DEV_ANALYST_PASSWORD'] }
@@ -233,6 +234,9 @@ Add-Claim -Claim 'GET /js/piq-theme.js (theme module)' -Expected 200 -Actual $th
 
 Add-Claim -Claim 'GET /js/piq-session.js (session storage)' -Expected 200 -Actual $sessionModule.StatusCode `
     -Detail ("content-type={0}" -f ($sessionModule.Headers['Content-Type'] -join ','))
+
+Add-Claim -Claim 'GET /js/piq-diagnostics.js (browser diagnostics)' -Expected 200 -Actual $diagnosticsModule.StatusCode `
+    -Detail ("content-type={0}" -f ($diagnosticsModule.Headers['Content-Type'] -join ','))
 
 Add-Claim -Claim 'session lifetime (seconds)' -Expected 2592000 -Actual $analystBody.expiresIn `
     -Detail '30 days, so a refresh does not ask again (WAVE-3.8)'

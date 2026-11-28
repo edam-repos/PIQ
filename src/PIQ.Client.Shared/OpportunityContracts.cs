@@ -60,6 +60,14 @@ public sealed record OpportunitySummary(
     ThesisSummary Thesis);
 
 /// <summary>
+/// The detail payload <c>GET /api/opportunities/{id}</c> answers with (<c>WAVE-3.10</c>). The page renders the summary
+/// block; the company, industry, metrics and history blocks are served but not bound yet, and the serializer ignores the
+/// members this record does not declare — which is what makes reading the detail safe without mirroring the whole
+/// server model.
+/// </summary>
+/// <param name="Summary">The canonical summary of the opportunity.</param>
+public sealed record OpportunityDetail(OpportunitySummary Summary);
+/// <summary>
 /// The recorded thesis figures, shown as recorded. <see cref="LifecycleState"/> arrives as a name, and every score
 /// here is the value the platform stored — the client has no path to compute one (<c>DEC-035</c>).
 /// </summary>

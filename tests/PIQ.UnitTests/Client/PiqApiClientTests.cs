@@ -21,7 +21,7 @@ public sealed class PiqApiClientTests
     {
         var handler = new RecordingHandler(PageJson);
         var credentials = new PiqCredentials();
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var result = await client.GetOpportunitiesAsync();
 
@@ -36,7 +36,7 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler(PageJson);
         var credentials = new PiqCredentials();
         credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var result = await client.GetOpportunitiesAsync(0, 25);
 
@@ -59,7 +59,7 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler("{}", HttpStatusCode.Unauthorized);
         var credentials = new PiqCredentials();
         credentials.Remember("app-token", "expired", "Development Analyst", Array.Empty<string>());
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var result = await client.GetOpportunitiesAsync();
 
@@ -78,7 +78,7 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler(problem, HttpStatusCode.NotFound);
         var credentials = new PiqCredentials();
         credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var result = await client.GetOpportunityAsync(Guid.NewGuid());
 
@@ -107,7 +107,7 @@ public sealed class PiqApiClientTests
 
         var handler = new RecordingHandler(token);
         var credentials = new PiqCredentials();
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var signedIn = await client.SignInAsync("app-token", "analyst", "secret");
 
@@ -134,7 +134,8 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler("{}");
         var client = new PiqApiClient(
             new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") },
-            new PiqCredentials());
+            new PiqCredentials(),
+            new PiqDiagnostics());
 
         var signedIn = await client.SignInAsync(string.Empty, "analyst", "secret");
 
@@ -154,7 +155,7 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler(series);
         var credentials = new PiqCredentials();
         credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var opportunityId = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
         var result = await client.GetBarsAsync(opportunityId, take: 120);
@@ -178,7 +179,7 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler("[]");
         var credentials = new PiqCredentials();
         credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var opportunityId = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
         await client.GetNotificationsAsync(opportunityId, take: 10);
@@ -196,7 +197,7 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler("[]");
         var credentials = new PiqCredentials();
         credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var opportunityId = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
 
@@ -221,7 +222,7 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler(search);
         var credentials = new PiqCredentials();
         credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var opportunityId = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
         var result = await client.SearchMemoryAsync("covered call", take: 10, opportunityId: opportunityId, kind: MemoryRecordKind.Lesson);
@@ -242,7 +243,7 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler("""{ "query": "q", "results": [], "note": null }""");
         var credentials = new PiqCredentials();
         credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         await client.SearchMemoryAsync("q");
 
@@ -269,7 +270,7 @@ public sealed class PiqApiClientTests
         var handler = new RecordingHandler(record);
         var credentials = new PiqCredentials();
         credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
-        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials);
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
 
         var memoryRecordId = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
         var result = await client.GetMemoryRecordAsync(memoryRecordId);

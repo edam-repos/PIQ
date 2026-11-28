@@ -20,6 +20,9 @@
         </div>
 
         <PiqAgentDrawer IsOpen="Drawer.IsOpen" OnClose="CloseAgentDrawer" />
+
+        @* WAVE-3.10: the diagnostics panel is part of the shell, so every page — signed in or not — reports into it. *@
+        <PiqDiagnosticsPanel />
     </div>
 </CascadingValue>
 

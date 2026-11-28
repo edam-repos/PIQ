@@ -1261,3 +1261,87 @@ code {
     padding: 0.05rem 0.35rem;
     text-transform: uppercase;
 }
+
+/* Diagnostics panel (WAVE-3.10, DEC-129): a thin bar until something is wrong, then an expandable list of what the
+   client recorded. Fixed to the corner so it never reflows a reading surface, and collapsed so it never covers one. */
+.piq-diagnostics {
+    position: fixed;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 40;
+    width: min(48rem, 96vw);
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+    box-shadow: var(--piq-shadow-soft);
+    overflow: hidden;
+}
+
+.piq-diagnostics-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.3rem 0.5rem;
+}
+
+.piq-diagnostics-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    background: none;
+    border: 0;
+    color: var(--piq-text);
+    font: inherit;
+    cursor: pointer;
+    padding: 0.15rem 0.25rem;
+    text-align: left;
+}
+
+.piq-diagnostics-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--piq-unknown);
+}
+
+.piq-diagnostics-dot.is-warning { background: var(--piq-caution); }
+.piq-diagnostics-dot.is-error { background: var(--piq-critical); }
+
+.piq-diagnostics-title { font-weight: 600; font-size: 0.8rem; }
+.piq-diagnostics-counts { color: var(--piq-muted); font-size: 0.78rem; }
+.piq-diagnostics-chevron { margin-left: auto; color: var(--piq-muted); }
+.piq-diagnostics-actions { display: flex; gap: 0.35rem; }
+
+.piq-diagnostics-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 40vh;
+    overflow: auto;
+    border-top: 1px solid var(--piq-border);
+}
+
+.piq-diagnostics-entry {
+    display: grid;
+    grid-template-columns: 4.5rem 4.9rem 5.2rem 1fr;
+    gap: 0.4rem;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--piq-border);
+    font-size: 0.78rem;
+    align-items: start;
+}
+
+.piq-diagnostics-entry.is-error { border-left: 3px solid var(--piq-critical); }
+.piq-diagnostics-entry.is-warning { border-left: 3px solid var(--piq-caution); }
+.piq-diagnostics-entry.is-info { border-left: 3px solid var(--piq-unknown); }
+
+.piq-diagnostics-time, .piq-diagnostics-source { color: var(--piq-muted); }
+.piq-diagnostics-severity { font-weight: 600; }
+.piq-diagnostics-entry.is-error .piq-diagnostics-severity { color: var(--piq-critical); }
+.piq-diagnostics-entry.is-warning .piq-diagnostics-severity { color: var(--piq-caution); }
+.piq-diagnostics-message { word-break: break-word; }
+.piq-diagnostics-detail { grid-column: 1 / -1; }
+.piq-diagnostics-detail pre { white-space: pre-wrap; margin: 0.35rem 0 0; font-size: 0.72rem; color: var(--piq-muted); }
+.piq-diagnostics-empty, .piq-diagnostics-copied { margin: 0; padding: 0.5rem 0.6rem; font-size: 0.78rem; }

@@ -8,12 +8,12 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.9` |
-| **Wave range covered** | `WAVE-3.9` — single wave, opened 2026-11-28 on the lead's report that a successful `admin` sign-in left the banner saying "Not signed in" |
-| **Work-item range** | `WI-0176` (the banner's subscription) and `WI-0177` (the duplicate sign-in link); the session wave's `WI-0173`, `WI-0174` closed before it. **40 items remain `PROPOSED`** in `Programme-Close.md` §3 |
-| **Wave status** | **`DONE`** — `WAVE-3.9` fixes the banner on 2026-11-28; the programme remains closed (Stages 1–3, 35 waves, 135 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
+| **Session** | `Session: Stage-3-Wave-3.10` |
+| **Wave range covered** | `WAVE-3.10` — single wave, opened 2026-11-28 on the lead's report that clicking `SMOKE-ZZ` failed in the serializer, with a direction to surface diagnostics in a panel |
+| **Work-item range** | `WI-0178` (the detail binding) and `WI-0179` (the diagnostics sink and panel); the banner wave's `WI-0176`, `WI-0177` closed before it. **40 items remain `PROPOSED`** in `Programme-Close.md` §3 |
+| **Wave status** | **`DONE`** — `WAVE-3.10` fixes the detail page and adds the diagnostics panel on 2026-11-28; the programme remains closed (Stages 1–3, 36 waves, 137 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-28 |
-| **Completed in this session** | The banner is a subscription, not a snapshot: the top bar follows `PiqSessionState.Changed` and disposes its handler, so signing in shows "Signed in as …" and **Sign out** without a reload · the drawer's duplicate "Sign in" link removed · **3 shell facts** · image `piq/webapi:3.3.6` rebuilt |
+| **Completed in this session** | The detail read binds the envelope it is answered with (`OpportunityDetail` → `Summary`), so the click renders the opportunity instead of a serializer message · one bounded diagnostics sink fed by every failed API call and by the browser's uncaught errors · a panel in the shell, collapsed until an issue arrives, with Copy and Clear · **6 facts**, a fourteenth deployment claim · image `piq/webapi:3.3.6` rebuilt · `DEC-129` |
 | **Next work item** | **None is `READY`.** A next session needs a **Level-1 decision** (`DEC-126` §5): deployability and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), or the agent runtime (`WI-0092`, `WI-0095`, `WI-0091`, `DEC-046`). `docs/handoff/Programme-Close.md` is the hand-over |
 
 ---
@@ -49,6 +49,8 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0174` | The developer note leaves the navigation drawer | `DONE` | `PiqNavDrawer.razor` holds only the links; the `.piq-nav-note` rule is gone from `app.css` |
 | `WI-0176` | The banner repaints when the session changes | `DONE` | `PiqTopAppBar.razor` implements `IDisposable`, subscribes to `Session.Changed`, re-renders and unsubscribes; **3 new unit facts** (the event, the subscription, the disposal) |
 | `WI-0177` | The drawer drops the sign-in link | `DONE` | the drawer holds four links; sign-in stays in the banner and at `/signin` |
+| `WI-0178` | The detail read binds the envelope it is answered with | `DONE` | `OpportunityDetail` + `GetOpportunityAsync` returning `body.Summary`; **2 regression facts** (the envelope binds; the old read throws) |
+| `WI-0179` | A diagnostics sink and a panel that stays collapsed until something is wrong | `DONE` | `PiqDiagnostics` (200, newest first, counters), `PiqDiagnosticsPanel`, `js/piq-diagnostics.js`; **4 facts**; fourteenth smoke claim |
 | `WI-0170` | The ApexCharts and Plotly panels in dark mode | `PROPOSED` | They keep their library palettes (light by default); themed panels need each component to re-render on the event |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.3` section). Wave closure:
@@ -182,9 +184,9 @@ tests/PIQ.UnitTests/     643 tests      tests/PIQ.IntegrationTests/ 152 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1
-docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5, Wave-3-6, Wave-3-7, Wave-3-8, Wave-3-9 ·
+docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5, Wave-3-6, Wave-3-7, Wave-3-8, Wave-3-9, Wave-3-10 ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-128)
+                         decisions-log (DEC-001 … DEC-129)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)

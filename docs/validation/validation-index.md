@@ -2244,3 +2244,58 @@ one component whose whole job is to report the session never repainted. That is 
 * **The token's hour was never an app decision.** A one-hour access token is right for an API and wrong for an app; the
   development issuer has no refresh endpoint, so its lifetime is the session's (43200 minutes). Production must refresh,
   not stretch — `DEC-128`'s addendum.
+
+---
+
+## WAVE-3.10 · Work Items `WI-0178`, `WI-0179` (validated 2026-11-28)
+
+*Session*: `Stage-3-Wave-3.10` — opened on the human lead's report that clicking `SMOKE-ZZ` answered a deserialization
+message instead of the opportunity, with a direction to surface diagnostics in an expandable panel that stays collapsed
+until an issue is found. *Scope*: the detail binding and a client-side diagnostics sink with its panel. **No route,
+migration or package changed.**
+
+### The click, and the fix
+
+The API's detail answer — captured from the running container — roots at `summary`, `company`, `industry` (an object),
+`metrics`, `market`, `recentFinancials`. The client deserialized that envelope as `OpportunitySummary`, whose `industry`
+is a string, so the serializer refused on `$.industry` and the page rendered the message.
+
+| Fact | Evidence |
+| :--- | :--- |
+| The envelope binds and yields the summary | `TheDetailPayloadBindsItsSummaryAndIgnoresTheBlocksTheClientDoesNotRender`: `symbol = SMOKE-ZZ`, `industry = Software`, `sector = Technology` from a payload that carries an `industry` object beside them |
+| The old read is the error the lead saw, and it stays named | `ReadingTheDetailAsASummaryIsTheErrorTheLeadSaw`: the same payload throws `JsonException` when bound as `OpportunitySummary` |
+| Every consumer keeps its signature | `GetOpportunityAsync` still returns `PiqResult<OpportunitySummary>` — it reads `OpportunityDetail` and returns `body.Summary`; the four pages compile unchanged |
+
+### The diagnostics sink and panel (`DEC-129`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| One bounded sink, newest first, counters that follow what it drops | `PiqDiagnostics` keeps **200**; `TheSinkKeepsNewestFirstAndCountsWhatWentWrong`, `TheSinkIsBoundedAndItsCountersFollowWhatItDrops` |
+| Every failed API call reports | `PiqApiClient.SendAsync` reports network/5xx as `Error`, a 4xx refusal as `Warning`, an unreadable payload as `Error` with the serializer message, a body-less 200 as `Warning` |
+| The browser's own errors report | `piq-diagnostics.js` forwards `error` and `unhandledrejection` to `[JSInvokable] ReportBrowserIssue`; the pair is removed on disposal |
+| The panel is collapsed until something is wrong | `private bool expanded;` with no initialiser; `if (issues > lastIssueCount) expanded = true;`; a quiet page is a thin bar with "no issues" |
+| The panel can be read, copied and cleared | *Copy* renders one line per entry with its detail through `navigator.clipboard`; *Clear* empties the sink; the empty state says nothing has been recorded |
+| No package | no `PackageReference`; the sink is a class, the panel a component, the browser bridge one module |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **662 passed / 0 failed** — 656 plus **6 facts** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** (unchanged) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 — the browser bridge is served at `/js/piq-diagnostics.js` |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed** |
+| Image | **`piq/webapi:3.3.6`**, id `sha256:184ecc44fdb714ed0b9c8ec318bdb0ba55acd4945e492a02cec43f1b5ebbd4a8`, **158 027 002 B**, **344 files** (`wwwroot` **241**) |
+
+### Limits
+
+* **The panel is not observed rendering.** Its default state, its expansion rule, its subscription and its disposal are
+  source facts and its data is a unit-tested sink; the painted panel is not (`DEC-091`, `WI-0096`). The next report from
+  the browser is the confirmation.
+* **Nothing leaves the browser.** This is a diagnostic panel, not telemetry upload; a sink that reports outward would be
+  its own decision and its own consent question.
+* **The panel cannot be present before the client boots.** An error raised between the page load and the first render is
+  not in the sink; the browser bridge attaches when the shell renders.
+* **The detail page shows the summary block only.** The envelope's company, industry, metrics and history are served and
+  unbound; binding them is a page change, not a contract change.
