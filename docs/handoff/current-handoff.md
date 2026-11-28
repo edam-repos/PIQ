@@ -14,7 +14,7 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | **Wave status** | **`DONE`** — `WAVE-3.10` fixes the detail page and adds the diagnostics panel on 2026-11-28; the programme remains closed (Stages 1–3, 36 waves, 137 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-28 |
 | **Completed in this session** | The detail read binds the envelope it is answered with (`OpportunityDetail` → `Summary`), so the click renders the opportunity instead of a serializer message · one bounded diagnostics sink fed by every failed API call and by the browser's uncaught errors · a panel in the shell, collapsed until an issue arrives, with Copy and Clear · **6 facts**, a fourteenth deployment claim · image `piq/webapi:3.3.6` rebuilt · `DEC-129` |
-| **Next work item** | **None is `READY`.** A next session needs a **Level-1 decision** (`DEC-126` §5): deployability and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), or the agent runtime (`WI-0092`, `WI-0095`, `WI-0091`, `DEC-046`). `docs/handoff/Programme-Close.md` is the hand-over |
+| **Next work item** | **None is `READY`.** Two seeded options, both needing a **Level-1 decision**: a **UI session** — seed `docs/handoff/UI-Session-Kickoff.md`, proposed `Session: Stage-3-Wave-3.11`, items from `WI-0180` — or one of `DEC-126` §5's tracks (deployability and browser identity `WI-0158`/`WI-0097`, real data `WI-0136`, the agent runtime `WI-0092`). `Programme-Close.md` remains the programme hand-over |
 
 ---
 
@@ -185,6 +185,7 @@ docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted gr
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1
 docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5, Wave-3-6, Wave-3-7, Wave-3-8, Wave-3-9, Wave-3-10 ·
+                         UI-Session-Kickoff.md (seed for the UI session) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
                          decisions-log (DEC-001 … DEC-129)
 ```
@@ -272,6 +273,8 @@ docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refi
 
 ## 5. Next Steps
 
+**A UI session is seeded and waits for its decision.** `docs/handoff/UI-Session-Kickoff.md` is the seed the lead asked for when the client's presentation and diagnostics moved to a session of their own: it states where the client stands (theme, session, panel, charts), the decisions in force (`DEC-061`, `DEC-090`, `DEC-083`, `DEC-091`, `DEC-127`, `DEC-128`, `DEC-129`), every open UI item by id, the traps, and the **one decision it must take first** — how rendering is proved (`WI-0096`). It is a seed, not an authorization.
+
 **The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **40 work items
 remain `PROPOSED`** — registered in `docs/handoff/Programme-Close.md` §3 under six themes, each with the trigger that
 would make it worth doing. Nothing is scheduled, so a next session needs a **Level-1 decision** recorded as its own
@@ -284,7 +287,7 @@ anything.
 
 | Session | Waves | State |
 | :--- | :--- | :--- |
-| — | — | **No wave is defined ahead.** The programme is closed; the next session is a human decision |
+| `Stage-3-Wave-3.11` (proposed) | UI — presentation and diagnostics | **`DEFERRED`** — seed `docs/handoff/UI-Session-Kickoff.md`; needs its own Level-1 `DEC-` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the
