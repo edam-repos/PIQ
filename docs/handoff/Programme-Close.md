@@ -8,6 +8,12 @@ the single source of truth for work, and the resume point remains `docs/handoff/
 
 ## 1. Delivered scope
 
+> **After the close (added 2026-11-28, not a rewrite of the record).** Five waves have closed since this document was
+> written: `WAVE-3.6` … `WAVE-3.11`. Of the **40** items deferred below, `WAVE-3.11` closed three — `WI-0096` (the render
+> gate, `DEC-131`), `WI-0114` (the component system, `DEC-132`) and `WI-0170` (the two library panels) — so the live
+> count is **38 `PROPOSED`**, and the live numbers are `docs/handoff/current-handoff.md` plus the backlog. The totals
+> below are the close's own and are left as written.
+
 | Stage | What was built | Waves |
 | :--- | :--- | :--- |
 | **1 — Knowledge Foundation** | Solution and build baseline (.NET 10, zero-warning gate) · capability-based security pipeline with an application-token checkpoint and a mocked Entra issuer · SQL Server system of record (EF Core, **8** migrations) and PostgreSQL search (`tsvector`/`JSONB`) · provider-agnostic ingestion with five free-tier connectors · canonical opportunity repository and the living thesis engine · MOIF scoring, expectation governance and event intelligence · the eight-role agent engine, bus contract and the Digital Investment Memory · the package-free Blazor WASM client (shell, six-zone dashboard, ApexCharts/TradingView/Plotly, Mermaid thesis map, four analyst workbenches) · the container group and the hardening/test-debt closure | `WAVE-1.1` … `WAVE-1.22` |

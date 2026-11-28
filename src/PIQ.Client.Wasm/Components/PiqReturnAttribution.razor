@@ -1,10 +1,17 @@
 @using ApexCharts
+@implements IDisposable
+@inject PiqChartTheme ChartTheme
 
 @*
     WI-0037: the recorded return attribution, drawn with ApexCharts for Blazor (DEC-068). Every bar is one column the
     platform's attribution calculation recorded — the client does not add the parts up, does not annualise anything and
     does not turn a null Sharpe ratio into a zero (DEC-035, DEC-044). The chart is one of the two libraries this wave
     approves; it is served from the app's own origin through the package's static web assets, never from a CDN.
+
+    WAVE-3.11 (WI-0170): the panel follows the theme. ApexCharts is configured from C#, and ApexCharts' own default is a
+    light palette, so the options are rebuilt from the palette the stylesheet defines and the chart is repainted when
+    the theme changes. No colour is written here: every value arrives in PiqChartPalette, which js/piq-chart-theme.js
+    reads from --piq-chart-* and the surface tokens (DEC-127).
 *@
 
 @if (Attribution is not { } state)
@@ -23,10 +30,12 @@ else
     var components = PiqAttributionBreakdown.From(latest);
 
     <div class="piq-attribution">
-        <ApexChart TItem="PiqAttributionComponent"
+        <ApexChart @key="chartKey"
+                   TItem="PiqAttributionComponent"
                    Title="Recorded return attribution (%)"
                    Height="260"
-                   XAxisType="XAxisType.Category">
+                   XAxisType="XAxisType.Category"
+                   Options="chartOptions">
             <ApexPointSeries TItem="PiqAttributionComponent"
                              Items="components"
                              Name="Recorded return (%)"
@@ -76,9 +85,95 @@ else
 }
 
 @code {
+    private ApexChartOptions<PiqAttributionComponent> chartOptions = BuildOptions(PiqChartPalette.Light);
+
+    private string chartKey = PiqChartPalette.Light.Theme;
+
     /// <summary>The recorded attribution state as the API returned it, or <c>null</c> until it has been read.</summary>
     [Parameter]
     public PerformanceAttributionState? Attribution { get; set; }
+
+    /// <summary>
+    /// Reads the palette and subscribes to the theme before the first render, so the first chart is drawn in the theme
+    /// the page is in rather than in the light default and corrected a moment later.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        ChartTheme.Changed += OnThemeChanged;
+        await ChartTheme.StartAsync();
+        chartOptions = BuildOptions(ChartTheme.Palette);
+
+        // The key must describe the chart that is actually drawn, not the light default: a page that loads dark would
+        // otherwise keep the light key and a later toggle back to light would not recreate anything (WI-0170).
+        chartKey = ChartTheme.Palette.Theme;
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => ChartTheme.Changed -= OnThemeChanged;
+
+    private void OnThemeChanged() => _ = InvokeAsync(() =>
+    {
+        chartOptions = BuildOptions(ChartTheme.Palette);
+
+        // ApexCharts applies its options when it creates the chart; a changed Options object alone is not a repaint.
+        // The key ties the chart's lifetime to the palette, so a theme change recreates it in the new colours — which
+        // is the observable behaviour the panel promises (WI-0170).
+        chartKey = ChartTheme.Palette.Theme;
+        StateHasChanged();
+    });
+
+    /// <summary>
+    /// The library options, built from the palette and nothing else: the theme mode, the text, grid and axis colours,
+    /// the series colour the bar uses, and a transparent chart background so the panel's own surface shows through.
+    /// </summary>
+    private static ApexChartOptions<PiqAttributionComponent> BuildOptions(PiqChartPalette palette) => new()
+    {
+        Chart = new Chart
+        {
+            Background = "transparent",
+            ForeColor = palette.Text,
+        },
+        Theme = new Theme
+        {
+            Mode = palette.IsDark ? Mode.Dark : Mode.Light,
+        },
+        Colors = [palette.Line],
+        Grid = new Grid
+        {
+            BorderColor = palette.Grid,
+        },
+        Xaxis = new XAxis
+        {
+            Labels = new XAxisLabels
+            {
+                Style = new AxisLabelStyle { Colors = [palette.Text] },
+            },
+            AxisBorder = new AxisBorder { Color = palette.Axis },
+            AxisTicks = new AxisTicks { Color = palette.Axis },
+        },
+        Yaxis =
+        [
+            new YAxis
+            {
+                Labels = new YAxisLabels
+                {
+                    Style = new AxisLabelStyle { Colors = [palette.Text] },
+                },
+            },
+        ],
+        Tooltip = new Tooltip
+        {
+            Theme = palette.IsDark ? Mode.Dark : Mode.Light,
+        },
+        Legend = new Legend
+        {
+            Labels = new LegendLabels { Colors = [palette.Text] },
+        },
+        DataLabels = new DataLabels
+        {
+            Style = new DataLabelsStyle { Colors = [palette.Text] },
+        },
+    };
 
     private static string Pct(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture) + "%";
 }

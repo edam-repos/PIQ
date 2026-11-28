@@ -2299,3 +2299,100 @@ is a string, so the serializer refused on `$.industry` and the page rendered the
   not in the sink; the browser bridge attaches when the shell renders.
 * **The detail page shows the summary block only.** The envelope's company, industry, metrics and history are served and
   unbound; binding them is a page change, not a contract change.
+
+## WAVE-3.11 · Work Items `WI-0096`, `WI-0170`, `WI-0114`, `WI-0180` (validated 2026-11-28)
+
+*Session*: `Stage-3-Wave-3.11` — opened by `DEC-130` on the human lead's scope (the render evidence, the two library
+panels, the component-system decision) and the lead's second decision for the evidence route (`DEC-131`, the
+package-free harness). *Scope*: the client's presentation, interaction and diagnostics. **No route, migration or package
+reference under `src/` changed.**
+
+### The decision, and the measurement behind it
+
+`DEC-091` refuses a render claim without evidence, and the gate has no browser. The seed offered Playwright, a recorded
+standard that HTTP and unit facts are the ceiling, or a narrower harness; the lead chose the narrower, package-free arm.
+The measurements that made that the honest choice: Node **24.19.0** and npm **12.0.2** installed; **Chrome
+158.0.8127.37** and **Edge 158.0.4370.45** installed; Playwright's browser binaries cached but `playwright-core` only in a
+transient `_npx` cache (1.57.0, 1.62.0); and the **npm registry unreachable from this workstation** (TLS failure). A
+package that cannot be installed is not a decision a session can take.
+
+### `WI-0096` — the render instrument (`DEC-131`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| One command turns "it paints" into numbers | `pwsh -File tools/Invoke-ClientRenderCheck.ps1` → **6 routes, 21 assertions**, exit 0; `-Theme dark` → **6 routes, 21 assertions**, exit 0. Each assertion prints its route, description and the value it read |
+| It signs in the way the app does | `POST /api/security/development-token` with the `.env` application token and a development identity; the `piq-session` record (`DEC-128`) is written to the page's storage before the asserted navigation; the shell assertion reads **"Signed in as Development Analyst"** |
+| It drives the installed browser over the DevTools protocol | `check.mjs` launches the browser with `--headless=new --remote-debugging-port=0` and a throwaway profile, reads `DevToolsActivePort`, and speaks CDP over Node's global `WebSocket`; `Browser.getVersion` reports **Chrome/158.0.8127.37** |
+| No package, no CDN, no second origin | no `PackageReference` added anywhere; the driver imports only `node:child_process`, `node:fs`, `node:os`, `node:path`; the client bundle and the image reference the tool nowhere |
+| A missing browser is a named absence | `Find-Browser` searches `PIQ_RENDER_BROWSER`, then Chrome and Edge under `Program Files`, `Program Files (x86)` and `LOCALAPPDATA`; `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -BrowserPath 'C:\does\not\exist.exe'` observed: `ABSENT …`, the paths searched, **exit 2** — never 0 |
+| The page is recorded, not just asserted | six PNGs per theme in `artifacts/render-check/<theme>/`, **1280×1200**, 52 276–103 702 B, beside `result.json` (the job and the numbers). The directory is **git-ignored**: the evidence is the command and the numbers, and a reviewer regenerates the PNGs |
+| Every absence is visible in the output | a route that fails prints its name, path and screenshot path and the script exits **1** |
+
+### `WI-0180` — what the instrument found before it proved anything
+
+The first run against the served bundle rendered the dashboard's attribution section as the word *attributionProblem*.
+`Dashboard.razor` passed `AttributionProblem="attributionProblem"` — a **string literal**, not the field — so the
+parameter was never null, the absence paragraph always rendered, and `PiqReturnAttribution` never drew.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The page binds the field, and the panel draws | `AttributionProblem="@attributionProblem"`; the dashboard route asserts `.apexcharts-canvas` **1**, and the labels and grid are the palette's |
+| The defect stays named as the class it is | it compiled with **0 warnings** and every unit fact passed: only a rendered page showed it, which is the case for `DEC-131` in one defect |
+
+### `WI-0170` — the two library panels follow the palette
+
+| Claim | Evidence |
+| :--- | :--- |
+| The palette is the stylesheet's, read once per page | `js/piq-chart-theme.js` reads `--piq-chart-text`, `--piq-chart-grid`, `--piq-chart-axis`, `--piq-chart-line`, `--piq-surface`, `--piq-border` and `--piq-text`; `PiqChartTheme` (scoped) holds it and raises `Changed` on the existing `piq-theme-changed` event |
+| The light fallback is the stylesheet's light palette, not a second one | `TheLightFallbackIsTheStylesheetsOwnLightPalette` — every field equals its `:root` token |
+| Both palettes define every token the module reads | `EveryTokenTheModuleReadsIsDefinedInBothPalettes` |
+| A blank or partial read never becomes an empty colour | `ABlankReadIsFilledFromTheFallbackAndNeverBecomesAnEmptyColour`, `APartiallyReadDarkPaletteKeepsItsValuesAndFillsOnlyTheGaps` |
+| Neither component carries a literal colour, and both follow a change | `NeitherChartComponentCarriesAColourOfItsOwnAndBothFollowAThemeChange` (no `#rrggbb` or `rgb(...)`; subscription and disposal present) |
+| The module owns no colour and does not write the attribute | `TheModuleReadsTokensAndAnnouncesTheChangeButOwnsNoColour` |
+| The Apex panel is the light palette in light | dashboard route: `.apexcharts-text` fill **`rgb(91, 103, 115)`**, `.apexcharts-gridline` stroke **`rgba(91, 103, 115, 0.16)`** |
+| The Apex panel is the dark palette in dark | same selectors: **`rgb(148, 163, 184)`**, **`rgba(148, 163, 184, 0.12)`** |
+| The Apex panel repaints on a toggle, both directions | after `module.set('dark')` the labels read `rgb(148, 163, 184)`; after `module.set('light')`, `rgb(91, 103, 115)` |
+| The Plotly figures are the palette in both themes | `.plotly text` fill `rgb(91, 103, 115)` in light, `rgb(148, 163, 184)` in dark; **2** figures draw |
+| The Plotly figures repaint on a toggle, both directions | the same selector moves to the other palette's value after `module.set(...)` in each run |
+| The charts are recreated rather than updated in place | a palette key (`@key`) on each library chart; neither library repaints from a changed options object alone — asserted by the toggle moving the colours, which it did not before the key was added |
+| One registration for the page | `AddScoped<PiqChartTheme>()` in `Program.cs` |
+
+### `WI-0114` — the component system (`DEC-132`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The hand-written arm is the delivery standard | `DEC-132` — `Accepted`; the client's set is the Razor components over the 28 tokens, and `/components` is the gallery |
+| `DEC-061`'s open procurement question is closed | `DEC-061`'s status line records **closed by `DEC-132`** |
+| No component system was procured | no `PackageReference` added; the only third-party client libraries remain the two vendored chart engines (`DEC-068`, `DEC-072`), and both now follow the palette |
+| A future system has a route back | `DEC-132` requires a new Level-1 decision in the `DEC-069`/`DEC-096` shape, naming the screens it replaces |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **669 passed / 0 failed** — 662 plus **7 facts** (`PiqChartThemeContractTests`) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** — unchanged; this wave touched no API, route or schema |
+| `pwsh -File tools/Seed-RenderFixture.ps1` | `bars=8 attributions=1 contracts=6` on the disposable fixture (`DEC-118`'s posture: fixture rows, not data) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **6 routes / 21 assertions**, exit 0, light |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **6 routes / 21 assertions**, exit 0, dark |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 (`present` — the fixture already existed) |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed**, exit 0 |
+| Image | **`piq/webapi:3.3.9`**, id `sha256:bb60cde60fd41428651f9339c0318fe9c242dc9a4f1a3cb9149c3ba645ca96eb`, **158 049 761 B**, **347 files** |
+
+### Limits
+
+* **The gate is not hermetic.** It needs an installed browser; a CI host would have to provision Chrome, and the command
+  says so instead of passing quietly. `DEC-131` records the trade.
+* **The PNGs are not committed.** `artifacts/` is git-ignored, so the evidence is the recorded command, the numbers and
+  the `result.json` the run writes; the PNGs are regenerable, not archival.
+* **The fixture is not data.** Eight bars, one reconciling attribution and six contracts on the disposable container's
+  `SMOKE-ZZ` row; `down -v` destroys them, and nothing was written to any other store.
+* **A chart is recreated on a theme change.** That is how the new palette is guaranteed to be drawn; any interaction
+  state inside the library chart (a zoom, a hover) does not survive the repaint, and the figure is redrawn from the same
+  recorded payload.
+* **The dashboard logs one expected 404.** The fixture has no living thesis, so `GET /api/thesis/{id}` answers 404 and
+  the diagnostics panel opens with **1 warning**; the page names the absence and the render check tolerates that one
+  route deliberately. A real opportunity with a thesis does not produce it.
+* **The harness is not a suite.** `Run-PiqTests.ps1` does not run it, so a `dotnet test`-only gate still cannot see a
+  page; the wave's Definition of Done now names the two render commands.

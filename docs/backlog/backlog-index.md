@@ -142,6 +142,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.8` | The Session Lasts (durable development sign-in) | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.9` | The Banner Tells the Truth (a sign-in the shell never repainted) | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.10` | The Detail Page and the Diagnostics Panel | `EPIC-111` | 2 | `DONE` |
+| **Stage 3** | `WAVE-3.11` | The Client Proves It Paints (render evidence, dark-mode library panels, component-system decision) | `EPIC-111` | 3 (+1 discovered) | `DONE` |
 
 ---
 
@@ -1652,7 +1653,8 @@ owns the attribute and announces every change with one document event; the two J
     the new light default and keep their old look in dark. Making them theme-aware needs each component to read the
     palette and re-render on `piq-theme-changed` (Apex `theme.mode`, Plotly `layout.template`), which is its own item
     because it touches three Plotly figures and a re-render path, not a stylesheet.
-  * *Status*: `PROPOSED`
+  * *Status*: `DONE` (WAVE-3.11, 2026-11-28)
+  * *Evidence*: the palette is the stylesheet's (`DEC-127`): `js/piq-chart-theme.js` reads `--piq-chart-text`, `--piq-chart-grid`, `--piq-chart-axis`, `--piq-chart-line`, `--piq-surface`, `--piq-border` and `--piq-text`, and tells .NET over the existing `piq-theme-changed` event; `PiqChartTheme` (scoped) holds the palette and raises `Changed`; `PiqReturnAttribution` builds `ApexChartOptions` (theme mode, chart fore-colour, grid, axis, labels, tooltip, legend, data labels) and `PiqRiskSurfaces` builds three Plotly `Layout`s (transparent paper/plot, font, axis grid/line/tick) from it. `PiqChartPalette.Light` is the `:root` palette verbatim and fills any blank read. A theme change recreates each library chart through a palette key, because neither library repaints from a changed options object alone. **7 unit facts** in `PiqChartThemeContractTests` (fallback equals the stylesheet, both palettes define every token the module reads, blank/partial reads, module owns no colour and announces, neither component carries a literal colour, one registration). **Render evidence**: in light the Apex labels are `rgb(91, 103, 115)` and the grid `rgba(91, 103, 115, 0.16)`; in dark `rgb(148, 163, 184)` and `rgba(148, 163, 184, 0.12)`; a toggle moves both panels to the other palette (Apex `rgb(148, 163, 184)` ↔ `rgb(91, 103, 115)`, Plotly the same) — `pwsh -File tools/Invoke-ClientRenderCheck.ps1 [-Theme dark]`.
 
 ---
 ### WAVE-3.8: The Session Lasts (`EPIC-111`)
@@ -1766,6 +1768,83 @@ the `summary` block and lets the serializer ignore the rest) and hands the page 
   * *Status*: `DONE`
 
 ---
+### WAVE-3.11: The Client Proves It Paints (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.11` — single wave, opened 2026-11-28 by `DEC-130` on the human lead's
+selection of the UI session's scope: the render evidence, the two library panels, and the component-system decision
+*Focus*: the client's presentation has been claimed, never observed — every visual wave so far rests on a build, a unit
+fact or an HTTP status, because `DEC-091` refuses a render claim without evidence and the gate has no browser. This wave
+first builds the instrument that turns "the page paints" into a recorded observation (`DEC-131`), then uses it to prove
+the smallest real visual defect — the ApexCharts and Plotly panels that keep their light palettes in dark mode
+(`WI-0170`) — and records whether hand-written components are the delivery standard (`WI-0114`). **No route, migration,
+package reference under `src/` or recorded number changes.**
+*Wave Status*: `DONE` — `WI-0096`, `WI-0170`, `WI-0114` and the discovery `WI-0180` complete and validated 2026-11-28
+(validation: `docs/validation/validation-index.md` § `WAVE-3.11`; closure record: `docs/handoff/Wave-3-11.md`).
+Release **0 warnings / 0 errors**; unit **669 passed / 0 failed** (662 + **7** new facts); integration **154 passed /
+0 failed**; render check **6 routes / 21 assertions** in each theme; image `piq/webapi:3.3.9`; seam **7 checks, exit 0**.
+
+**Why this wave exists.** The seed (`docs/handoff/UI-Session-Kickoff.md`) named ten open UI items and one that must be
+decided before any of them: how rendering is proved. Every acceptance criterion that says "renders" — the detail page,
+the diagnostics panel, the charts, the empty states — has so far been satisfied by reading source or by a `200`. That is
+honest but weak: it cannot tell a bound payload from a blank one, and it cannot see the one defect the lead can see
+(the two library panels staying light). `WI-0096` is therefore the wave's first item, and the two items after it are the
+first claims the new instrument makes.
+
+**The shape (`DEC-131`).** A package-free render check: `tools/Invoke-ClientRenderCheck.ps1` signs in the way the app
+does, seeds the `piq-session` record (`DEC-128`), and `tools/client-render-check/check.mjs` drives the **installed**
+Chrome over the DevTools protocol (Node built-ins only) to assert a named DOM fact and write a PNG per route. It is a
+tool, not a bundle asset — nothing under `src/` or in the image references it — and a missing browser is a named absence
+with a nonzero exit, never a pass.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0096` | `P3` | Prove the client renders, not only that it compiles (amended: the package-free harness) | `DONE` |
+| `WI-0170` | `P3` | The ApexCharts and Plotly panels in dark mode | `DONE` |
+| `WI-0114` | `P3` | Decide the component system, or record the hand-written arm as the standard | `DONE` |
+| `WI-0180` | `P1` | The dashboard's attribution panel was bound to a literal string and could never draw | `DONE` |
+
+**What the gate found before it proved anything (`WI-0180`).** The first run against the served bundle showed the
+dashboard's attribution section printing the word *attributionProblem* where a panel should be: `Dashboard.razor` passed
+`AttributionProblem="attributionProblem"` — a **string literal**, not the field — so the parameter was never null, the
+absence paragraph always rendered, and `PiqReturnAttribution` never drew. It compiled, every unit fact passed, and the
+page read plausibly; only a rendered page shows it. That is the case for the instrument in one defect.
+
+**The evidence, as numbers.** `pwsh -File tools/Seed-RenderFixture.ps1` puts eight bars, one reconciling attribution and
+six option contracts on the disposable fixture (fixture rows, not data); then `pwsh -File tools/Invoke-ClientRenderCheck.ps1`
+and the same command with `-Theme dark` each render **6 routes** and hold **21 assertions**, printing the palette colour
+each assertion read: the shell (signed in, panel quiet, drawer, top bar), the opportunity list (a recorded row, its
+symbol), the component gallery, the detail page (the symbol, the panel, no issue), the dashboard (the Apex panel draws;
+labels and grid are that theme's tokens; a toggle repaints them to the other theme's) and the risk surfaces (two Plotly
+figures; labels are the token; a toggle repaints them). The PNGs land in `artifacts/render-check/<theme>/`, git-ignored,
+regenerable by the recorded command.
+
+**What this wave does not claim.** The gate is **not hermetic** — it needs an installed browser, and `DEC-131` says so;
+the PNGs are not committed, the command is the evidence; the fixture rows are not investment data (`DEC-118`); and no
+component-test package was procured, because the lead chose the package-free arm.
+
+**Where the item blocks are.** The three older items were first written by earlier waves — `WI-0096` under `WAVE-1.6`'s
+discoveries, `WI-0170` under `WAVE-3.7`'s, `WI-0114` under `WAVE-1.20`'s. This session amended their acceptance criteria,
+status and evidence **in place** rather than copying them into this section: one item, one block (`AGENTS.md` §2.5).
+`WI-0096`'s acceptance criteria were amended because `DEC-131` changes the evidence route the original text assumed (a
+component-test package), not the requirement. `WI-0180` is recorded here because this wave is where it was found.
+
+#### Discovered by the gate, fixed in this wave
+
+* `WI-0180` | `P1` | **The dashboard's return-attribution panel was bound to a literal string and could never draw**
+  * *Description*: `Dashboard.razor` passed `AttributionProblem="attributionProblem"` — a string literal, not the field —
+    to `PiqPriceChart`. The parameter was therefore always non-null, the absence paragraph always rendered the literal,
+    and the ApexCharts panel behind it never did. It compiled, the suite passed, and the page looked plausible; the first
+    run of the render check (`WI-0096`) against the served bundle is what showed it.
+  * *Acceptance Criteria*: the page binds the field; the Apex panel draws when an attribution is recorded; the absence
+    paragraph names the real reason when it is not; the render check asserts the panel exists and that its colours are
+    the palette's.
+  * *Status*: `DONE`
+  * *Evidence*: `AttributionProblem="@attributionProblem"` in `Dashboard.razor`; the check's dashboard route asserts
+    `.apexcharts-canvas` **1**, the label fill and grid stroke in both themes, and that a toggle repaints the labels from
+    `rgb(148, 163, 184)` (dark) to `rgb(91, 103, 115)` (light) — so the panel that used to be unreachable is now drawn
+    and follows the theme.
+
+---
 ## 6. Traceability Matrix & ID Reference
 
 ```
@@ -1815,6 +1894,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.8: The Session Lasts (`DEC-128` -> WI-0173, WI-0174)
       └── WAVE-3.9: The Banner Tells the Truth (-> WI-0176, WI-0177)
       └── WAVE-3.10: The Detail Page and the Diagnostics Panel (`DEC-129` -> WI-0178, WI-0179)
+      └── WAVE-3.11: The Client Proves It Paints (`DEC-130`, `DEC-131`, `DEC-132` -> WI-0096, WI-0170, WI-0114, WI-0180)
 ```
 
 ---
@@ -2134,8 +2214,10 @@ Edam providers for the buffering).
 
 * `WI-0096` | `P3` | **Prove the client renders, not only that it compiles**
     * *Description*: `WAVE-1.6` has no browser instrument and no `bUnit`, so its evidence is the build, unit facts over `PIQ.Client.Shared` and integration facts over the routes the client calls. Nothing asserts that a component renders the absence it was given rather than a blank tile.
-    * *Acceptance Criteria*: Component rendering is asserted in the suite (a component-test package, approved by decision) for at least the Category B components and the drawer's empty state, and the suite runs without a browser.
-    * *Status*: `PROPOSED`
+    * *Amended at `WAVE-3.11` open* (`DEC-131`): the evidence route is **not** a component-test package — the lead chose the package-free arm — so the acceptance criteria below replace the original "a component-test package, approved by decision". The requirement is unchanged: a rendered page is proved, not inferred, and a missing browser is a named absence rather than a silent pass.
+    * *Acceptance Criteria*: `pwsh -File tools/Invoke-ClientRenderCheck.ps1` records it as numbers — each named route's shell is served, the client's own render marker is present, a named DOM fact holds and a PNG is written — for the signed-in shell, the opportunities list with a recorded row, the Category B gallery and at least one empty state; the check exits **2** naming the paths it searched when no supported browser exists and never exits 0 without a rendered page; no package reference is added under `src/` and nothing in the client bundle references the tool; the browser version and every assertion are recorded in `docs/validation/validation-index.md`.
+    * *Status*: `DONE` (WAVE-3.11, 2026-11-28)
+    * *Evidence*: `tools/Invoke-ClientRenderCheck.ps1` + `tools/client-render-check/check.mjs` (`DEC-131`): the wrapper signs in through `POST /api/security/development-token`, seeds the `piq-session` record (`DEC-128`), and the driver launches the installed Chrome (`Chrome/158.0.8127.37`) headless over the DevTools protocol using Node built-ins only. **6 routes / 21 assertions** in each theme against the served bundle (`http://localhost:5100`, image `piq/webapi:3.3.9`): the shell (banner names the principal, panel quiet, drawer and top bar present), the opportunity list (a recorded row and its `SMOKE-ZZ` symbol), the component gallery, the detail page (`SMOKE-ZZ` named, panel present, no issue), the dashboard (the Apex panel draws; labels/grid are the theme's tokens; a toggle repaints them) and the risk surfaces (two Plotly figures; labels are the token; a toggle repaints them). A missing browser exits **2** naming the paths searched; a failed assertion exits **1**. **No package** reference was added under `src/`; the PNGs land in `artifacts/render-check/<theme>/` (git-ignored). **7 unit facts** in `PiqChartThemeContractTests` pin the palette the panels now use.
 
 * `WI-0097` | `P2` | **Decide how a production browser client obtains a platform application credential**
     * *Description*: `WAVE-1.6`'s client signs in with the application token typed by the analyst, because `PIQ:Security:RequireApplicationToken` is `true` in every environment and a WASM bundle cannot hold a shared secret (`DEC-062` addendum). That is acceptable for the development loop and wrong for a deployed analyst: the application credential is a shared secret, and the browser is a public client. The alternatives are a backend-for-frontend that holds it, a gateway that separates the application credential from the user identity, or Entra ID client credentials — each is an architecture and security decision, not a client change.
@@ -2251,7 +2333,8 @@ Edam providers for the buffering).
 * `WI-0114` | `P3` | **Decide the component system, or record that the hand-written arm is the delivery standard**
     * *Description*: `DEC-061` left MudBlazor, the Tailwind toolchain and bUnit unapproved, and `DEC-089` declined them again for `WAVE-1.20` because the workbenches needed a table and a form. Four waves have now shipped hand-written Razor; the question is no longer "can the client be built without a package" but whether a component system is ever going to be procured. Leaving it open means every future wave re-litigates it at the open.
     * *Acceptance Criteria*: A recorded decision either approves a component system with a version, a licence, a delivery mechanism and a disposal story (`DEC-069`'s shape) and names the screens it replaces, or records that the hand-written arm is the delivery standard and closes `DEC-061`'s open question; either way `DEC-061`'s status is updated and no future wave has to ask again.
-    * *Status*: `PROPOSED`
+    * *Status*: `DONE` (WAVE-3.11, 2026-11-28)
+    * *Evidence*: `DEC-132` — the hand-written arm is the delivery standard; no component system is procured, `DEC-061`'s procurement question is closed, and a future system needs a new Level-1 decision in the `DEC-069`/`DEC-096` shape naming the screens it replaces. The client's component set is the Razor components under `Components`, `Shared` and `Layout` over the 28 tokens; `/components` is the gallery. The two chart libraries stay the vendored exceptions (`DEC-068`, `DEC-072`) and now follow the palette (`WI-0170`).
 
 * `WI-0115` | `P3` | **The memory record's narrative is written down and indexed, and no read serves it**
     * *Description*: `MemoryRecord.Narrative` is the field that holds what was learned, weighted below the title in the search vector; `POST /api/memory/records` accepts it and the PostgreSQL row stores it. `MemoryRecordResponse` — and therefore `GET /api/memory/records/{id}`, the only record read — carries `MemoryRecordId`, `Kind`, `OpportunityId`, `Symbol`, `Title`, `Author`, `OccurredAt`, `RecordedAt` and `EvidenceFingerprints`, and **not the narrative**. Found while binding Workbench 4: the search snippet is the only place a record's own words reach the client, and it is a fragment around the match. Verified against the live host: the record read answers **200** with no `narrative` field.

@@ -1,0 +1,408 @@
+#requires -Version 7.0
+<#
+.SYNOPSIS
+    Proves the client renders: signs in the way the app does, drives the installed browser, asserts the page and records
+    a PNG (`WAVE-3.11`, `WI-0096`, `DEC-131`).
+
+.DESCRIPTION
+    `DEC-091` refuses a render claim without evidence, and the repository's suites cannot start a browser. This command
+    is the instrument `DEC-131` chose: a package-free harness that drives the browser already installed on the machine
+    over the DevTools protocol, so "the page paints" becomes an observation with a route, an assertion and a screenshot.
+
+    What it does, in order:
+
+      1. reads `.env` (the application token and one development identity) and asks the running host for a token;
+      2. builds the `piq-session` record the client restores (`DEC-128`) and resolves a recorded opportunity from
+         `GET /api/opportunities`, so the asserted pages show data rather than an empty store;
+      3. finds an installed browser — Chrome, then Edge — and names the paths it searched when it finds none;
+      4. runs `client-render-check/check.mjs`, which launches that browser headless with a throwaway profile, seeds the
+         session on the app's origin, loads each named route, asserts a DOM fact and captures a PNG;
+      5. prints every assertion as a number and exits 0 only when every route rendered and every assertion held.
+
+    Exit codes: **0** every route rendered and passed; **1** a route or assertion failed; **2** no supported browser was
+    found (a named absence — never a pass). The screenshots land in `artifacts/render-check/<theme>/`, which is
+    git-ignored: the evidence is the command, the printed numbers and the PNG a reviewer can regenerate.
+
+    It is a tool, not a bundle asset. Nothing under `src/` references it and no image carries it (`DEC-131`).
+
+.PARAMETER BaseUrl
+    The origin that serves the client and the API. Default `http://localhost:5100` — the image's same-origin bundle
+    (`DEC-124`). For the development loop, `http://localhost:5002` with the API at `http://localhost:5100` is not
+    supported by one origin: serve the bundle from the API, as the image does.
+
+.PARAMETER Theme
+    `light` (the default) or `dark`. The value is seeded into `piq-theme` before the first navigation, so the page is
+    proved in that palette rather than toggled after it rendered.
+
+.PARAMETER Identity
+    The development identity to sign in as: `analyst` (default), `pm` or `admin`.
+
+.PARAMETER BrowserPath
+    An explicit browser executable, for a host whose browser is not in a standard location. A path that does not exist
+    is the same named absence as no browser at all: exit 2, never a pass.
+
+.PARAMETER TimeoutSeconds
+    How long one route may take to render. The first navigation downloads the WASM bundle, so the default is generous.
+
+.EXAMPLE
+    pwsh -File tools/Invoke-ClientRenderCheck.ps1
+    pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark
+#>
+[CmdletBinding()]
+param(
+    [string] $BaseUrl = 'http://localhost:5100',
+    [string] $ApiBaseUrl = '',
+    [ValidateSet('light', 'dark')]
+    [string] $Theme = 'light',
+    [ValidateSet('analyst', 'pm', 'admin')]
+    [string] $Identity = 'analyst',
+    [string] $BrowserPath = '',
+    [int] $TimeoutSeconds = 90,
+    [string] $RepoRoot = (Split-Path -Parent $PSScriptRoot)
+)
+
+$ErrorActionPreference = 'Stop'
+
+# The client and the API are the same origin when the image serves both (DEC-124). The development loop serves them
+# separately (client 5002, API 5100), so the calls this script makes may need their own origin.
+if ([string]::IsNullOrWhiteSpace($ApiBaseUrl)) { $ApiBaseUrl = $BaseUrl }
+$ApiBaseUrl = $ApiBaseUrl.TrimEnd('/')
+
+function Read-DotEnv {
+    param([string] $Path)
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        throw "missing $Path — copy .env.example to .env and fill it in (the development identity reads it)"
+    }
+
+    $values = @{}
+    foreach ($line in Get-Content -LiteralPath $Path) {
+        $trimmed = $line.Trim()
+        if ($trimmed.Length -eq 0 -or $trimmed.StartsWith('#')) { continue }
+        $separator = $trimmed.IndexOf('=')
+        if ($separator -le 0) { continue }
+        $values[$trimmed.Substring(0, $separator).Trim()] = $trimmed.Substring($separator + 1).Trim().Trim('"', "'")
+    }
+
+    return $values
+}
+
+function Invoke-Http {
+    param(
+        [string] $Uri,
+        [hashtable] $Headers,
+        [string] $Method = 'Get',
+        [object] $Body
+    )
+
+    $arguments = @{
+        Uri                = $Uri
+        Method             = $Method
+        Headers            = $Headers
+        SkipHttpErrorCheck = $true
+        TimeoutSec         = 30
+    }
+
+    if ($null -ne $Body) {
+        $arguments['ContentType'] = 'application/json'
+        $arguments['Body'] = ($Body | ConvertTo-Json -Compress)
+    }
+
+    return Invoke-WebRequest @arguments
+}
+
+function Read-ThemeToken {
+    # The expected colour is read from the stylesheet, not written here: the palette has one owner (DEC-127), so a
+    # token that changes changes both the page and this assertion.
+    param([string] $Stylesheet, [string] $Selector, [string] $Name)
+
+    $start = $Stylesheet.IndexOf($Selector, [System.StringComparison]::Ordinal)
+    if ($start -lt 0) { throw "the stylesheet has no block for $Selector" }
+
+    $end = $Stylesheet.IndexOf('}', $start)
+    $block = $Stylesheet.Substring($start, $end - $start)
+    $match = [regex]::Match($block, '(?m)^\s*' + [regex]::Escape($Name) + '\s*:\s*([^;]+);')
+
+    if (-not $match.Success) { throw "the block $Selector does not define $Name" }
+
+    return $match.Groups[1].Value.Trim()
+}
+
+function Find-Browser {    # The harness uses the browser the workstation already has (`DEC-131`). An override exists so a CI host can name
+    # its own binary without a code change.
+    $candidates = @(
+        $env:PIQ_RENDER_BROWSER,
+        "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+        "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
+        "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+        "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+    ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate) {
+            return (Resolve-Path -LiteralPath $candidate).Path
+        }
+    }
+
+    return $null
+}
+
+$envValues = Read-DotEnv (Join-Path $RepoRoot '.env')
+
+foreach ($required in @('PIQ_LOCAL_DEV_APPLICATION_TOKEN')) {
+    if (-not $envValues.ContainsKey($required) -or [string]::IsNullOrWhiteSpace($envValues[$required])) {
+        throw ".env is missing $required (see .env.example)"
+    }
+}
+
+$identityUpper = $Identity.ToUpperInvariant()
+$passwordKey = "PIQ_DEV_${identityUpper}_PASSWORD"
+
+if (-not $envValues.ContainsKey($passwordKey) -or [string]::IsNullOrWhiteSpace($envValues[$passwordKey])) {
+    throw ".env is missing $passwordKey (see .env.example)"
+}
+
+$browser = if ([string]::IsNullOrWhiteSpace($BrowserPath)) { Find-Browser } else { $BrowserPath }
+if ($null -eq $browser -or -not (Test-Path -LiteralPath $browser)) {
+    Write-Host "ABSENT  no supported browser was found — this is a named absence, not a pass (DEC-131)." -ForegroundColor Yellow
+    Write-Host "        Searched: PIQ_RENDER_BROWSER, then Chrome and Edge under Program Files and LOCALAPPDATA." -ForegroundColor DarkYellow
+    if (-not [string]::IsNullOrWhiteSpace($BrowserPath)) { Write-Host "        -BrowserPath named: $BrowserPath" -ForegroundColor DarkYellow }
+    exit 2
+}
+
+$applicationToken = $envValues['PIQ_LOCAL_DEV_APPLICATION_TOKEN']
+$applicationHeaders = @{ 'X-PIQ-Application-Token' = $applicationToken }
+
+# 1. The host must answer. A stopped host is a failure of the precondition, named plainly.
+try {
+    $health = Invoke-Http -Uri "$ApiBaseUrl/health"
+}
+catch {
+    Write-Host "FAIL  $ApiBaseUrl/health did not answer — start the served client first (pwsh -File tools/Start-HostedGroup.ps1)." -ForegroundColor Red
+    exit 1
+}
+
+if ($health.StatusCode -ne 200) {
+    Write-Host "FAIL  $ApiBaseUrl/health answered $($health.StatusCode), expected 200." -ForegroundColor Red
+    exit 1
+}
+
+# 2. Sign in the way the client does, and build the record it restores.
+$login = Invoke-Http -Method 'Post' -Uri "$ApiBaseUrl/api/security/development-token" -Headers $applicationHeaders `
+    -Body @{ userName = $Identity; password = $envValues[$passwordKey] }
+
+if ($login.StatusCode -ne 200) {
+    Write-Host "FAIL  POST /api/security/development-token answered $($login.StatusCode) for '$Identity'." -ForegroundColor Red
+    exit 1
+}
+
+$issued = $login.Content | ConvertFrom-Json
+$expiresOnUtc = (Get-Date).ToUniversalTime().AddSeconds([int]$issued.expiresIn).ToString('o')
+
+$session = [ordered]@{
+    applicationToken = $applicationToken
+    accessToken      = $issued.accessToken
+    displayName      = $issued.name
+    capabilities     = @($issued.capabilities)
+    expiresOnUtc     = $expiresOnUtc
+    version          = 1
+}
+
+# 3. A recorded opportunity, so the data pages assert recorded content rather than an empty state. The read is the one
+#    the client makes; no fixture identifier is hard-coded here.
+$authHeaders = @{ 'X-PIQ-Application-Token' = $applicationToken; 'Authorization' = "Bearer $($issued.accessToken)" }
+$opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?take=1" -Headers $authHeaders
+
+$recorded = if ($opportunities.StatusCode -eq 200) { ($opportunities.Content | ConvertFrom-Json).items } else { @() }
+$recorded = @($recorded) | Where-Object { $_ } | Select-Object -First 1
+
+if ($null -eq $recorded) {
+    Write-Host "FAIL  the store holds no opportunity to render ($ApiBaseUrl/api/opportunities answered $($opportunities.StatusCode))." -ForegroundColor Red
+    Write-Host "      The data pages cannot be proved empty-handed; seed the deployment fixture (tools/Invoke-HostedSmokeTest.ps1)." -ForegroundColor DarkYellow
+    exit 1
+}
+
+$opportunityId = $recorded.opportunityId
+$symbol = $recorded.symbol
+
+# The expected chart colour is the token the page itself uses, read from the stylesheet for the theme under test: the
+# assertion cannot drift from the palette because it is not written here (DEC-127).
+$stylesheet = Get-Content -LiteralPath (Join-Path $RepoRoot 'src/PIQ.Client.Wasm/wwwroot/css/app.css') -Raw
+$themeSelector = if ($Theme -eq 'dark') { 'html[data-theme="dark"] {' } else { ':root {' }
+$chartText = Read-ThemeToken -Stylesheet $stylesheet -Selector $themeSelector -Name '--piq-chart-text'
+$chartGrid = Read-ThemeToken -Stylesheet $stylesheet -Selector $themeSelector -Name '--piq-chart-grid'
+
+# The opposite palette, so a route can toggle the theme after it rendered and assert that the panel moved with it.
+$otherSelector = if ($Theme -eq 'dark') { ':root {' } else { 'html[data-theme="dark"] {' }
+$otherTheme = if ($Theme -eq 'dark') { 'light' } else { 'dark' }
+$otherChartText = Read-ThemeToken -Stylesheet $stylesheet -Selector $otherSelector -Name '--piq-chart-text'
+
+$routes = @(
+    @{
+        name       = 'shell'
+        path       = '/'
+        waitFor    = '.piq-session'
+        assertions = @(
+            @{ type = 'text'; selector = '.piq-session'; contains = "Signed in as"; description = 'the banner names the principal' }
+            @{ type = 'text'; selector = '.piq-diagnostics-counts'; contains = 'no issues'; description = 'the diagnostics panel is quiet' }
+            @{ type = 'count'; selector = '.piq-nav'; atLeast = 1; description = 'the navigation drawer is in the shell' }
+            @{ type = 'count'; selector = '.piq-topbar'; atLeast = 1; description = 'the top app bar is in the shell' }
+        )
+    }
+    @{
+        name       = 'opportunities'
+        path       = '/'
+        waitFor    = 'tbody tr'
+        assertions = @(
+            @{ type = 'count'; selector = 'tbody tr'; atLeast = 1; description = 'the list renders recorded rows' }
+            @{ type = 'text'; selector = 'tbody tr'; contains = $symbol; description = "the first row is $symbol" }
+        )
+    }
+    @{
+        name       = 'components'
+        path       = '/components'
+        waitFor    = 'h1'
+        assertions = @(
+            @{ type = 'text'; selector = 'h1'; contains = 'Category B display components'; description = 'the component gallery renders' }
+            @{ type = 'count'; selector = '.piq-panel'; atLeast = 1; description = 'a recorded opportunity is bound' }
+        )
+    }
+    @{
+        name       = 'detail'
+        path       = "/opportunities/$opportunityId"
+        waitFor    = 'h1'
+        assertions = @(
+            @{ type = 'text'; selector = 'h1'; contains = $symbol; description = "the detail page names $symbol" }
+            @{ type = 'count'; selector = '.piq-panel'; atLeast = 1; description = 'the detail zones render' }
+            @{ type = 'text'; selector = '.piq-diagnostics-counts'; contains = 'no issues'; description = 'the detail read raised no issue' }
+        )
+    }
+    @{
+        name       = 'dashboard'
+        path       = "/dashboard/$opportunityId"
+        waitFor    = '.piq-zone, h1'
+        dump       = $true
+        # The fixture records no thesis, so GET /api/thesis/{id} answers 404 and the page names that absence. It is a
+        # recorded absence, not a broken read, and the route tolerates the browser-level log entry it produces.
+        tolerateNetworkErrors = $true
+        assertions = @(
+            @{ type = 'count'; selector = '.apexcharts-canvas'; atLeast = 1; description = 'the ApexCharts attribution panel draws' }
+            @{ type = 'colour'; selector = '.apexcharts-text'; property = 'fill'; equals = $chartText; description = "the Apex labels are the $Theme palette text" }
+            @{ type = 'colour'; selector = '.apexcharts-gridline'; property = 'stroke'; equals = $chartGrid; description = "the Apex grid is the $Theme palette grid" }
+        )
+        then = @{
+            action     = "import('./js/piq-theme.js').then(module => module.set('$otherTheme'))"
+            restore    = "import('./js/piq-theme.js').then(module => module.set('$Theme'))"
+            assertions = @(
+                @{ type = 'attribute'; selector = 'html'; name = 'data-theme'; equals = $otherTheme; description = "the document is in $otherTheme after the toggle" }
+                @{ type = 'count'; selector = '.apexcharts-canvas'; atMost = 1; description = 'one Apex chart remains after the toggle' }
+                @{ type = 'colour'; selector = '.apexcharts-text'; property = 'fill'; equals = $otherChartText; description = "the Apex labels repaint after a toggle to $otherTheme" }
+            )
+        }
+    }
+    @{
+        name       = 'surfaces'
+        path       = "/surfaces/$opportunityId"
+        waitFor    = 'h1'
+        dump       = $true
+        tolerateNetworkErrors = $true
+        assertions = @(
+            @{ type = 'count'; selector = '.plotly'; atLeast = 1; description = 'the Plotly figures draw' }
+            @{ type = 'colour'; selector = '.plotly text'; property = 'fill'; equals = $chartText; description = "the Plotly labels are the $Theme palette text" }
+        )
+        then = @{
+            action     = "import('./js/piq-theme.js').then(module => module.set('$otherTheme'))"
+            restore    = "import('./js/piq-theme.js').then(module => module.set('$Theme'))"
+            assertions = @(
+                @{ type = 'attribute'; selector = 'html'; name = 'data-theme'; equals = $otherTheme; description = "the document is in $otherTheme after the toggle" }
+                @{ type = 'colour'; selector = '.plotly text'; property = 'fill'; equals = $otherChartText; description = "the Plotly labels repaint after a toggle to $otherTheme" }
+            )
+        }
+    }
+)
+
+$job = [ordered]@{
+    session = $session
+    theme   = $Theme
+    routes  = $routes
+}
+
+$outDir = Join-Path $RepoRoot "artifacts/render-check/$Theme"
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+$jobPath = Join-Path $outDir 'job.json'
+$job | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $jobPath -Encoding utf8
+
+$driver = Join-Path $RepoRoot 'tools/client-render-check/check.mjs'
+
+Write-Host ""
+Write-Host "Client render check — $BaseUrl ($Theme)" -ForegroundColor Cyan
+Write-Host "  browser  $browser"
+
+$output = & node $driver --browser $browser --base-url $BaseUrl --job $jobPath --out $outDir --timeout ($TimeoutSeconds * 1000) 2>&1
+$exit = $LASTEXITCODE
+
+$line = $output | Where-Object { $_ -like 'RESULT_JSON *' } | Select-Object -Last 1
+if (-not $line) {
+    $output | ForEach-Object { Write-Host $_ }
+    Write-Host "FAIL  the driver produced no result (exit $exit)." -ForegroundColor Red
+    exit 1
+}
+
+$result = ($line.Substring('RESULT_JSON '.Length)) | ConvertFrom-Json
+
+# The numbers are the evidence; the JSON is kept beside the PNGs so a reviewer can read exactly what was asserted.
+$line.Substring('RESULT_JSON '.Length) | Set-Content -LiteralPath (Join-Path $outDir 'result.json') -Encoding utf8
+
+Write-Host "  product  $($result.browser)"
+Write-Host ""
+
+foreach ($route in $result.routes) {
+    if ($null -ne $route.dump) {
+        Write-Host ("  {0}: apexcharts={1} plotly={2}" -f $route.name, $route.dump.apexCharts, $route.dump.plotlyCharts) -ForegroundColor DarkGray
+    }
+}
+
+$rows = foreach ($route in $result.routes) {
+    if ($route.failure) {
+        [pscustomobject]@{ Route = $route.name; Assertion = 'route'; Ok = $false; Detail = $route.failure }
+    }
+
+    foreach ($assertion in $route.assertions) {
+        [pscustomobject]@{
+            Route     = $route.name
+            Assertion = $assertion.description
+            Ok        = $assertion.ok
+            Detail    = $assertion.actual
+        }
+    }
+
+    foreach ($assertion in $route.thenAssertions) {
+        [pscustomobject]@{
+            Route     = $route.name
+            Assertion = $assertion.description
+            Ok        = $assertion.ok
+            Detail    = $assertion.actual
+        }
+    }
+
+    foreach ($exception in $route.exceptions) {
+        [pscustomobject]@{ Route = $route.name; Assertion = 'uncaught exception'; Ok = $false; Detail = $exception }
+    }
+}
+
+$rows | Format-Table -AutoSize -Wrap Route, Assertion, Ok, Detail
+
+$failed = @($result.routes | Where-Object { -not $_.ok })
+
+if ($failed.Count -gt 0) {
+    Write-Host ("FAILED: {0} of {1} routes did not render as asserted." -f $failed.Count, @($result.routes).Count) -ForegroundColor Red
+    foreach ($route in $failed) {
+        Write-Host ("  {0}  {1}  {2}" -f $route.name, $route.path, $route.screenshot) -ForegroundColor DarkYellow
+    }
+    exit 1
+}
+
+Write-Host ("PASS — {0} routes rendered, {1} assertions held. The PNGs are in $outDir (git-ignored)." -f `
+    @($result.routes).Count, @($rows).Count) -ForegroundColor Green
+exit 0

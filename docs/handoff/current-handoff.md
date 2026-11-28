@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.10` |
-| **Wave range covered** | `WAVE-3.10` — single wave, opened 2026-11-28 on the lead's report that clicking `SMOKE-ZZ` failed in the serializer, with a direction to surface diagnostics in a panel |
-| **Work-item range** | `WI-0178` (the detail binding) and `WI-0179` (the diagnostics sink and panel); the banner wave's `WI-0176`, `WI-0177` closed before it. **40 items remain `PROPOSED`** in `Programme-Close.md` §3 |
-| **Wave status** | **`DONE`** — `WAVE-3.10` fixes the detail page and adds the diagnostics panel on 2026-11-28; the programme remains closed (Stages 1–3, 36 waves, 137 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
+| **Session** | `Session: Stage-3-Wave-3.11` |
+| **Wave range covered** | `WAVE-3.11` — single wave, opened 2026-11-28 on the lead's Level-1 scope (`DEC-130`): the render evidence, the two library panels, the component-system decision |
+| **Work-item range** | `WI-0096`, `WI-0114`, `WI-0170` and the discovery `WI-0180` (last allocated: `WI-0180`). **38 items remain `PROPOSED`** in the backlog, registered in `Programme-Close.md` §3 and `UI-Session-2-Kickoff.md` |
+| **Wave status** | **`DONE`** — `WAVE-3.11` makes "the page renders" a recorded observation, fixes the two library panels and the dashboard's dead attribution panel, and closes the component-system question (`DEC-132`); the programme remains closed (Stages 1–3, 37 waves, 141 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-28 |
-| **Completed in this session** | The detail read binds the envelope it is answered with (`OpportunityDetail` → `Summary`), so the click renders the opportunity instead of a serializer message · one bounded diagnostics sink fed by every failed API call and by the browser's uncaught errors · a panel in the shell, collapsed until an issue arrives, with Copy and Clear · **6 facts**, a fourteenth deployment claim · image `piq/webapi:3.3.6` rebuilt · `DEC-129` |
-| **Next work item** | **None is `READY`.** Two seeded options, both needing a **Level-1 decision**: a **UI session** — seed `docs/handoff/UI-Session-Kickoff.md`, proposed `Session: Stage-3-Wave-3.11`, items from `WI-0180` — or one of `DEC-126` §5's tracks (deployability and browser identity `WI-0158`/`WI-0097`, real data `WI-0136`, the agent runtime `WI-0092`). `Programme-Close.md` remains the programme hand-over |
+| **Completed in this session** | `DEC-131`'s package-free render check (`tools/Invoke-ClientRenderCheck.ps1` + `check.mjs`, **6 routes / 21 assertions** in each theme, a PNG per route) · `WI-0180`, the dashboard's attribution panel that was bound to a literal string and could never draw · `WI-0170`, ApexCharts and Plotly following the palette in both themes and repainting on a toggle · `DEC-132`, the hand-written arm as the delivery standard · image `piq/webapi:3.3.9` |
+| **Next work item** | **None is `READY`.** The next session needs a **Level-1 decision**; the seed is `docs/handoff/UI-Session-2-Kickoff.md`, and `Programme-Close.md` §5 names the programme's three tracks (deployability and browser identity `WI-0158`/`WI-0097`, real data `WI-0136`, the agent runtime `WI-0092`) |
 
 ---
 
@@ -51,10 +51,14 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0177` | The drawer drops the sign-in link | `DONE` | the drawer holds four links; sign-in stays in the banner and at `/signin` |
 | `WI-0178` | The detail read binds the envelope it is answered with | `DONE` | `OpportunityDetail` + `GetOpportunityAsync` returning `body.Summary`; **2 regression facts** (the envelope binds; the old read throws) |
 | `WI-0179` | A diagnostics sink and a panel that stays collapsed until something is wrong | `DONE` | `PiqDiagnostics` (200, newest first, counters), `PiqDiagnosticsPanel`, `js/piq-diagnostics.js`; **4 facts**; fourteenth smoke claim |
-| `WI-0170` | The ApexCharts and Plotly panels in dark mode | `PROPOSED` | They keep their library palettes (light by default); themed panels need each component to re-render on the event |
+| `WI-0096` | Prove the client renders, not only that it compiles | `DONE` | `tools/Invoke-ClientRenderCheck.ps1` + `tools/client-render-check/check.mjs` (`DEC-131`): **6 routes / 21 assertions** per theme against the served image, a PNG per route, exit **2** for a missing browser; no package |
+| `WI-0180` | The dashboard's attribution panel was bound to a literal string | `DONE` | `AttributionProblem="@attributionProblem"`; the render check asserts the Apex panel draws (it did not before), and that a toggle repaints it |
+| `WI-0170` | The ApexCharts and Plotly panels in dark mode | `DONE` | palette from `--piq-chart-*` via `js/piq-chart-theme.js` + `PiqChartTheme`; both components rebuild options/layouts and recreate the chart on a palette key; **7 unit facts**; render evidence: light `rgb(91, 103, 115)` / dark `rgb(148, 163, 184)` labels, repaint proved both ways |
+| `WI-0114` | The component-system decision | `DONE` | `DEC-132`: the hand-written arm is the delivery standard; `DEC-061` closed; a future system needs its own Level-1 decision |
 
-Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.3` section). Wave closure:
-`docs/handoff/Wave-3-3.md`. Decisions: `DEC-117` … `DEC-122` in `docs/handoff/decisions-log.md`.
+Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.11` section is the newest). Wave closure:
+`docs/handoff/Wave-3-11.md`. The client's earlier evidence stays under the sections each wave wrote; decisions
+`DEC-130` … `DEC-132` and `DEC-117` … `DEC-129` are in `docs/handoff/decisions-log.md`.
 
 ## 2. Verification Commands
 
@@ -71,11 +75,18 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false  
 # Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 643 passed / 0 failed → verified 2026-11-26
-pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 152 passed / 0 failed → verified 2026-11-26
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 669 passed / 0 failed → verified 2026-11-28
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 154 passed / 0 failed → verified 2026-11-28
+
+# The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
+pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 6 routes / 21 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark
+# Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj       # http://localhost:5100 (Development)
 dotnet run --project src/PIQ.Client.Wasm/PIQ.Client.Wasm.csproj   # http://localhost:5002
+# The two-origin development loop: -BaseUrl http://localhost:5002 -ApiBaseUrl http://localhost:5100
 pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, exit 0
 ```
 
@@ -91,7 +102,7 @@ pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, e
 
 ```powershell
 pwsh -File tools/Start-HostedGroup.ps1              # the whole check, in order: groups, schema, image, migrations, 9 claims
-pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.0; prints id, size, digest
+pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.9; prints id, size, digest
 docker compose -f compose.hosted.yaml up -d         # system-of-record (1435) + api (5100)
 # the schema is applied by an operator, never at startup:
 $env:PIQ_SQLSERVER_CONNECTION = 'Server=localhost,1435;Database=PIQ_SystemOfRecord;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=True;'
@@ -151,7 +162,7 @@ curl -s -X POST ... /api/analytics/moif/calibration?ids={id},{id}          # rec
 ```
 PIQ.slnx · global.json (SDK 11.0.100 / latestPatch, DEC-077) · Directory.Build.props (C# 13, nullable,
                           warnings-as-errors) · compose.yaml (postgres, catalog-mssql, rabbitmq) ·
-                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3) · .env.example
+                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.9) · .env.example
 deploy/Dockerfile        the runtime image: aspnet:10.0, API at the root + client under wwwroot, non-root, 8080 (DEC-121, DEC-124)
 tools/Build-PiqImage.ps1 publish + build + digest          tools/Invoke-HostedSmokeTest.ps1  the four facts (DEC-122)
 src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
@@ -162,7 +173,7 @@ src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
                                      CorrelationMatrix, SectorConcentration, OptionChainExposure, ModelTrainingSet,
                                      RidgeRegression, RiskModelEvaluation, AnalogueDiscovery, MoifWeightSet,
                                      MoifCalibrationCalculator)
-src/PIQ.Client.Shared/   package-free (DEC-061): 14 read methods, the payload contracts, PiqChartGeometry …
+src/PIQ.Client.Shared/   package-free (DEC-132): 14 read methods, the payload contracts, PiqChartGeometry, PiqChartPalette …
 src/PIQ.AgentEngine/     Model/ · Channels/ · Audit/ · Guardrails/ · Roles/ · Tools/ · Runtime/ ·
                          Bus/ (IAgentMessageBus, AgentBusOptions, AgentMessageLedger, InProcessAgentMessageBus,
                                AgentBusTurnPump) · Collaboration/ · AddPiqAgentEngine
@@ -178,16 +189,17 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                          Endpoints/ (Opportunity, Thesis, Analytics, Attribution, Expectation, EventIntelligence,
                                      Memory, ForecastVariance, BarSeries, OptionChain, Backtest, RiskAnalytics,
                                      OptionExposure, RiskModel, CohortQuery)
-src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence) ·
-                         wwwroot/js (theme, session, price chart, mermaid, vendored assets)
-tests/PIQ.UnitTests/     643 tests      tests/PIQ.IntegrationTests/ 152 tests
+src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
+                         PiqChartTheme) · wwwroot/js (theme, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
+tests/PIQ.UnitTests/     669 tests      tests/PIQ.IntegrationTests/ 154 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
-                         Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1
-docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5, Wave-3-6, Wave-3-7, Wave-3-8, Wave-3-9, Wave-3-10 ·
-                         UI-Session-Kickoff.md (seed for the UI session) ·
+                         Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
+                         Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
+docs/handoff/            Wave closures … Wave-3-7, Wave-3-8, Wave-3-9, Wave-3-10, Wave-3-11 ·
+                         UI-Session-Kickoff.md (this session's seed) · UI-Session-2-Kickoff.md (the next) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-129)
+                         decisions-log (DEC-001 … DEC-132)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
@@ -223,8 +235,16 @@ docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refi
   light, `html[data-theme="dark"]` is dark — a stored choice is applied before the first paint, and `js/piq-theme.js`
   owns the attribute and the `piq-theme-changed` event. A colour added to one palette only is a defect
   (`PiqThemeContractTests` compares the token sets). The OS preference is deliberately ignored.
-- **The price chart and the diagram engine repaint on a theme change**; the ApexCharts and Plotly panels keep their
-  library palettes (`WI-0170`).
+- **Both chart libraries follow the theme, and both are recreated when it changes** (`WI-0170`). The price chart, the
+  radar and the diagram engine repaint in place; ApexCharts and Plotly are configured from C#, so their options and
+  layouts are rebuilt from `PiqChartPalette` and the library chart is recreated through a palette key — neither repaints
+  from a changed options object alone. The key must describe the chart that is actually drawn; a dark-first page whose
+  key stayed `light` did not repaint, and the render check caught it.
+- **The render check is a tool, not a suite** (`DEC-131`). `tools/Invoke-ClientRenderCheck.ps1` drives the installed
+  browser over the DevTools protocol with Node built-ins; it needs a browser, exits **2** when it has none, writes a PNG
+  per route, and its numbers go into the validation record rather than into `Run-PiqTests.ps1`.
+- **The render fixture is not data** (`DEC-118`'s posture). `tools/Seed-RenderFixture.ps1` writes eight bars, one
+  reconciling attribution and six contracts onto `SMOKE-ZZ` in the disposable container; `down -v` deletes them.
 - **Every bundle file is served, and a miss is a 404.** An extension the framework does not know (the ICU `.dat`) travels as `application/octet-stream`; a missing asset is a problem 404, never a 401 (`WAVE-3.6`). Static files are registered before routing, because a catch-all endpoint is selected during routing and static files defer to it.
 - **A bundle that is absent is a named absence.** A host with no `wwwroot` says so at startup and answers a problem
   document at the first navigation (`DEC-090`); it never returns an empty 200 or an HTML page over `/api`.
@@ -273,12 +293,17 @@ docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refi
 
 ## 5. Next Steps
 
-**A UI session is seeded and waits for its decision.** `docs/handoff/UI-Session-Kickoff.md` is the seed the lead asked for when the client's presentation and diagnostics moved to a session of their own: it states where the client stands (theme, session, panel, charts), the decisions in force (`DEC-061`, `DEC-090`, `DEC-083`, `DEC-091`, `DEC-127`, `DEC-128`, `DEC-129`), every open UI item by id, the traps, and the **one decision it must take first** — how rendering is proved (`WI-0096`). It is a seed, not an authorization.
+**`WAVE-3.11` turned "the page renders" into a recorded observation.** The lead opened the UI session (`DEC-130`) with
+three items and chose the package-free evidence route (`DEC-131`): `tools/Invoke-ClientRenderCheck.ps1` seeds a real
+session, drives the installed Chrome over the DevTools protocol and holds **6 routes / 21 assertions** in each theme with
+a PNG per route. It found `WI-0180` on its first run (the dashboard's attribution panel was bound to a string literal and
+could never draw), proved `WI-0170` in both themes and in the toggle direction, and `DEC-132` closed the component-system
+question (`DEC-061`). The seed for the next UI session is `docs/handoff/UI-Session-2-Kickoff.md`.
 
-**The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **40 work items
+**The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **38 work items
 remain `PROPOSED`** — registered in `docs/handoff/Programme-Close.md` §3 under six themes, each with the trigger that
 would make it worth doing. Nothing is scheduled, so a next session needs a **Level-1 decision** recorded as its own
-`DEC-` entry, exactly as `DEC-125` opened `WAVE-3.4` and `DEC-126` closed the programme.
+`DEC-` entry, exactly as `DEC-125` opened `WAVE-3.4`, `DEC-130` opened `WAVE-3.11` and `DEC-126` closed the programme.
 
 `docs/handoff/Programme-Close.md` §5 names the three tracks in the order this programme would take them — deployability
 and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), the agent runtime (`WI-0092`,
@@ -287,15 +312,14 @@ anything.
 
 | Session | Waves | State |
 | :--- | :--- | :--- |
-| `Stage-3-Wave-3.11` (proposed) | UI — presentation and diagnostics | **`DEFERRED`** — seed `docs/handoff/UI-Session-Kickoff.md`; needs its own Level-1 `DEC-` |
+| `Stage-3-Wave-3.12` (proposed) | UI — the next surface or the authoring path | **`DEFERRED`** — seed `docs/handoff/UI-Session-2-Kickoff.md`; needs its own Level-1 `DEC-` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the
 `ML.NET` package), `WI-0150` (a durable applied-weights record), `WI-0136` (bulk historical EOD ingestion), `WI-0137`
-(a portfolio/position model), `WI-0138` (an options ingestion path), `WI-0139` (a risk surface), `WI-0127` (the
-test-host scheduler override), `WI-0112` (the thesis write path), `WI-0113` (a catalog read), `WI-0115` (the memory
-narrative), `WI-0114` (the component-system procurement), `WI-0109`, `WI-0110`, `WI-0111`, `WI-0108`, `WI-0107`,
-`WI-0106`, `WI-0104`, `WI-0101`, `WI-0097`, `WI-0096`, `WI-0091`–`WI-0095`, `WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`,
+(a portfolio/position model), `WI-0138` (an options ingestion path), `WI-0139` (a risk surface), `WI-0112` (the thesis
+write path), `WI-0113` (a catalog read), `WI-0115` (the memory narrative), `WI-0109`, `WI-0110`, `WI-0111`, `WI-0106`,
+`WI-0104`, `WI-0103`, `WI-0101`, `WI-0097`, `WI-0091`–`WI-0095`, `WI-0082`, `WI-0084`, `WI-0087`, `WI-0088`,
 `WI-0090`, `WI-0071`–`WI-0072`, `WI-0074` and `WI-0041`–`WI-0043`.
 
 ## 6. Open Risks & Dependencies
@@ -308,9 +332,13 @@ narrative), `WI-0114` (the component-system procurement), `WI-0109`, `WI-0110`, 
 | The image build depends on the sibling `Edam` checkout | A machine without `..\Edam` cannot build the image (nor the solution) | `DEC-121`; the dependency predates this wave; vendoring or a submodule is a separate decision |
 | One replica, scheduler disabled | A scaled deployment would need `WI-0160`, and a single replica has no failover | The group is a check, not a deployment; `DEC-118` |
 | The base image is pinned but not hardened or CVE-scanned | A base-image vulnerability is invisible to this wave's evidence | The exact tag and digest are recorded; scanning is `WI-0158` |
-| `WI-0097` still open | A deployed browser cannot hold the application token | Unchanged by this wave; the image serves no browser (`DEC-121`) |
+| `WI-0097` still open | A deployed browser cannot hold the application token | Unchanged by this wave; the development session record is not a production mechanism (`DEC-128`) |
 | The API is the only host of the client (`DEC-124`) | A CDN or a separate static host would need its own decision and origin boundary | The served bundle is same-origin; `DEC-083` still forbids a CDN |
 | The hosted group borrows the development search, catalog and broker | The check cannot start without the development group, and its data sits in the development index and catalog | Named at startup (`WI-0166`) and in `PIQ-04` §8.7; self-containment has a written trigger (`DEC-125`) |
+| The render gate needs an installed browser (`DEC-131`) | A machine or CI host without Chrome cannot make a visual claim | Exit **2** names the absence; the host provisions a browser; `DEC-131` records the trade rather than hiding it |
+| The npm registry is unreachable from this workstation | A package-based harness (Playwright) cannot be installed here | `DEC-131` chose Node built-ins and the installed browser; adopting Playwright later is its own decision |
+| The render fixture lives in the disposable store | A fresh store answers the empty state and the chart routes cannot be proved | `tools/Seed-RenderFixture.ps1`; the check fails loudly with the instruction when the store is empty |
+| A chart is recreated on a theme change (`WI-0170`) | Interaction state inside the library figure (zoom, hover) does not survive the repaint | The figure is redrawn from the same recorded payload; the alternative (a library update path) did not repaint |
 | The system of record holds **no recorded bars** | The risk model answers a named absence in production | `WI-0136` (`DEC-104`, `DEC-113`) |
 | `ML.NET` is declined but the title names it (`WI-0149`) | A later reader may read the decline as an omission | `DEC-112` records the trade |
 | A weight proposal is recorded but cannot be applied (`WI-0150`) | The loop informs a human; it cannot change the contract | `DEC-115`; the stored record is `WI-0150` |
@@ -321,7 +349,7 @@ narrative), `WI-0114` (the component-system procurement), `WI-0109`, `WI-0110`, 
 | Nothing pumps the bus in the host (`WI-0092`) | The bus runs no turn until a pump is driven | `DEC-100`; the route stays `501` with the true reason |
 | A real model cannot be called (`DEC-046` open) | Agent explanations remain the stub's placeholder | The seam, bus, pump, guardrail and audit row are complete |
 | The integration host still starts Hangfire (`WI-0127`) | Slower hosts, shared-DB job writes | Logged `PROPOSED` |
-| No component system is approved (`DEC-061`, `DEC-089`) | Every future screen is hand-written | `WI-0114` |
+| The hand-written arm is the standard (`DEC-132`) | Every screen is hand-written, by decision | The component set and the 28 tokens; a component system needs its own Level-1 decision |
 | `dotnet test` cannot start the VSTest host here | VSTest aborts before a test runs | `tools/Run-PiqTests.ps1` (`DEC-050`); build Debug first |
 | The default `dotnet build` uses named-pipe helpers the sandbox can deny | `MSB3883` or "Build FAILED … 0 Error(s)" | `--disable-build-servers -m:1 -nodeReuse:false` |
 | The API cannot start with the default logging stack here | `Win32Exception (5)` before the host listens | Filter the Event Log provider (§2) |
@@ -333,18 +361,16 @@ narrative), `WI-0114` (the component-system procurement), `WI-0109`, `WI-0110`, 
 
 ## 7. Discovered Items Logged, Not Executed
 
-`WAVE-3.3` logged **three** `PROPOSED` items and absorbed nothing else. **`WI-0158`** — the cloud arm the wave
-title names: AKS or Container Apps, a registry and a push, ingress and TLS, Key Vault, per-service managed identities,
-a real tenant and a production database. **`WI-0159`** — serving the WASM client from the hosted host — was **closed
-by the refinement session** (`DEC-123`, `DEC-124`), which is why the client is in the image now. **`WI-0160`** — one
-scheduler across replicas, which the hosted group sidesteps by disabling Hangfire.
+`WAVE-3.11` logged **one** discovery and absorbed it: **`WI-0180`**, the dashboard's attribution panel bound to a string
+literal — found by the first render-check run, fixed, and pinned by the check's dashboard route. Nothing else was
+absorbed: the wave's boundary was the three authorized items (`DEC-130`).
 
-Still `PROPOSED` from earlier waves: `WI-0149`, `WI-0150`, `WI-0136`, `WI-0137`, `WI-0138`, `WI-0139`, `WI-0127`,
-`WI-0112`, `WI-0113`, `WI-0114`, `WI-0115`, `WI-0111`, `WI-0110`, `WI-0109`, `WI-0108`, `WI-0107`, `WI-0106`,
-`WI-0104`, `WI-0101`, `WI-0097`, `WI-0096`, `WI-0095`, `WI-0094`, `WI-0093`, `WI-0092`, `WI-0091`, `WI-0090`,
-`WI-0088`, `WI-0087`, `WI-0084`, `WI-0082`, `WI-0074`, `WI-0071`–`WI-0072` and `WI-0041`–`WI-0043`. See
-`docs/backlog/backlog-index.md`.
+Still `PROPOSED` from earlier waves (**38** in all): `WI-0149`, `WI-0150`, `WI-0136`, `WI-0137`, `WI-0138`, `WI-0139`,
+`WI-0112`, `WI-0113`, `WI-0115`, `WI-0111`, `WI-0110`, `WI-0109`, `WI-0106`, `WI-0104`, `WI-0103`, `WI-0101`,
+`WI-0097`, `WI-0095`, `WI-0094`, `WI-0093`, `WI-0092`, `WI-0091`, `WI-0090`, `WI-0088`, `WI-0087`, `WI-0084`,
+`WI-0082`, `WI-0074`, `WI-0071`–`WI-0072`, `WI-0068`, `WI-0048` and `WI-0041`–`WI-0043`. See
+`docs/backlog/backlog-index.md` and `docs/handoff/UI-Session-2-Kickoff.md`.
 
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`),
-the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit —
-`DEC-061`/`DEC-089`/`WI-0114`).
+the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — closed by
+`DEC-132`).

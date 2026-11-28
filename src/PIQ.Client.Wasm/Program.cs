@@ -38,6 +38,10 @@ builder.Services.AddScoped<PiqDiagnostics>();
 // The session survives a page load (WAVE-3.8, DEC-128): one record in browser storage, owned by these two services.
 builder.Services.AddScoped<PiqSessionStorage>();
 
+// The two Blazor-rendered chart libraries take their colours from the same stylesheet tokens the page uses
+// (WAVE-3.11, WI-0170): one palette per page, re-read when the theme changes, so no panel carries a private palette.
+builder.Services.AddScoped<PiqChartTheme>();
+
 // ApexCharts for Blazor (MIT, DEC-068) owns one chart service per scope; its JavaScript is served from this app's own
 // origin through the package's static web assets, so no CDN and no external origin is introduced.
 builder.Services.AddApexCharts();

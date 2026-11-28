@@ -1,5 +1,8 @@
 @using Plotly.Blazor
+@using Plotly.Blazor.LayoutLib
 @using Plotly.Blazor.Traces
+@implements IDisposable
+@inject PiqChartTheme ChartTheme
 
 @*
     WI-0038: the recorded risk surfaces, drawn with Plotly (DEC-072). Every value here is a column the options ingestion
@@ -69,13 +72,13 @@ else
         </p>
 
         <div id="@SurfaceElementId" class="piq-surface-canvas">
-            <PlotlyChart Data="surfaceTraces" DivId="@(SurfaceElementId + "-plot")" />
+            <PlotlyChart @key="plotKey" Data="surfaceTraces" DivId="@(SurfaceElementId + "-plot")" Layout="surfaceLayout" />
         </div>
 
         <h3 class="piq-zone-subheading">Greeks exposure heatmap</h3>
 
         <div id="@HeatmapElementId" class="piq-surface-canvas">
-            <PlotlyChart Data="heatmapTraces" DivId="@(HeatmapElementId + "-plot")" />
+            <PlotlyChart @key="plotKey" Data="heatmapTraces" DivId="@(HeatmapElementId + "-plot")" Layout="heatmapLayout" />
         </div>
 
         <p class="piq-muted">
@@ -104,7 +107,7 @@ else if (recordedBands.Count == 0)
 else
 {
     <div id="@BandElementId" class="piq-surface-canvas">
-        <PlotlyChart Data="bandTraces" DivId="@(BandElementId + "-plot")" />
+        <PlotlyChart @key="plotKey" Data="bandTraces" DivId="@(BandElementId + "-plot")" Layout="bandLayout" />
     </div>
 
     <p class="piq-muted">
@@ -143,6 +146,12 @@ else
     private IList<ITrace> heatmapTraces = [];
     private IList<ITrace> bandTraces = [];
 
+    private Layout surfaceLayout = BuildLayout(PiqChartPalette.Light);
+    private Layout heatmapLayout = BuildLayout(PiqChartPalette.Light);
+    private Layout bandLayout = BuildLayout(PiqChartPalette.Light);
+
+    private string plotKey = PiqChartPalette.Light.Theme;
+
     /// <summary>The recorded option chain as the route returned it, or <c>null</c> until it has been read.</summary>
     [Parameter]
     public OpportunityOptionChain? Chain { get; set; }
@@ -159,6 +168,67 @@ else
 
     /// <inheritdoc />
     protected override void OnParametersSet() => Recompute();
+
+    /// <summary>
+    /// Reads the palette and subscribes to the theme before the first render, so the surfaces are drawn in the theme
+    /// the page is in (WAVE-3.11, WI-0170).
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        ChartTheme.Changed += OnThemeChanged;
+        await ChartTheme.StartAsync();
+        RefreshLayouts();
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => ChartTheme.Changed -= OnThemeChanged;
+
+    private void OnThemeChanged() => _ = InvokeAsync(() =>
+    {
+        RefreshLayouts();
+        StateHasChanged();
+    });
+
+    private void RefreshLayouts()
+    {
+        surfaceLayout = BuildLayout(ChartTheme.Palette);
+        heatmapLayout = BuildLayout(ChartTheme.Palette);
+        bandLayout = BuildLayout(ChartTheme.Palette);
+
+        // The key ties each figure's lifetime to the palette: Plotly is configured from C#, and recreating the figure
+        // is what guarantees the new layout is the one drawn (WI-0170), rather than a layout change the wrapper ignores.
+        plotKey = ChartTheme.Palette.Theme;
+    }
+
+    /// <summary>
+    /// The three figures' layout, built from the palette and nothing else: a transparent paper and plot background so
+    /// the panel's own surface shows, the palette's axis and grid colours, and its text colour for the font and ticks.
+    /// Plotly's default layout is white-on-white; in the dark palette that is the defect this method exists to remove.
+    /// </summary>
+    private static Layout BuildLayout(PiqChartPalette palette) => new()
+    {
+        PaperBgColor = "transparent",
+        PlotBgColor = "transparent",
+        Font = new Font { Color = palette.Text },
+        XAxis =
+        [
+            new XAxis
+            {
+                GridColor = palette.Grid,
+                LineColor = palette.Axis,
+                TickFont = new Plotly.Blazor.LayoutLib.XAxisLib.TickFont { Color = palette.Text },
+            },
+        ],
+        YAxis =
+        [
+            new YAxis
+            {
+                GridColor = palette.Grid,
+                LineColor = palette.Axis,
+                TickFont = new Plotly.Blazor.LayoutLib.YAxisLib.TickFont { Color = palette.Text },
+            },
+        ],
+    };
 
     private void Replot()
     {
