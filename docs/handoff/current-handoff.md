@@ -8,12 +8,12 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.8` |
-| **Wave range covered** | `WAVE-3.8` — single wave, opened 2026-11-28 by `DEC-128`: the development session survives a refresh and lasts thirty days |
-| **Work-item range** | `WI-0173` (the durable session) and `WI-0174` (the drawer note); the theme wave's `WI-0171`, `WI-0172` closed before it. `WI-0170` stays `PROPOSED`; **40 items remain `PROPOSED`** in `Programme-Close.md` §3 |
-| **Wave status** | **`DONE`** — `WAVE-3.8` ships the durable session on 2026-11-28; the programme remains closed (Stages 1–3, 34 waves, 133 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
+| **Session** | `Session: Stage-3-Wave-3.9` |
+| **Wave range covered** | `WAVE-3.9` — single wave, opened 2026-11-28 on the lead's report that a successful `admin` sign-in left the banner saying "Not signed in" |
+| **Work-item range** | `WI-0176` (the banner's subscription) and `WI-0177` (the duplicate sign-in link); the session wave's `WI-0173`, `WI-0174` closed before it. **40 items remain `PROPOSED`** in `Programme-Close.md` §3 |
+| **Wave status** | **`DONE`** — `WAVE-3.9` fixes the banner on 2026-11-28; the programme remains closed (Stages 1–3, 35 waves, 135 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-28 |
-| **Completed in this session** | The session is durable: a 30-day development token, one record in `localStorage` restored before the first render and validated once against `/api/security/me`, cleared on refusal, expiry or sign-out · **5 session facts** · the developer note removed from the navigation drawer · two more smoke claims (**13**) · image `piq/webapi:3.3.6` rebuilt · `DEC-128` |
+| **Completed in this session** | The banner is a subscription, not a snapshot: the top bar follows `PiqSessionState.Changed` and disposes its handler, so signing in shows "Signed in as …" and **Sign out** without a reload · the drawer's duplicate "Sign in" link removed · **3 shell facts** · image `piq/webapi:3.3.6` rebuilt |
 | **Next work item** | **None is `READY`.** A next session needs a **Level-1 decision** (`DEC-126` §5): deployability and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), or the agent runtime (`WI-0092`, `WI-0095`, `WI-0091`, `DEC-046`). `docs/handoff/Programme-Close.md` is the hand-over |
 
 ---
@@ -47,6 +47,8 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0172` | The chart engines follow the theme | `DONE` | `piq-price-chart.js` reads `--piq-chart-*` / `--piq-healthy` / `--piq-critical` and repaints on `piq-theme-changed`; `piq-mermaid.js` picks `dark`/`default` from the attribute and repaints stored diagrams; the four-export contract of each is unchanged |
 | `WI-0173` | The session survives a refresh for thirty days | `DONE` | `PiqStoredSession` + `PiqSessionStorage`/`PiqSessionPersistence` + `js/piq-session.js`; `TokenLifetimeMinutes` 43200; restore validated against `/api/security/me`; **5 unit facts**; smoke lifetime claim **2592000 s** |
 | `WI-0174` | The developer note leaves the navigation drawer | `DONE` | `PiqNavDrawer.razor` holds only the links; the `.piq-nav-note` rule is gone from `app.css` |
+| `WI-0176` | The banner repaints when the session changes | `DONE` | `PiqTopAppBar.razor` implements `IDisposable`, subscribes to `Session.Changed`, re-renders and unsubscribes; **3 new unit facts** (the event, the subscription, the disposal) |
+| `WI-0177` | The drawer drops the sign-in link | `DONE` | the drawer holds four links; sign-in stays in the banner and at `/signin` |
 | `WI-0170` | The ApexCharts and Plotly panels in dark mode | `PROPOSED` | They keep their library palettes (light by default); themed panels need each component to re-render on the event |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.3` section). Wave closure:
@@ -180,7 +182,7 @@ tests/PIQ.UnitTests/     643 tests      tests/PIQ.IntegrationTests/ 152 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1
-docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5, Wave-3-6, Wave-3-7, Wave-3-8 ·
+docs/handoff/            Wave closures … Wave-3-1-3-2, Wave-3-3, Wave-3-3-Refinement, Wave-3-4, Wave-3-5, Wave-3-6, Wave-3-7, Wave-3-8, Wave-3-9 ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
                          decisions-log (DEC-001 … DEC-128)
 ```

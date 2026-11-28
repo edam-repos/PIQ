@@ -89,4 +89,56 @@ public sealed class PiqSessionContractTests
         Assert.False(credentials.IsExpired);
         Assert.True(credentials.Can("Opportunity.Read"));
     }
+
+    [Fact]
+    public void TheSessionAnnouncesCredentialChangesSoTheShellCanRepaint()
+    {
+        var credentials = new PiqCredentials();
+        using var session = new PiqSessionState(credentials);
+        var changes = 0;
+        session.Changed += () => changes++;
+
+        credentials.Remember("app", "access", "Analyst", ["Opportunity.Read"], DateTimeOffset.UtcNow.AddDays(1));
+        Assert.Equal(1, changes);
+
+        credentials.Forget();
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public void TheBannerSubscribesToTheSessionItDisplaysAndDisposesTheSubscription()
+    {
+        var component = File.ReadAllText(Path.Combine(ClientRoot, "Shared", "PiqTopAppBar.razor"));
+
+        // The banner is where "Not signed in" lives. A sign-in replaces the page and navigates; the shell around it only
+        // repaints if it is subscribed (WAVE-3.9, the "admin signs in and stays Not signed in" report).
+        Assert.Contains("@implements IDisposable", component, StringComparison.Ordinal);
+        Assert.Contains("Session.Changed += OnSessionChanged", component, StringComparison.Ordinal);
+        Assert.Contains("Session.Changed -= OnSessionChanged", component, StringComparison.Ordinal);
+        Assert.Contains("InvokeAsync(StateHasChanged)", component, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheDrawerDoesNotDuplicateTheSignInAction()
+    {
+        var drawer = File.ReadAllText(Path.Combine(ClientRoot, "Shared", "PiqNavDrawer.razor"));
+
+        // The top banner owns sign-in and sign-out; a second entry in the menu is the same action twice.
+        Assert.DoesNotContain("href=\"signin\"", drawer, StringComparison.Ordinal);
+    }
+
+    private static string ClientRoot => Path.Combine(RepositoryRoot(), "src", "PIQ.Client.Wasm");
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "PIQ.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+        return directory!.FullName;
+    }
 }

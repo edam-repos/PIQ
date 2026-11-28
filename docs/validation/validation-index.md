@@ -2188,3 +2188,59 @@ both tokens in memory (`DEC-062`) and the platform issued a **60-minute** token 
   them, the red callout carries the platform's reason — that message is the next thing to report.
 * **The token is still a bearer token.** A month-long session means a month-long token; there is no refresh-token flow,
   and rotating `PIQ_LOCAL_DEV_SIGNING_KEY` invalidates every stored session at once (which is the intended revocation).
+
+---
+
+## WAVE-3.9 · Work Items `WI-0176`, `WI-0177` (validated 2026-11-28)
+
+*Session*: `Stage-3-Wave-3.9` — opened on the human lead's report that signing in as `admin` was not recognised, with no
+error, and the top banner stayed on "Not signed in". *Scope*: the shell's display of the session, and the duplicate
+sign-in entry in the drawer. **No route, migration, package or recorded number changed.**
+
+### The report, and the defect behind it
+
+| Checked | Result |
+| :--- | :--- |
+| `POST /api/security/development-token` as `admin` | **200**, `name = Development Administrator`, all eleven capabilities, `expiresIn = 2592000` |
+| `/api/security/me` with that token | **200** |
+| What the shell did | the sign-in succeeded and navigated; `PiqTopAppBar` displayed `Session` but **never subscribed** to it, and `PiqMainLayout` (which owns the banner) survives the navigation — so the banner kept its first render forever |
+
+The banner was a snapshot, not a subscription: the session was signed in and pages that read it showed data, while the
+one component whose whole job is to report the session never repainted. That is why there was no error and no feedback.
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **656 passed / 0 failed** — 653 plus **3 shell facts** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** (unchanged) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **13 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed** |
+| Image | **`piq/webapi:3.3.6`**, id `sha256:84711a5c4559dd546ff885321b81b2d94235a8855c5867584a005397b0321074`, **158 004 229 B** |
+
+### The facts
+
+| Claim | Evidence |
+| :--- | :--- |
+| A credential change raises the event the shell needs | `TheSessionAnnouncesCredentialChangesSoTheShellCanRepaint`: one `Changed` on `Remember`, a second on `Forget` |
+| The banner subscribes and disposes | `TheBannerSubscribesToTheSessionItDisplaysAndDisposesTheSubscription`: `@implements IDisposable`, `Session.Changed += / -=`, `InvokeAsync(StateHasChanged)` |
+| Sign-in is not offered twice | `TheDrawerDoesNotDuplicateTheSignInAction`: no `href="signin"` in the drawer |
+| The token is a month, not an hour | smoke claim `session lifetime (seconds) = 2592000`; the admin call above reports the same |
+
+### Acceptance criteria verification
+
+| WI | Acceptance criterion | Evidence |
+| :--- | :--- | :--- |
+| `WI-0176` | Signing in turns the banner into "Signed in as …" with **Sign out**; signing out reverts; the component disposes its handler | the three facts above; the banner reads `Session.Credentials.IsSignedIn` on every render, so the subscription is the whole fix |
+| `WI-0177` | The drawer carries no sign-in entry; sign-in stays reachable from the banner and by URL | `PiqNavDrawer.razor` holds four links; the banner holds the button; `/signin` still routes |
+
+### Limits
+
+* **The repaint is not observed by this suite.** There is no browser here: what is proved is the event, the subscription
+  and the disposal — the wiring the report identified as missing — not the painted pixel (`DEC-091`, `WI-0096`).
+* **A stale session is still possible.** If the token expires while the tab is open, the banner shows the session until
+  the next render; the first API call answers 401 and asks for a sign-in. `DEC-128` records the lifetime and the trade.
+* **The token's hour was never an app decision.** A one-hour access token is right for an API and wrong for an app; the
+  development issuer has no refresh endpoint, so its lifetime is the session's (43200 minutes). Production must refresh,
+  not stretch — `DEC-128`'s addendum.

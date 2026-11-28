@@ -140,6 +140,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.6` | The Served Client Boots (asset serving and honest 404s) | `EPIC-303` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.7` | Light Theme by Default (`EPIC-111` — presentation follow-up) | `EPIC-111` | 2 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.8` | The Session Lasts (durable development sign-in) | `EPIC-111` | 2 | `DONE` |
+| **Stage 3** | `WAVE-3.9` | The Banner Tells the Truth (a sign-in the shell never repainted) | `EPIC-111` | 2 | `DONE` |
 
 ---
 
@@ -1074,6 +1075,7 @@ checks passed, exit 0**. `WI-0103` (a recorded correlation) is consumed and clos
 | `Session: Stage-3-Wave-3.6` | `WAVE-3.6` | A defect the close could not see: the served client did not boot, because an unknown file extension was skipped by the static-file middleware and refused as unauthenticated | `DONE` |
 | `Session: Stage-3-Wave-3.7` | `WAVE-3.7` | A presentation change the close did not cover: the client shipped one palette, and the lead asked for light in addition, as the default (`DEC-127`) | `DONE` |
 | `Session: Stage-3-Wave-3.8` | `WAVE-3.8` | A session that survives a refresh for thirty days, and a developer note removed from the navigation drawer (`DEC-128`) | `DONE` |
+| `Session: Stage-3-Wave-3.9` | `WAVE-3.9` | A successful sign-in left the banner saying "Not signed in": the shell displayed the session but never subscribed to it | `DONE` |
 
 As with Stage 2, **no work items existed below these waves** before their session: each group's session opens with the
 analysis that creates them, allocating from **`WI-0140`** (the Stage-2 blocks ended at `WI-0139`).
@@ -1689,6 +1691,42 @@ that token answers **200**. The credentials handed over are valid; no identity-l
   * *Status*: `DONE`
 
 ---
+### WAVE-3.9: The Banner Tells the Truth (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.9` — single wave, opened 2026-11-28 on the human lead's report that a sign-in
+as `admin` was not recognised and the top banner stayed on "Not signed in", with no error shown
+*Focus*: a sign-in that succeeds but leaves the shell claiming otherwise is a defect in the shell, not in the
+credentials. The banner displayed the session without subscribing to it, so the navigation a successful sign-in performs
+replaced the page and left the banner showing what it first rendered. This wave subscribes the banner and removes the
+duplicate sign-in entry from the navigation drawer. **No route, migration, package or recorded number changes.**
+*Wave Status*: `DONE` — `WI-0176`, `WI-0177` complete and validated (see `docs/validation/validation-index.md`
+§ `WAVE-3.9`); closure record `docs/handoff/Wave-3-9.md`.
+
+**What the report actually was.** The lead signed in as `admin`, saw no error, and the banner still read "Not signed
+in". The API was not at fault: the exact strings authenticate — 200 with all eleven capabilities, and `/api/security/me`
+accepts the token — which `WAVE-3.8` verified. The banner is part of `PiqMainLayout`, which **survives** the navigation
+`SignIn.razor` performs, and the layout subscribed only to the drawer's state. Nothing told the banner the session had
+changed, so it kept its first render; the session really was signed in, and pages that read the credentials at render
+showed data. The lesson is the one this repository keeps relearning: a display is a subscription, not a snapshot.
+
+#### EPIC-111: What the analyst sees matches what the session is
+
+* `WI-0176` | `P1` | **The banner repaints when the session changes**
+  * *Description*: `PiqTopAppBar` subscribes to `PiqSessionState.Changed` in `OnInitialized`, re-renders through
+    `InvokeAsync(StateHasChanged)`, and unsubscribes in `Dispose` (the shell owns the component for the life of the app,
+    but a subscription without a disposal is the defect the drawer's own comment warns about).
+  * *Acceptance Criteria*: signing in turns the banner into "Signed in as …" and shows **Sign out** without a page
+    reload; signing out returns both to their initial state; the component is `IDisposable` and removes its handler.
+    Pinned by `PiqSessionContractTests` (**3 new facts**: the session raises `Changed` on remember and forget, the banner
+    subscribes and disposes, the drawer no longer links to sign-in).
+  * *Status*: `DONE`
+* `WI-0177` | `P3` | **The drawer drops the sign-in link**
+  * *Description*: the banner already carries Sign in / Sign out, so the menu entry is the same action twice. Removed
+    from `PiqNavDrawer.razor`; the menu keeps Opportunities, the two workbenches and the component gallery.
+  * *Acceptance Criteria*: no `href="signin"` in the drawer; sign-in is reachable from the banner and from a direct URL.
+  * *Status*: `DONE`
+
+---
 ## 6. Traceability Matrix & ID Reference
 
 ```
@@ -1736,6 +1774,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.6: The Served Client Boots (-> WI-0168, WI-0169)
       └── WAVE-3.7: Light Theme by Default (`DEC-127` -> WI-0171, WI-0172)
       └── WAVE-3.8: The Session Lasts (`DEC-128` -> WI-0173, WI-0174)
+      └── WAVE-3.9: The Banner Tells the Truth (-> WI-0176, WI-0177)
 ```
 
 ---
