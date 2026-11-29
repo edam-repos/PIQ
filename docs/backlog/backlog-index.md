@@ -149,6 +149,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.15` | The Right Dock, the User Menu, and a Scoped Agent Control | `EPIC-111` | 3 | `DONE` |
 | **Stage 3** | `WAVE-3.16` | The Dock at the Window's Edge | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.17` | The Dock Below the Banner, and Its Title | `EPIC-111` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.18` | The Dock In the Layout | `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -2184,6 +2185,39 @@ single word, and opens the button's spacing. **No route, package, storage key or
     page's scroll area ends left of the dock; the status line is asserted after expanding. **1 unit fact**
     (`TheDiagnosticsPanelIsDockedToTheFarRightOfTheWindowAndNotInTheDrawer`).
 
+### WAVE-3.18: The Dock In the Layout (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.18` — single wave, opened 2026-11-29 by `DEC-143` on the human lead's
+requirement: the panel must **not hide or overlap anything** and must sit **below the top banner**
+*Focus*: `DEC-142` had anchored the dock absolutely and compensated with page padding, which is a reservation rather than
+a layout. This wave makes it a **column of the workbench**: the workspace is a row of drawer, page and dock, so the page
+reflows instead of being covered, and the dock cannot overlap anything by construction. **No route, package, storage key
+or schema change.**
+*Wave Status*: `DONE` — `WI-0192` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-18.md`). Release **0 warnings / 0 errors**; unit **681 passed / 0 failed**; integration **154 passed / 0 failed**; render check **8 routes / 42 assertions** in each theme; image `piq/webapi:3.3.16`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0192` | `P1` | The diagnostics dock is an in-flow column and overlaps nothing | `DONE` |
+
+#### The dock in the layout (`DEC-143`)
+
+* `WI-0192` | `P1` | **The diagnostics dock is an in-flow column and overlaps nothing**
+  * *Description*: `.piq-workspace` becomes a row of the drawer, the page and the dock; the dock is `flex: 0 0 auto`
+    (`3rem` closed, `min(22rem, 40vw)` open, `border-left`) with no `position`, `z-index` or offsets. The page loses its
+    `padding-right` reservation and the shell no longer tracks the dock's state; opening the dock reflows the row.
+  * *Acceptance Criteria*: the panel's top equals the top bar's bottom, its right equals `window.innerWidth`, its bottom
+    `innerHeight`, its computed position `static`; the page's scroll area ends left of the dock **closed and open**; the
+    panel still opens and closes from the rail; no package and no new storage key.
+  * *Status*: `DONE` (WAVE-3.18, 2026-11-29)
+  * *Evidence*: `.piq-workspace` is the row of drawer, page and dock; `.piq-diagnostics` is `flex: 0 0 auto`,
+    `3rem` closed and `min(22rem, 40vw)` open, with `border-left` and **no `position`, `z-index` or offsets**; `.piq-main`
+    lost its `padding-right` reservation and the shell no longer tracks the dock's state — opening the dock reflows the
+    row. **Render evidence** (both themes): the shell asserts the literal **`window-right|below-banner|to-bottom|static`**
+    (right = `window.innerWidth`, top = the top bar's bottom, bottom = `innerHeight`, computed position `static`), that the
+    page's scroll area ends left of the dock **closed and open** (the expand step returns `true|true`), and that the rail's
+    label is exactly **Diagnostics**. **1 unit fact**
+    (`TheDiagnosticsPanelIsDockedToTheFarRightOfTheWindowAndNotInTheDrawer`, updated to the in-flow column).
+
 ---
 ## 6. Traceability Matrix & ID Reference
 
@@ -2241,6 +2275,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.15: The Right Dock, the User Menu, and a Scoped Agent Control (`DEC-138`..`DEC-140` -> WI-0187..WI-0189)
       └── WAVE-3.16: The Dock at the Window's Edge (`DEC-141` -> WI-0190)
       └── WAVE-3.17: The Dock Below the Banner, and Its Title (`DEC-142` -> WI-0191)
+      └── WAVE-3.18: The Dock In the Layout (`DEC-143` -> WI-0192)
 ```
 
 ---

@@ -3168,7 +3168,7 @@ It is **not** a host-configuration editor, and the modal says so: connector keys
 
 ### DEC-142 — The dock sits below the banner, its label is "Diagnostics" alone, and its button keeps clear of the border
 
-*Date*: 2026-11-29 (`WAVE-3.17`) · *Status*: Accepted (Level-1 direction, human lead — keep the dock at the far right, start it **below the main banner**, title it **"Diagnostics" only**, and give the button padding so the dot does not touch the border)
+*Date*: 2026-11-29 (`WAVE-3.17`) · *Status*: Accepted (Level-1 direction, human lead — keep the dock at the far right, start it **below the main banner**, title it **"Diagnostics" only**, and give the button padding so the dot does not touch the border) · **superseded in part by `DEC-143`** (2026-11-29): the dock is an in-flow column, not absolutely positioned
 
 **Context.** `DEC-141` fixed the dock to the window's right edge from `top: 0`, so the rail also ran beside the banner. The lead wants it to begin **below the banner**, to be titled **"Diagnostics"** alone (the rail was showing the counts under the label, reading as "Diagnostics no issues"), and to have padding around the button so the severity dot does not sit against the edge.
 
@@ -3183,3 +3183,19 @@ The shell's reserved width moves from `padding-right` on the shell to `padding-r
 **Rationale.** A rail that also runs beside the banner reads as a window frame rather than a panel attached to the workbench; starting it below the banner puts it with the page it reports on. "Diagnostics" alone is the title the lead asked for — the counts are a status, not the name. And a dot pressed against the border looks like a rendering fault, not a severity marker.
 
 **Consequences.** The layout repaints on the dock's state so the content's reserved width follows. The render check asserts the panel's top equals the top bar's bottom, its right equals `window.innerWidth`, its bottom `innerHeight`, its position `absolute`, that the rail's text is exactly **Diagnostics**, and that the main content's right edge stays left of the dock. `DEC-141`'s far-right anchor stands; its `top: 0` and full-window height do not.
+
+### DEC-143 — The dock is a column of the workbench, in the layout, so it can never hide or overlap the page
+
+*Date*: 2026-11-29 (`WAVE-3.18`) · *Status*: Accepted (Level-1 direction, human lead — the panel must not hide or overlap anything and must sit below the top banner)
+
+**Context.** `DEC-142` anchored the dock in the workspace with `position: absolute` and compensated with `padding-right` on the page. That is a reservation, not a layout: anything that does not honour the padding — a fixed drawer, a future full-bleed surface, the window scrollbar — can still meet the panel. The lead's requirement is stronger than "no overlap in the measurements I took": **the panel must not be able to hide or overlap anything**, and it must sit below the banner.
+
+**Decision.** The panel is a **flex column of the workbench**, in normal flow:
+
+1. `.piq-workspace` is a row of three: the navigation drawer, the page (`flex: 1 1 auto`, its own scroll), and the diagnostics dock (`flex: 0 0 auto`, `3rem` closed / `min(22rem, 40vw)` open, `border-left`).
+2. The dock has **no `position`, no `z-index`, no offsets**. It cannot cover the page because it is not over it; opening it takes width from the page, which reflows.
+3. Its top is the banner's bottom and its bottom is the window's, because the workspace is the row below the banner.
+
+**Rationale.** An in-flow column cannot overlap anything by construction, while `absolute` + reserved padding only works as long as every other surface cooperates. The earlier worry — that an in-flow dock is not at the window's edge — does not hold here: the workspace spans the full width under the banner, so its last column ends at the window's right edge.
+
+**Consequences.** `.piq-main` loses its `padding-right` reservation and the shell no longer needs the open/closed class or a subscription to the dock's state; the dock's own width change reflows the row. The render check asserts the panel's top equals the top bar's bottom, its right equals `window.innerWidth`, its bottom `innerHeight`, its computed position `static`, and that the page's scroll area ends left of it — closed **and** open. `DEC-142`'s below-banner anchor and single-word title stand; its absolute anchoring is superseded.

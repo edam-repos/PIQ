@@ -32,21 +32,16 @@ public sealed class PiqShellSurfacesTests
         Assert.True(panel > mainEnd, "The diagnostics panel must sit outside the page column, in the workspace.");
 
         var layoutCss = File.ReadAllText(Path.Combine(ClientRoot, "Layout", "PiqMainLayout.razor.css"));
-        Assert.Contains("position: relative;", RuleBlock(layoutCss, ".piq-workspace {"), StringComparison.Ordinal);
-        Assert.Contains("padding-right: 3rem;", RuleBlock(layoutCss, ".piq-main {"), StringComparison.Ordinal);
-        Assert.Contains(
-            "padding-right: min(22rem, 40vw);",
-            RuleBlock(layoutCss, ".piq-shell.has-diagnostics-open .piq-main {"),
-            StringComparison.Ordinal);
+        Assert.Contains("display: flex;", RuleBlock(layoutCss, ".piq-workspace {"), StringComparison.Ordinal);
 
-        // Docked: anchored in the workspace, so it starts below the banner and ends at the window's bottom.
+        // WAVE-3.18 (DEC-143): an in-flow column of the workspace — no position, no offsets, so it cannot cover the page.
         var rule = RuleBlock(Stylesheet, ".piq-diagnostics {");
 
-        Assert.Contains("position: absolute;", rule, StringComparison.Ordinal);
-        Assert.Contains("top: 0;", rule, StringComparison.Ordinal);
-        Assert.Contains("right: 0;", rule, StringComparison.Ordinal);
-        Assert.Contains("bottom: 0;", rule, StringComparison.Ordinal);
+        Assert.Contains("flex: 0 0 auto;", rule, StringComparison.Ordinal);
         Assert.Contains("width: 3rem;", rule, StringComparison.Ordinal);
+        Assert.Contains("border-left: 1px solid var(--piq-border);", rule, StringComparison.Ordinal);
+        Assert.DoesNotContain("position:", rule, StringComparison.Ordinal);
+        Assert.DoesNotContain("z-index", rule, StringComparison.Ordinal);
         Assert.DoesNotContain("margin", rule, StringComparison.Ordinal);
 
         // The title is the single word (DEC-142), and the rail keeps the dot clear of the border.

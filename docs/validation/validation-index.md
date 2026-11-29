@@ -2697,3 +2697,44 @@ changed.**
 * **The counts are only visible when the panel is open** — the rail is the single word plus the severity dot.
 * **The dock starts below the banner**, so the banner's right end is free for the user menu; the two do not overlap.
 * **`WI-0182` (add an opportunity) remains `PROPOSED`** with its plan and its recommendation.
+
+## WAVE-3.18 · Work Item `WI-0192` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.18` — opened by `DEC-143` on the human lead's requirement: the panel must **not hide or
+overlap anything** and must sit **below the top banner**. *Scope*: the dock's layout participation. **No route, package,
+storage key or schema changed.**
+
+### The dock in the layout (`DEC-143`)
+
+`DEC-142` had anchored the dock absolutely and compensated with page padding — a reservation, not a layout: any surface
+that did not honour the padding could still meet the panel. This wave makes it a **column of the workbench**.
+
+| Claim | Evidence |
+| :--- | :--- |
+| It cannot cover the page | the panel is `flex: 0 0 auto` in the workspace row with **no `position`, `z-index` or offsets**; the shell route asserts computed `position` **`static`** and the literal **`window-right|below-banner|to-bottom|static`** |
+| It sits below the banner | its top equals the top bar's bottom (same assertion) |
+| It is at the window's right edge | its right equals `window.innerWidth` (same assertion) |
+| The page is never covered, closed or open | the page's scroll area ends left of the dock before and after expanding — the expand step returns `true|true` |
+| It still opens and closes from the rail, titled Diagnostics | the diagnostics route clicks the rail, observes `aria-expanded`, the entries/empty state and Hide; the rail label is exactly **Diagnostics** |
+| No new storage key, no package | the open state stays in the scoped `PiqDiagnosticsView`; no `PackageReference` added |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **681 passed / 0 failed** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** — unchanged |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **8 routes / 42 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **8 routes / 42 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.16`**, id `sha256:f16dc76aaf0518952001cbfbb93ff708bc6ad4c02c6c2b79bde6d9edaadd6bbc`, **158 069 466 B**, **347 files** |
+
+### Limits
+
+* **The rail reserves 3rem of the workbench width** and the open panel `min(22rem, 40vw)`; the page reflows by exactly
+  that amount.
+* **The agent-reasoning drawer and the settings modal are overlays** and can cover the dock while open — they are
+  transient surfaces, not the page.
+* **`WI-0182` (add an opportunity) remains `PROPOSED`** with its plan and its recommendation.

@@ -2,10 +2,9 @@
 @implements IDisposable
 @inject PiqSessionState Session
 @inject PiqAgentDrawerState Drawer
-@inject PiqDiagnosticsView DiagnosticsView
 
 <CascadingValue Value="Session" IsFixed="true">
-    <div class="piq-shell @(DiagnosticsView.IsExpanded ? "has-diagnostics-open" : "has-diagnostics")">
+    <div class="piq-shell">
         <PiqTopAppBar OnToggleNavigation="ToggleNavigation"
                       OnToggleAgentDrawer="ToggleAgentDrawer" />
 
@@ -23,8 +22,8 @@
                 </div>
             </main>
 
-            @* WAVE-3.17 (DEC-142): the diagnostics panel is anchored in the workspace — its top is the banner's bottom
-               and its right is the window's edge — with the page reserving its width. *@
+            @* WAVE-3.18 (DEC-143): the diagnostics panel is the workspace's third column — in the layout, below the
+               banner, never over the page. Opening it takes width from the page, which reflows. *@
             <PiqDiagnosticsPanel />
         </div>
 
@@ -40,23 +39,13 @@
     private bool settingsOpen;
 
     /// <inheritdoc />
-    protected override void OnInitialized()
-    {
-        Drawer.Changed += OnDrawerChanged;
-
-        // The page reserves the dock's width, so the shell repaints when the panel opens or closes (WAVE-3.16, DEC-141).
-        DiagnosticsView.Changed += OnDiagnosticsViewChanged;
-    }
+    protected override void OnInitialized() => Drawer.Changed += OnDrawerChanged;
 
     /// <summary>
     /// Stops listening when the shell is torn down. The drawer state is the shell's, so the shell is what subscribes
     /// to it; a page that asks for the drawer only calls <see cref="PiqAgentDrawerState.Open"/> (WI-0036).
     /// </summary>
-    public void Dispose()
-    {
-        Drawer.Changed -= OnDrawerChanged;
-        DiagnosticsView.Changed -= OnDiagnosticsViewChanged;
-    }
+    public void Dispose() => Drawer.Changed -= OnDrawerChanged;
 
     private void ToggleNavigation() => navigationOpen = !navigationOpen;
 
@@ -67,8 +56,6 @@
     private void CloseAgentDrawer() => Drawer.Close();
 
     private void OnDrawerChanged() => _ = InvokeAsync(StateHasChanged);
-
-    private void OnDiagnosticsViewChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void OpenSettings() => settingsOpen = true;
 
