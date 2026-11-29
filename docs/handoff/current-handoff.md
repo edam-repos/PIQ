@@ -10,11 +10,11 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | :--- | :--- |
 | **Session** | `Session: Stage-3-Wave-3.19` |
 | **Wave range covered** | `WAVE-3.19` — single wave, opened 2026-11-29 by `DEC-144` on the lead's report that there is no clear path to onboard a symbol; `WI-0194` (trace level) recorded `PROPOSED` |
-| **Work-item range** | `WI-0193` (tracking a ticker); last allocated `WI-0194`. **39 items remain `PROPOSED`**, `WI-0194` among them |
+| **Work-item range** | `WI-0193` (tracking a ticker); last allocated `WI-0194`. **37 items remain `PROPOSED`**, `WI-0194` among them |
 | **Wave status** | **`DONE`** — `WAVE-3.19` gives the client its one write, so a ticker can be tracked (2026-11-29); the programme remains closed (Stages 1–3, 45 waves, 153 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **A path to track a ticker** (`DEC-144`): `POST /api/opportunities` (`Opportunity.Update`) resolves the symbol through the market-data provider and records it through the one ingestion path (empty id = create), best-effort 90-day bars; 409/400/403/401/503/422 refusals; the **Track a new opportunity** form on the opportunities page; the actor in the ingestion job id · host evidence: **MSFT created with 63 sessions**, listed as Microsoft Corporation / Technology · **14 unit cases + 4 integration facts**, **47 render assertions** per theme, image `piq/webapi:3.3.18` · `WI-0194` (trace level) recorded `PROPOSED` with `DEC-145` drafted |
-| **Next work item** | **None is `READY`.** Recommended: `WI-0182` (add a stock symbol to track — the plan is in the item), which needs a **Level-1 decision**; the alternative is `WI-0112` (thesis authoring). Seed `docs/handoff/UI-Session-2-Kickoff.md` |
+| **Completed in this session** | **A path to track a ticker** (and `WI-0182` closed by it) (`DEC-144`): `POST /api/opportunities` (`Opportunity.Update`) resolves the symbol through the market-data provider and records it through the one ingestion path (empty id = create), best-effort 90-day bars; 409/400/403/401/503/422 refusals; the **Track a new opportunity** form on the opportunities page; the actor in the ingestion job id · host evidence: **MSFT created with 63 sessions**, listed as Microsoft Corporation / Technology · **14 unit cases + 4 integration facts**, **47 render assertions** per theme, image `piq/webapi:3.3.18` · `WI-0194` (trace level) recorded `PROPOSED` with `DEC-145` drafted |
+| **Next work item** | **None is `READY`.** The immediate pending item is **`WI-0194`** (the diagnostics trace level: Failures / Workflow / Verbose, `piq-trace`), whose `DEC-145` is drafted and needs the Level-1 go; `WI-0112` (thesis authoring) is the alternative. Seed `docs/handoff/UI-Session-2-Kickoff.md` |
 
 ---
 
@@ -56,7 +56,7 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0170` | The ApexCharts and Plotly panels in dark mode | `DONE` | palette from `--piq-chart-*` via `js/piq-chart-theme.js` + `PiqChartTheme`; both components rebuild options/layouts and recreate the chart on a palette key; **7 unit facts**; render evidence: light `rgb(91, 103, 115)` / dark `rgb(148, 163, 184)` labels, repaint proved both ways |
 | `WI-0114` | The component-system decision | `DONE` | `DEC-132`: the hand-written arm is the delivery standard; `DEC-061` closed; a future system needs its own Level-1 decision |
 | `WI-0181` | The diagnostics panel sits in the page and the reader expands it | `DONE` | `PiqMainLayout` renders it inside `main.piq-main`; the rule has no fixed positioning or stacking; render check asserts `static|in-main` and the expand/collapse (`aria-expanded`, the list/empty state); **1 unit fact** |
-| `WI-0182` | An analyst adds an opportunity to investigate | `PROPOSED` | No route and no screen; the ingestion job only enriches existing rows. Needs a decision on the write path, capability, audit row and `DEC-090` amendment; the plan is in the item |
+| `WI-0182` | An analyst adds an opportunity to investigate | `DONE` | closed by `WI-0193` (`DEC-144`): the onboarding route, the form, the refusals and the one-write amendment; host evidence `MSFT` with 63 sessions |
 | `WI-0183` | The diagnostics panel docks to the bottom edge of the main panel | `DONE` | `main.piq-main` is a two-row column; the panel is flush, full width, `border-top` only; render check asserts `docked|full|static` and the expand/collapse; **1 unit fact** |
 | `WI-0184` | Settings at the bottom of the drawer, in a modal | `DONE` | Settings is the drawer's last entry, in the bottom group (the group is pinned by `.piq-nav-diagnostics`'s `margin-top: auto` since `WI-0185`); `PiqSettingsDialog` with Appearance/Session/About, Escape/backdrop/Close; theme change observed inside the modal in both directions; no new storage key; **1 unit fact** |
 | `WI-0185` | The diagnostics panel is reachable from the drawer, and says how to open it | `DONE` | **Diagnostics** entry above Settings with a count badge; one shared `PiqDiagnosticsView`; bar reads **Show**/**Hide**; render check opens it from the drawer and observes `aria-expanded`; **2 unit facts** |
@@ -374,7 +374,7 @@ running host, `MSFT` was created with **63 recorded sessions** and the list read
 actor is recorded in the ingestion job id; `DEC-090` is amended for this one write. The lead's request for a diagnostics
 **trace level** is recorded as `WI-0194` with `DEC-145` drafted (Failures / Workflow / Verbose, `piq-trace`).
 
-**The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **39 work items
+**The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **37 work items
 remain `PROPOSED`** — registered in `docs/handoff/Programme-Close.md` §3 under six themes, each with the trigger that
 would make it worth doing. Nothing is scheduled, so a next session needs a **Level-1 decision** recorded as its own
 `DEC-` entry, exactly as `DEC-125` opened `WAVE-3.4`, `DEC-130` opened `WAVE-3.11`, `DEC-133` opened `WAVE-3.12`,

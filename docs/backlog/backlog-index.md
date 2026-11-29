@@ -1861,7 +1861,7 @@ reader can expand or collapse as needed
 `min(48rem, 96vw)` wide, stacked above the page. It covers the surface it explains and never joins the reading column.
 This wave moves it into the shell's content column, below the page, and keeps it reader-controlled. **No route, package,
 recorded number or schema change.**
-*Wave Status*: `DONE` — `WI-0181` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md` § `WAVE-3.12`; closure record: `docs/handoff/Wave-3-12.md`); `WI-0182` (an analyst adds an opportunity) is logged `PROPOSED`. Release **0 warnings / 0 errors**; unit **670 passed / 0 failed**; integration **154 passed / 0 failed**; render check **6 routes / 24 assertions** in each theme; image `piq/webapi:3.3.10`; seam **7 checks, exit 0**
+*Wave Status*: `DONE` — `WI-0181` complete and validated 2026-11-29 (and `WI-0182`, logged here as `PROPOSED`, was **closed by `WI-0193`** in `WAVE-3.19`: `DEC-144`) (validation: `docs/validation/validation-index.md` § `WAVE-3.12`; closure record: `docs/handoff/Wave-3-12.md`); `WI-0182` (an analyst adds an opportunity) is logged `PROPOSED`. Release **0 warnings / 0 errors**; unit **670 passed / 0 failed**; integration **154 passed / 0 failed**; render check **6 routes / 24 assertions** in each theme; image `piq/webapi:3.3.10`; seam **7 checks, exit 0**
 from the same conversation.
 
 **The panel the lead asked for (`DEC-133`).** Collapsed, it is a bar — severity dot, "Diagnostics", the counts, a chevron
@@ -1872,7 +1872,7 @@ page, because it is part of it.
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0181` | `P1` | The diagnostics panel sits in the page and the reader expands it | `DONE` |
-| `WI-0182` | `P2` | An analyst adds an opportunity to investigate | `PROPOSED` |
+| `WI-0182` | `P2` | An analyst adds an opportunity to investigate | `DONE` |
 
 #### The panel
 
@@ -1924,7 +1924,12 @@ page, because it is part of it.
     4. **Prove** it: unit facts for the request shape and the duplicate rule; integration facts for `201`/`409`/`422`/
        `403`/`401` against the real store; a client wire fact; and a render-check route that adds a disposable symbol and
        finds its row in the list.
-  * *Status*: `PROPOSED`
+  * *Status*: `DONE` (closed by `WAVE-3.19` — `WI-0193`, `DEC-144`: the route, the form, the refusals and the one-write
+    amendment are its acceptance criteria; host evidence is `MSFT` created with 63 sessions)
+  * *Evidence*: `POST /api/opportunities` (`Opportunity.Update`) with the create-on-resolve ingestion path, the **Track a
+    new opportunity** form, and the refusals `409`/`400`/`403`/`401`/`503`/`422`. The plan's shape was followed except
+    that the canonical rows are written by `ICanonicalIngestionService` (the single write path), not a new repository —
+    see `DEC-144`.
 
 ### WAVE-3.13: The Docked Panel and the Settings Modal (`EPIC-111`)
 
@@ -2324,7 +2329,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.9: The Banner Tells the Truth (-> WI-0176, WI-0177)
       └── WAVE-3.10: The Detail Page and the Diagnostics Panel (`DEC-129` -> WI-0178, WI-0179)
       └── WAVE-3.11: The Client Proves It Paints (`DEC-130`, `DEC-131`, `DEC-132` -> WI-0096, WI-0170, WI-0114, WI-0180)
-      └── WAVE-3.12: The Diagnostics Panel Belongs to the Page (`DEC-133` -> WI-0181; `WI-0182` `PROPOSED`)
+      └── WAVE-3.12: The Diagnostics Panel Belongs to the Page (`DEC-133` -> WI-0181; `WI-0182` closed by `WI-0193`)
       └── WAVE-3.13: The Docked Panel and the Settings Modal (`DEC-134`, `DEC-135` -> WI-0183, WI-0184)
       └── WAVE-3.14: Finding the Diagnostics Panel, and One Theme Control (`DEC-136`, `DEC-137` -> WI-0185, WI-0186)
       └── WAVE-3.15: The Right Dock, the User Menu, and a Scoped Agent Control (`DEC-138`..`DEC-140` -> WI-0187..WI-0189)
