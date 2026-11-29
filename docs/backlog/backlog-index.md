@@ -146,6 +146,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.12` | The Diagnostics Panel Belongs to the Page (in-flow, reader-controlled) | `EPIC-111` | 1 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.13` | The Docked Panel and the Settings Modal | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.14` | Finding the Diagnostics Panel, and One Theme Control | `EPIC-111` | 2 | `DONE` |
+| **Stage 3** | `WAVE-3.15` | The Right Dock, the User Menu, and a Scoped Agent Control | `EPIC-111` | 3 | `DONE` |
 
 ---
 
@@ -2040,6 +2041,77 @@ package, storage key or schema change.**
     the shell route asserts that the top bar's text matches `/theme/i` is `false`. **1 unit fact**
     (`TheTopBarNoLongerCarriesAThemeControl`).
 
+### WAVE-3.15: The Right Dock, the User Menu, and a Scoped Agent Control (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.15` — single wave, opened 2026-11-29 by `DEC-138`, `DEC-139` and `DEC-140` on
+the human lead's three directions: dock the diagnostics panel to the **right side of the window** and take it out of the
+drawer; put a **user button at the far right** of the top banner with sign-in/out inside it and the account as one short
+word; and keep the agent-reasoning control to the areas it applies to
+*Focus*: the panel has been moved twice and asked for on the right three times — this wave ends the movement: a
+full-height rail flush with the window's right edge, permanently present, expanding to the entries beside the page. The
+banner loses its sentence and its permanent Sign out in favour of one compact user menu, and the agent button stops
+offering to reason about nothing. **No route, package, storage key or schema change.**
+*Wave Status*: `DONE` — `WI-0187`, `WI-0188` and `WI-0189` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md` § `WAVE-3.15`; closure record: `docs/handoff/Wave-3-15.md`). Release **0 warnings / 0 errors**; unit **682 passed / 0 failed**; integration **154 passed / 0 failed**; render check **8 routes / 39 assertions** in each theme; image `piq/webapi:3.3.13`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0187` | `P1` | The diagnostics panel docks to the right edge of the window, and leaves the drawer | `DONE` |
+| `WI-0188` | `P1` | The top bar ends in a compact user menu with a one-word account | `DONE` |
+| `WI-0189` | `P3` | The agent-reasoning control follows the selection | `DONE` |
+
+#### The right dock (`DEC-138`)
+
+* `WI-0187` | `P1` | **The diagnostics panel docks to the right edge of the window, and leaves the drawer**
+  * *Description*: `main.piq-main` becomes a row — the scrolling page left, the panel right, full height, flush with the
+    window edge. Collapsed it is a `2.75rem` rail with the severity dot, a vertical Diagnostics label, the counts and a
+    chevron; expanded it is a `min(24rem, 40vw)` panel with its header, Copy/Clear and the entries or the empty state.
+    The drawer's Diagnostics entry is removed; Settings stays.
+  * *Acceptance Criteria*: the panel's right edge equals the main area's right edge and its height equals it (within a
+    pixel); it is `static`; collapsed it is a rail, expanded a panel, and the rail opens it; the page keeps its own scroll;
+    the drawer has no Diagnostics entry; no package and no new storage key.
+  * *Status*: `DONE` (WAVE-3.15, 2026-11-29)
+  * *Evidence*: `main.piq-main` is a row (`.piq-main-scroll` then `<PiqDiagnosticsPanel />`); `.piq-diagnostics` is a
+    full-height flex column, `width: 2.75rem`, `border-left`, `flex: 0 0 auto`, no margin and no `position`; expanded it is
+    `min(24rem, 40vw)`. The collapsed state renders `.piq-diagnostics-rail` (dot, vertical label, counts, chevron); the
+    open state renders the header with Hide, Copy and Clear and the scrollable list. The drawer carries no Diagnostics
+    entry and no `PiqDiagnosticsView` reference. **Render evidence** (both themes): the shell route asserts the literal
+    **`right|full-height|static`** — the panel's right edge and top/bottom match the main area's within a pixel — and that
+    the drawer has no diagnostics entry; the diagnostics route opens the panel from the rail and asserts `aria-expanded`,
+    the entries/empty state and Hide. **2 unit facts**
+    (`TheDiagnosticsPanelIsDockedToTheRightEdgeAndNotInTheDrawer`, `TheDiagnosticsPanelHasARailAndOneSharedState`).
+
+#### The user menu (`DEC-139`)
+
+* `WI-0188` | `P1` | **The top bar ends in a compact user menu with a one-word account**
+  * *Description*: the far-right control is a user button labelled with one short word (`Development Analyst` → Analyst,
+    `Development PM` → PM, `Development Admin` → Admin, a person's name → its first word). Its menu carries the full name,
+    the capability count and **Sign out**; signed out it is a Sign in link. The "Signed in as …" sentence and the
+    permanent Sign out button leave the bar.
+  * *Acceptance Criteria*: the button is the bar's last element and shows one word; the menu opens on click, closes on
+    Escape, on a click outside and on sign-out, and moves focus into itself; the full name is visible inside the menu;
+    signed out it offers Sign in; no package and no new storage key.
+  * *Status*: `DONE` (WAVE-3.15, 2026-11-29)
+  * *Evidence*: `PiqDisplayName.Short` (in `PIQ.Client.Shared`) drops a leading `Development` and returns the first
+    remaining word, falling back to `Account`; `PiqTopAppBar` renders the compact `piq-user-button` as its last element,
+    with a `role="menu"` popover holding the full display name, the capability summary and Sign out, a transparent
+    backdrop for the outside click, Escape handling and focus on open; signed out the control is a Sign in link. The old
+    sentence and the permanent Sign out button are gone. **Render evidence**: the shell route reads the button's text as
+    **Analyst**; the settings route still signs out through the modal (unchanged). **8 theory cases** in
+    `PiqDisplayNameTests` and 1 fact in `PiqShellSurfacesTests`.
+
+#### The agent control (`DEC-140`)
+
+* `WI-0189` | `P3` | **The agent-reasoning control follows the selection**
+  * *Description*: the agent button is enabled only when an opportunity is selected; with no selection it is disabled and
+    its title says why. The session's `Changed` event already covers a selection, so the bar repaints with the pages.
+  * *Acceptance Criteria*: on a page with no selection the button is disabled and carries the explanation; selecting an
+    opportunity enables it; the drawer and its empty state are unchanged.
+  * *Status*: `DONE` (WAVE-3.15, 2026-11-29)
+  * *Evidence*: `PiqTopAppBar` renders the agent button with `disabled="@(Session.SelectedOpportunityId is null)"` and a
+    title that says "Select an opportunity to ask for its reasoning" when nothing is selected; the session's `Changed`
+    (raised on a selection) repaints the bar. **Render evidence**: the shell route asserts `button.disabled` is **true**
+    on the list page with no selection; the drawer and its empty state are unchanged.
+
 ---
 ## 6. Traceability Matrix & ID Reference
 
@@ -2094,6 +2166,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.12: The Diagnostics Panel Belongs to the Page (`DEC-133` -> WI-0181; `WI-0182` `PROPOSED`)
       └── WAVE-3.13: The Docked Panel and the Settings Modal (`DEC-134`, `DEC-135` -> WI-0183, WI-0184)
       └── WAVE-3.14: Finding the Diagnostics Panel, and One Theme Control (`DEC-136`, `DEC-137` -> WI-0185, WI-0186)
+      └── WAVE-3.15: The Right Dock, the User Menu, and a Scoped Agent Control (`DEC-138`..`DEC-140` -> WI-0187..WI-0189)
 ```
 
 ---

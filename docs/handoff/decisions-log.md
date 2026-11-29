@@ -3101,3 +3101,49 @@ It is **not** a host-configuration editor, and the modal says so: connector keys
 **Rationale.** The docked shape is right (the panel belongs at the bottom edge), so the fix is not to move it again but to make it addressable from where a reader looks — the drawer — and to label the bar. One shared state keeps "expanded" honest across the two entry points; a local flag per control would drift the moment the auto-expand rule fired.
 
 **Consequences.** `PiqDiagnosticsView` is registered scoped in `Program.cs`; `PiqDiagnosticsPanel` reads `View.IsExpanded` instead of its own field, and `PiqNavDrawer` injects the sink for the count and the view for the action (so the drawer becomes `IDisposable`). The render check adds a route that opens the panel from the drawer, asserts `aria-expanded="true"` with the entries/empty state, and restores; a unit fact pins the drawer entry, the shared state and the Show/Hide label.
+
+### DEC-138 — The diagnostics panel docks to the right edge of the window and leaves the drawer
+
+*Date*: 2026-11-29 (`WAVE-3.15`) · *Status*: Accepted (Level-1 direction, human lead — "Just dock the diagnostic panel to the window right side as I have been asking for a while and remove it from the tray")
+
+**Context.** The panel has moved twice: into the page (`DEC-133`) and to the bottom edge (`DEC-134`), and `DEC-137` added a drawer entry because the bottom bar was not findable. The lead's direction is unambiguous and has not changed: the panel belongs on the **right side of the window**, and it must not be a drawer item. A bottom dock consumes vertical reading space and competes with the page's own footer; a right dock is a rail beside the workbench, which is the shape the lead has asked for repeatedly.
+
+**Decision.** The panel is a **right-hand dock** of the main workspace:
+
+1. `main.piq-main` becomes a **row**: the scrolling page (`.piq-main-scroll`) on the left, the diagnostics panel on the right, flush against the window's right edge and **full height** from the top bar to the bottom.
+2. **Collapsed** it is a narrow rail (`2.75rem`) with the severity dot, a vertical **Diagnostics** label, the counts and a chevron — always present, always clickable.
+3. **Expanded** it is a panel (`min(24rem, 40vw)`) with the header (title, counts, **Hide**), *Copy* / *Clear*, and the scrollable entries or the empty state. The page keeps its own scroll; the panel has its own.
+4. The drawer's **Diagnostics entry is removed** (`DEC-137`'s second way in is withdrawn); **Settings stays** in the drawer. An overlay, a bottom dock or a drawer item would be a new decision.
+
+**Rationale.** "Dock to the right" means a rail attached to the window edge, not a strip in the content column and not a menu entry. The rail keeps the panel permanently addressable without a tray and without covering anything; expanding it steals horizontal space while it is open, which is the correct trade for reading a failure beside the page.
+
+**Consequences.** `.piq-main` changes from a column to a row; `.piq-diagnostics` loses its bottom-edge geometry and gains `border-left`, the rail width and a full-height flex column; the expanded header replaces the always-horizontal bar. The render check asserts the panel's right edge equals the main area's right edge, that its height equals it, that it is `static`, and that the rail opens it; the unit facts that pinned the bottom dock and the drawer entry are replaced by the right-dock facts.
+
+### DEC-139 — The top bar ends in a compact user menu; the account is one short word and sign-in/out lives inside
+
+*Date*: 2026-11-29 (`WAVE-3.15`) · *Status*: Accepted (Level-1 direction, human lead — a user button at the far right, the sign-in/out option inside it, and the account message as a single short word such as Analyst or Admin)
+
+**Context.** The banner printed "Signed in as Development Analyst" and a separate **Sign out** button, so the bar carried a full sentence and a destructive action permanently. The lead asked for a **user button at the far right** with the sign-in/out option **inside** it, and for the account to be **one short word**.
+
+**Decision.** The top bar's last element is a **user menu**:
+
+1. Signed in, it is a compact button whose label is a **single short word** derived from the principal — `Development Analyst` → **Analyst**, `Development PM` → **PM**, `Development Admin` → **Admin**, a person's name → its first word. The derivation is one pure function in `PIQ.Client.Shared`, pinned by facts.
+2. Activating it opens a small menu with the **full display name**, the granted capability count and **Sign out**. Signed out, the same control is a **Sign in** link; no menu is rendered.
+3. The menu closes on Escape, on a click outside it and on sign-out; it is `aria-haspopup="menu"` / `aria-expanded`, and focus moves into it when it opens.
+4. The permanent "Sign out" button and the "Signed in as …" sentence leave the bar.
+
+**Rationale.** The bar is a status region: one compact identity control at its right edge is the pattern a reader expects, and it keeps a destructive action one deliberate click away instead of permanently on the chrome. A single word is enough to answer "who am I here?"; the full name is one click away.
+
+**Consequences.** `PiqCredentials` is unchanged; the short label is a presentation function, not a stored value. `PiqTopAppBar` renders the menu inline (it already subscribes to the session, and the menu must repaint with it). The render check's shell assertion changes from "Signed in as …" to the short label; a unit fact pins the derivation and the menu's presence.
+
+### DEC-140 — The agent-reasoning control follows the selection
+
+*Date*: 2026-11-29 (`WAVE-3.15`) · *Status*: Accepted (Level-1 direction, human lead — "the Agent Reasoning button is OK but it may not apply to all selected areas as selected from the tray")
+
+**Context.** The agent-reasoning button is always enabled, but the drawer it opens is about an *opportunity*: on a page with no selection — the memory workbench, the component gallery, an empty list — it opens a frame with nothing to reason about. The lead noticed the mismatch.
+
+**Decision.** The button is **enabled only when an opportunity is selected** (`PiqSessionState.SelectedOpportunityId` is not null). With no selection it is disabled and its `title` says why ("Select an opportunity to ask for its reasoning"). The session already raises `Changed` on a selection, so the bar repaints with the pages. Nothing else about the drawer changes: the platform still exposes no recorded turns (`WI-0095`), and the drawer keeps its named empty state.
+
+**Rationale.** A control that cannot act should say so rather than open an empty frame; disabling is the smallest honest expression of "this applies to a selected opportunity". Hiding it would move the chrome around per page and make the bar unstable.
+
+**Consequences.** The bar's `PiqSessionState` subscription now serves two facts — the session and the selection — and the render check asserts the disabled state on the list page before any row is opened, and the enabled state on a page that selects an opportunity. A future agent surface that is *not* opportunity-scoped would revisit this decision.

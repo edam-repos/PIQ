@@ -2557,3 +2557,63 @@ the diagnostics surface.
   `IDisposable`; a drawer left mounted across a session keeps the subscription until it is disposed with the page.
 * **Discoverability is not reach.** The entry is in the drawer; a keyboard shortcut or a top-bar status chip would still
   be a new decision.
+
+## WAVE-3.15 · Work Items `WI-0187`, `WI-0188`, `WI-0189` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.15` — opened by `DEC-138`, `DEC-139` and `DEC-140` on the human lead's directions: dock the
+diagnostics panel to the **right side of the window** and take it out of the drawer; put a **user button at the far
+right** of the top banner with sign-in/out inside and the account as one short word; keep the agent-reasoning control to
+the areas it applies to. *Scope*: the shell's right dock and its top bar. **No route, package, storage key or schema
+changed.**
+
+### The right dock (`WI-0187`, `DEC-138`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| It is docked to the window's right edge | the shell route computes the panel's right edge against `main.piq-main` and its top/bottom against it: the literal **`right|full-height|static`** |
+| Collapsed, it is a rail | `.piq-diagnostics` is `2.75rem` wide, a flex column with `border-left`, no margin and no `position`; the rail renders the dot, a vertical **Diagnostics** label, the counts and a chevron |
+| The rail opens it | the diagnostics route clicks `.piq-diagnostics-rail` and observes `aria-expanded="true"`, the entries/empty state and the header's **Hide** |
+| It left the tray | the shell route asserts the drawer holds **no** `.piq-nav-diagnostics`; `TheDiagnosticsPanelIsDockedToTheRightEdgeAndNotInTheDrawer` fails if it comes back |
+| The page keeps its own scroll | `.piq-main` is a row; `.piq-main-scroll` owns `overflow-y: auto`; expanded, the panel takes `min(24rem, 40vw)` and the page narrows |
+| A new issue still opens it | the growth rule calls `View.Expand()`; `PiqDiagnosticsTests` keeps the rule |
+
+### The user menu (`WI-0188`, `DEC-139`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The account is one short word | the shell route reads the far-right button's text as **Analyst**; `PiqDisplayName.Short` has **7 theory cases** (`Development Analyst` → Analyst, `Development PM` → PM, `Development Admin` → Admin, `Analyst` → Analyst, `Jane Doe` → Jane, blank and null → Account) |
+| Sign-out is inside, not on the bar | the popover (`role="menu"`) holds the full display name, the capability summary and **Sign out**; the bar has no Sign out button and no full-sentence label (`TheTopBarEndsInAOneWordUserMenuWithSignOutInside`) |
+| It closes deliberately | Escape, the transparent backdrop and sign-out all close it; focus moves into it when it opens |
+| Signed out, the same control signs in | the same class is a Sign in link when no credential is held (source fact; the render check runs signed in) |
+| No new storage key | nothing is persisted; the label is derived from the session the platform issued |
+
+### The agent control (`WI-0189`, `DEC-140`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| It is disabled when nothing is selected | the shell route asserts `button.disabled` is **true** on the list page before a selection; the title says "Select an opportunity to ask for its reasoning" |
+| A selection enables it | `disabled="@(Session.SelectedOpportunityId is null)"`, and the session's `Changed` (raised on a selection) repaints the bar |
+| The drawer is unchanged | `DEC-065`'s named empty state remains; the platform still exposes no recorded turns (`WI-0095`) |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **682 passed / 0 failed** — 674 plus **8 cases** (7 display-name theory cases + 1 shell fact; the bottom-dock and drawer facts were replaced) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** — unchanged; no API, route or schema touched |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **8 routes / 39 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **8 routes / 39 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed**, exit 0 |
+| Image | **`piq/webapi:3.3.13`**, id `sha256:a9f4d59336b2559332a371afb399c56df054862625d98e25f84e8ebe01b2635f`, **158 069 061 B**, **347 files** |
+
+### Limits
+
+* **The rail is permanently 44 pixels** of the window: the cost of "always addressable without a tray".
+* **Expanded, the panel takes up to 40% of the width** and the page narrows; at a narrow viewport that is a real squeeze
+  and a width breakpoint for the rail/panel is the next refinement if it bites.
+* **No keyboard shortcut** focuses the panel; it is reachable by tabbing to the rail.
+* **The signed-out state of the user control is a source fact**, not a rendered observation: the render check signs in to
+  prove the pages, and signing out would empty them.
+* **`WI-0182` (add an opportunity) remains `PROPOSED`** with its plan and its recommendation.

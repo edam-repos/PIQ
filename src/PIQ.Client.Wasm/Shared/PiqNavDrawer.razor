@@ -1,12 +1,8 @@
-@implements IDisposable
-@inject PiqDiagnostics Diagnostics
-@inject PiqDiagnosticsView View
-
 @*
-    WAVE-3.13 (DEC-135): the drawer holds the four pages and, pinned to its bottom, Settings — where a reader looks for
-    it. Settings is an action, not a page: it raises OnOpenSettings and the shell opens the modal.
-    WAVE-3.14 (DEC-137): Diagnostics sits immediately above Settings, with the issue count, because a thin bar at the
-    bottom of the window was not findable on its own. It expands the docked panel through the shared view.
+    WAVE-3.13 (DEC-135): the drawer holds the four pages and, pinned to its bottom, Settings — where a reader looks for it.
+    Settings is an action, not a page: it raises OnOpenSettings and the shell opens the modal.
+    WAVE-3.15 (DEC-138): the Diagnostics entry added in WAVE-3.14 is withdrawn — the panel is docked to the right edge of
+    the window instead, so the tray no longer carries it.
 *@
 <nav class="piq-nav @(IsOpen ? "is-open" : null)" aria-label="Primary navigation">
     <NavLink class="piq-nav-link" href="" Match="NavLinkMatch.All" @onclick="NotifyNavigated">
@@ -21,14 +17,6 @@
     <NavLink class="piq-nav-link" href="components" @onclick="NotifyNavigated">
         Category B components
     </NavLink>
-
-    <button type="button" class="piq-nav-link piq-nav-action piq-nav-diagnostics" @onclick="OpenDiagnostics">
-        <span aria-hidden="true">&#9636;</span> Diagnostics
-        @if (Diagnostics.HasIssues)
-        {
-            <span class="piq-nav-badge @BadgeClass">@IssueCount</span>
-        }
-    </button>
 
     <button type="button" class="piq-nav-link piq-nav-action piq-nav-settings" @onclick="OpenSettings">
         <span aria-hidden="true">&#9881;</span> Settings
@@ -48,21 +36,7 @@
     [Parameter]
     public EventCallback OnOpenSettings { get; set; }
 
-    private string IssueCount => (Diagnostics.ErrorCount + Diagnostics.WarningCount).ToString(CultureInfo.InvariantCulture);
-
-    private string BadgeClass => Diagnostics.ErrorCount > 0 ? "is-error" : "is-warning";
-
-    /// <summary>Keeps the count current while the panel records failures beside it.</summary>
-    protected override void OnInitialized() => Diagnostics.Changed += OnDiagnosticsChanged;
-
-    /// <inheritdoc />
-    public void Dispose() => Diagnostics.Changed -= OnDiagnosticsChanged;
-
-    private void OnDiagnosticsChanged() => _ = InvokeAsync(StateHasChanged);
-
     private Task NotifyNavigated() => OnNavigated.InvokeAsync();
 
     private Task OpenSettings() => OnOpenSettings.InvokeAsync();
-
-    private void OpenDiagnostics() => View.Expand();
 }

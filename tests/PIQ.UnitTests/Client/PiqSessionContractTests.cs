@@ -115,7 +115,8 @@ public sealed class PiqSessionContractTests
         Assert.Contains("@implements IDisposable", component, StringComparison.Ordinal);
         Assert.Contains("Session.Changed += OnSessionChanged", component, StringComparison.Ordinal);
         Assert.Contains("Session.Changed -= OnSessionChanged", component, StringComparison.Ordinal);
-        Assert.Contains("InvokeAsync(StateHasChanged)", component, StringComparison.Ordinal);
+        Assert.Contains("InvokeAsync(", component, StringComparison.Ordinal);
+        Assert.Contains("StateHasChanged()", component, StringComparison.Ordinal);
     }
 
     [Fact]

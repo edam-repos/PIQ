@@ -193,6 +193,70 @@ code {
     white-space: nowrap;
 }
 
+/* The user menu at the far right of the bar (WAVE-3.15, DEC-139): one short word on the bar, the full identity and
+   Sign out inside. The backdrop is transparent and only exists to close the menu on an outside click. */
+.piq-user {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.piq-user-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--piq-border);
+    border-radius: 999px;
+    background: var(--piq-surface-2);
+    color: var(--piq-text);
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.piq-user-button:hover {
+    border-color: var(--piq-accent);
+    color: var(--piq-accent);
+}
+
+.piq-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: transparent;
+}
+
+.piq-user-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.45rem);
+    z-index: 31;
+    min-width: 15rem;
+    padding: 0.75rem 0.85rem;
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+    box-shadow: var(--piq-shadow-soft);
+}
+
+.piq-user-menu-name {
+    margin: 0 0 0.15rem;
+    font-weight: 600;
+    font-size: 0.86rem;
+}
+
+.piq-user-menu .piq-muted {
+    margin: 0;
+    font-size: 0.78rem;
+}
+
+.piq-user-menu .piq-button {
+    width: 100%;
+    margin-top: 0.6rem;
+}
+
 .piq-icon-button {
     background: transparent;
     border: 1px solid var(--piq-border);
@@ -276,7 +340,8 @@ code {
     color: var(--piq-accent);
 }
 
-/* The settings and diagnostics entries are actions, pinned to the bottom of the drawer (WAVE-3.13, WAVE-3.14). */
+/* The settings entry is an action, pinned to the bottom of the drawer (WAVE-3.13, DEC-135; the diagnostics tray entry
+   added in WAVE-3.14 was withdrawn with the right dock, DEC-138). */
 .piq-nav-action {
     display: flex;
     align-items: center;
@@ -289,36 +354,8 @@ code {
     cursor: pointer;
 }
 
-.piq-nav-diagnostics {
-    margin-top: auto;
-}
-
-.piq-nav-badge {
-    margin-left: auto;
-    min-width: 1.25rem;
-    padding: 0 0.35rem;
-    border-radius: 999px;
-    border: 1px solid var(--piq-border);
-    background: var(--piq-surface-2);
-    color: var(--piq-muted);
-    font-size: 0.72rem;
-    line-height: 1.25rem;
-    text-align: center;
-}
-
-.piq-nav-badge.is-warning {
-    background: var(--piq-caution);
-    border-color: transparent;
-    color: var(--piq-on-caution);
-}
-
-.piq-nav-badge.is-error {
-    background: var(--piq-critical);
-    border-color: transparent;
-    color: var(--piq-on-accent);
-}
-
 .piq-nav-settings {
+    margin-top: auto;
     border-top: 1px solid var(--piq-border);
     border-radius: 0;
     padding-top: 0.7rem;
@@ -1392,14 +1429,54 @@ code {
     text-transform: uppercase;
 }
 
-/* Diagnostics panel (WAVE-3.10, DEC-129; docked WAVE-3.13, DEC-134): a thin bar until something is wrong, then an
-   expandable list. It is attached to the bottom edge of the main panel and spans it — no margin, no rounded corners,
-   one top border — while the page scrolls above it. It is part of the layout, not an overlay. */
+/* Diagnostics panel (WAVE-3.10, DEC-129; right dock WAVE-3.15, DEC-138): a full-height rail against the window's right
+   edge, expanding to a panel beside the page. No margin, no rounded corners, no position — a dock, not an overlay. */
 .piq-diagnostics {
     flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    width: 2.75rem;
+    min-height: 0;
+    border-left: 1px solid var(--piq-border);
     background: var(--piq-surface);
-    border-top: 1px solid var(--piq-border);
-    border-radius: 0;
+    overflow: hidden;
+}
+
+.piq-diagnostics.is-open {
+    width: min(24rem, 40vw);
+}
+
+/* The collapsed rail: the dot, a vertical label, the counts and a chevron, filling the height. */
+.piq-diagnostics-rail {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 0.3rem;
+    border: 0;
+    background: var(--piq-surface-2);
+    color: var(--piq-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.piq-diagnostics-rail:hover { background: var(--piq-accent-weak); }
+.piq-diagnostics-rail:focus-visible { outline: 2px solid var(--piq-accent); outline-offset: -2px; }
+
+.piq-diagnostics-rail-label {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-weight: 600;
+    font-size: 0.8rem;
+    letter-spacing: 0.03em;
+}
+
+.piq-diagnostics-rail-count {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    color: var(--piq-muted);
+    font-size: 0.72rem;
 }
 
 .piq-diagnostics-bar {
@@ -1449,8 +1526,9 @@ code {
     margin: 0;
     padding: 0;
     list-style: none;
-    max-height: 40vh;
-    overflow: auto;
+    flex: 1 1 auto;
+    max-height: none;
+    overflow-y: auto;
     border-top: 1px solid var(--piq-border);
 }
 

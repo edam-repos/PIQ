@@ -19,27 +19,34 @@ public sealed class PiqShellSurfacesTests
     private static string Settings => File.ReadAllText(Path.Combine(ClientRoot, "Shared", "PiqSettingsDialog.razor"));
 
     [Fact]
-    public void TheDiagnosticsPanelIsDockedToTheBottomEdgeOfTheMainColumn()
+    public void TheDiagnosticsPanelIsDockedToTheRightEdgeAndNotInTheDrawer()
     {
-        // The main panel is two rows: the page scrolls inside .piq-main-scroll, and the panel is its last child, so its
-        // bottom edge is the panel's own bottom edge (DEC-134).
+        // WAVE-3.15 (DEC-138): the main panel is a row — the page scrolls in .piq-main-scroll on the left, the panel is
+        // flush against the window's right edge, full height.
         var main = Layout.IndexOf("<main class=\"piq-main\">", StringComparison.Ordinal);
         var scroll = Layout.IndexOf("<div class=\"piq-main-scroll\">", StringComparison.Ordinal);
         var panel = Layout.IndexOf("<PiqDiagnosticsPanel />", StringComparison.Ordinal);
         var mainEnd = Layout.IndexOf("</main>", StringComparison.Ordinal);
 
-        Assert.True(main >= 0, "The shell must render a main.piq-main column.");
+        Assert.True(main >= 0, "The shell must render a main.piq-main area.");
         Assert.True(scroll > main, "The page must scroll inside .piq-main-scroll.");
-        Assert.True(panel > scroll && panel < mainEnd, "The diagnostics panel must be the main column's last row.");
+        Assert.True(panel > scroll && panel < mainEnd, "The diagnostics panel must be the main area's second column.");
 
-        // Docked: flush with the edge, not a card with a margin and a rounded border on every side.
+        var mainRule = File.ReadAllText(Path.Combine(ClientRoot, "Layout", "PiqMainLayout.razor.css"));
+        Assert.Contains("flex-direction: row;", mainRule, StringComparison.Ordinal);
+
+        // Docked: a full-height rail with a left border, not a card with a margin and a rounded border on every side.
         var rule = RuleBlock(Stylesheet, ".piq-diagnostics {");
 
-        Assert.Contains("border-top: 1px solid var(--piq-border);", rule, StringComparison.Ordinal);
+        Assert.Contains("border-left: 1px solid var(--piq-border);", rule, StringComparison.Ordinal);
         Assert.Contains("flex: 0 0 auto;", rule, StringComparison.Ordinal);
-        Assert.Contains("border-radius: 0;", rule, StringComparison.Ordinal);
+        Assert.Contains("width: 2.75rem;", rule, StringComparison.Ordinal);
         Assert.DoesNotContain("margin", rule, StringComparison.Ordinal);
         Assert.DoesNotContain("position:", rule, StringComparison.Ordinal);
+
+        // It left the tray: the drawer names no Diagnostics entry.
+        Assert.DoesNotContain("piq-nav-diagnostics", Drawer, StringComparison.Ordinal);
+        Assert.DoesNotContain("PiqDiagnosticsView", Drawer, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -50,7 +57,7 @@ public sealed class PiqShellSurfacesTests
         Assert.Contains("OnOpenSettings", Drawer, StringComparison.Ordinal);
         Assert.Contains("Settings", Drawer, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"settings\"", Drawer, StringComparison.Ordinal);
-        Assert.Contains("margin-top: auto;", RuleBlock(Stylesheet, ".piq-nav-diagnostics {"), StringComparison.Ordinal);
+        Assert.Contains("margin-top: auto;", RuleBlock(Stylesheet, ".piq-nav-settings {"), StringComparison.Ordinal);
 
         // The modal: dialog semantics, a keyboard exit, the one stored preference, and no storage of its own.
         Assert.Contains("role=\"dialog\"", Settings, StringComparison.Ordinal);
@@ -72,15 +79,13 @@ public sealed class PiqShellSurfacesTests
     }
 
     [Fact]
-    public void TheDiagnosticsPanelIsReachableFromTheDrawerAndSharesOneState()
+    public void TheDiagnosticsPanelHasARailAndOneSharedState()
     {
-        // WAVE-3.14 (DEC-137): the drawer is a second way in, above Settings, and both controls read one state.
-        Assert.Contains("piq-nav-diagnostics", Drawer, StringComparison.Ordinal);
-        Assert.Contains("PiqDiagnosticsView", Drawer, StringComparison.Ordinal);
-        Assert.Contains("View.Expand()", Drawer, StringComparison.Ordinal);
-
+        // WAVE-3.15 (DEC-138): the collapsed panel is a rail, and the open state stays in one place.
         var panel = File.ReadAllText(Path.Combine(ClientRoot, "Components", "PiqDiagnosticsPanel.razor"));
 
+        Assert.Contains("piq-diagnostics-rail", panel, StringComparison.Ordinal);
+        Assert.Contains("piq-diagnostics-rail-label", panel, StringComparison.Ordinal);
         Assert.Contains("PiqDiagnosticsView View", panel, StringComparison.Ordinal);
         Assert.Contains("View.IsExpanded", panel, StringComparison.Ordinal);
         Assert.DoesNotContain("private bool expanded;", panel, StringComparison.Ordinal);
@@ -88,6 +93,24 @@ public sealed class PiqShellSurfacesTests
             "AddScoped<PiqDiagnosticsView>()",
             File.ReadAllText(Path.Combine(ClientRoot, "Program.cs")),
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheTopBarEndsInAOneWordUserMenuWithSignOutInside()
+    {
+        // WAVE-3.15 (DEC-139): one short word on the bar, the full identity and Sign out inside the menu. The old
+        // full-sentence label and the permanent sign-out button are gone.
+        var topbar = File.ReadAllText(Path.Combine(ClientRoot, "Shared", "PiqTopAppBar.razor"));
+
+        Assert.Contains("piq-user-button", topbar, StringComparison.Ordinal);
+        Assert.Contains("PiqDisplayName.Short", topbar, StringComparison.Ordinal);
+        Assert.Contains("role=\"menu\"", topbar, StringComparison.Ordinal);
+        Assert.Contains("Sign out", topbar, StringComparison.Ordinal);
+        Assert.Contains("aria-haspopup=\"menu\"", topbar, StringComparison.Ordinal);
+        Assert.DoesNotContain("SessionLabel", topbar, StringComparison.Ordinal);
+
+        // WAVE-3.15 (DEC-140): the agent control applies to a selected opportunity only.
+        Assert.Contains("Session.SelectedOpportunityId is null", topbar, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -4,8 +4,10 @@
 
 @*
     The bar is a status region, not a settings surface. WAVE-3.14 (DEC-136) removed the theme toggle: the one theme
-    control is the Settings modal's Appearance section, so the bar keeps navigation, brand, session, Sign in / Sign out
-    and the agent-reasoning drawer. The session label is a subscription (WAVE-3.9); a snapshot would go stale.
+    control is the Settings modal's Appearance section. WAVE-3.15 (DEC-139) replaced the "Signed in as …" sentence and the
+    permanent Sign out button with one compact user menu at the far right: a single short word on the bar, the full
+    identity and Sign out inside. WAVE-3.15 (DEC-140) also disables the agent-reasoning control when no opportunity is
+    selected, because the drawer is about an opportunity and there is nothing to reason about otherwise.
 *@
 
 <header class="piq-topbar">
@@ -20,24 +22,52 @@
     </a>
 
     <div class="piq-topbar-actions">
-        <span class="piq-session">@SessionLabel</span>
+        <button type="button"
+                class="piq-button piq-button-agent"
+                disabled="@(Session.SelectedOpportunityId is null)"
+                title="@AgentTitle"
+                @onclick="OnToggleAgentDrawer">
+            Agent reasoning
+        </button>
 
         @if (Session.Credentials.IsSignedIn)
         {
-            <button type="button" class="piq-button" @onclick="SignOut">Sign out</button>
+            <div class="piq-user">
+                <button type="button"
+                        class="piq-user-button"
+                        aria-haspopup="menu"
+                        aria-expanded="@(menuOpen ? "true" : "false")"
+                        @onclick="ToggleMenu">
+                    <span class="piq-user-name">@ShortName</span>
+                    <span aria-hidden="true">&#9662;</span>
+                </button>
+
+                @if (menuOpen)
+                {
+                    <div class="piq-menu-backdrop" @onclick="CloseMenu"></div>
+
+                    <div class="piq-user-menu" role="menu" tabindex="-1" @ref="menu" @onkeydown="OnMenuKeyDown">
+                        <p class="piq-user-menu-name">@Session.Credentials.DisplayName</p>
+                        <p class="piq-muted">@CapabilitySummary</p>
+
+                        <button type="button" class="piq-button" role="menuitem" @onclick="SignOut">
+                            Sign out
+                        </button>
+                    </div>
+                }
+            </div>
         }
         else
         {
-            <a class="piq-button" href="signin">Sign in</a>
+            <a class="piq-user-button" href="signin">Sign in</a>
         }
-
-        <button type="button" class="piq-button piq-button-agent" @onclick="OnToggleAgentDrawer">
-            Agent reasoning
-        </button>
     </div>
 </header>
 
 @code {
+    private bool menuOpen;
+    private ElementReference menu;
+
     /// <summary>Raised when the analyst asks for the navigation drawer to open or close.</summary>
     [Parameter]
     public EventCallback OnToggleNavigation { get; set; }
@@ -46,24 +76,69 @@
     [Parameter]
     public EventCallback OnToggleAgentDrawer { get; set; }
 
+    /// <summary>The one word the bar shows (WAVE-3.15, DEC-139).</summary>
+    private string ShortName => PiqDisplayName.Short(Session.Credentials.DisplayName);
+
+    private string CapabilitySummary => Session.Credentials.Capabilities.Count switch
+    {
+        0 => "No capability granted",
+        1 => "1 capability",
+        var count => $"{count} capabilities",
+    };
+
+    private string AgentTitle => Session.SelectedOpportunityId is null
+        ? "Select an opportunity to ask for its reasoning"
+        : "Open the agent-reasoning drawer";
+
     /// <summary>
-    /// The banner is what tells the analyst whether they are signed in, so it must repaint when the session changes —
-    /// which is not the same moment as the page underneath (`WAVE-3.9`): a sign-in navigates and replaces the page, and
-    /// the shell around it has no reason to re-render unless it is subscribed.
+    /// The banner is where the session is shown, so it must repaint when the session changes — and a selection change
+    /// re-renders the agent control with it.
     /// </summary>
     protected override void OnInitialized() => Session.Changed += OnSessionChanged;
 
     /// <inheritdoc />
     public void Dispose() => Session.Changed -= OnSessionChanged;
 
-    private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnSessionChanged() => _ = InvokeAsync(() =>
+    {
+        // A sign-out removes the menu with the session; leaving it open would offer "Sign out" to nobody.
+        menuOpen = false;
+        StateHasChanged();
+    });
 
-    private string SessionLabel => Session.Credentials.IsSignedIn
-        ? $"Signed in as {Session.Credentials.DisplayName}"
-        : "Not signed in";
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!menuOpen)
+        {
+            return;
+        }
+
+        try
+        {
+            await menu.FocusAsync();
+        }
+        catch (JSException)
+        {
+            // A browser that refuses focus still renders the menu; Escape needs the focus, and this is best effort.
+        }
+    }
+
+    private void ToggleMenu() => menuOpen = !menuOpen;
+
+    private void CloseMenu() => menuOpen = false;
+
+    private void OnMenuKeyDown(KeyboardEventArgs args)
+    {
+        if (string.Equals(args.Key, "Escape", StringComparison.Ordinal))
+        {
+            CloseMenu();
+        }
+    }
 
     private void SignOut()
     {
+        menuOpen = false;
         Session.SignOut();
         Navigation.NavigateTo(string.Empty);
     }

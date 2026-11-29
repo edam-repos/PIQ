@@ -246,14 +246,16 @@ $routes = @(
     @{
         name       = 'shell'
         path       = '/'
-        waitFor    = '.piq-session'
+        waitFor    = '.piq-user-button'
         assertions = @(
-            @{ type = 'text'; selector = '.piq-session'; contains = "Signed in as"; description = 'the banner names the principal' }
-            @{ type = 'text'; selector = '.piq-diagnostics-counts'; contains = 'no issues'; description = 'the diagnostics panel is quiet' }
+            @{ type = 'text'; selector = '.piq-user-button'; contains = 'Analyst'; description = 'the banner shows the one-word account (DEC-139)' }
+            @{ type = 'text'; selector = '.piq-diagnostics-counts, .piq-diagnostics-rail-count'; contains = 'no issues'; description = 'the diagnostics panel is quiet' }
             @{ type = 'count'; selector = '.piq-nav'; atLeast = 1; description = 'the navigation drawer is in the shell' }
             @{ type = 'count'; selector = '.piq-topbar'; atLeast = 1; description = 'the top app bar is in the shell' }
             @{ type = 'expression'; expression = "(() => { const t = document.querySelector('.piq-topbar'); return t ? /theme/i.test(t.innerText) : 'missing'; })()"; equals = $false; description = 'the top bar carries no theme control (DEC-136)' }
-            @{ type = 'expression'; expression = "(() => { const m = document.querySelector('main.piq-main'); const p = document.querySelector('.piq-diagnostics'); if (!m || !p) { return 'missing'; } const mr = m.getBoundingClientRect(); const pr = p.getBoundingClientRect(); const docked = Math.abs(mr.bottom - pr.bottom) <= 1 ? 'docked' : 'gap=' + Math.round(mr.bottom - pr.bottom); const full = Math.abs(mr.width - pr.width) <= 1 ? 'full' : 'width=' + Math.round(pr.width) + '/' + Math.round(mr.width); return docked + '|' + full + '|' + getComputedStyle(p).position; })()"; equals = 'docked|full|static'; description = 'the diagnostics panel is docked to the bottom edge of the main panel (DEC-134)' }
+            @{ type = 'expression'; expression = "(() => !document.querySelector('.piq-nav-diagnostics'))()"; equals = $true; description = 'the drawer carries no diagnostics entry (DEC-138)' }
+            @{ type = 'expression'; expression = "(() => { const b = document.querySelector('.piq-button-agent'); return b ? b.disabled : 'missing'; })()"; equals = $true; description = 'the agent control is disabled with no selection (DEC-140)' }
+            @{ type = 'expression'; expression = "(() => { const m = document.querySelector('main.piq-main'); const p = document.querySelector('.piq-diagnostics'); if (!m || !p) { return 'missing'; } const mr = m.getBoundingClientRect(); const pr = p.getBoundingClientRect(); const right = Math.abs(mr.right - pr.right) <= 1 ? 'right' : 'gap=' + Math.round(mr.right - pr.right); const tall = Math.abs(mr.top - pr.top) <= 1 && Math.abs(mr.bottom - pr.bottom) <= 1 ? 'full-height' : 'short'; return right + '|' + tall + '|' + getComputedStyle(p).position; })()"; equals = 'right|full-height|static'; description = 'the diagnostics panel is docked to the right edge, full height (DEC-138)' }
         )
         then = @{
             action     = "document.querySelector('.piq-diagnostics-toggle').click(); true"
@@ -267,18 +269,18 @@ $routes = @(
     @{
         name       = 'diagnostics'
         path       = '/'
-        waitFor    = '.piq-nav-diagnostics'
+        waitFor    = '.piq-diagnostics-rail'
         assertions = @(
-            @{ type = 'count'; selector = '.piq-nav-diagnostics'; atLeast = 1; description = 'the drawer holds a Diagnostics entry (DEC-137)' }
-            @{ type = 'text'; selector = '.piq-nav-diagnostics'; contains = 'Diagnostics'; description = 'the entry is named Diagnostics' }
+            @{ type = 'count'; selector = '.piq-diagnostics-rail'; atLeast = 1; description = 'the collapsed panel is a rail at the right edge (DEC-138)' }
+            @{ type = 'text'; selector = '.piq-diagnostics-rail'; contains = 'Diagnostics'; description = 'the rail names the panel' }
         )
         then = @{
-            action     = "document.querySelector('.piq-nav-diagnostics').click(); true"
+            action     = "document.querySelector('.piq-diagnostics-rail').click(); true"
             restore    = "document.querySelector('.piq-diagnostics-toggle').click(); true"
             assertions = @(
-                @{ type = 'attribute'; selector = '.piq-diagnostics-toggle'; name = 'aria-expanded'; equals = 'true'; description = 'the drawer opens the docked panel' }
+                @{ type = 'attribute'; selector = '.piq-diagnostics-toggle'; name = 'aria-expanded'; equals = 'true'; description = 'the rail opens the panel' }
                 @{ type = 'count'; selector = '.piq-diagnostics-list, .piq-diagnostics-empty'; atLeast = 1; description = 'the opened panel shows its entries or its empty state' }
-                @{ type = 'text'; selector = '.piq-diagnostics-action'; contains = 'Hide'; description = 'the bar offers to hide the panel' }
+                @{ type = 'text'; selector = '.piq-diagnostics-action'; contains = 'Hide'; description = 'the header offers to hide the panel' }
             )
         }
     }
@@ -329,7 +331,7 @@ $routes = @(
         assertions = @(
             @{ type = 'text'; selector = 'h1'; contains = $symbol; description = "the detail page names $symbol" }
             @{ type = 'count'; selector = '.piq-panel'; atLeast = 1; description = 'the detail zones render' }
-            @{ type = 'text'; selector = '.piq-diagnostics-counts'; contains = 'no issues'; description = 'the detail read raised no issue' }
+            @{ type = 'text'; selector = '.piq-diagnostics-counts, .piq-diagnostics-rail-count'; contains = 'no issues'; description = 'the detail read raised no issue' }
         )
     }
     @{

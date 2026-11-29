@@ -14,15 +14,15 @@
 }
 
 /*
-    WAVE-3.13 (DEC-134): the main panel is two rows — the page, which scrolls, and the diagnostics panel docked to the
-    bottom edge. The page's padding moved onto the scroll area so the dock can sit flush against the border.
+    WAVE-3.15 (DEC-138): the main panel is a row — the page, which scrolls, on the left and the diagnostics panel docked
+    to the right edge, full height. The page's padding sits on the scroll area so the dock can be flush.
 */
 .piq-main {
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
 }
 
 .piq-main-scroll {

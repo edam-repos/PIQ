@@ -4,40 +4,48 @@
 @inject IJSRuntime Javascript
 
 @*
-    WAVE-3.10 (DEC-129): the diagnostics panel. It is collapsed until something is wrong — a page that reports no issue
-    shows one bar — and it expands itself the moment a warning or an error is recorded, so a failure is visible where it
-    happened instead of only in a console nobody has open. The entries are the client's own sink (PiqDiagnostics), fed
-    by every failed API call and by the browser's uncaught errors through piq-diagnostics.js.
-
-    WAVE-3.13 (DEC-134): it is docked to the bottom edge of the main panel, part of the layout rather than an overlay.
-    WAVE-3.14 (DEC-137): whether it is open is one shared state (PiqDiagnosticsView), so the navigation drawer can open
-    it too, and the bar says Show or Hide instead of relying on a small chevron to advertise itself.
+    WAVE-3.10 (DEC-129): the diagnostics panel, collapsed until something is wrong, fed by every failed API call and by
+    the browser's uncaught errors through piq-diagnostics.js.
+    WAVE-3.15 (DEC-138): docked to the RIGHT edge of the window, full height. Collapsed it is a rail — a severity dot, a
+    vertical Diagnostics label, the counts and a chevron — so it is permanently addressable without a tray entry and
+    without covering the page. Expanded it is a panel beside the page, with its own scroll.
 *@
 
-<section class="piq-diagnostics @(View.IsExpanded ? "is-open" : null)" aria-label="Diagnostics">
-    <header class="piq-diagnostics-bar">
+<section class="piq-diagnostics @(View.IsExpanded ? "is-open" : "is-closed")" aria-label="Diagnostics">
+    @if (!View.IsExpanded)
+    {
         <button type="button"
-                class="piq-diagnostics-toggle"
-                aria-expanded="@(View.IsExpanded ? "true" : "false")"
+                class="piq-diagnostics-toggle piq-diagnostics-rail"
+                aria-expanded="false"
+                title="Open diagnostics"
                 @onclick="Toggle">
             <span class="piq-diagnostics-dot @ToneClass" aria-hidden="true"></span>
-            <span class="piq-diagnostics-title">Diagnostics</span>
-            <span class="piq-diagnostics-counts">@Counts</span>
-            <span class="piq-diagnostics-action">@(View.IsExpanded ? "Hide" : "Show")</span>
-            <span class="piq-diagnostics-chevron" aria-hidden="true">@(View.IsExpanded ? "▾" : "▸")</span>
+            <span class="piq-diagnostics-rail-label">Diagnostics</span>
+            <span class="piq-diagnostics-rail-count">@Counts</span>
+            <span class="piq-diagnostics-chevron" aria-hidden="true">&#8249;</span>
         </button>
+    }
+    else
+    {
+        <header class="piq-diagnostics-bar">
+            <button type="button"
+                    class="piq-diagnostics-toggle"
+                    aria-expanded="true"
+                    title="Hide diagnostics"
+                    @onclick="Toggle">
+                <span class="piq-diagnostics-dot @ToneClass" aria-hidden="true"></span>
+                <span class="piq-diagnostics-title">Diagnostics</span>
+                <span class="piq-diagnostics-counts">@Counts</span>
+                <span class="piq-diagnostics-action">Hide</span>
+                <span class="piq-diagnostics-chevron" aria-hidden="true">&#8250;</span>
+            </button>
 
-        @if (View.IsExpanded)
-        {
             <span class="piq-diagnostics-actions">
                 <button type="button" class="piq-button" @onclick="CopyAll" title="Copy every entry as text">Copy</button>
                 <button type="button" class="piq-button" @onclick="Clear" title="Drop the entries this browser holds">Clear</button>
             </span>
-        }
-    </header>
+        </header>
 
-    @if (View.IsExpanded)
-    {
         @if (Diagnostics.Entries.Count == 0)
         {
             <p class="piq-muted piq-diagnostics-empty">
@@ -95,8 +103,8 @@
     };
 
     /// <summary>
-    /// Listens to the sink and to the browser. The panel expands itself when the number of issues grows — through the
-    /// shared view, so the drawer entry shows the same state — and it subscribes to the view for the reverse direction.
+    /// Listens to the sink and to the browser; a new issue expands the panel through the shared view, so the state has
+    /// one owner even though the bar and the rail are the only controls (WAVE-3.15, <c>DEC-138</c>).
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
