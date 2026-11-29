@@ -2290,9 +2290,9 @@ performed"; entry item `WI-0194`, last allocated `WI-0194`
 chosen in Settings, stored per browser under `piq-trace`, admitted by the one sink and bounded as it is today. The API,
 schema, analytics and the client's read-only posture are untouched: **no route, no migration, no package.**
 *Wave Status*: `DONE` — `WI-0194` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`;
-closure record: `docs/handoff/Wave-3-20.md`). Release **0 warnings / 0 errors**; unit **N passed / 0 failed**; integration
-**158 passed / 0 failed**; render check **8 routes / M assertions** in each theme; image `piq/webapi:3.3.19`; seam
-**7 checks, exit 0**.
+closure record: `docs/handoff/Wave-3-20.md`). Release **0 warnings / 0 errors**; unit **713 passed / 0 failed**;
+integration **158 passed / 0 failed**; render check **11 routes / 69 assertions** in each theme; image
+`piq/webapi:3.3.19`; seam **7 checks, exit 0**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -2310,7 +2310,64 @@ closure record: `docs/handoff/Wave-3-20.md`). Release **0 warnings / 0 errors**;
     and session lines; the choice survives a reload; failures are always recorded; the sink keeps its bound; `piq-trace`
     is the only new stored preference; no package.
   * *Status*: `DONE` (WAVE-3.20, 2026-11-29)
-  * *Evidence*: **filled by the validation run** — see `docs/validation/validation-index.md` § `WAVE-3.20`.
+  * *Evidence*: `PiqTraceLevel`/`PiqDiagnostics.TraceLevel` + `Trace`/`TraceVerbose`; `piq-trace.js` + `PiqTraceStorage` +
+    `PiqTracePreference` (read before the session restore); the Settings **Traceability** section; one Info per successful
+    call at `PiqApiClient.SendAsync` (`AbsolutePath`, no query); Verbose navigation (`LocationChanged` on `PiqMainLayout`)
+    and session lines; Info never evicts a failure. **18 unit facts** (`PiqDiagnosticsTests`, `PiqApiClientTests`,
+    `PiqTraceContractTests`); render check **11 routes / 69 assertions** per theme, with `settings-trace`, `trace` and
+    `trace-verbose`; integration unchanged **158**; image `piq/webapi:3.3.19`. Full evidence:
+    `docs/validation/validation-index.md` § `WAVE-3.20`.
+
+---
+
+### Post-`WAVE-3.20` Requests (not yet waved)
+
+*Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
+(symbol)", and **awaiting a Level-1 decision** (`DEC-146`, proposed). No session is opened and nothing below is
+authorized.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0195` | `P2` | Archive and restore a tracked ticker (the "remove" that keeps the record) | `PROPOSED` |
+| `WI-0196` | `P2` | Purge a tracked ticker and its dependent rows (administrator, irreversible) | `PROPOSED` |
+
+#### Why "remove" is two different acts
+
+The platform has **no archive flag**. `SecurityIdentity.IsActive` is the *market's* "tradable" — the Yahoo reader sets it
+true and `CanonicalIngestionService` ORs it into the row — so it cannot stand in for archived: the next provider fetch
+would flip it back. The unique index on `SecurityIdentities.Symbol` means an archived row still owns its ticker; that is
+what makes restore possible, and it makes re-onboarding the same symbol a decision rather than an insert.
+
+**Archive** is the product meaning of "remove": the ticker leaves the list, ingestion stops polling it, the history stays
+readable and it can be restored. **Purge** is an administrator's erasure act: it destroys the thesis audit, ingestion
+provenance, notifications and history, and must also clean the PostgreSQL projection (documents have
+`DeleteByOpportunityAsync`; memory records have no delete-by-opportunity) and the catalog
+(`IContentCatalog.PurgeAsync` exists). The SQL model cascades on most child tables (`OnDelete(Cascade)` in 20
+configurations) and `ConnectorIngestionRun` is deliberately `SetNull`.
+
+#### Effort
+
+| Work | Surface | Estimate |
+| :--- | :--- | :--- |
+| `WI-0195` archive + restore | migration (2 nullable columns on `Opportunities`), `OpportunityQueryFilter.IncludeArchived` + repository filter + `CountAsync`, read model (`ArchivedAt`/`ArchivedBy`), archive/restore service, `POST …/archive` and `POST …/restore` under `Opportunity.Update`, onboarding an archived symbol (restore vs 409), `TrackedOpportunityReader` + `MemoryMaintenanceJob` skip archived, client row action with confirmation and a **Show archived** filter, `DEC-090` amended for this second write | **1 wave / 1 session** (about the size of `WAVE-3.19`): ~18–22 files, **1 migration** (the 9th), ~15–20 unit + 6–8 integration facts, 1–2 render routes |
+| `WI-0196` purge | `DELETE` route under `Administration.Manage`, typed-symbol confirmation, SQL cascade verification per table, PostgreSQL documents **and** memory-record cleanup, catalog `PurgeAsync`, audit-loss statement, integration facts, `DEC-090`/erasure posture | **2 waves / 2 sessions**; destructive, irreversible; depends on `WI-0072`'s cross-store consistency |
+
+A **client-only "hide"** (a fourth browser key) is not an option: it would not stop ingestion, would not be shared, and
+would look like a removal without being one.
+
+#### Recommendation
+
+Deliver `WI-0195` first — it is the reversible "remove" the request describes, and it keeps the record the platform
+exists to keep. Keep `WI-0196` `PROPOSED` with its trigger (a mistyped or duplicate symbol that must not remain at all),
+and authorize it separately because it destroys audit history.
+
+#### The decision this needs (`DEC-146`, proposed)
+
+Archive is a **Significant** change (a schema column), so the wave cannot open on this analysis alone. The proposed
+decision settles: archive/restore as the meaning of "remove"; `ArchivedAt`/`ArchivedBy` and no new audit table; the
+`Opportunity.Update` capability (pm/admin) rather than a new one; whether adding an archived symbol restores it or
+answers 409 naming the archived id; the list's default exclusion plus `includeArchived`; archived detail staying
+readable; and `IsActive` remaining the market's tradable flag, never overloaded.
 
 ---
 ## 6. Traceability Matrix & ID Reference

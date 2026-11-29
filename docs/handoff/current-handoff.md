@@ -10,11 +10,11 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | :--- | :--- |
 | **Session** | `Session: Stage-3-Wave-3.20` |
 | **Wave range covered** | `WAVE-3.20` — single wave, opened 2026-11-29 by `DEC-145` on the lead's request for a settings-chosen diagnostics trace level; entry item `WI-0194` |
-| **Work-item range** | `WI-0194` (the trace level); last allocated `WI-0194`. **36 items remain `PROPOSED`** |
+| **Work-item range** | `WI-0194` (delivered). Last allocated `WI-0196`: the lead's post-close remove/archive request is `WI-0195` and `WI-0196`, both `PROPOSED`. **38 items remain `PROPOSED`** |
 | **Wave status** | **`DONE`** — `WAVE-3.20` adds the opt-in diagnostics trace level (2026-11-29); the programme remains closed (Stages 1–3, 46 waves, 154 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-29 |
 | **Completed in this session** | **The diagnostics trace level** (`DEC-145`, `WI-0194`): **Failures only** (default), **Workflow** and **Verbose** in Settings, stored per browser under **`piq-trace`**; one `Info` entry per successful API call (method, path, status, elapsed ms); Verbose adds navigation and session lines; failures always recorded; Info never evicts a failure; the sink keeps its 200-entry bound · render evidence **11 routes / 69 assertions** per theme, including a fresh Workflow load's info entries beside **no issues** · **18 unit facts**, integration unchanged **158**, image `piq/webapi:3.3.19` |
-| **Next work item** | **None is `READY`.** No wave is defined; a next session needs its own Level-1 `DEC-`. The recommended next scope is **`WI-0112`** (the thesis write path); `WI-0158` (the cloud arm) is the alternative; **36** items remain `PROPOSED` |
+| **Next work item** | **`WI-0195`** — archive and restore a tracked ticker — is `PROPOSED` and needs **`DEC-146`** (proposed: archive as the meaning of "remove", `ArchivedAt`/`ArchivedBy`, `Opportunity.Update`, restore-on-re-onboard, list exclusion). `WI-0196` (purge, administrator-only, irreversible) is separate and later. Nothing is `READY`; a next session needs the Level-1 decision |
 
 ---
 
@@ -386,7 +386,15 @@ lines. Failures are recorded at every level, Info never counts as an issue or op
 evicts a failure — it is dropped instead. The trace route names the `AbsolutePath`, never a query value. The render check
 proves both levels on a fresh page load, and the image is `piq/webapi:3.3.19`.
 
-**The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **36 work items
+**The lead's next request (post-close, evaluated).** *"I need to be able to remove or archive a ticker (symbol)."* It is
+recorded as **`WI-0195`** (archive and restore — the reversible "remove" that keeps the record) and **`WI-0196`** (purge —
+administrator, irreversible, destroys history), both `PROPOSED`, with **`DEC-146`** drafted and the effort table in the
+backlog. Archive is **one wave / one session**: a 9th migration adding two nullable columns, a filtered list contract,
+two routes under `Opportunity.Update`, restore-on-re-onboard, the two background readers skipping archived rows, one
+client action and a **Show archived** filter, ~15–20 unit + 6–8 integration facts and 1–2 render routes. Purge is **two
+waves**, destructive, and depends on `WI-0072`'s cross-store consistency. Recommendation: archive first.
+
+**The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **38 work items
 remain `PROPOSED`** — registered in `docs/handoff/Programme-Close.md` §3 under six themes, each with the trigger that
 would make it worth doing. Nothing is scheduled, so a next session needs a **Level-1 decision** recorded as its own
 `DEC-` entry, exactly as `DEC-125` opened `WAVE-3.4`, `DEC-130` opened `WAVE-3.11`, `DEC-133` opened `WAVE-3.12`,
@@ -402,7 +410,7 @@ anything.
 | Session | Waves | State |
 | :--- | :--- | :--- |
 | `Stage-3-Wave-3.20` | UI — the diagnostics trace level (`WI-0194`) | **`DONE`** — `DEC-145`; seed `docs/handoff/Wave-3-20-Kickoff.md`; closure `docs/handoff/Wave-3-20.md` |
-| next session (not defined) | — | **No wave is defined** — the next session needs its own Level-1 `DEC-`; recommended `WI-0112` (thesis write path), alternative `WI-0158` (the cloud arm) |
+| next session (not defined) | UI — archive/restore a tracked ticker (`WI-0195`, `PROPOSED`) | **Awaiting `DEC-146`**; one wave, one migration. `WI-0196` (purge) is separate. `WI-0112` (thesis write path) is the alternative |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the
@@ -462,9 +470,11 @@ a capability, an audit row and a `DEC-090` amendment: a decision. **It was close
 `WAVE-3.11` logged and absorbed **`WI-0180`** (the dashboard's attribution panel bound to a string literal — found by the
 first render-check run and fixed).
 
-`WAVE-3.20` logged **no** new item: the trace level was already `WI-0194`, and it is now `DONE`. **36 items remain
-`PROPOSED`**; `docs/backlog/backlog-index.md` is the index of record and `docs/handoff/Programme-Close.md` §3 groups them
-by theme, each with the trigger that would make it worth doing.
+`WAVE-3.20` logged **no** new item: the trace level was already `WI-0194`, and it is now `DONE`. The lead's post-close
+remove/archive request is logged as **`WI-0195`** (archive/restore) and **`WI-0196`** (purge), both `PROPOSED`, with
+`DEC-146` drafted; neither is authorized. **38 items remain `PROPOSED`**; `docs/backlog/backlog-index.md` is the index of
+record and `docs/handoff/Programme-Close.md` §3 groups them by theme, each with the trigger that would make it worth
+doing.
 
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`),
 the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — closed by
