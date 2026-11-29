@@ -17,7 +17,8 @@ public sealed record PiqDiagnosticBlock(
 /// The one owner of the text the diagnostics panel copies (<c>WAVE-3.22</c> refinement, <c>DEC-148</c>): a single entry, one
 /// action's group, or the whole document as the panel shows it. The Copy all button and a group's Copy button both go
 /// through here, so the clipboard cannot describe entries differently from the panel — and nothing but the panel's own
-/// text is ever copied (no credential, no body, no query value; the route is the path only, <c>DEC-145</c> point 4).
+/// text is ever copied (no credential, no body, no header; the request line is the whole request, query included,
+/// <c>DEC-149</c>).
 /// </summary>
 public static class PiqDiagnosticsText
 {
@@ -97,7 +98,7 @@ public static class PiqDiagnosticsText
     }
 
     /// <summary>
-    /// One entry as text: the line the panel shows, then its route on its own line when it names one, then its detail.
+    /// One entry as text: the line the panel shows, then its whole request line when it names one, then its detail.
     /// </summary>
     /// <param name="entry">The entry to render.</param>
     /// <returns>The entry's text.</returns>
@@ -109,9 +110,9 @@ public static class PiqDiagnosticsText
             CultureInfo.InvariantCulture,
             $"{entry.RecordedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} [{entry.Severity}] {entry.Source}: {entry.Message}");
 
-        if (entry.Route is { Length: > 0 } route)
+        if (entry.Request is { Length: > 0 } request)
         {
-            text += Environment.NewLine + "    " + route;
+            text += Environment.NewLine + "    " + request;
         }
 
         if (entry.Detail is { Length: > 0 } detail)

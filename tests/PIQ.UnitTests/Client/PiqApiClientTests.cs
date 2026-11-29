@@ -306,13 +306,13 @@ public sealed class PiqApiClientTests
         var entry = diagnostics.Entries[0];
         Assert.Equal(PiqDiagnosticSeverity.Info, entry.Severity);
 
-        // WAVE-3.22 (DEC-147): the first line carries method, status and elapsed; the route is its own field so the panel
-        // can render it on the row below.
-        Assert.Contains("GET", entry.Message, StringComparison.Ordinal);
+        // WAVE-3.23 (DEC-149): the first line carries the outcome and the elapsed time; the whole request line — method,
+        // path and query — is its own field, so the panel renders it on the row below.
         Assert.Contains("200", entry.Message, StringComparison.Ordinal);
         Assert.Contains(" ms", entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/", entry.Message, StringComparison.Ordinal);
-        Assert.Equal("/api/opportunities", entry.Route);
+        Assert.DoesNotContain("GET", entry.Message, StringComparison.Ordinal);
+        Assert.Equal("GET /api/opportunities?skip=0&take=25", entry.Request);
 
         // The panel's counts measure issues, not volume: a traced call opens nothing and reddens nothing.
         Assert.Equal(0, diagnostics.ErrorCount);
@@ -367,7 +367,7 @@ public sealed class PiqApiClientTests
     }
 
     [Fact]
-    public async Task TheTraceAndTheFailureNameThePathAndNeverAQueryValue()
+    public async Task TheTraceNamesTheWholeRequestLineWithItsQueryAndNoCredential()
     {
         var diagnostics = new PiqDiagnostics();
         diagnostics.SetTraceLevel(PiqTraceLevel.Workflow);
@@ -388,11 +388,12 @@ public sealed class PiqApiClientTests
 
         Assert.Single(diagnostics.Entries);
         var entry = diagnostics.Entries[0];
-        Assert.Equal("/api/memory/search", entry.Route);
-        Assert.DoesNotContain("covered", entry.Route, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("?", entry.Route, StringComparison.Ordinal);
-        Assert.DoesNotContain("covered", entry.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("?", entry.Message, StringComparison.Ordinal);
+
+        // The whole request line, query keys and values included (DEC-149) — and no credential, which travels in a header.
+        Assert.Equal("GET /api/memory/search?q=covered%20call&take=20", entry.Request);
+        Assert.DoesNotContain("covered call", entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("bearer", entry.Request, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("app-token", entry.Request, StringComparison.OrdinalIgnoreCase);
 
         // A refusal names the same path: the query string (skip/take) is not a diagnostic surface either.
         var refusedDiagnostics = new PiqDiagnostics();
@@ -407,10 +408,9 @@ public sealed class PiqApiClientTests
         await refusingClient.GetOpportunitiesAsync();
 
         var refusal = Assert.Single(refusedDiagnostics.Entries);
-        Assert.Equal("/api/opportunities", refusal.Route);
-        Assert.DoesNotContain("skip=", refusal.Route, StringComparison.Ordinal);
-        Assert.DoesNotContain("?", refusal.Route, StringComparison.Ordinal);
+        Assert.Equal("GET /api/opportunities?skip=0&take=50", refusal.Request);
         Assert.DoesNotContain("/api/", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("GET", refusal.Message, StringComparison.Ordinal);
     }
 
     private sealed class RecordingHandler : HttpMessageHandler

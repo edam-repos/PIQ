@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -459,9 +460,9 @@ public sealed class PiqApiClient
             _diagnostics.Report(
                 PiqDiagnosticSeverity.Error,
                 "API",
-                $"{request.Method} could not be reached after {ElapsedMilliseconds(started)} ms",
+                $"could not be reached after {ElapsedMilliseconds(started)} ms",
                 exception.ToString(),
-                Route(request));
+                RequestLine(request));
 
             return PiqResult<TResult>.Failure(0, $"The API could not be reached ({exception.Message}). Check that it is running and that this origin is allowed.");
         }
@@ -481,9 +482,9 @@ public sealed class PiqApiClient
                 _diagnostics.Report(
                     status >= 500 ? PiqDiagnosticSeverity.Error : PiqDiagnosticSeverity.Warning,
                     "API",
-                    $"{request.Method} answered {status} in {elapsed} ms",
+                    $"answered {status} in {elapsed} ms",
                     reason,
-                    Route(request));
+                    RequestLine(request));
 
                 return PiqResult<TResult>.Failure(status, reason);
             }
@@ -497,14 +498,14 @@ public sealed class PiqApiClient
                     _diagnostics.Report(
                         PiqDiagnosticSeverity.Warning,
                         "API",
-                        $"{request.Method} answered {status} in {elapsed} ms with no body",
+                        $"answered {status} in {elapsed} ms with no body",
                         null,
-                        Route(request));
+                        RequestLine(request));
 
                     return PiqResult<TResult>.Failure(status, "The platform answered with no body.");
                 }
 
-                _diagnostics.Trace("API", $"{request.Method} answered {status} in {elapsed} ms", route: Route(request));
+                _diagnostics.Trace("API", $"answered {status} in {elapsed} ms", request: RequestLine(request));
 
                 return onSuccess(status, body);
             }
@@ -513,9 +514,9 @@ public sealed class PiqApiClient
                 _diagnostics.Report(
                     PiqDiagnosticSeverity.Error,
                     "API",
-                    $"{request.Method} answered {status} in {elapsed} ms with JSON this client could not read",
+                    $"answered {status} in {elapsed} ms with JSON this client could not read",
                     exception.Message,
-                    Route(request));
+                    RequestLine(request));
 
                 return PiqResult<TResult>.Failure(status, $"The platform's answer was not JSON this client understands ({exception.Message}).");
             }
@@ -526,11 +527,14 @@ public sealed class PiqApiClient
         (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
     /// <summary>
-    /// The route a reader needs to recognise the call: the path only, never the query string. A query value can carry a
-    /// search phrase or an identifier, and this line ends up in a panel a reader may paste into a report (DEC-145).
+    /// The whole request line a reader needs to recognise the call — method, path and query string, query keys and values
+    /// included (<c>WAVE-3.23</c>, <c>DEC-149</c>, superseding <c>DEC-145</c> point 4 for this line). A credential never
+    /// travels in a URI: the application token and the bearer token are headers and are never traced.
     /// </summary>
-    private static string Route(HttpRequestMessage request) =>
-        request.RequestUri?.AbsolutePath ?? "(unknown path)";
+    private static string RequestLine(HttpRequestMessage request) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"{request.Method} {request.RequestUri?.PathAndQuery ?? "(unknown path)"}");
 
     private static string ReadProblem(string payload)
     {

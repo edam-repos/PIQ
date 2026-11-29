@@ -17,8 +17,8 @@ public sealed class PiqDiagnosticActivityTests
 
         using (var activity = diagnostics.BeginActivity("Archive PIQX"))
         {
-            diagnostics.Report(PiqDiagnosticSeverity.Info, "API", "POST answered 200 in 41 ms", route: "/api/opportunities/x/archive");
-            diagnostics.Report(PiqDiagnosticSeverity.Info, "API", "GET answered 200 in 12 ms", route: "/api/opportunities");
+            diagnostics.Report(PiqDiagnosticSeverity.Info, "API", "POST answered 200 in 41 ms", request: "POST /api/opportunities/x/archive");
+            diagnostics.Report(PiqDiagnosticSeverity.Info, "API", "GET answered 200 in 12 ms", request: "GET /api/opportunities?skip=0&take=50");
 
             Assert.Equal(activity.ActivityId, diagnostics.Entries[0].ActivityId);
             Assert.Equal(activity.ActivityId, diagnostics.Entries[1].ActivityId);
@@ -26,7 +26,7 @@ public sealed class PiqDiagnosticActivityTests
 
         Assert.Null(diagnostics.CurrentActivity);
 
-        diagnostics.Report(PiqDiagnosticSeverity.Info, "API", "GET answered 200 in 9 ms", route: "/api/security/me");
+        diagnostics.Report(PiqDiagnosticSeverity.Info, "API", "GET answered 200 in 9 ms", request: "GET /api/security/me");
         Assert.Null(diagnostics.Entries[0].ActivityId);
     }
 
@@ -52,7 +52,7 @@ public sealed class PiqDiagnosticActivityTests
         using (diagnostics.BeginActivity("Archive PIQX"))
         {
             diagnostics.Report(PiqDiagnosticSeverity.Warning, "API", "POST answered 403 in 12 ms", "Forbidden", "/api/opportunities/x/archive");
-            diagnostics.Report(PiqDiagnosticSeverity.Info, "API", "GET answered 200 in 12 ms", route: "/api/opportunities");
+            diagnostics.Report(PiqDiagnosticSeverity.Info, "API", "GET answered 200 in 12 ms", request: "GET /api/opportunities?skip=0&take=50");
         }
 
         var failed = diagnostics.Activities[0];
@@ -69,23 +69,23 @@ public sealed class PiqDiagnosticActivityTests
         diagnostics.SetTraceLevel(PiqTraceLevel.Workflow);
 
         using var outer = diagnostics.BeginActivity("Open the workbench");
-        diagnostics.Trace("API", "GET answered 200 in 10 ms", route: "/api/opportunities");
+        diagnostics.Trace("API", "GET answered 200 in 10 ms", request: "GET /api/opportunities?skip=0&take=50");
 
         var outerEntry = diagnostics.Entries[0];
         Assert.Equal(outer.ActivityId, outerEntry.ActivityId);
 
         using (var inner = diagnostics.BeginActivity("Load the thesis"))
         {
-            diagnostics.Trace("API", "GET answered 200 in 20 ms", route: "/api/thesis/x");
+            diagnostics.Trace("API", "GET answered 200 in 20 ms", request: "GET /api/thesis/x");
             Assert.Equal(inner.ActivityId, diagnostics.Entries[0].ActivityId);
         }
 
-        diagnostics.Trace("API", "GET answered 200 in 30 ms", route: "/api/opportunities");
+        diagnostics.Trace("API", "GET answered 200 in 30 ms", request: "GET /api/opportunities?skip=0&take=50");
 
         var entries = diagnostics.Entries;
-        Assert.Equal("/api/opportunities", entries[2].Route);
+        Assert.Equal("GET /api/opportunities?skip=0&take=50", entries[2].Request);
         Assert.Equal(outer.ActivityId, entries[2].ActivityId);
-        Assert.Equal("/api/opportunities", entries[0].Route);
+        Assert.Equal("GET /api/opportunities?skip=0&take=50", entries[0].Request);
         Assert.Equal(outer.ActivityId, entries[0].ActivityId);
     }
 
@@ -96,7 +96,7 @@ public sealed class PiqDiagnosticActivityTests
         diagnostics.SetTraceLevel(PiqTraceLevel.Workflow);
 
         var scope = diagnostics.BeginActivity("Archive PIQX");
-        diagnostics.Trace("API", "POST answered 200 in 41 ms", route: "/api/opportunities/x/archive");
+        diagnostics.Trace("API", "POST answered 200 in 41 ms", request: "POST /api/opportunities/x/archive");
 
         scope.Dispose();
         scope.Dispose();
@@ -113,7 +113,7 @@ public sealed class PiqDiagnosticActivityTests
 
         using (diagnostics.BeginActivity("Archive PIQX"))
         {
-            Assert.Null(diagnostics.Trace("API", "POST answered 200 in 41 ms", route: "/api/opportunities/x/archive"));
+            Assert.Null(diagnostics.Trace("API", "POST answered 200 in 41 ms", request: "POST /api/opportunities/x/archive"));
         }
 
         Assert.Empty(diagnostics.Entries);
@@ -131,7 +131,7 @@ public sealed class PiqDiagnosticActivityTests
         using (var activity = diagnostics.BeginActivity("Track MSFT"))
         {
             activityId = activity.ActivityId;
-            diagnostics.Trace("API", "POST answered 201 in 60 ms", route: "/api/opportunities");
+            diagnostics.Trace("API", "POST answered 201 in 60 ms", request: "GET /api/opportunities?skip=0&take=50");
         }
 
         Assert.NotNull(diagnostics.FindActivity(activityId));

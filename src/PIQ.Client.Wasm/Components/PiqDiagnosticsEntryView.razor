@@ -2,9 +2,10 @@
 @using PIQ.Client.Shared
 
 @*
-    WAVE-3.22 (DEC-147): one recorded entry. The first line carries the time, severity, source and what happened; the
-    route an API call used sits on its own row below, because a route carrying an identifier is several times the width
-    of the rest of the line and used to set the column width (or wrap mid-word). The detail stays collapsed.
+    WAVE-3.22 (DEC-147), WAVE-3.23 (DEC-149): one recorded entry. The first line carries the time, severity, source and
+    the outcome; the whole request line an API call used — method, path and query — sits on its own row below, because a
+    URI carrying an identifier or parameters is several times the width of the rest of the line. The detail stays
+    collapsed.
 *@
 
 <li class="piq-diagnostics-entry @Class">
@@ -13,9 +14,9 @@
     <span class="piq-diagnostics-source">@Entry.Source</span>
     <span class="piq-diagnostics-message">@Entry.Message</span>
 
-    @if (Entry.Route is { Length: > 0 } route)
+    @if (Entry.Request is { Length: > 0 } request)
     {
-        <span class="piq-diagnostics-route" title="@route">@route</span>
+        <span class="piq-diagnostics-request" title="@request">@request</span>
     }
 
     @if (Entry.Detail is { Length: > 0 } detail)

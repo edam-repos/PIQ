@@ -24,12 +24,13 @@ public enum PiqDiagnosticSeverity
 /// <param name="RecordedAtUtc">When the client recorded it.</param>
 /// <param name="Severity">How serious it is.</param>
 /// <param name="Source">Where it came from, for example <c>API</c> or <c>Browser</c>.</param>
-/// <param name="Message">What happened, in one line — method, status and elapsed for a call, never the route.</param>
+/// <param name="Message">What happened, in one line — the status and elapsed time for a call; its request line is separate.</param>
 /// <param name="Detail">Optional detail: the problem document, the exception, the payload fragment.</param>
-/// <param name="Route">
-/// The route an API call used, kept apart from <paramref name="Message"/> so the panel can render it on its own row: a
-/// route carrying an identifier is several times the width of the rest of the line (<c>WAVE-3.22</c>, <c>DEC-147</c>).
-/// It is the path only, never a query value.
+/// <param name="Request">
+/// The whole request line an API call used — method, path and query string, query keys and values included — kept apart
+/// from <paramref name="Message"/> so the panel can render it on its own row. It replaced the path-only route on
+/// 2026-11-29 (<c>WAVE-3.23</c>, <c>DEC-149</c>): the lead asked to see the whole request, and a route carrying an
+/// identifier is several times the width of the rest of the line. No credential travels in a URI.
 /// </param>
 /// <param name="ActivityId">The action this entry belongs to, when one was in progress (<c>DEC-147</c>); otherwise <c>null</c>.</param>
 public sealed record PiqDiagnosticEntry(
@@ -39,7 +40,7 @@ public sealed record PiqDiagnosticEntry(
     string Source,
     string Message,
     string? Detail,
-    string? Route = null,
+    string? Request = null,
     string? ActivityId = null);
 
 /// <summary>
@@ -237,14 +238,14 @@ public sealed class PiqDiagnostics
     /// <param name="source">Where it came from.</param>
     /// <param name="message">What happened; a blank message is recorded as an unnamed issue rather than dropped.</param>
     /// <param name="detail">Optional detail for a reader investigating.</param>
-    /// <param name="route">The route an API call used, when the entry describes one; the path only.</param>
+    /// <param name="request">The whole request line, when the entry describes an API call: method, path and query.</param>
     /// <returns>The recorded entry, or <c>null</c> when the level or the bound did not admit it.</returns>
     public PiqDiagnosticEntry? Report(
         PiqDiagnosticSeverity severity,
         string source,
         string message,
         string? detail = null,
-        string? route = null)
+        string? request = null)
     {
         if (!Admits(severity))
         {
@@ -260,7 +261,7 @@ public sealed class PiqDiagnostics
             string.IsNullOrWhiteSpace(source) ? "Client" : source,
             string.IsNullOrWhiteSpace(message) ? "An issue was reported without a message." : message,
             string.IsNullOrWhiteSpace(detail) ? null : detail,
-            string.IsNullOrWhiteSpace(route) ? null : route,
+            string.IsNullOrWhiteSpace(request) ? null : request,
             activity?.ActivityId);
 
         if (_entries.Count >= Capacity)
@@ -299,10 +300,10 @@ public sealed class PiqDiagnostics
     /// <param name="source">Where the line came from, for example <c>API</c>.</param>
     /// <param name="message">What happened, in one line: method, status and elapsed.</param>
     /// <param name="detail">Optional detail.</param>
-    /// <param name="route">The call's route, rendered on its own row (<c>DEC-147</c>).</param>
+    /// <param name="request">The call's whole request line, rendered on its own row (<c>DEC-149</c>).</param>
     /// <returns>The recorded entry, or <c>null</c>.</returns>
-    public PiqDiagnosticEntry? Trace(string source, string message, string? detail = null, string? route = null) =>
-        IsTracingWorkflow ? Report(PiqDiagnosticSeverity.Info, source, message, detail, route) : null;
+    public PiqDiagnosticEntry? Trace(string source, string message, string? detail = null, string? request = null) =>
+        IsTracingWorkflow ? Report(PiqDiagnosticSeverity.Info, source, message, detail, request) : null;
 
     /// <summary>
     /// Records one lifecycle line — navigation or a session change — at <see cref="PiqTraceLevel.Verbose"/> only.
@@ -310,10 +311,10 @@ public sealed class PiqDiagnostics
     /// <param name="source">Where the line came from, for example <c>Navigation</c> or <c>Session</c>.</param>
     /// <param name="message">What happened, in one line.</param>
     /// <param name="detail">Optional detail.</param>
-    /// <param name="route">An optional route, when the line describes one.</param>
+    /// <param name="request">An optional request line, when the line describes one.</param>
     /// <returns>The recorded entry, or <c>null</c>.</returns>
-    public PiqDiagnosticEntry? TraceVerbose(string source, string message, string? detail = null, string? route = null) =>
-        IsTracingVerbose ? Report(PiqDiagnosticSeverity.Info, source, message, detail, route) : null;
+    public PiqDiagnosticEntry? TraceVerbose(string source, string message, string? detail = null, string? request = null) =>
+        IsTracingVerbose ? Report(PiqDiagnosticSeverity.Info, source, message, detail, request) : null;
 
     /// <summary>Drops everything the sink holds, activities included. The panel's "Clear" is this, and nothing else.</summary>
     public void Clear()

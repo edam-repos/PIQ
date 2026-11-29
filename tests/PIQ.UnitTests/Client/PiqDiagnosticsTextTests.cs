@@ -19,9 +19,9 @@ public sealed class PiqDiagnosticsTextTests
 
         var entries = new[]
         {
-            Entry("POST answered 200 in 41 ms", "activity-2", "/api/opportunities/x/restore", sequence: 3),
-            Entry("GET answered 200 in 12 ms", "activity-1", "/api/opportunities", sequence: 2),
-            Entry("POST answered 200 in 41 ms", "activity-1", "/api/opportunities/x/archive", sequence: 1),
+            Entry("answered 200 in 41 ms", "activity-2", "POST /api/opportunities/x/restore", sequence: 3),
+            Entry("answered 200 in 12 ms", "activity-1", "GET /api/opportunities?skip=0&take=50", sequence: 2),
+            Entry("answered 200 in 41 ms", "activity-1", "POST /api/opportunities/x/archive", sequence: 1),
         };
 
         var blocks = PiqDiagnosticsText.Blocks(entries, id => Find(archive, restore, id));
@@ -32,7 +32,7 @@ public sealed class PiqDiagnosticsTextTests
         Assert.StartsWith("Archive PIQX · ", text, StringComparison.Ordinal);
         Assert.Contains("2 calls", text, StringComparison.Ordinal);
         Assert.Contains("/api/opportunities/x/archive", text, StringComparison.Ordinal);
-        Assert.Contains("GET answered 200 in 12 ms", text, StringComparison.Ordinal);
+        Assert.Contains("answered 200 in 12 ms", text, StringComparison.Ordinal);
 
         // The neighbouring action never travels with it, and neither does its route.
         Assert.DoesNotContain("Restore PIQX", text, StringComparison.Ordinal);
@@ -47,8 +47,8 @@ public sealed class PiqDiagnosticsTextTests
 
         var entries = new[]
         {
-            Entry("POST answered 200 in 20 ms", "activity-2", "/api/opportunities/x/restore", sequence: 2),
-            Entry("POST answered 200 in 41 ms", "activity-1", "/api/opportunities/x/archive", sequence: 1),
+            Entry("answered 200 in 20 ms", "activity-2", "POST /api/opportunities/x/restore", sequence: 2),
+            Entry("answered 200 in 41 ms", "activity-1", "POST /api/opportunities/x/archive", sequence: 1),
         };
 
         var text = PiqDiagnosticsText.All(PiqDiagnosticsText.Blocks(entries, id => Find(archive, restore, id)));
@@ -69,7 +69,7 @@ public sealed class PiqDiagnosticsTextTests
     {
         var entries = new[]
         {
-            Entry("GET answered 200 in 9 ms", activityId: null, route: "/api/security/me", sequence: 1),
+            Entry("answered 200 in 9 ms", activityId: null, request: "GET /api/security/me", sequence: 1),
         };
 
         var block = Assert.Single(PiqDiagnosticsText.Blocks(entries, _ => null));
@@ -80,20 +80,20 @@ public sealed class PiqDiagnosticsTextTests
         // No header line means the first line is the entry itself, and the route still has its own row beneath it.
         var lines = PiqDiagnosticsText.Group(block).Split(Environment.NewLine);
         Assert.DoesNotContain(" · ", lines[0], StringComparison.Ordinal);
-        Assert.Equal("    /api/security/me", lines[1]);
+        Assert.Equal("    GET /api/security/me", lines[1]);
     }
 
     [Fact]
-    public void AnEntryPutsItsRouteOnItsOwnLineAndKeepsItsDetail()
+    public void AnEntryPutsItsWholeRequestLineOnItsOwnRowAndKeepsItsDetail()
     {
-        var entry = Entry("POST answered 403 in 12 ms", route: "/api/opportunities/x/archive", detail: "Forbidden: the capability is missing.");
+        var entry = Entry("answered 403 in 12 ms", request: "POST /api/opportunities/x/archive", detail: "Forbidden: the capability is missing.");
 
         var lines = PiqDiagnosticsText.Entry(entry).Split(Environment.NewLine);
 
         Assert.Equal(3, lines.Length);
-        Assert.Contains("[Info] API: POST answered 403 in 12 ms", lines[0], StringComparison.Ordinal);
+        Assert.Contains("[Info] API: answered 403 in 12 ms", lines[0], StringComparison.Ordinal);
         Assert.DoesNotContain("/api/", lines[0], StringComparison.Ordinal);
-        Assert.Equal("    /api/opportunities/x/archive", lines[1]);
+        Assert.Equal("    POST /api/opportunities/x/archive", lines[1]);
         Assert.Equal("Forbidden: the capability is missing.", lines[2]);
     }
 
@@ -125,11 +125,11 @@ public sealed class PiqDiagnosticsTextTests
 
         var entries = new[]
         {
-            Entry("POST answered 200 in 20 ms", "activity-1", sequence: 5),
-            Entry("GET answered 200 in 20 ms", "activity-1", sequence: 4),
+            Entry("answered 200 in 20 ms", "activity-1", sequence: 5),
+            Entry("answered 200 in 20 ms", "activity-1", sequence: 4),
             Entry("Opened /", activityId: null, sequence: 3),
             Entry("Restored the stored session", activityId: null, sequence: 2),
-            Entry("POST answered 200 in 20 ms", "activity-1", sequence: 1),
+            Entry("answered 200 in 20 ms", "activity-1", sequence: 1),
         };
 
         var blocks = PiqDiagnosticsText.Blocks(entries, id => Find(one, id));
@@ -146,7 +146,7 @@ public sealed class PiqDiagnosticsTextTests
     private static PiqDiagnosticEntry Entry(
         string message,
         string? activityId = null,
-        string? route = null,
+        string? request = null,
         string? detail = null,
         int sequence = 1) =>
         new(
@@ -156,7 +156,7 @@ public sealed class PiqDiagnosticsTextTests
             "API",
             message,
             detail,
-            route,
+            request,
             activityId);
 
     private static PiqDiagnosticActivity Activity(string id, string label, int calls, int issues) =>

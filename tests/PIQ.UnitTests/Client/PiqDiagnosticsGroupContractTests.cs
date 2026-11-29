@@ -64,34 +64,35 @@ public sealed class PiqDiagnosticsGroupContractTests
     }
 
     [Fact]
-    public void TheRouteIsItsOwnRowInsideTheEntryAndNeverPartOfTheMessageLine()
+    public void TheWholeRequestLineIsItsOwnRowInsideTheEntryAndNeverPartOfTheMessage()
     {
-        Assert.Contains("piq-diagnostics-route", EntryView, StringComparison.Ordinal);
-        Assert.Contains("Entry.Route", EntryView, StringComparison.Ordinal);
+        Assert.Contains("piq-diagnostics-request", EntryView, StringComparison.Ordinal);
+        Assert.Contains("Entry.Request", EntryView, StringComparison.Ordinal);
 
-        // The route is a sibling of the message, not interpolated into it.
+        // The request line is a sibling of the message, not interpolated into it.
         var messageLine = EntryView
             .Split('\n')
             .First(line => line.Contains("piq-diagnostics-message", StringComparison.Ordinal));
         Assert.Contains("Entry.Message", messageLine, StringComparison.Ordinal);
-        Assert.DoesNotContain("Route", messageLine, StringComparison.Ordinal);
+        Assert.DoesNotContain("Request", messageLine, StringComparison.Ordinal);
 
         // The stylesheet gives it the whole grid row, so it can never widen the message column.
-        var rule = Stylesheet[Stylesheet.IndexOf(".piq-diagnostics-route {", StringComparison.Ordinal)..];
+        var rule = Stylesheet[Stylesheet.IndexOf(".piq-diagnostics-request {", StringComparison.Ordinal)..];
         rule = rule[..rule.IndexOf('}')];
         Assert.Contains("grid-column: 1 / -1", rule, StringComparison.Ordinal);
         Assert.Contains("word-break", rule, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void TheApiBoundaryPassesTheRouteSeparatelyAndKeepsItPathOnly()
+    public void TheApiBoundaryPassesTheWholeRequestLine()
     {
-        Assert.Contains("route: Route(request)", ApiClient, StringComparison.Ordinal);
-        Assert.Contains("request.RequestUri?.AbsolutePath", ApiClient, StringComparison.Ordinal);
-        Assert.DoesNotContain("PathAndQuery", ApiClient, StringComparison.Ordinal);
+        Assert.Contains("request: RequestLine(request)", ApiClient, StringComparison.Ordinal);
 
-        // The message no longer repeats the route; the entry carries it in its own field.
-        Assert.DoesNotContain("{request.Method} {Route(request)}", ApiClient, StringComparison.Ordinal);
+        // WAVE-3.23 (DEC-149): the request line is method + PathAndQuery, so the query travels with it; the message does not
+        // repeat it, and no credential is traced.
+        Assert.Contains("PathAndQuery", ApiClient, StringComparison.Ordinal);
+        Assert.DoesNotContain("{request.Method} {RequestLine(request)}", ApiClient, StringComparison.Ordinal);
+        Assert.DoesNotContain("Authorization", ApiClient[ApiClient.IndexOf("private async Task<PiqResult<TResult>> SendAsync", StringComparison.Ordinal)..], StringComparison.Ordinal);
     }
 
     [Fact]

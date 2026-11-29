@@ -2989,3 +2989,51 @@ untouched. **Client only: no route, no schema, no storage key, no package.**
 an evicted entry is not invented back into it. The clipboard is the browser's: a refusal is reported as a refusal. The
 render check grants the origin the clipboard write so the path is observable in a headless browser; that is tooling, not a
 client behaviour.
+
+## WAVE-3.23 · Work Item `WI-0199` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.23` — opened by `DEC-149` (accepted) on the human lead's request that the line below an API
+entry be "the whole `GET ... + URI`", and that "the whole URI with query parameters keys and values" be displayed there.
+*Scope*: what the trace carries about a call — the whole request line, method and query included — in the panel and in the
+copy. **Client only: no route, no schema, no storage key, no package.**
+
+### The whole request line (`DEC-149`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The first line carries neither the method nor the URI | `PiqApiClientTests.ASuccessfulCallAtWorkflowRecordsExactlyOneInformationEntry`: the message is `answered 200 in 41 ms`, with no `/api/` and no `GET` in it; the render check's `request-separate` proves no message line in the group carries a method or a path |
+| The second line is the whole request line, method first | `PiqApiClientTests` asserts `entry.Request == "GET /api/opportunities?skip=0&take=25"`; the render check's `below\|1\|-1\|method` proves the element sits below the message, spans the entry's grid, and starts with a method, and its text assertion requires `GET /api/opportunities?skip=0&take=50` |
+| Query keys **and values** are shown | the same assertions: `?skip=0&take=25`, `?skip=0&take=50`, and the memory search's `?q=covered%20call&take=20` — the phrase the reader searched is in the request line (`DEC-149` point 2, superseding `DEC-145` point 4 for this line) |
+| A refusal carries the same request line | `TheTraceNamesTheWholeRequestLineWithItsQueryAndNoCredential`: the refused call's `Request` is `GET /api/opportunities?skip=0&take=50`, its message carries neither the method nor the path, and one call is still one entry |
+| No credential is traced | the same fact rejects `bearer` and `app-token` in the request line; `PiqTraceContractTests` and `PiqDiagnosticsGroupContractTests` reject `Authorization` inside `SendAsync` — a token is a header, and a URI never carries one |
+| The copied text carries the same line | `PiqDiagnosticsTextTests.AnEntryPutsItsWholeRequestLineOnItsOwnRowAndKeepsItsDetail`: three lines — the message (`answered 403 in 12 ms`, no `/api/`), `    POST /api/opportunities/x/archive`, the detail; `OneGroupCopiesItsHeaderAndItsOwnEntriesOnly` keeps the neighbouring action's request line out of the group |
+| Grouping, levels, counters, bound and copy controls unchanged | the WAVE-3.22 and refinement facts are unchanged and still green; the render check's "each group offers its own Copy" and "Copy all" assertions still pass; `PiqDiagnosticsGroupContractTests.TheSinkKeepsOneBoundForEntriesAndOneForActions` |
+| The standing decisions are amended, not silently broken | `DEC-145` point 4 carries the amendment inline, and `DEC-147` point 5 too: the path-only rule is superseded **for the request line only**, and the rest of both decisions stands |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **748 passed / 0 failed** — the facts reworded for the request line, no new item |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **165 passed / 0 failed** — unchanged |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm` | **13 routes / 89 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark` | **13 routes / 89 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` (the default `analyst`) | **11 routes / 69 assertions**, exit 0 |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.23`**, id `sha256:7e147a883de1c895dea0cdf2c0218bb4b0dac903e28d087de621beccf2fb432b`, **158 120 278 B**, **350 files** |
+
+**Render evidence, in the recorded output, for one archive:** the group header reads **Archive SMOKE-ZZ · 2 calls · 37 ms ·
+no issues**; the group's first request line is **`GET /api/opportunities?skip=0&take=50`**, on the row below the message
+(`below|1|-1|method`); `request-separate` proves no message repeats it; the group's Copy still reports **copied**.
+
+### Limits
+
+* **The query is now visible.** A memory search's phrase or an identifier appears in the panel and in a copied report; this
+  is the lead's direction (`DEC-149` point 2), bounded by where the sink already lives — the page's own memory, no
+  telemetry, nothing leaving the browser.
+* **The request line is what the client sent**, not a server-side log: a redirect or a retry is shown as the call the
+  client made.
+* **No body, header or credential is traced**; the tokens are headers, and they never enter a URI.
+* **No new storage key, no server change, no package.**

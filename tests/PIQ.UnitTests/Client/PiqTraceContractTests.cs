@@ -91,18 +91,19 @@ public sealed class PiqTraceContractTests
     }
 
     [Fact]
-    public void TheTraceHappensOnceAtTheApiBoundaryAndNeverNamesAQueryValue()
+    public void TheTraceHappensOnceAtTheApiBoundaryAndCarriesTheWholeRequestLine()
     {
         // One call site, at the boundary: a read method that traced its own call would double the entries.
         Assert.Single(Regex.Matches(ApiClient, @"_diagnostics\.Trace\(").Select(match => match.Value));
         Assert.DoesNotContain("_diagnostics.Trace(", ApiClient[..ApiClient.IndexOf("private async Task<PiqResult<TResult>> SendAsync", StringComparison.Ordinal)], StringComparison.Ordinal);
 
-        // The route is the path only; a query value can carry a search phrase or an identifier.
-        Assert.Contains("request.RequestUri?.AbsolutePath", ApiClient, StringComparison.Ordinal);
-        Assert.DoesNotContain("PathAndQuery", ApiClient, StringComparison.Ordinal);
+        // WAVE-3.23 (DEC-149): the request line carries the method, the path and the query string — the lead asked to see
+        // the whole request, query keys and values included. No credential travels in a URI.
+        Assert.Contains("request.RequestUri?.PathAndQuery", ApiClient, StringComparison.Ordinal);
+        Assert.Contains("RequestLine(request)", ApiClient, StringComparison.Ordinal);
 
-        // The line carries method, route, status and elapsed milliseconds; a failure carries its elapsed time instead of
-        // a second information entry.
+        // The line carries the status and the elapsed time; the whole request line is its own field. A failure carries its
+        // elapsed time instead of a second information entry.
         Assert.Contains("answered {status} in {elapsed} ms", ApiClient, StringComparison.Ordinal);
         Assert.Contains("answered {status} in {elapsed} ms with no body", ApiClient, StringComparison.Ordinal);
         Assert.Contains("could not be reached after {ElapsedMilliseconds(started)} ms", ApiClient, StringComparison.Ordinal);

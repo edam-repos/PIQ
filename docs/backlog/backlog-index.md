@@ -154,6 +154,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.20` | The Diagnostics Trace Level | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.21` | Archive and Restore a Tracked Ticker | `EPIC-111`, `EPIC-105` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.22` | The Diagnostics Group and the Route Row | `EPIC-111` | 1 (+1 refinement) | `DONE` |
+| **Stage 3** | `WAVE-3.23` | The Whole Request Line | `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -2454,11 +2455,41 @@ copied individually or all of them"; it refines the wave's own surface and adds 
     `docs/validation/validation-index.md` § `WAVE-3.22` (refinement) and `docs/handoff/Wave-3-22-Refinement.md`.
 
 ---
+### WAVE-3.23: The Whole Request Line (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.23` — single wave, opened 2026-11-29 by `DEC-149` (accepted) on the human
+lead's request that the line below an API entry be the whole request — "the whole "GET ... + URI"… ideally the whole URI
+with query parameters keys and values"; entry item `WI-0199`, last allocated `WI-0198`.
+*Focus*: what the trace carries about a call. Each API entry shows its outcome on the first line and the **whole request
+line** — method, path and query string with its keys and values — on the second, in the panel and in the copied text. This
+supersedes `DEC-145` point 4's path-only rule for that line; the body, headers and credentials are still never traced.
+**Client only: no route, no schema, no storage key, no package.**
+*Wave Status*: `DONE` — `WI-0199` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-23.md`). Release **0 warnings / 0 errors**; unit **748 passed / 0 failed**; integration **165 passed / 0 failed**; render check **13 routes / 89 assertions** in each theme as `pm` (**11 / 69** as `analyst`); image `piq/webapi:3.3.23`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0199` | `P2` | A diagnostic call shows its whole request line, query keys and values included | `DONE` |
+
+#### The request line (`DEC-149`)
+
+* `WI-0199` | `P2` | **The whole request line**
+  * *Description*: `PiqDiagnosticEntry.Route` becomes `Request`, carrying `METHOD path?query` as sent; the outcome line
+    keeps status and elapsed (`answered 200 in 41 ms`) so the method appears once. The entry view renders
+    `.piq-diagnostics-request` on its own grid row, `PiqDiagnosticsText` prints the same line in a copy, and failures carry
+    it too. No request or response body, header or credential is traced; the sink stays page-scoped and bounded.
+  * *Acceptance Criteria*: an API entry's first line carries neither the method nor the URI; its second line carries the
+    whole request line, method first and the query string with keys and values; a success and a refusal both carry it; the
+    copied text carries it on its own line; no credential, body or header is traced; the panel's grouping, levels, counters,
+    bound and copy controls are unchanged; no new storage key, no server change, no package.
+  * *Status*: `DONE` (WAVE-3.23, 2026-11-29)
+  * *Evidence*: `PiqDiagnosticEntry.Request` (`METHOD path?query`) replaced the path-only `Route`; `PiqApiClient.RequestLine` builds it from `PathAndQuery` and every message loses the method (`answered 200 in 41 ms`); `.piq-diagnostics-request` renders it on its own grid row; `PiqDiagnosticsText` prints it in a copy. `DEC-145` point 4 and `DEC-147` point 5 carry the amendment inline. Render check: `GET /api/opportunities?skip=0&take=50` in the group, `request-separate`, `below|1|-1|method`; **13 routes / 89 assertions** per theme as `pm` (11 / 69 as `analyst`); image `piq/webapi:3.3.23`. Full evidence: `docs/validation/validation-index.md` § `WAVE-3.23`.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-23-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-24-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -2565,7 +2596,8 @@ Business Goal (IIM Platform)
       └── WAVE-3.19: A Path to Track a Ticker (`DEC-144` -> WI-0193; `WI-0194` `PROPOSED`)
       └── WAVE-3.20: The Diagnostics Trace Level (`DEC-145` -> WI-0194)
       └── WAVE-3.21: Archive and Restore a Tracked Ticker (`DEC-146` -> WI-0195; `WI-0196` `PROPOSED`)
-      └── WAVE-3.22: The Diagnostics Group and the Route Row (`DEC-147` -> WI-0197)
+      └── WAVE-3.22: The Diagnostics Group and the Route Row (`DEC-147` -> WI-0197; `DEC-148` -> WI-0198)
+      └── WAVE-3.23: The Whole Request Line (`DEC-149` -> WI-0199)
 ```
 
 ---
