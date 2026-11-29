@@ -3104,7 +3104,7 @@ It is **not** a host-configuration editor, and the modal says so: connector keys
 
 ### DEC-138 — The diagnostics panel docks to the right edge of the window and leaves the drawer
 
-*Date*: 2026-11-29 (`WAVE-3.15`) · *Status*: Accepted (Level-1 direction, human lead — "Just dock the diagnostic panel to the window right side as I have been asking for a while and remove it from the tray")
+*Date*: 2026-11-29 (`WAVE-3.15`) · *Status*: Accepted (Level-1 direction, human lead — "Just dock the diagnostic panel to the window right side as I have been asking for a while and remove it from the tray") · **superseded in part by `DEC-141`** (2026-11-29): the right side stands; the in-layout placement does not
 
 **Context.** The panel has moved twice: into the page (`DEC-133`) and to the bottom edge (`DEC-134`), and `DEC-137` added a drawer entry because the bottom bar was not findable. The lead's direction is unambiguous and has not changed: the panel belongs on the **right side of the window**, and it must not be a drawer item. A bottom dock consumes vertical reading space and competes with the page's own footer; a right dock is a rail beside the workbench, which is the shape the lead has asked for repeatedly.
 
@@ -3147,3 +3147,21 @@ It is **not** a host-configuration editor, and the modal says so: connector keys
 **Rationale.** A control that cannot act should say so rather than open an empty frame; disabling is the smallest honest expression of "this applies to a selected opportunity". Hiding it would move the chrome around per page and make the bar unstable.
 
 **Consequences.** The bar's `PiqSessionState` subscription now serves two facts — the session and the selection — and the render check asserts the disabled state on the list page before any row is opened, and the enabled state on a page that selects an opportunity. A future agent surface that is *not* opportunity-scoped would revisit this decision.
+
+### DEC-141 — The diagnostics dock is fixed to the browser window's right edge, and the shell reserves its width
+
+*Date*: 2026-11-29 (`WAVE-3.16`) · *Status*: Accepted (Level-1 direction, human lead — dock the expandable diagnostics panel to the far right of the **browser window**)
+
+**Context.** `DEC-138` docked the panel to the right edge of the main panel, in the layout, below the banner. That is the far right of the *page column*, not of the *window*: the rail is one layout box in from the window edge and starts below the banner, so the lead — who had asked for the far right of the browser window — did not see it there. The direction is literal and has been repeated.
+
+**Decision.** The panel is a **window-edge dock**:
+
+1. `position: fixed; top: 0; right: 0; bottom: 0;` — full window height from the very top, flush with the right edge, `z-index: 25` (above the page, below the agent drawer and the settings modal).
+2. The **shell reserves the dock's width**: `.piq-shell` carries `padding-right: 3rem` while the rail is closed and `min(22rem, 40vw)` while it is open, so the banner, the drawer and the page all end where the dock begins. Nothing is hidden behind it and the user menu is never covered.
+3. Closed it is a **3rem rail** with the severity dot, the vertical Diagnostics label, the counts and a chevron; open it is the panel with Hide, Copy, Clear and the entries or the empty state. The toggle is the same.
+
+`DEC-138`'s **right side stands**; its in-layout placement is superseded by this decision.
+
+**Rationale.** "Far right of the browser window" is a position on the viewport, not on a content column. A fixed full-height rail is the only shape that is unambiguously at the window edge whatever the page, the drawer or the scroll position; reserving its width in the shell is what keeps it a dock rather than an overlay that covers the chrome. The earlier objection to a "floating" panel was to a small bottom-right card with margins and a shadow; this rail touches the top and bottom edges and has square corners, so it reads as part of the window frame.
+
+**Consequences.** The shell repaints when the dock opens or closes (it subscribes to `PiqDiagnosticsView.Changed`) so the reserved width follows. The panel leaves the `<main>` column and sits beside the workspace. The render check asserts the panel's right edge equals `window.innerWidth`, its top is `0` and its bottom `innerHeight`, its computed position is `fixed`, and that the user menu is not covered by it; the unit fact that pinned the in-layout dock is replaced.

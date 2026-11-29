@@ -8,12 +8,12 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.15` |
-| **Wave range covered** | `WAVE-3.15` — single wave, opened 2026-11-29 on the lead's Level-1 directions (`DEC-138`…`DEC-140`): right-dock the diagnostics panel and take it out of the drawer, put the user menu at the far right with a one-word account, and scope the agent control to a selection |
-| **Work-item range** | `WI-0187`, `WI-0188`, `WI-0189`; last allocated `WI-0189`. **39 items remain `PROPOSED`**, `WI-0182` among them |
-| **Wave status** | **`DONE`** — `WAVE-3.15` docks the panel on the right (2026-11-29) and reworks the top bar; the programme remains closed (Stages 1–3, 41 waves, 149 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
+| **Session** | `Session: Stage-3-Wave-3.16` |
+| **Wave range covered** | `WAVE-3.16` — single wave, opened 2026-11-29 by `DEC-141` on the lead's repeated direction: dock the diagnostics panel to the far right of the **browser window** |
+| **Work-item range** | `WI-0190` (the window-edge dock); last allocated `WI-0190`. **39 items remain `PROPOSED`**, `WI-0182` among them |
+| **Wave status** | **`DONE`** — `WAVE-3.16` fixes the diagnostics dock to the browser window's right edge, full height (2026-11-29); the programme remains closed (Stages 1–3, 42 waves, 150 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | The panel is a **right dock** (`DEC-138`): full height, flush with the window's right edge, a `2.75rem` rail when closed and `min(24rem, 40vw)` when open, asserted `right|full-height|static`; the drawer's entry is gone · a **user menu** at the far right (`DEC-139`): one word (`Analyst`), the full name, capability count and Sign out inside, Sign in when signed out · the agent control is disabled with no selection (`DEC-140`) · **8 unit cases**, **8 routes / 39 render assertions** per theme, image `piq/webapi:3.3.13` |
+| **Completed in this session** | The dock is fixed to the **far right of the window** (`DEC-141`): `position: fixed; top/right/bottom: 0`, `3rem` rail closed, `min(22rem, 40vw)` open, and `.piq-shell` reserves its width so the banner and page end at the rail; asserted `window-right|window-height|fixed`, and the user menu is not covered · **8 routes / 40 render assertions** per theme, image `piq/webapi:3.3.14` |
 | **Next work item** | **None is `READY`.** Recommended: `WI-0182` (add a stock symbol to track — the plan is in the item), which needs a **Level-1 decision**; the alternative is `WI-0112` (thesis authoring). Seed `docs/handoff/UI-Session-2-Kickoff.md` |
 
 ---
@@ -64,6 +64,7 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0187` | The diagnostics panel docks to the right edge of the window, and leaves the drawer | `DONE` | full-height right dock, `2.75rem` rail when closed, `min(24rem, 40vw)` open; `right|full-height|static` asserted; drawer entry withdrawn; **2 unit facts** |
 | `WI-0188` | The top bar ends in a compact user menu with a one-word account | `DONE` | `PiqDisplayName.Short` (Analyst/PM/Admin/…); menu holds the full name, capability count and Sign out, closes on Escape/outside/sign-out; Sign in when signed out; **7 theory cases + 1 fact** |
 | `WI-0189` | The agent-reasoning control follows the selection | `DONE` | disabled unless `Session.SelectedOpportunityId` is set, with a title that says why; `disabled=true` asserted on the list page |
+| `WI-0190` | The diagnostics dock is fixed to the browser window's right edge | `DONE` | `position: fixed; top/right/bottom: 0`, `3rem` rail closed, `min(22rem, 40vw)` open; shell reserves `padding-right`; asserted `window-right|window-height|fixed` and the user menu uncovered |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.11` section is the newest). Wave closure:
 `docs/handoff/Wave-3-11.md`. The client's earlier evidence stays under the sections each wave wrote; decisions
@@ -84,12 +85,12 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false  
 # Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 682 passed / 0 failed → verified 2026-11-29
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 681 passed / 0 failed → verified 2026-11-29
 pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 154 passed / 0 failed → verified 2026-11-28
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 8 routes / 39 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 8 routes / 40 assertions, exit 0 (light)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 
@@ -111,7 +112,7 @@ pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, e
 
 ```powershell
 pwsh -File tools/Start-HostedGroup.ps1              # the whole check, in order: groups, schema, image, migrations, 9 claims
-pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.13; prints id, size, digest
+pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.14; prints id, size, digest
 docker compose -f compose.hosted.yaml up -d         # system-of-record (1435) + api (5100)
 # the schema is applied by an operator, never at startup:
 $env:PIQ_SQLSERVER_CONNECTION = 'Server=localhost,1435;Database=PIQ_SystemOfRecord;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=True;'
@@ -171,7 +172,7 @@ curl -s -X POST ... /api/analytics/moif/calibration?ids={id},{id}          # rec
 ```
 PIQ.slnx · global.json (SDK 11.0.100 / latestPatch, DEC-077) · Directory.Build.props (C# 13, nullable,
                           warnings-as-errors) · compose.yaml (postgres, catalog-mssql, rabbitmq) ·
-                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.13) · .env.example
+                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.14) · .env.example
 deploy/Dockerfile        the runtime image: aspnet:10.0, API at the root + client under wwwroot, non-root, 8080 (DEC-121, DEC-124)
 tools/Build-PiqImage.ps1 publish + build + digest          tools/Invoke-HostedSmokeTest.ps1  the four facts (DEC-122)
 src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
@@ -200,15 +201,15 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
                          PiqChartTheme) · wwwroot/js (theme, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     682 tests      tests/PIQ.IntegrationTests/ 154 tests
+tests/PIQ.UnitTests/     681 tests      tests/PIQ.IntegrationTests/ 154 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
-docs/handoff/            Wave closures … Wave-3-11, Wave-3-12, Wave-3-13, Wave-3-14, Wave-3-15 ·
+docs/handoff/            Wave closures … Wave-3-12, Wave-3-13, Wave-3-14, Wave-3-15, Wave-3-16 ·
                          UI-Session-Kickoff.md (this session's seed) · UI-Session-2-Kickoff.md (the next) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-140)
+                         decisions-log (DEC-001 … DEC-141)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
@@ -254,11 +255,11 @@ docs/handoff/            Wave closures … Wave-3-11, Wave-3-12, Wave-3-13, Wave
   per route, and its numbers go into the validation record rather than into `Run-PiqTests.ps1`.
 - **The render fixture is not data** (`DEC-118`'s posture). `tools/Seed-RenderFixture.ps1` writes eight bars, one
   reconciling attribution and six contracts onto `SMOKE-ZZ` in the disposable container; `down -v` deletes them.
-- **The diagnostics panel is a right-hand dock** (`DEC-129`, right docked `DEC-138`). `main.piq-main` is a row: the page
-  scrolls in `.piq-main-scroll` on the left, and the panel is flush with the window's right edge and full height. Closed it
-  is a `2.75rem` rail (severity dot, vertical label, counts, chevron); open it is `min(24rem, 40vw)` with the header
-  (Hide, Copy, Clear) and the entries or the empty state. It is not a drawer item and not an overlay; a new issue opens it
-  through the one scoped `PiqDiagnosticsView`.
+- **The diagnostics panel is fixed to the far right of the browser window** (`DEC-129`, window dock `DEC-141`). It is
+  `position: fixed; top: 0; right: 0; bottom: 0` at `z-index: 25`, full height, flush with the viewport edge — a `3rem`
+  rail closed (dot, vertical label, counts, chevron) and `min(22rem, 40vw)` open (Hide, Copy, Clear, entries). The shell
+  reserves the dock's width in `padding-right`, so the banner, the drawer and the page end where the rail begins; the
+  user menu is never covered. It is not a drawer item and not a floating card.
 - **The top bar ends in a user menu** (`DEC-139`): one short word (`Analyst`), with the full name, the capability count
   and Sign out inside; Escape, an outside click and sign-out close it; signed out it is a Sign in link. **Settings live at
   the bottom of the drawer** (`DEC-135`) and are the **only** theme control (`DEC-136`). The agent-reasoning button is
@@ -314,7 +315,7 @@ docs/handoff/            Wave closures … Wave-3-11, Wave-3-12, Wave-3-13, Wave
 
 **`WAVE-3.11` turned "the page renders" into a recorded observation.** The lead opened the UI session (`DEC-130`) with
 three items and chose the package-free evidence route (`DEC-131`): `tools/Invoke-ClientRenderCheck.ps1` seeds a real
-session, drives the installed Chrome over the DevTools protocol and holds **8 routes / 39 assertions** in each theme with
+session, drives the installed Chrome over the DevTools protocol and holds **8 routes / 40 assertions** in each theme with
 a PNG per route. It found `WI-0180` on its first run (the dashboard's attribution panel was bound to a string literal and
 could never draw), proved `WI-0170` in both themes and in the toggle direction, and `DEC-132` closed the component-system
 question (`DEC-061`).
@@ -334,17 +335,21 @@ correct but a 38-pixel strip at the bottom edge reads as a status line, so the d
 Settings with a count badge, the bar said **Show** / **Hide**, and both drove one shared `PiqDiagnosticsView`; the top
 bar's "Dark theme" button is gone, and the Settings modal is the only theme control (`DEC-127` amended).
 
-**`WAVE-3.15` docked it where the lead asked, on the right** (`DEC-138`): `main.piq-main` is a row, the panel is a
-full-height rail flush with the window's right edge, and the drawer's Diagnostics entry is withdrawn — asserted
-`right|full-height|static`. The bar now ends in a **user menu** with a one-word account and Sign out inside
-(`DEC-139`), and the agent control is disabled unless an opportunity is selected (`DEC-140`).
+**`WAVE-3.15` docked it on the right and reworked the bar** (`DEC-138`…`DEC-140`): a full-height right rail with the
+drawer's Diagnostics entry withdrawn, a **user menu** at the far right with a one-word account and Sign out inside
+(`DEC-139`), and the agent control disabled unless an opportunity is selected (`DEC-140`).
+
+**`WAVE-3.16` fixed the dock to the browser window's edge** (`DEC-141`): the rail was at the right edge of the page
+column, one layout box in from the window and below the banner, which is not what "far right of the browser window" means.
+It is now `position: fixed; top: 0; right: 0; bottom: 0`, full height, with the shell reserving its width so the banner and
+the page end at the rail — asserted `window-right|window-height|fixed`, with the user menu uncovered.
 
 **The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **39 work items
 remain `PROPOSED`** — registered in `docs/handoff/Programme-Close.md` §3 under six themes, each with the trigger that
 would make it worth doing. Nothing is scheduled, so a next session needs a **Level-1 decision** recorded as its own
 `DEC-` entry, exactly as `DEC-125` opened `WAVE-3.4`, `DEC-130` opened `WAVE-3.11`, `DEC-133` opened `WAVE-3.12`,
-`DEC-134`/`DEC-135` opened `WAVE-3.13`, `DEC-136`/`DEC-137` opened `WAVE-3.14`, `DEC-138`…`DEC-140` opened `WAVE-3.15`
-and `DEC-126` closed the programme.
+`DEC-134`/`DEC-135` opened `WAVE-3.13`, `DEC-136`/`DEC-137` opened `WAVE-3.14`, `DEC-138`…`DEC-140` opened `WAVE-3.15`,
+`DEC-141` opened `WAVE-3.16` and `DEC-126` closed the programme.
 
 `docs/handoff/Programme-Close.md` §5 names the three tracks in the order this programme would take them — deployability
 and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), the agent runtime (`WI-0092`,
@@ -353,7 +358,7 @@ anything.
 
 | Session | Waves | State |
 | :--- | :--- | :--- |
-| `Stage-3-Wave-3.16` (proposed) | UI — an opportunity the analyst can add (the `WI-0182` plan, recommended), or the thesis authoring path (`WI-0112`) | **`DEFERRED`** — seed `docs/handoff/UI-Session-2-Kickoff.md`; needs its own Level-1 `DEC-` |
+| `Stage-3-Wave-3.17` (proposed) | UI — an opportunity the analyst can add (the `WI-0182` plan, recommended), or the thesis authoring path (`WI-0112`) | **`DEFERRED`** — seed `docs/handoff/UI-Session-2-Kickoff.md`; needs its own Level-1 `DEC-` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the

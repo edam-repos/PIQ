@@ -2617,3 +2617,45 @@ changed.**
 * **The signed-out state of the user control is a source fact**, not a rendered observation: the render check signs in to
   prove the pages, and signing out would empty them.
 * **`WI-0182` (add an opportunity) remains `PROPOSED`** with its plan and its recommendation.
+
+## WAVE-3.16 · Work Item `WI-0190` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.16` — opened by `DEC-141` on the human lead's repeated direction: dock the expandable
+diagnostics panel to the **far right of the browser window**. *Scope*: the dock's anchoring. **No route, package,
+storage key or schema changed.**
+
+### The window-edge dock (`DEC-141`)
+
+`DEC-138` had docked the panel to the right edge of the *main panel*, which is the far right of the page column, one
+layout box in from the window edge and starting below the banner. This wave anchors it to the viewport:
+
+| Claim | Evidence |
+| :--- | :--- |
+| It is at the window's right edge, full height | the shell route asserts the literal **`window-right|window-height|fixed`**: right edge = `window.innerWidth`, top = `0`, bottom = `innerHeight`, computed `position: fixed` |
+| The shell reserves its width | `.piq-shell` carries `padding-right: 3rem` closed and `min(22rem, 40vw)` open; the banner, drawer and page end at the rail |
+| The user menu is not covered | the route hit-tests the user button's centre and finds the button itself |
+| It opens and closes from the rail | the diagnostics route clicks `.piq-diagnostics-rail`, observes `aria-expanded="true"` with the entries/empty state and Hide, then restores |
+| It still opens on a new issue | the growth rule calls `View.Expand()`; the shell repaints to reserve the wider dock |
+| No new storage key, no package | the open state is per page (`PiqDiagnosticsView`); no `PackageReference` added |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **681 passed / 0 failed** — 682 minus the superseded in-layout placement fact |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** — unchanged |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **8 routes / 40 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **8 routes / 40 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.14`**, id `sha256:ecee98a70c1adc8edeed4cb3db9cea4b8343ee881ac8982a69f418ad6f7cffa2`, **158 069 226 B**, **347 files** |
+
+### Limits
+
+* **The rail reserves 3rem of the window permanently** and the open panel up to 40% of the width; the page narrows by
+  that amount while it is open.
+* **The dock sits above the page** (`z-index: 25`) but below the agent drawer (30) and the settings modal (60), so those
+  two can cover it while they are open.
+* **No keyboard shortcut** focuses the dock; it is reachable by tabbing.
+* **`WI-0182` (add an opportunity) remains `PROPOSED`** with its plan and its recommendation.

@@ -2,9 +2,10 @@
 @implements IDisposable
 @inject PiqSessionState Session
 @inject PiqAgentDrawerState Drawer
+@inject PiqDiagnosticsView DiagnosticsView
 
 <CascadingValue Value="Session" IsFixed="true">
-    <div class="piq-shell">
+    <div class="piq-shell @(DiagnosticsView.IsExpanded ? "has-diagnostics-open" : "has-diagnostics")">
         <PiqTopAppBar OnToggleNavigation="ToggleNavigation"
                       OnToggleAgentDrawer="ToggleAgentDrawer" />
 
@@ -20,15 +21,14 @@
                         @Body
                     </article>
                 </div>
-
-                @* WAVE-3.10 (DEC-129) gave failures a home; WAVE-3.13 (DEC-134) docks that home to the bottom edge of
-                   this panel. The page scrolls above it, the bar is always reachable, and it is part of the layout —
-                   never an overlay — so it cannot cover what it reports on. *@
-                <PiqDiagnosticsPanel />
             </main>
         </div>
 
         <PiqAgentDrawer IsOpen="Drawer.IsOpen" OnClose="CloseAgentDrawer" />
+
+        @* WAVE-3.16 (DEC-141): the diagnostics panel is fixed to the FAR RIGHT of the browser window, full height, and
+           the shell reserves its width so the banner and the page end where the rail begins. *@
+        <PiqDiagnosticsPanel />
 
         @* WAVE-3.13 (DEC-135): the settings surface the drawer opens; the shell owns only the open flag. *@
         <PiqSettingsDialog IsOpen="settingsOpen" OnClose="CloseSettings" />
@@ -40,13 +40,23 @@
     private bool settingsOpen;
 
     /// <inheritdoc />
-    protected override void OnInitialized() => Drawer.Changed += OnDrawerChanged;
+    protected override void OnInitialized()
+    {
+        Drawer.Changed += OnDrawerChanged;
+
+        // The shell reserves the dock's width, so it repaints when the panel opens or closes (WAVE-3.16, DEC-141).
+        DiagnosticsView.Changed += OnDiagnosticsViewChanged;
+    }
 
     /// <summary>
     /// Stops listening when the shell is torn down. The drawer state is the shell's, so the shell is what subscribes
     /// to it; a page that asks for the drawer only calls <see cref="PiqAgentDrawerState.Open"/> (WI-0036).
     /// </summary>
-    public void Dispose() => Drawer.Changed -= OnDrawerChanged;
+    public void Dispose()
+    {
+        Drawer.Changed -= OnDrawerChanged;
+        DiagnosticsView.Changed -= OnDiagnosticsViewChanged;
+    }
 
     private void ToggleNavigation() => navigationOpen = !navigationOpen;
 
@@ -57,6 +67,8 @@
     private void CloseAgentDrawer() => Drawer.Close();
 
     private void OnDrawerChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnDiagnosticsViewChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void OpenSettings() => settingsOpen = true;
 

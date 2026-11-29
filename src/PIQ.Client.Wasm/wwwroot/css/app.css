@@ -1429,21 +1429,24 @@ code {
     text-transform: uppercase;
 }
 
-/* Diagnostics panel (WAVE-3.10, DEC-129; right dock WAVE-3.15, DEC-138): a full-height rail against the window's right
-   edge, expanding to a panel beside the page. No margin, no rounded corners, no position — a dock, not an overlay. */
+/* Diagnostics panel (WAVE-3.10, DEC-129; far-right window dock WAVE-3.16, DEC-141): fixed to the browser window's right
+   edge, full height from the very top, with the shell reserving its width. No margin, no rounded corners — a dock. */
 .piq-diagnostics {
-    flex: 0 0 auto;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
     display: flex;
     flex-direction: column;
-    width: 2.75rem;
-    min-height: 0;
+    width: 3rem;
     border-left: 1px solid var(--piq-border);
     background: var(--piq-surface);
     overflow: hidden;
 }
 
 .piq-diagnostics.is-open {
-    width: min(24rem, 40vw);
+    width: min(22rem, 40vw);
 }
 
 /* The collapsed rail: the dot, a vertical label, the counts and a chevron, filling the height. */

@@ -133,43 +133,8 @@ public sealed class PiqDiagnosticsTests
         Assert.Contains("piq-diagnostics.js", panel, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ThePanelIsPartOfThePageAndNotAFloatingOverlay()
-    {
-        var layout = File.ReadAllText(Path.Combine(ClientRoot, "Layout", "PiqMainLayout.razor"));
-        var stylesheet = File.ReadAllText(Path.Combine(ClientRoot, "wwwroot", "css", "app.css"));
-
-        // WAVE-3.12 (DEC-133): the panel renders inside the page's main column, below the content, so it reports beside
-        // the surface it explains. The lead's direction was explicit: not floating at the bottom or the right.
-        var main = layout.IndexOf("<main class=\"piq-main\">", StringComparison.Ordinal);
-        var panel = layout.IndexOf("<PiqDiagnosticsPanel />", StringComparison.Ordinal);
-        var mainEnd = layout.IndexOf("</main>", StringComparison.Ordinal);
-
-        Assert.True(main >= 0, "The shell must render a main.piq-main column.");
-        Assert.True(panel > main && panel < mainEnd, "The diagnostics panel must render inside main.piq-main, in the page.");
-
-        // And its rule carries no fixed positioning or stacking: an overlay, or a dock, would be a new decision.
-        var rule = RuleBlock(stylesheet, ".piq-diagnostics {");
-
-        Assert.DoesNotContain("position: fixed", rule, StringComparison.Ordinal);
-        Assert.DoesNotContain("position: absolute", rule, StringComparison.Ordinal);
-        Assert.DoesNotContain("z-index", rule, StringComparison.Ordinal);
-        Assert.DoesNotContain("right:", rule, StringComparison.Ordinal);
-        Assert.DoesNotContain("bottom:", rule, StringComparison.Ordinal);
-    }
 
     private static string ClientRoot => Path.Combine(RepositoryRoot(), "src", "PIQ.Client.Wasm");
-
-    private static string RuleBlock(string css, string selector)
-    {
-        var start = css.IndexOf(selector, StringComparison.Ordinal);
-        Assert.True(start >= 0, $"The stylesheet has no block for {selector}");
-
-        var end = css.IndexOf('}', start);
-        Assert.True(end > start, $"The block for {selector} is not closed.");
-
-        return css[start..end];
-    }
 
     private static string RepositoryRoot()
     {

@@ -147,6 +147,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.13` | The Docked Panel and the Settings Modal | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.14` | Finding the Diagnostics Panel, and One Theme Control | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.15` | The Right Dock, the User Menu, and a Scoped Agent Control | `EPIC-111` | 3 | `DONE` |
+| **Stage 3** | `WAVE-3.16` | The Dock at the Window's Edge | `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -2112,6 +2113,40 @@ offering to reason about nothing. **No route, package, storage key or schema cha
     (raised on a selection) repaints the bar. **Render evidence**: the shell route asserts `button.disabled` is **true**
     on the list page with no selection; the drawer and its empty state are unchanged.
 
+### WAVE-3.16: The Dock at the Window's Edge (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.16` — single wave, opened 2026-11-29 by `DEC-141` on the human lead's
+direction, repeated: dock the expandable diagnostics panel to the **far right of the browser window**
+*Focus*: `DEC-138` put the panel at the right edge of the main panel — the far right of the *page column*, below the
+banner. The direction was the far right of the *window*. This wave makes it literal: a fixed, full-height rail flush with
+the viewport's right edge, with the shell reserving its width so the banner, the drawer and the page end where the dock
+begins. **No route, package, storage key or schema change.**
+*Wave Status*: `DONE` — `WI-0190` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-16.md`). Release **0 warnings / 0 errors**; unit **681 passed / 0 failed**; integration **154 passed / 0 failed**; render check **8 routes / 40 assertions** in each theme; image `piq/webapi:3.3.14`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0190` | `P1` | The diagnostics dock is fixed to the browser window's right edge | `DONE` |
+
+#### The window-edge dock (`DEC-141`)
+
+* `WI-0190` | `P1` | **The diagnostics dock is fixed to the browser window's right edge**
+  * *Description*: the panel leaves the page column and becomes `position: fixed; top: 0; right: 0; bottom: 0` at
+    `z-index: 25`, a `3rem` rail when closed and `min(22rem, 40vw)` when open. `.piq-shell` reserves the dock's width in
+    `padding-right`, so the top bar and the page end at the rail and nothing is covered — the user menu included. The
+    shell repaints when the dock opens or closes.
+  * *Acceptance Criteria*: the panel's right edge equals `window.innerWidth`, its top is `0` and its bottom
+    `window.innerHeight`, its computed position is `fixed`; the rail opens and closes the panel; the user menu is
+    hit-testable at its centre (not covered); the shell's reserved width follows the state; no package and no new
+    storage key.
+  * *Status*: `DONE` (WAVE-3.16, 2026-11-29)
+  * *Evidence*: `.piq-diagnostics` is `position: fixed; top: 0; right: 0; bottom: 0; z-index: 25`, `3rem` closed and
+    `min(22rem, 40vw)` open, and the panel renders beside the workspace rather than inside `<main>`; `.piq-shell`
+    reserves `padding-right: 3rem` (closed) and `min(22rem, 40vw)` (open) and repaints from `PiqDiagnosticsView.Changed`.
+    **Render evidence** (both themes): the shell route asserts the literal **`window-right|window-height|fixed`** — the
+    panel's right edge equals `window.innerWidth`, its top is `0` and its bottom `innerHeight`, its computed position is
+    `fixed` — and that the user menu is hit-testable at its centre (not covered by the dock). The panel opens and closes
+    from the rail. **1 unit fact** (`TheDiagnosticsPanelIsDockedToTheFarRightOfTheWindowAndNotInTheDrawer`).
+
 ---
 ## 6. Traceability Matrix & ID Reference
 
@@ -2167,6 +2202,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.13: The Docked Panel and the Settings Modal (`DEC-134`, `DEC-135` -> WI-0183, WI-0184)
       └── WAVE-3.14: Finding the Diagnostics Panel, and One Theme Control (`DEC-136`, `DEC-137` -> WI-0185, WI-0186)
       └── WAVE-3.15: The Right Dock, the User Menu, and a Scoped Agent Control (`DEC-138`..`DEC-140` -> WI-0187..WI-0189)
+      └── WAVE-3.16: The Dock at the Window's Edge (`DEC-141` -> WI-0190)
 ```
 
 ---

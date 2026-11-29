@@ -19,30 +19,32 @@ public sealed class PiqShellSurfacesTests
     private static string Settings => File.ReadAllText(Path.Combine(ClientRoot, "Shared", "PiqSettingsDialog.razor"));
 
     [Fact]
-    public void TheDiagnosticsPanelIsDockedToTheRightEdgeAndNotInTheDrawer()
+    public void TheDiagnosticsPanelIsDockedToTheFarRightOfTheWindowAndNotInTheDrawer()
     {
-        // WAVE-3.15 (DEC-138): the main panel is a row — the page scrolls in .piq-main-scroll on the left, the panel is
-        // flush against the window's right edge, full height.
-        var main = Layout.IndexOf("<main class=\"piq-main\">", StringComparison.Ordinal);
-        var scroll = Layout.IndexOf("<div class=\"piq-main-scroll\">", StringComparison.Ordinal);
-        var panel = Layout.IndexOf("<PiqDiagnosticsPanel />", StringComparison.Ordinal);
+        // WAVE-3.16 (DEC-141): the panel is fixed to the browser window's right edge, full height, outside the page
+        // column, and the shell reserves its width so the banner and the page end where the rail begins.
         var mainEnd = Layout.IndexOf("</main>", StringComparison.Ordinal);
+        var panel = Layout.IndexOf("<PiqDiagnosticsPanel />", StringComparison.Ordinal);
 
-        Assert.True(main >= 0, "The shell must render a main.piq-main area.");
-        Assert.True(scroll > main, "The page must scroll inside .piq-main-scroll.");
-        Assert.True(panel > scroll && panel < mainEnd, "The diagnostics panel must be the main area's second column.");
+        Assert.True(mainEnd >= 0, "The shell must render a main.piq-main area.");
+        Assert.True(panel > mainEnd, "The diagnostics panel must sit outside the page column.");
 
-        var mainRule = File.ReadAllText(Path.Combine(ClientRoot, "Layout", "PiqMainLayout.razor.css"));
-        Assert.Contains("flex-direction: row;", mainRule, StringComparison.Ordinal);
+        var layoutCss = File.ReadAllText(Path.Combine(ClientRoot, "Layout", "PiqMainLayout.razor.css"));
+        Assert.Contains("padding-right: 3rem;", RuleBlock(layoutCss, ".piq-shell {"), StringComparison.Ordinal);
+        Assert.Contains(
+            "padding-right: min(22rem, 40vw);",
+            RuleBlock(layoutCss, ".piq-shell.has-diagnostics-open {"),
+            StringComparison.Ordinal);
 
-        // Docked: a full-height rail with a left border, not a card with a margin and a rounded border on every side.
+        // Docked to the window: fixed to the right edge, full height, a rail when closed.
         var rule = RuleBlock(Stylesheet, ".piq-diagnostics {");
 
-        Assert.Contains("border-left: 1px solid var(--piq-border);", rule, StringComparison.Ordinal);
-        Assert.Contains("flex: 0 0 auto;", rule, StringComparison.Ordinal);
-        Assert.Contains("width: 2.75rem;", rule, StringComparison.Ordinal);
+        Assert.Contains("position: fixed;", rule, StringComparison.Ordinal);
+        Assert.Contains("top: 0;", rule, StringComparison.Ordinal);
+        Assert.Contains("right: 0;", rule, StringComparison.Ordinal);
+        Assert.Contains("bottom: 0;", rule, StringComparison.Ordinal);
+        Assert.Contains("width: 3rem;", rule, StringComparison.Ordinal);
         Assert.DoesNotContain("margin", rule, StringComparison.Ordinal);
-        Assert.DoesNotContain("position:", rule, StringComparison.Ordinal);
 
         // It left the tray: the drawer names no Diagnostics entry.
         Assert.DoesNotContain("piq-nav-diagnostics", Drawer, StringComparison.Ordinal);
