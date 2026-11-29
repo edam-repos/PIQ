@@ -2396,3 +2396,54 @@ parameter was never null, the absence paragraph always rendered, and `PiqReturnA
   route deliberately. A real opportunity with a thesis does not produce it.
 * **The harness is not a suite.** `Run-PiqTests.ps1` does not run it, so a `dotnet test`-only gate still cannot see a
   page; the wave's Definition of Done now names the two render commands.
+
+## WAVE-3.12 · Work Item `WI-0181` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.12` — opened by `DEC-133` on the human lead's direction that the diagnostics panel must not
+float at the bottom or the right, and must be an expandable panel the reader opens and closes as needed. *Scope*: the
+panel's placement in the shell. **No route, package, migration or recorded number changed.**
+
+### What was wrong
+
+`DEC-129`'s panel was delivered as a fixed overlay: `position: fixed; right: 0.75rem; bottom: 0.75rem; z-index: 40;
+width: min(48rem, 96vw)`. It covered the chart or table it was reporting on, never joined the reading column, and read
+as a browser notification. The lead asked for the opposite shape: part of the page, expandable and collapsible.
+
+### The panel in the page (`DEC-133`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| It renders inside the page's column, below the content | `PiqMainLayout.razor`: `<PiqDiagnosticsPanel />` is inside `<main class="piq-main">`, after `<article class="piq-content">`; `ThePanelIsPartOfThePageAndNotAFloatingOverlay` fails if it moves out |
+| It is not an overlay | computed `position` is **`static`** and its nearest `main.piq-main` ancestor is the page's — the shell route asserts the literal `static|in-main` |
+| The rule carries no floating geometry | `.piq-diagnostics` has no `position: fixed`/`absolute`, no `z-index`, no `right`/`bottom`, and `max-width: 78rem` instead of a viewport-relative width |
+| A quiet page shows the collapsed bar | the shell route reads `.piq-diagnostics-counts` = **"no issues"**; `PiqDiagnosticsTests` keeps `private bool expanded;` and the growth rule |
+| The reader expands it | clicking `.piq-diagnostics-toggle` yields `aria-expanded="true"` and renders `.piq-diagnostics-list` or `.piq-diagnostics-empty` — observed in both themes |
+| The reader collapses it again | the check clicks the same control a second time (the restore step) and the next route starts collapsed; no reload |
+| It still opens itself on a new issue, and Copy/Clear still work | unchanged code path (`OnDiagnosticsChanged`, `issues > lastIssueCount`); `PiqDiagnosticsTests` (7 facts) |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **670 passed / 0 failed** — 669 plus **1 fact** (the panel's placement contract) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** — unchanged; no API, route or schema touched |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **6 routes / 24 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **6 routes / 24 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed**, exit 0 |
+| Image | **`piq/webapi:3.3.10`**, id `sha256:522072b96acf844b9bb628188953d0ff7ddc5fa88811f30bd3eedc259854ab6f`, **158 049 558 B**, **347 files** |
+
+### Limits
+
+* **The panel now reflows the page when it opens.** That is the trade the direction asked for: an in-flow panel pushes
+  the end of the column down while open, where an overlay hid the surface instead.
+* **It sits at the end of the content.** On a long page a reader scrolls to it; it does not follow the viewport. A
+  sticky or docked variant would be a new decision (`DEC-133`).
+* **The screenshot still shows the collapsed bar** — the render check captures after it has asserted the expanded state
+  and collapsed it again, so the recorded image is the quiet default rather than the open list.
+
+### Discovered by the same conversation
+
+* **`WI-0182`** (logged `PROPOSED`, not absorbed): an analyst cannot add an opportunity — there is no route, no screen,
+  and the ingestion job only enriches opportunities that already have a row. The answer is recorded in the backlog, not in prose.

@@ -143,6 +143,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.9` | The Banner Tells the Truth (a sign-in the shell never repainted) | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.10` | The Detail Page and the Diagnostics Panel | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.11` | The Client Proves It Paints (render evidence, dark-mode library panels, component-system decision) | `EPIC-111` | 3 (+1 discovered) | `DONE` |
+| **Stage 3** | `WAVE-3.12` | The Diagnostics Panel Belongs to the Page (in-flow, reader-controlled) | `EPIC-111` | 1 (+1 discovered) | `DONE` |
 
 ---
 
@@ -1844,6 +1845,67 @@ component-test package), not the requirement. `WI-0180` is recorded here because
     `rgb(148, 163, 184)` (dark) to `rgb(91, 103, 115)` (light) — so the panel that used to be unreachable is now drawn
     and follows the theme.
 
+### WAVE-3.12: The Diagnostics Panel Belongs to the Page (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.12` — single wave, opened 2026-11-29 by `DEC-133` on the human lead's
+direction: the diagnostics panel must not float at the bottom or the right, and there must be an expandable panel the
+reader can expand or collapse as needed
+*Focus*: `DEC-129` gave failures a home, but the home was an overlay — `position: fixed` in the bottom-right corner,
+`min(48rem, 96vw)` wide, stacked above the page. It covers the surface it explains and never joins the reading column.
+This wave moves it into the shell's content column, below the page, and keeps it reader-controlled. **No route, package,
+recorded number or schema change.**
+*Wave Status*: `DONE` — `WI-0181` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md` § `WAVE-3.12`; closure record: `docs/handoff/Wave-3-12.md`); `WI-0182` (an analyst adds an opportunity) is logged `PROPOSED`. Release **0 warnings / 0 errors**; unit **670 passed / 0 failed**; integration **154 passed / 0 failed**; render check **6 routes / 24 assertions** in each theme; image `piq/webapi:3.3.10`; seam **7 checks, exit 0**
+from the same conversation.
+
+**The panel the lead asked for (`DEC-133`).** Collapsed, it is a bar — severity dot, "Diagnostics", the counts, a chevron
+— at the end of the reading column. Expanded, it lists the entries (newest first), or says that nothing has been
+recorded, with *Copy* and *Clear*. It still opens itself when a new issue arrives (`DEC-129`); it no longer covers the
+page, because it is part of it.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0181` | `P1` | The diagnostics panel sits in the page and the reader expands it | `DONE` |
+| `WI-0182` | `P2` | An analyst adds an opportunity to investigate | `PROPOSED` |
+
+#### The panel
+
+* `WI-0181` | `P1` | **The diagnostics panel sits in the page and the reader expands it**
+  * *Description*: `PiqDiagnosticsPanel` is rendered by the shell but styled as a fixed bottom-right overlay, so it covers
+    the chart or table it is reporting on and looks like a browser notification. It moves inside `main.piq-main`, below
+    the page content, in normal flow and at the reading column's width; the bar is the collapsed state and the chevron
+    expands it to the entries (or the empty state) and collapses it again.
+  * *Acceptance Criteria*: the panel's computed `position` is `static` and its nearest `main.piq-main` ancestor is the
+    page's; the collapsed bar is the default on a quiet page; pressing the chevron sets `aria-expanded="true"` and renders
+    the entries or the empty state; pressing it again collapses the panel without a reload; it still expands itself when
+    a new issue arrives; *Copy* and *Clear* remain available while expanded; no package and no new state.
+  * *Status*: `DONE` (WAVE-3.12, 2026-11-29)
+  * *Evidence*: `PiqMainLayout.razor` renders `<PiqDiagnosticsPanel />` inside `<main class="piq-main">`, below
+    `<article class="piq-content">`; the `.piq-diagnostics` rule no longer carries `position`, `right`, `bottom`,
+    `z-index` or a viewport width — it is a bordered surface at the reading column's width (`max-width: 78rem`) with its
+    bar as the collapsed state. **1 unit fact** (`ThePanelIsPartOfThePageAndNotAFloatingOverlay`: the panel is inside
+    `main`, and the rule has no fixed/absolute positioning and no stacking). **Render evidence**: the shell route asserts
+    the computed `position` is **`static`** and the panel's nearest `main.piq-main` ancestor is the page's
+    (`static|in-main`), then clicks the chevron and observes `aria-expanded="true"` with the entries or the empty state
+    rendered (24 assertions per theme, both themes). The self-expansion on a new issue, the collapsed default, *Copy* and
+    *Clear* are unchanged (`PiqDiagnosticsTests`, 7 facts).
+
+#### Discovered by the question, not absorbed
+
+* `WI-0182` | `P2` | **An analyst adds an opportunity to investigate**
+  * *Description*: there is no way — in the client or over the API — to add an opportunity. `OpportunityEndpoints` is a
+    read surface, and no scheduled job creates one either: `MarketDataIngestionJob` reads the symbols of **existing**
+    canonical opportunities (`ITrackedOpportunityReader`, from `Opportunities`) and enriches them, so a symbol the store
+    has no row for is never collected. The deployment store's only rows were written by a tool in SQL — the `SMOKE-ZZ`
+    fixture (`DEC-118`). The client is read-only (`DEC-090`), so an onboarding form would be the first client write path
+    and needs the same decision `WI-0112` needs (a route or a gateway, the capability it requires, the audit row it
+    writes, the application-credential story `WI-0097` records as missing).
+  * *Acceptance Criteria*: a recorded decision picks the shape (an authenticated onboarding route that records the
+    symbol and starts the provider read, or a symbol subscription the connector scheduler owns) and names the capability,
+    the audit row and the duplicate-symbol behaviour; the analyst can name a symbol and see it appear in the list with
+    the reads the platform actually recorded, or see a refusal that says why; no secret is compiled into the bundle; the
+    read-only posture of `DEC-090` is amended for this one write, with the amendment recorded.
+  * *Status*: `PROPOSED`
+
 ---
 ## 6. Traceability Matrix & ID Reference
 
@@ -1895,6 +1957,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.9: The Banner Tells the Truth (-> WI-0176, WI-0177)
       └── WAVE-3.10: The Detail Page and the Diagnostics Panel (`DEC-129` -> WI-0178, WI-0179)
       └── WAVE-3.11: The Client Proves It Paints (`DEC-130`, `DEC-131`, `DEC-132` -> WI-0096, WI-0170, WI-0114, WI-0180)
+      └── WAVE-3.12: The Diagnostics Panel Belongs to the Page (`DEC-133` -> WI-0181; `WI-0182` `PROPOSED`)
 ```
 
 ---

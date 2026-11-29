@@ -1262,18 +1262,15 @@ code {
     text-transform: uppercase;
 }
 
-/* Diagnostics panel (WAVE-3.10, DEC-129): a thin bar until something is wrong, then an expandable list of what the
-   client recorded. Fixed to the corner so it never reflows a reading surface, and collapsed so it never covers one. */
+/* Diagnostics panel (WAVE-3.10, DEC-129; placement WAVE-3.12, DEC-133): a thin bar until something is wrong, then an
+   expandable list of what the client recorded. It is part of the shell's reading column — below the page, in normal
+   flow — so a reader opens and closes it in place instead of chasing an overlay that covers the surface it explains. */
 .piq-diagnostics {
-    position: fixed;
-    right: 0.75rem;
-    bottom: 0.75rem;
-    z-index: 40;
-    width: min(48rem, 96vw);
+    max-width: 78rem;
+    margin: 1.25rem 0 0;
     background: var(--piq-surface);
     border: 1px solid var(--piq-border);
     border-radius: var(--piq-radius);
-    box-shadow: var(--piq-shadow-soft);
     overflow: hidden;
 }
 
@@ -1283,6 +1280,7 @@ code {
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.3rem 0.5rem;
+    background: var(--piq-surface-2);
 }
 
 .piq-diagnostics-toggle {
@@ -1297,7 +1295,11 @@ code {
     cursor: pointer;
     padding: 0.15rem 0.25rem;
     text-align: left;
+    border-radius: calc(var(--piq-radius) - 4px);
 }
+
+.piq-diagnostics-toggle:hover { background: var(--piq-accent-weak); }
+.piq-diagnostics-toggle:focus-visible { outline: 2px solid var(--piq-accent); outline-offset: 1px; }
 
 .piq-diagnostics-dot {
     width: 0.55rem;

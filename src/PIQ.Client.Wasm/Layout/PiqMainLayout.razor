@@ -16,13 +16,15 @@
                 <article class="piq-content">
                     @Body
                 </article>
+
+                @* WAVE-3.10 (DEC-129) gave failures a home; WAVE-3.12 (DEC-133) put that home in the page: the panel is
+                   part of the reading column, below the content, so it reports beside the surface instead of covering it.
+                   It is collapsed to a bar until the reader opens it or a new issue arrives. *@
+                <PiqDiagnosticsPanel />
             </main>
         </div>
 
         <PiqAgentDrawer IsOpen="Drawer.IsOpen" OnClose="CloseAgentDrawer" />
-
-        @* WAVE-3.10: the diagnostics panel is part of the shell, so every page — signed in or not — reports into it. *@
-        <PiqDiagnosticsPanel />
     </div>
 </CascadingValue>
 

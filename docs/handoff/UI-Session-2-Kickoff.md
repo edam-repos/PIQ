@@ -12,14 +12,14 @@ proposed name above is a proposal; nothing is scheduled.
 
 | Fact | Value |
 | :--- | :--- |
-| Build / suites | Release **0 warnings / 0 errors** · unit **669 passed** · integration **154 passed** |
-| Render evidence | `pwsh -File tools/Invoke-ClientRenderCheck.ps1` → **6 routes / 21 assertions**, exit 0 · `-Theme dark` → the same, exit 0 |
+| Build / suites | Release **0 warnings / 0 errors** · unit **670 passed** · integration **154 passed** |
+| Render evidence | `pwsh -File tools/Invoke-ClientRenderCheck.ps1` → **6 routes / 24 assertions**, exit 0 · `-Theme dark` → the same, exit 0 |
 | Deployment check | `pwsh -File tools/Invoke-HostedSmokeTest.ps1` → **14 claims**, exit 0 |
-| Image | `piq/webapi:3.3.9` — API + the WASM client under `wwwroot` (**347 files**) |
+| Image | `piq/webapi:3.3.10` — API + the WASM client under `wwwroot` (**347 files**) |
 | The app | <http://localhost:5100> — the API serves the client from the same origin (`DEC-124`) |
 | Theme | light is the default, dark one toggle away; **both chart libraries follow it** (`WI-0170`) |
 | Session | 30-day development token, one `piq-session` record restored before first paint (`DEC-128`) |
-| Diagnostics | one bounded sink + a panel, collapsed until an issue (`DEC-129`) |
+| Diagnostics | one bounded sink + a panel in the reading column, collapsed until an issue (`DEC-129`, placement `DEC-133`) |
 
 **What the last session settled, and got** (do not re-litigate): the render gate (`DEC-131`), the two library panels
 (`WI-0170`), the component system (`DEC-132`), and the dashboard's dead attribution panel (`WI-0180`).
@@ -57,6 +57,7 @@ proposed name above is a proposal; nothing is scheduled.
 
 | Item | Title | Why it matters |
 | :--- | :--- | :--- |
+| `WI-0182` | **An analyst adds an opportunity to investigate** | There is no route and no screen for it, and ingestion only enriches existing opportunities, so this is the write path an analyst asks for first |
 | `WI-0112` | A thesis-authoring write path | The client is read-only; authoring is its own decision (the largest scope here) |
 | `WI-0114`-adjacent screens | Risk-model, analogue and calibration surfaces | `DEC-108`: a surface is a decision, and these have no screen |
 | `WI-0139` | A risk workbench surface over the cohort reads | Composition of closed reads, not arithmetic |
@@ -85,11 +86,11 @@ pwsh -File tools/Start-HostedGroup.ps1                 # dev group + image + sto
 dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 669 / 0
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 670 / 0
 pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 154 / 0 (needs the development group)
 pwsh -File tools/Invoke-HostedSmokeTest.ps1            # 14 claims
 pwsh -File tools/Seed-RenderFixture.ps1                # once per disposable store; bars/attribution/contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1          # 6 routes / 21 assertions (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1          # 6 routes / 24 assertions (light)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark
 pwsh -File tools/Verify-SessionSeam.ps1                # 7 checks, exit 0
 ```

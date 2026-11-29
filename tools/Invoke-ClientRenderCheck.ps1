@@ -248,7 +248,16 @@ $routes = @(
             @{ type = 'text'; selector = '.piq-diagnostics-counts'; contains = 'no issues'; description = 'the diagnostics panel is quiet' }
             @{ type = 'count'; selector = '.piq-nav'; atLeast = 1; description = 'the navigation drawer is in the shell' }
             @{ type = 'count'; selector = '.piq-topbar'; atLeast = 1; description = 'the top app bar is in the shell' }
+            @{ type = 'expression'; expression = "(() => { const p = document.querySelector('.piq-diagnostics'); if (!p) { return 'missing'; } const main = p.closest('main.piq-main'); return getComputedStyle(p).position + '|' + (main ? 'in-main' : 'outside-main'); })()"; equals = 'static|in-main'; description = 'the diagnostics panel is part of the page, not an overlay (DEC-133)' }
         )
+        then = @{
+            action     = "document.querySelector('.piq-diagnostics-toggle').click(); true"
+            restore    = "document.querySelector('.piq-diagnostics-toggle').click(); true"
+            assertions = @(
+                @{ type = 'attribute'; selector = '.piq-diagnostics-toggle'; name = 'aria-expanded'; equals = 'true'; description = 'the reader expands the panel' }
+                @{ type = 'count'; selector = '.piq-diagnostics-list, .piq-diagnostics-empty'; atLeast = 1; description = 'the expanded panel shows its entries or its empty state' }
+            )
+        }
     }
     @{
         name       = 'opportunities'
