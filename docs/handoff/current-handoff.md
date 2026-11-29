@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.12` |
-| **Wave range covered** | `WAVE-3.12` — single wave, opened 2026-11-29 on the lead's Level-1 direction (`DEC-133`) that the diagnostics panel must not float at the bottom or the right and must be an expandable panel |
-| **Work-item range** | `WI-0181` (the panel in the page) and the discovered `WI-0182` (an analyst adds an opportunity, `PROPOSED`); last allocated `WI-0182`. **39 items remain `PROPOSED`** |
-| **Wave status** | **`DONE`** — `WAVE-3.12` moves the diagnostics panel into the shell's reading column and keeps it reader-controlled (2026-11-29); the programme remains closed (Stages 1–3, 38 waves, 142 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
+| **Session** | `Session: Stage-3-Wave-3.13` |
+| **Wave range covered** | `WAVE-3.13` — single wave, opened 2026-11-29 on the lead's Level-1 directions (`DEC-134`, `DEC-135`): dock the diagnostics panel to the bottom edge, and put settings at the bottom of the drawer behind a modal |
+| **Work-item range** | `WI-0183` (the dock) and `WI-0184` (the settings modal); last allocated `WI-0184`. **39 items remain `PROPOSED`**, `WI-0182` among them |
+| **Wave status** | **`DONE`** — `WAVE-3.13` docks the panel and adds the settings surface (2026-11-29); the programme remains closed (Stages 1–3, 39 waves, 144 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | The diagnostics panel is part of the page (`DEC-133`): rendered inside `main.piq-main` below the content, no fixed positioning or stacking, `static|in-main` asserted by the render check, a chevron that expands to the entries and collapses again; **1 unit fact**, **24 render assertions** per theme, image `piq/webapi:3.3.10` |
-| **Next work item** | **None is `READY`.** `WI-0182` (add an opportunity) and `WI-0112` (thesis authoring) both need a **Level-1 decision**; the seed is `docs/handoff/UI-Session-2-Kickoff.md`, and `Programme-Close.md` §5 names the programme's three tracks |
+| **Completed in this session** | The diagnostics panel is docked (`DEC-134`): `main.piq-main` is a scrolling page above a flush, full-width panel — asserted `docked|full|static` in both themes · Settings in the drawer's bottom, opening a modal (`DEC-135`): Appearance (theme), Session (principal, capabilities, expiry, Sign out), About (API origin, client version), Escape/backdrop/Close, no new storage key · **2 unit facts**, **7 routes / 31 render assertions** per theme, image `piq/webapi:3.3.11` |
+| **Next work item** | **None is `READY`.** `WI-0182` (add an opportunity — the plan is recorded in the item) and `WI-0112` (thesis authoring) need a **Level-1 decision**; seed `docs/handoff/UI-Session-2-Kickoff.md` |
 
 ---
 
@@ -56,7 +56,9 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0170` | The ApexCharts and Plotly panels in dark mode | `DONE` | palette from `--piq-chart-*` via `js/piq-chart-theme.js` + `PiqChartTheme`; both components rebuild options/layouts and recreate the chart on a palette key; **7 unit facts**; render evidence: light `rgb(91, 103, 115)` / dark `rgb(148, 163, 184)` labels, repaint proved both ways |
 | `WI-0114` | The component-system decision | `DONE` | `DEC-132`: the hand-written arm is the delivery standard; `DEC-061` closed; a future system needs its own Level-1 decision |
 | `WI-0181` | The diagnostics panel sits in the page and the reader expands it | `DONE` | `PiqMainLayout` renders it inside `main.piq-main`; the rule has no fixed positioning or stacking; render check asserts `static|in-main` and the expand/collapse (`aria-expanded`, the list/empty state); **1 unit fact** |
-| `WI-0182` | An analyst adds an opportunity to investigate | `PROPOSED` | No route and no screen; opportunities arrive only through connector ingestion (`PIQ:Scheduling:Enabled`, provider keys), which the hosted group disables. Needs a decision on the write path, capability, audit row and `DEC-090` amendment |
+| `WI-0182` | An analyst adds an opportunity to investigate | `PROPOSED` | No route and no screen; the ingestion job only enriches existing rows. Needs a decision on the write path, capability, audit row and `DEC-090` amendment; the plan is in the item |
+| `WI-0183` | The diagnostics panel docks to the bottom edge of the main panel | `DONE` | `main.piq-main` is a two-row column; the panel is flush, full width, `border-top` only; render check asserts `docked|full|static` and the expand/collapse; **1 unit fact** |
+| `WI-0184` | Settings at the bottom of the drawer, in a modal | `DONE` | Settings action pinned by `margin-top: auto`; `PiqSettingsDialog` with Appearance/Session/About, Escape/backdrop/Close; theme change observed inside the modal in both directions; no new storage key; **1 unit fact** |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.11` section is the newest). Wave closure:
 `docs/handoff/Wave-3-11.md`. The client's earlier evidence stays under the sections each wave wrote; decisions
@@ -77,12 +79,12 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false  
 # Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 670 passed / 0 failed → verified 2026-11-29
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 672 passed / 0 failed → verified 2026-11-29
 pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 154 passed / 0 failed → verified 2026-11-28
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 6 routes / 24 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 7 routes / 31 assertions, exit 0 (light)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 
@@ -104,7 +106,7 @@ pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, e
 
 ```powershell
 pwsh -File tools/Start-HostedGroup.ps1              # the whole check, in order: groups, schema, image, migrations, 9 claims
-pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.10; prints id, size, digest
+pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.11; prints id, size, digest
 docker compose -f compose.hosted.yaml up -d         # system-of-record (1435) + api (5100)
 # the schema is applied by an operator, never at startup:
 $env:PIQ_SQLSERVER_CONNECTION = 'Server=localhost,1435;Database=PIQ_SystemOfRecord;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=True;'
@@ -164,7 +166,7 @@ curl -s -X POST ... /api/analytics/moif/calibration?ids={id},{id}          # rec
 ```
 PIQ.slnx · global.json (SDK 11.0.100 / latestPatch, DEC-077) · Directory.Build.props (C# 13, nullable,
                           warnings-as-errors) · compose.yaml (postgres, catalog-mssql, rabbitmq) ·
-                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.10) · .env.example
+                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.11) · .env.example
 deploy/Dockerfile        the runtime image: aspnet:10.0, API at the root + client under wwwroot, non-root, 8080 (DEC-121, DEC-124)
 tools/Build-PiqImage.ps1 publish + build + digest          tools/Invoke-HostedSmokeTest.ps1  the four facts (DEC-122)
 src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
@@ -193,15 +195,15 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
                          PiqChartTheme) · wwwroot/js (theme, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     670 tests      tests/PIQ.IntegrationTests/ 154 tests
+tests/PIQ.UnitTests/     672 tests      tests/PIQ.IntegrationTests/ 154 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
-docs/handoff/            Wave closures … Wave-3-8, Wave-3-9, Wave-3-10, Wave-3-11, Wave-3-12 ·
+docs/handoff/            Wave closures … Wave-3-9, Wave-3-10, Wave-3-11, Wave-3-12, Wave-3-13 ·
                          UI-Session-Kickoff.md (this session's seed) · UI-Session-2-Kickoff.md (the next) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-133)
+                         decisions-log (DEC-001 … DEC-135)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
@@ -247,9 +249,14 @@ docs/handoff/            Wave closures … Wave-3-8, Wave-3-9, Wave-3-10, Wave-3
   per route, and its numbers go into the validation record rather than into `Run-PiqTests.ps1`.
 - **The render fixture is not data** (`DEC-118`'s posture). `tools/Seed-RenderFixture.ps1` writes eight bars, one
   reconciling attribution and six contracts onto `SMOKE-ZZ` in the disposable container; `down -v` deletes them.
-- **The diagnostics panel is part of the page** (`DEC-129`, placement `DEC-133`). It renders inside `main.piq-main`,
-  below the content, in normal flow — no fixed positioning and no stacking — collapsed to a bar until the reader opens
-  it from the chevron or a new issue arrives. An overlay or a docked variant would be a new decision.
+- **The diagnostics panel is docked to the bottom of the main panel** (`DEC-129`, docked `DEC-134`). `main.piq-main` is
+  a two-row column: the page scrolls in `.piq-main-scroll` above, and the panel is flush against the bottom edge — full
+  width, `border-top` only, no margin, no rounded corners, no `position`. The collapsed bar is always reachable; expanded,
+  it grows upward and the content area shrinks. An overlay, or docking right, would be a new decision.
+- **Settings live at the bottom of the drawer, behind a modal** (`DEC-135`). The entry is pinned by `margin-top: auto`;
+  the modal carries Appearance (the theme, the existing `piq-theme` key), Session (principal, capabilities, expiry, Sign
+  out) and About (API origin, client version), dismissible by Escape, backdrop and Close. Host configuration is not
+  editable in the browser, and the dialog says so.
 - **Every bundle file is served, and a miss is a 404.** An extension the framework does not know (the ICU `.dat`) travels as `application/octet-stream`; a missing asset is a problem 404, never a 401 (`WAVE-3.6`). Static files are registered before routing, because a catch-all endpoint is selected during routing and static files defer to it.
 - **A bundle that is absent is a named absence.** A host with no `wwwroot` says so at startup and answers a problem
   document at the first navigation (`DEC-090`); it never returns an empty 200 or an HTML page over `/api`.
@@ -300,21 +307,26 @@ docs/handoff/            Wave closures … Wave-3-8, Wave-3-9, Wave-3-10, Wave-3
 
 **`WAVE-3.11` turned "the page renders" into a recorded observation.** The lead opened the UI session (`DEC-130`) with
 three items and chose the package-free evidence route (`DEC-131`): `tools/Invoke-ClientRenderCheck.ps1` seeds a real
-session, drives the installed Chrome over the DevTools protocol and holds **6 routes / 24 assertions** in each theme with
+session, drives the installed Chrome over the DevTools protocol and holds **7 routes / 31 assertions** in each theme with
 a PNG per route. It found `WI-0180` on its first run (the dashboard's attribution panel was bound to a string literal and
 could never draw), proved `WI-0170` in both themes and in the toggle direction, and `DEC-132` closed the component-system
 question (`DEC-061`).
 
-**`WAVE-3.12` put the diagnostics panel in the page** (`DEC-133`, 2026-11-29): the lead's direction was that it must not
-float at the bottom or the right and must be expandable, so it now renders inside the reading column below the content,
-`static|in-main` by assertion, with a chevron the reader opens and closes. Answering the same conversation exposed
-`WI-0182`: **an analyst still cannot add an opportunity** — no route, no screen, only connector ingestion.
+**`WAVE-3.12` put the diagnostics panel in the page** (`DEC-133`, 2026-11-29), and **`WAVE-3.13` docked it** (`DEC-134`):
+it is flush against the bottom edge of the main panel, full width, with the page scrolling above it, asserted
+`docked|full|static` in both themes. The same conversation exposed `WI-0182` — **an analyst still cannot add an
+opportunity**: no route, no screen, and the ingestion job only enriches rows that already exist.
+
+**`WAVE-3.13` also gave the client its settings surface** (`DEC-135`): Settings at the bottom of the left drawer opens a
+modal with Appearance (theme), Session (principal, capabilities, expiry, Sign out) and About (API origin, client version).
+The only stored preference is still `piq-theme`; host configuration is not editable from the browser and the dialog says
+so.
 
 **The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **39 work items
 remain `PROPOSED`** — registered in `docs/handoff/Programme-Close.md` §3 under six themes, each with the trigger that
 would make it worth doing. Nothing is scheduled, so a next session needs a **Level-1 decision** recorded as its own
-`DEC-` entry, exactly as `DEC-125` opened `WAVE-3.4`, `DEC-130` opened `WAVE-3.11`, `DEC-133` opened `WAVE-3.12` and
-`DEC-126` closed the programme.
+`DEC-` entry, exactly as `DEC-125` opened `WAVE-3.4`, `DEC-130` opened `WAVE-3.11`, `DEC-133` opened `WAVE-3.12`,
+`DEC-134`/`DEC-135` opened `WAVE-3.13` and `DEC-126` closed the programme.
 
 `docs/handoff/Programme-Close.md` §5 names the three tracks in the order this programme would take them — deployability
 and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), the agent runtime (`WI-0092`,
@@ -323,7 +335,7 @@ anything.
 
 | Session | Waves | State |
 | :--- | :--- | :--- |
-| `Stage-3-Wave-3.13` (proposed) | UI — an opportunity the analyst can add, or the thesis authoring path | **`DEFERRED`** — seed `docs/handoff/UI-Session-2-Kickoff.md`; needs its own Level-1 `DEC-` |
+| `Stage-3-Wave-3.14` (proposed) | UI — an opportunity the analyst can add (the `WI-0182` plan), or the thesis authoring path (`WI-0112`) | **`DEFERRED`** — seed `docs/handoff/UI-Session-2-Kickoff.md`; needs its own Level-1 `DEC-` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the

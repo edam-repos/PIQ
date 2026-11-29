@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject PiqSessionState Session
+@inject PiqChartTheme ChartTheme
 @inject NavigationManager Navigation
 @inject IJSRuntime Javascript
 
@@ -57,12 +58,29 @@
     /// which is not the same moment as the page underneath (`WAVE-3.9`): a sign-in navigates and replaces the page, and
     /// the shell around it has no reason to re-render unless it is subscribed.
     /// </summary>
-    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+
+        // WAVE-3.13 (DEC-135): the theme can also change from the settings modal, so the label follows the one theme
+        // service rather than the last value this component happened to read.
+        ChartTheme.Changed += OnThemeChanged;
+    }
 
     /// <inheritdoc />
-    public void Dispose() => Session.Changed -= OnSessionChanged;
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        ChartTheme.Changed -= OnThemeChanged;
+    }
 
     private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnThemeChanged() => _ = InvokeAsync(() =>
+    {
+        theme = ChartTheme.Palette.Theme;
+        StateHasChanged();
+    });
 
     private string ThemeLabel => theme == "dark" ? "Light theme" : "Dark theme";
 
@@ -76,6 +94,7 @@
     {
         try
         {
+            await ChartTheme.StartAsync();
             themeModule = await Javascript.InvokeAsync<IJSObjectReference>("import", ThemeModule);
             theme = await themeModule.InvokeAsync<string>("get");
         }

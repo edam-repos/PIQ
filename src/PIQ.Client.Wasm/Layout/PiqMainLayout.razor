@@ -9,27 +9,35 @@
                       OnToggleAgentDrawer="ToggleAgentDrawer" />
 
         <div class="piq-workspace">
-            <PiqNavDrawer IsOpen="navigationOpen" OnNavigated="CloseNavigation" />
+            <PiqNavDrawer IsOpen="navigationOpen"
+                          OnNavigated="CloseNavigation"
+                          OnOpenSettings="OpenSettings" />
 
             <main class="piq-main">
-                <PiqBreadcrumbs />
-                <article class="piq-content">
-                    @Body
-                </article>
+                <div class="piq-main-scroll">
+                    <PiqBreadcrumbs />
+                    <article class="piq-content">
+                        @Body
+                    </article>
+                </div>
 
-                @* WAVE-3.10 (DEC-129) gave failures a home; WAVE-3.12 (DEC-133) put that home in the page: the panel is
-                   part of the reading column, below the content, so it reports beside the surface instead of covering it.
-                   It is collapsed to a bar until the reader opens it or a new issue arrives. *@
+                @* WAVE-3.10 (DEC-129) gave failures a home; WAVE-3.13 (DEC-134) docks that home to the bottom edge of
+                   this panel. The page scrolls above it, the bar is always reachable, and it is part of the layout —
+                   never an overlay — so it cannot cover what it reports on. *@
                 <PiqDiagnosticsPanel />
             </main>
         </div>
 
         <PiqAgentDrawer IsOpen="Drawer.IsOpen" OnClose="CloseAgentDrawer" />
+
+        @* WAVE-3.13 (DEC-135): the settings surface the drawer opens; the shell owns only the open flag. *@
+        <PiqSettingsDialog IsOpen="settingsOpen" OnClose="CloseSettings" />
     </div>
 </CascadingValue>
 
 @code {
     private bool navigationOpen = true;
+    private bool settingsOpen;
 
     /// <inheritdoc />
     protected override void OnInitialized() => Drawer.Changed += OnDrawerChanged;
@@ -49,4 +57,8 @@
     private void CloseAgentDrawer() => Drawer.Close();
 
     private void OnDrawerChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OpenSettings() => settingsOpen = true;
+
+    private void CloseSettings() => settingsOpen = false;
 }

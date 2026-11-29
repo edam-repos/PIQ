@@ -1,3 +1,7 @@
+@*
+    WAVE-3.13 (DEC-135): the drawer holds the four pages and, pinned to its bottom, Settings — where a reader looks for
+    it. Settings is an action, not a page: it raises OnOpenSettings and the shell opens the modal.
+*@
 <nav class="piq-nav @(IsOpen ? "is-open" : null)" aria-label="Primary navigation">
     <NavLink class="piq-nav-link" href="" Match="NavLinkMatch.All" @onclick="NotifyNavigated">
         Opportunities
@@ -11,6 +15,10 @@
     <NavLink class="piq-nav-link" href="components" @onclick="NotifyNavigated">
         Category B components
     </NavLink>
+
+    <button type="button" class="piq-nav-link piq-nav-action piq-nav-settings" @onclick="OpenSettings">
+        <span aria-hidden="true">&#9881;</span> Settings
+    </button>
 </nav>
 
 @code {
@@ -22,5 +30,11 @@
     [Parameter]
     public EventCallback OnNavigated { get; set; }
 
+    /// <summary>Raised when the reader asks for the settings modal (WAVE-3.13, <c>DEC-135</c>).</summary>
+    [Parameter]
+    public EventCallback OnOpenSettings { get; set; }
+
     private Task NotifyNavigated() => OnNavigated.InvokeAsync();
+
+    private Task OpenSettings() => OnOpenSettings.InvokeAsync();
 }

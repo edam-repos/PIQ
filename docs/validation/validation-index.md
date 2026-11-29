@@ -2447,3 +2447,60 @@ as a browser notification. The lead asked for the opposite shape: part of the pa
 
 * **`WI-0182`** (logged `PROPOSED`, not absorbed): an analyst cannot add an opportunity — there is no route, no screen,
   and the ingestion job only enriches opportunities that already have a row. The answer is recorded in the backlog, not in prose.
+
+## WAVE-3.13 · Work Items `WI-0183`, `WI-0184` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.13` — opened by `DEC-134` and `DEC-135` on the human lead's two directions: the diagnostics
+panel must fully dock at the bottom of the main window (it still floated a little), and the settings/configuration must
+sit at the bottom of the left drawer and open a modal. *Scope*: the shell's layout and its settings surface. **No route,
+package, new storage key or schema changed.**
+
+### The dock (`WI-0183`, `DEC-134`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The panel's bottom edge is the main panel's | shell route computes both rects: the literal **`docked`**, i.e. the difference is ≤ 1 px |
+| It spans the main panel | the same probe reports **`full`** — the widths differ by ≤ 1 px |
+| It is part of the layout, not an overlay | the probe appends the computed `position`: **`static`**; `TheDiagnosticsPanelIsDockedToTheBottomEdgeOfTheMainColumn` fails if a `position` returns to the rule |
+| The page scrolls above it | `main.piq-main` is a two-row flex column; `.piq-main-scroll` owns `overflow-y: auto`; the shell is viewport-height with no page scroll |
+| It is flush, not a card | the rule has `flex: 0 0 auto`, `border-top`, `border-radius: 0` and **no margin** |
+| It still expands and collapses, and still auto-opens on an issue | the shell route clicks the chevron: `aria-expanded="true"` and the entries/empty state render, then restores; `PiqDiagnosticsTests` keeps the growth rule |
+
+### The settings modal (`WI-0184`, `DEC-135`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| Settings is pinned to the bottom of the drawer | `PiqNavDrawer` renders the action after the four links; `.piq-nav-settings` has `margin-top: auto` and a top border; `.piq-nav.is-open` is a flex column |
+| It opens a modal over the page | the settings route observes `[role="dialog"][aria-modal="true"]` after clicking the entry |
+| The modal has its three sections | the same route reads `Appearance`, `Session` and `About` from the rendered dialog |
+| The theme choice works and the page follows | choosing the other theme sets `html[data-theme]` to it — observed **dark** in the light run and **light** in the dark run — and the top bar/`PiqChartTheme` subscription carries it to the charts |
+| It can be dismissed | Escape, the backdrop and Close are wired; the route closes it through the header button and the next route starts with no dialog |
+| No second storage key | the dialog contains no `localStorage`; the only preference is the existing `piq-theme` (`PiqShellSurfacesTests`) |
+| Session facts are real | the modal prints the principal, the granted capabilities (`Analytics.Execute, Opportunity.Read, Thesis.Read`) and the expiry (`2026-12-29 07:25` local) from the restored session |
+| Host configuration is not editable | the About section says connector keys, the scheduler and CORS live in the API's configuration files |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **672 passed / 0 failed** — 670 plus **2 facts** (`PiqShellSurfacesTests`) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** — unchanged; no API, route or schema touched |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **7 routes / 31 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **7 routes / 31 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed**, exit 0 |
+| Image | **`piq/webapi:3.3.11`**, id `sha256:179cef263478ba65946ccb71c0ef093f601ed46000b4cf01ba8d8bec7029a54f`, **158 064 353 B**, **347 files** |
+
+### Limits
+
+* **The modal is same-page.** It has no route, so it cannot be linked to or opened from a URL; a settings *page* would be
+  its own decision.
+* **Theme is per browser.** The modal edits the same `piq-theme` record the top-bar toggle owns; there is no per-user
+  server-side preference, and none is claimed.
+* **The client version reads the assembly version** (`1.0.0.0` today), which is honest but not informative; a release
+  stamp would be its own change.
+* **The dock reserves height when expanded.** The content scroll area shrinks while the panel is open — the intended
+  trade of docking over overlaying.
+* **`WI-0182` (add an opportunity) remains `PROPOSED`.** This wave answered the settings and dock directives; the
+  symbol-onboarding plan is recorded in the backlog item and awaits its own decision.

@@ -238,6 +238,10 @@ $otherSelector = if ($Theme -eq 'dark') { ':root {' } else { 'html[data-theme="d
 $otherTheme = if ($Theme -eq 'dark') { 'light' } else { 'dark' }
 $otherChartText = Read-ThemeToken -Stylesheet $stylesheet -Selector $otherSelector -Name '--piq-chart-text'
 
+# The settings modal's two theme buttons are Light then Dark, in that order in the markup.
+$themeButtonIndex = if ($Theme -eq 'light') { 1 } else { 0 }
+$restoreThemeIndex = if ($Theme -eq 'light') { 0 } else { 1 }
+
 $routes = @(
     @{
         name       = 'shell'
@@ -248,14 +252,36 @@ $routes = @(
             @{ type = 'text'; selector = '.piq-diagnostics-counts'; contains = 'no issues'; description = 'the diagnostics panel is quiet' }
             @{ type = 'count'; selector = '.piq-nav'; atLeast = 1; description = 'the navigation drawer is in the shell' }
             @{ type = 'count'; selector = '.piq-topbar'; atLeast = 1; description = 'the top app bar is in the shell' }
-            @{ type = 'expression'; expression = "(() => { const p = document.querySelector('.piq-diagnostics'); if (!p) { return 'missing'; } const main = p.closest('main.piq-main'); return getComputedStyle(p).position + '|' + (main ? 'in-main' : 'outside-main'); })()"; equals = 'static|in-main'; description = 'the diagnostics panel is part of the page, not an overlay (DEC-133)' }
+            @{ type = 'expression'; expression = "(() => { const m = document.querySelector('main.piq-main'); const p = document.querySelector('.piq-diagnostics'); if (!m || !p) { return 'missing'; } const mr = m.getBoundingClientRect(); const pr = p.getBoundingClientRect(); const docked = Math.abs(mr.bottom - pr.bottom) <= 1 ? 'docked' : 'gap=' + Math.round(mr.bottom - pr.bottom); const full = Math.abs(mr.width - pr.width) <= 1 ? 'full' : 'width=' + Math.round(pr.width) + '/' + Math.round(mr.width); return docked + '|' + full + '|' + getComputedStyle(p).position; })()"; equals = 'docked|full|static'; description = 'the diagnostics panel is docked to the bottom edge of the main panel (DEC-134)' }
         )
         then = @{
             action     = "document.querySelector('.piq-diagnostics-toggle').click(); true"
             restore    = "document.querySelector('.piq-diagnostics-toggle').click(); true"
             assertions = @(
-                @{ type = 'attribute'; selector = '.piq-diagnostics-toggle'; name = 'aria-expanded'; equals = 'true'; description = 'the reader expands the panel' }
+                @{ type = 'attribute'; selector = '.piq-diagnostics-toggle'; name = 'aria-expanded'; equals = 'true'; description = 'the reader expands the docked panel' }
                 @{ type = 'count'; selector = '.piq-diagnostics-list, .piq-diagnostics-empty'; atLeast = 1; description = 'the expanded panel shows its entries or its empty state' }
+            )
+        }
+    }
+    @{
+        name       = 'settings'
+        path       = '/'
+        waitFor    = '.piq-nav-settings'
+        assertions = @(
+            @{ type = 'count'; selector = '.piq-nav-settings'; atLeast = 1; description = 'the drawer holds a Settings entry (DEC-135)' }
+            @{ type = 'text'; selector = '.piq-nav-settings'; contains = 'Settings'; description = 'the entry is named Settings' }
+        )
+        # Opens the modal and chooses the opposite theme, then restores the run's theme and closes. The poll is what makes
+        # the two-step interaction deterministic: the modal is rendered by Blazor after the click.
+        then = @{
+            action     = "new Promise((resolve) => { document.querySelector('.piq-nav-settings').click(); const timer = setInterval(() => { const buttons = document.querySelectorAll('.piq-theme-choice button'); if (buttons.length > 1) { clearInterval(timer); buttons[$themeButtonIndex].click(); resolve(true); } }, 50); })"
+            restore    = "new Promise((resolve) => { const buttons = document.querySelectorAll('.piq-theme-choice button'); buttons[$restoreThemeIndex].click(); document.querySelector('.piq-modal-header button').click(); resolve(true); })"
+            assertions = @(
+                @{ type = 'count'; selector = '[role="dialog"][aria-modal="true"]'; atLeast = 1; description = 'the settings modal opens' }
+                @{ type = 'text'; selector = '.piq-modal'; contains = 'Appearance'; description = 'the modal carries the appearance section' }
+                @{ type = 'text'; selector = '.piq-modal'; contains = 'Session'; description = 'the modal carries the session section' }
+                @{ type = 'text'; selector = '.piq-modal'; contains = 'About'; description = 'the modal carries the about section' }
+                @{ type = 'attribute'; selector = 'html'; name = 'data-theme'; equals = $otherTheme; description = "choosing a theme in the modal applies $otherTheme" }
             )
         }
     }

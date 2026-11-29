@@ -3036,3 +3036,40 @@ It is a **tool, not a bundle asset**: nothing under `src/` references it, no ima
 **Rationale.** A diagnostics view is read *beside* the failure, so it must not cover the failure: an overlay that sits on the analyst's chart is the wrong shape for a panel an analyst opens to understand why the chart is empty. In-flow placement also means it reflows the page only while open, it cannot obscure a table or a chart at any window size, and it matches the workbench idiom every other panel follows (a bordered surface in the reading column). The alternative — keeping the overlay and adding a dock/undock control — would add state and a second placement without answering the request.
 
 **Consequences.** `PiqDiagnosticsPanel` moves inside `<main>` in `PiqMainLayout.razor`; `.piq-diagnostics` loses `position`, `right`, `bottom`, `z-index`, its viewport-relative width and its floating shadow. The render check asserts the panel's computed `position` is `static`, that it is inside `main.piq-main`, and that the reader can expand it (`aria-expanded="true"`, contents rendered) and collapse it again. An overlay or docked variant would be a new decision.
+
+### DEC-134 — The diagnostics panel is docked to the bottom edge of the main panel, full width and flush
+
+*Date*: 2026-11-29 (`WAVE-3.13`) · *Status*: Accepted (Level-1 direction, human lead — "the diagnostics panel must fully dock in the bottom of the main window/panel … right now still floating a bit to the bottom")
+
+**Context.** `DEC-133` took the panel out of the corner and put it in the flow, but kept the card: `margin-top`, a border on all four sides, rounded corners and a maximum width. On a short page it sits a little above the bottom of the window with the page's own spacing beneath it, which is the "floating a bit" the lead reported; on a long page it is simply the last thing after the content. A **dock** is a different shape: attached to the edge of the work surface, spanning it, with the content scrolling above it rather than past it.
+
+**Decision.** The shell's main panel becomes two rows: a **scrolling content area** (`.piq-main-scroll`, holding the breadcrumbs and the page) and the **diagnostics panel docked to its bottom edge**:
+
+1. The panel is the last child of `main.piq-main`, `flex: 0 0 auto`, **full width** of the column, **no margin**, **no rounded corners**, no all-round border — a single `border-top` where it meets the content.
+2. Its **bottom edge is the main panel's bottom edge**; the page content scrolls above it, so the collapsed bar is always reachable at the bottom of the window.
+3. Expanded, the panel grows upward (bounded list height) and the content area shrinks; collapsed, it is one bar. `DEC-129`'s behaviour — collapsed by default, opens on a new issue, *Copy* and *Clear* — is unchanged.
+
+The docked side is **bottom**. Docking right is a legitimate alternative the lead named, but it is a different layout with a different set of consequences, and choosing it now would be a second change to the same panel; a later direction can move it with its own decision.
+
+**Rationale.** "Docked" has to mean attached: the previous card kept the panel at arm's length from the edge, which is what the lead saw. Making the content area scroll rather than the window is what lets the bar stay at the bottom edge without `position: fixed` — the panel is still part of the layout, so it cannot cover content, and the page can still be read to its last line because the scroll area reserves the panel's height.
+
+**Consequences.** `.piq-shell` becomes viewport-height with the workspace filling it, `.piq-main` a flex column, and the page's padding moves to `.piq-main-scroll` (the media query follows it). The render check asserts the panel's bottom edge equals the main panel's (`docked`), that it spans its width (`full`), and still asserts expand/collapse. The panel remains non-overlay: a computed `position` of `fixed` or `absolute` would fail.
+
+### DEC-135 — Settings live at the bottom of the navigation drawer and open a modal; the only client preference is the theme
+
+*Date*: 2026-11-29 (`WAVE-3.13`) · *Status*: Accepted (Level-1 direction, human lead — "the settings/configuration/options should be on the left drawer on the bottom as is typically is found; upon click a modal window should be provided to work with those")
+
+**Context.** The client has no settings surface at all. The only thing a reader can change is the theme, from the top bar; everything else called "configuration" is host-side (connector keys, the scheduler, CORS, token lifetime) and lives in the API's configuration files, not in the browser. A settings entry that pretended to edit those in a modal would be a lie about where they live, and `DEC-108` makes a new surface its own decision regardless.
+
+**Decision.** The navigation drawer gains a **Settings** entry **pinned to its bottom**, visually separated from the four pages, and it opens a **modal dialog** over the page:
+
+1. **Appearance** — Light / Dark, the only preference a browser can honestly hold. It is the same `piq-theme` key `DEC-127` defined; **no new storage key** is introduced.
+2. **Session** — who is signed in, the capabilities the platform granted, the expiry, and **Sign out** (or a Sign in link when signed out).
+3. **About** — the API origin the client is configured with and the client assembly's version, read from configuration rather than hard-coded.
+4. The dialog is a same-page overlay: `role="dialog"`, `aria-modal="true"`, dismissible by Escape, backdrop click and a Close button, with focus moved into it when it opens. **No package, no route, no new state container** — the drawer raises `OnOpenSettings` and the shell owns one boolean.
+
+It is **not** a host-configuration editor, and the modal says so: connector keys, the scheduler and CORS are changed in the API's configuration, not here.
+
+**Rationale.** A settings entry at the bottom of the drawer is where readers look for it, and a modal keeps it available signed in or out without adding a route. Theme is the only preference the client legitimately owns; the rest is either the platform's (read-only facts about the session and the build) or the host's (configuration files). Presenting the latter as editable would invite an analyst to expect a browser change to move a server setting.
+
+**Consequences.** The top bar's theme label and the modal's choice must not disagree, so both read the one theme service (`PiqChartTheme`, which already follows `piq-theme-changed`) and a change from either repaints the charts and relabels the bar. The render check asserts the drawer entry, the modal and its sections, a theme change made inside the modal (`html[data-theme="dark"]`), and the close. A unit fact pins the dialog's modal semantics, its Escape path and the absence of a second storage key; another pins the drawer entry and the shell's ownership of the open state.

@@ -29,6 +29,7 @@
     --piq-shadow-soft: 0 0 2rem rgba(15, 23, 42, 0.12);
     --piq-shadow-strong: -1rem 0 2rem rgba(15, 23, 42, 0.10);
     --piq-shadow-hairline: 0 -1px 2px rgba(15, 23, 42, 0.12);
+    --piq-backdrop: rgba(15, 23, 42, 0.45);
     --piq-on-caution: #1b2430;
 
     /* Chart surfaces: the price chart and the diagram engine read these at render, so a chart never leaves the theme. */
@@ -66,6 +67,7 @@ html[data-theme="dark"] {
     --piq-shadow-soft: 0 0 2rem rgba(0, 0, 0, 0.55);
     --piq-shadow-strong: -1rem 0 2rem rgba(0, 0, 0, 0.45);
     --piq-shadow-hairline: 0 -1px 2px rgba(0, 0, 0, 0.6);
+    --piq-backdrop: rgba(0, 0, 0, 0.62);
     --piq-on-caution: #0b0f14;
 
     --piq-chart-text: #94a3b8;
@@ -252,7 +254,9 @@ code {
 }
 
 .piq-nav.is-open {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
 }
 
 .piq-nav-link {
@@ -270,6 +274,101 @@ code {
 .piq-nav-link.active {
     background: var(--piq-accent-tint);
     color: var(--piq-accent);
+}
+
+/* The settings entry is an action, pinned to the bottom of the drawer (WAVE-3.13, DEC-135). */
+.piq-nav-action {
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+}
+
+.piq-nav-settings {
+    margin-top: auto;
+    border-top: 1px solid var(--piq-border);
+    border-radius: 0;
+    padding-top: 0.7rem;
+}
+
+/* Settings modal (WAVE-3.13, DEC-135): a same-page overlay, above the drawer, dismissed by Escape, the backdrop or
+   Close. The backdrop is a palette token so it follows the theme like everything else. */
+.piq-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: var(--piq-backdrop);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 4rem 1rem 1rem;
+    overflow-y: auto;
+}
+
+.piq-modal {
+    width: min(34rem, 96vw);
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+    box-shadow: var(--piq-shadow-soft);
+    padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.piq-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+.piq-modal-header h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.piq-modal-section {
+    border-top: 1px solid var(--piq-border);
+    padding-top: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.piq-modal-section h3 {
+    margin: 0 0 0.4rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--piq-muted);
+}
+
+.piq-theme-choice {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.piq-theme-choice .is-selected {
+    border-color: var(--piq-accent);
+    background: var(--piq-accent-tint);
+    color: var(--piq-accent);
+}
+
+.piq-modal-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 0.9rem;
+    margin: 0 0 0.6rem;
+    font-size: 0.85rem;
+}
+
+.piq-modal-facts dt {
+    color: var(--piq-muted);
+}
+
+.piq-modal-facts dd {
+    margin: 0;
+    word-break: break-word;
 }
 
 
@@ -1262,16 +1361,14 @@ code {
     text-transform: uppercase;
 }
 
-/* Diagnostics panel (WAVE-3.10, DEC-129; placement WAVE-3.12, DEC-133): a thin bar until something is wrong, then an
-   expandable list of what the client recorded. It is part of the shell's reading column — below the page, in normal
-   flow — so a reader opens and closes it in place instead of chasing an overlay that covers the surface it explains. */
+/* Diagnostics panel (WAVE-3.10, DEC-129; docked WAVE-3.13, DEC-134): a thin bar until something is wrong, then an
+   expandable list. It is attached to the bottom edge of the main panel and spans it — no margin, no rounded corners,
+   one top border — while the page scrolls above it. It is part of the layout, not an overlay. */
 .piq-diagnostics {
-    max-width: 78rem;
-    margin: 1.25rem 0 0;
+    flex: 0 0 auto;
     background: var(--piq-surface);
-    border: 1px solid var(--piq-border);
-    border-radius: var(--piq-radius);
-    overflow: hidden;
+    border-top: 1px solid var(--piq-border);
+    border-radius: 0;
 }
 
 .piq-diagnostics-bar {

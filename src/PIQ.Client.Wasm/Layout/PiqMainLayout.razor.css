@@ -1,7 +1,8 @@
 .piq-shell {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     background: var(--piq-bg);
     color: var(--piq-text);
 }
@@ -12,10 +13,23 @@
     min-height: 0;
 }
 
+/*
+    WAVE-3.13 (DEC-134): the main panel is two rows — the page, which scrolls, and the diagnostics panel docked to the
+    bottom edge. The page's padding moved onto the scroll area so the dock can sit flush against the border.
+*/
 .piq-main {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 1.25rem 1.75rem 3rem 1.75rem;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.piq-main-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.25rem 1.75rem 2rem 1.75rem;
 }
 
 .piq-content {
@@ -23,7 +37,7 @@
 }
 
 @media (max-width: 900px) {
-    .piq-main {
-        padding: 1rem 1rem 3rem 1rem;
+    .piq-main-scroll {
+        padding: 1rem 1rem 2rem 1rem;
     }
 }

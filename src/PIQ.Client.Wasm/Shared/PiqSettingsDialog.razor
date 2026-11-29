@@ -1,0 +1,226 @@
+@using Microsoft.Extensions.Configuration
+@implements IAsyncDisposable
+@inject PiqSessionState Session
+@inject PiqChartTheme ChartTheme
+@inject IJSRuntime Javascript
+@inject NavigationManager Navigation
+@inject IConfiguration Configuration
+
+@*
+    WAVE-3.13 (DEC-135): the settings surface the left drawer opens. It is a same-page modal, not a route: Appearance
+    (the theme, the one preference a browser can honestly hold), Session (what the platform granted and how to end it)
+    and About (the origin this client calls and the assembly it runs). Host configuration — connector keys, the
+    scheduler, CORS — is deliberately not editable here, and the dialog says so rather than pretending otherwise.
+*@
+
+@if (IsOpen)
+{
+    <div class="piq-modal-backdrop" @onclick="Close">
+        <section class="piq-modal"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="piq-settings-title"
+                 tabindex="-1"
+                 @ref="dialog"
+                 @onkeydown="OnKeyDown"
+                 @onclick:stopPropagation="true">
+            <header class="piq-modal-header">
+                <h2 id="piq-settings-title">Settings</h2>
+                <button type="button" class="piq-button" @onclick="Close" title="Close settings">Close</button>
+            </header>
+
+            <div class="piq-modal-section">
+                <h3>Appearance</h3>
+                <div class="piq-theme-choice">
+                    <button type="button"
+                            class="piq-button @(theme == "light" ? "is-selected" : null)"
+                            aria-pressed="@(theme == "light" ? "true" : "false")"
+                            @onclick='() => SetThemeAsync("light")'>
+                        Light
+                    </button>
+                    <button type="button"
+                            class="piq-button @(theme == "dark" ? "is-selected" : null)"
+                            aria-pressed="@(theme == "dark" ? "true" : "false")"
+                            @onclick='() => SetThemeAsync("dark")'>
+                        Dark
+                    </button>
+                </div>
+                <p class="piq-muted">
+                    The choice is kept in this browser and applied before the page paints (<code>DEC-127</code>); it is a
+                    display preference, not a credential.
+                </p>
+            </div>
+
+            <div class="piq-modal-section">
+                <h3>Session</h3>
+
+                @if (Session.Credentials.IsSignedIn)
+                {
+                    <dl class="piq-modal-facts">
+                        <dt>Signed in as</dt>
+                        <dd>@Session.Credentials.DisplayName</dd>
+                        <dt>Capabilities</dt>
+                        <dd>@Capabilities</dd>
+                        <dt>Expires</dt>
+                        <dd>@Expiry</dd>
+                    </dl>
+                    <button type="button" class="piq-button" @onclick="SignOut">Sign out</button>
+                }
+                else
+                {
+                    <p class="piq-muted">
+                        Not signed in. <a href="signin">Sign in</a> to read the recorded opportunities.
+                    </p>
+                }
+            </div>
+
+            <div class="piq-modal-section">
+                <h3>About</h3>
+                <dl class="piq-modal-facts">
+                    <dt>API origin</dt>
+                    <dd>@ApiOrigin</dd>
+                    <dt>Client</dt>
+                    <dd>@ClientVersion</dd>
+                </dl>
+                <p class="piq-muted">
+                    Connector keys, the ingestion scheduler and CORS are host configuration: they are changed in the
+                    API's configuration files, not in this browser.
+                </p>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private const string ThemeModule = "./js/piq-theme.js";
+
+    private ElementReference dialog;
+    private IJSObjectReference? module;
+    private string theme = "light";
+    private bool wasOpen;
+
+    /// <summary>Whether the modal is showing.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Raised when the reader dismisses the modal.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private string ApiOrigin =>
+        Configuration["PiqApi:BaseAddress"] is { Length: > 0 } origin ? origin : "(this origin)";
+
+    private string ClientVersion =>
+        typeof(PiqSettingsDialog).Assembly.GetName().Version?.ToString() ?? "unknown";
+
+    private string Capabilities =>
+        Session.Credentials.Capabilities.Count == 0
+            ? "none granted"
+            : string.Join(", ", Session.Credentials.Capabilities);
+
+    private string Expiry =>
+        Session.Credentials.ExpiresOnUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+        ?? "not reported";
+
+    /// <summary>
+    /// Reads the theme once per opening. The palette service is the one listener of the theme event, so a change made
+    /// here reaches the charts and the top bar through it (WAVE-3.13, DEC-135).
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen && !wasOpen)
+        {
+            wasOpen = true;
+
+            await ChartTheme.StartAsync();
+
+            try
+            {
+                module ??= await Javascript.InvokeAsync<IJSObjectReference>("import", ThemeModule);
+                theme = await module.InvokeAsync<string>("get");
+            }
+            catch (JSException)
+            {
+                // No module means the document's own attribute still decides the theme; the buttons simply do not move it.
+                theme = ChartTheme.Palette.Theme;
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+        else if (!IsOpen)
+        {
+            wasOpen = false;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        try
+        {
+            await dialog.FocusAsync();
+        }
+        catch (JSException)
+        {
+            // A browser that refuses focus still renders the dialog; Escape needs the focus, and this is best effort.
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null)
+        {
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
+    private async Task SetThemeAsync(string value)
+    {
+        if (module is null)
+        {
+            return;
+        }
+
+        try
+        {
+            theme = await module.InvokeAsync<string>("set", value);
+        }
+        catch (JSException)
+        {
+            // A refused change leaves the theme as it was rather than claiming one that did not happen.
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs args)
+    {
+        if (string.Equals(args.Key, "Escape", StringComparison.Ordinal))
+        {
+            await Close();
+        }
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task SignOut()
+    {
+        Session.SignOut();
+        await OnClose.InvokeAsync();
+        Navigation.NavigateTo(string.Empty);
+    }
+}

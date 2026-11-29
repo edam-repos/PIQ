@@ -144,6 +144,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.10` | The Detail Page and the Diagnostics Panel | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.11` | The Client Proves It Paints (render evidence, dark-mode library panels, component-system decision) | `EPIC-111` | 3 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.12` | The Diagnostics Panel Belongs to the Page (in-flow, reader-controlled) | `EPIC-111` | 1 (+1 discovered) | `DONE` |
+| **Stage 3** | `WAVE-3.13` | The Docked Panel and the Settings Modal | `EPIC-111` | 2 | `DONE` |
 
 ---
 
@@ -1904,7 +1905,84 @@ page, because it is part of it.
     the audit row and the duplicate-symbol behaviour; the analyst can name a symbol and see it appear in the list with
     the reads the platform actually recorded, or see a refusal that says why; no secret is compiled into the bundle; the
     read-only posture of `DEC-090` is amended for this one write, with the amendment recorded.
+  * *Plan (proposed 2026-11-29, awaiting the Level-1 decision)*:
+    1. **Decide** the write path and its capability. `POST /api/opportunities` guarded by `Opportunity.Update` (which
+       `pm` already holds), body `{ symbol, name? }`; the audit row names the actor and the symbol; a duplicate answers
+       `409` with the existing identifier; an instrument the provider cannot resolve answers `422` with its reason.
+    2. **Onboard** through one application service: resolve the instrument via the market-data connector, then write the
+       canonical rows (opportunity, security identity, company and industry profile, metrics) in one transaction. The
+       ingestion jobs then keep it current, because they read the tracked symbols — no new scheduler work.
+    3. **Expose** one write in the client: an **Add opportunity** form on the opportunities list (symbol, optional name),
+       with `409`/`422`/`403` shown as refusals and the list refreshed from the server; `DEC-090` is amended for exactly
+       this write, and the production credential gap (`WI-0097`) is named rather than papered over.
+    4. **Prove** it: unit facts for the request shape and the duplicate rule; integration facts for `201`/`409`/`422`/
+       `403`/`401` against the real store; a client wire fact; and a render-check route that adds a disposable symbol and
+       finds its row in the list.
   * *Status*: `PROPOSED`
+
+### WAVE-3.13: The Docked Panel and the Settings Modal (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.13` — single wave, opened 2026-11-29 by `DEC-134` and `DEC-135` on the human
+lead's two directions: the diagnostics panel must **fully dock** at the bottom of the main window (it still floated a
+little), and the settings/configuration/options must sit at the **bottom of the left drawer** and open a **modal**
+*Focus*: `DEC-133` put the panel in the flow but kept the card — a margin, rounded corners, a maximum width — so it still
+read as floating above the bottom edge. This wave docks it: the main panel becomes a scrolling content area with the
+panel attached to its bottom edge, full width and flush. It also gives the shell the settings surface the lead asked
+for: a Settings entry pinned to the bottom of the drawer, opening a modal whose only preference is the theme (the
+existing `piq-theme` key), beside the session's facts and the client's origin and version. **No route, package, new
+storage key or schema change.**
+*Wave Status*: `DONE` — `WI-0183` and `WI-0184` complete and validated 2026-11-29 (validation:
+`docs/validation/validation-index.md` § `WAVE-3.13`; closure record: `docs/handoff/Wave-3-13.md`). Release **0 warnings /
+0 errors**; unit **672 passed / 0 failed**; integration **154 passed / 0 failed**; render check **7 routes / 31
+assertions** in each theme; image `piq/webapi:3.3.11`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0183` | `P2` | The diagnostics panel docks to the bottom edge of the main panel | `DONE` |
+| `WI-0184` | `P1` | Settings at the bottom of the drawer, in a modal | `DONE` |
+
+#### The dock (`DEC-134`)
+
+* `WI-0183` | `P2` | **The diagnostics panel docks to the bottom edge of the main panel**
+  * *Description*: the panel is the last child of `main.piq-main`; the page moves into a scrolling `.piq-main-scroll`
+    above it. The panel spans the column, has no margin, no rounded corners and a single top border, and its bottom edge
+    is the main panel's bottom edge — so the collapsed bar is always at the bottom of the window, and an expanded panel
+    grows upward while the content scrolls.
+  * *Acceptance Criteria*: the panel's bottom edge equals the main panel's (within a pixel) and its width equals the main
+    panel's; it is not `fixed` or `absolute`; the collapsed bar is the default; expanding grows it upward without moving
+    its bottom edge; the page scrolls above it and its last line is reachable; no package and no new state.
+  * *Status*: `DONE` (WAVE-3.13, 2026-11-29)
+  * *Evidence*: `main.piq-main` is a two-row column: `.piq-main-scroll` (the page, `overflow-y: auto`) and then
+    `<PiqDiagnosticsPanel />`; `PiqMainLayout.razor.css` sets the shell to viewport height and moves the page's padding to
+    the scroll area. The `.piq-diagnostics` rule is `flex: 0 0 auto`, `border-top: 1px solid var(--piq-border)`,
+    `border-radius: 0`, and carries **no margin and no position** — a dock, not a card. **Render evidence** (both
+    themes): the shell route computes the panel's bottom edge and width against `main.piq-main` and asserts the literal
+    **`docked|full|static`**; the expand/collapse assertions still hold on the docked panel. **1 unit fact**
+    (`TheDiagnosticsPanelIsDockedToTheBottomEdgeOfTheMainColumn`: the panel is the column's last row, and the rule has no
+    margin or position).
+
+#### The settings modal (`DEC-135`)
+
+* `WI-0184` | `P1` | **Settings at the bottom of the drawer, in a modal**
+  * *Description*: the drawer gains a Settings entry pinned to its bottom, separated from the four pages; it opens a
+    modal over the page with Appearance (Light/Dark), Session (principal, capabilities, expiry, Sign out or Sign in) and
+    About (API origin, client version). The dialog is `role="dialog"`/`aria-modal`, dismissible by Escape, backdrop and
+    Close, and moves focus into itself. It introduces no package, no route and no second storage key; it states that host
+    configuration is not edited here.
+  * *Acceptance Criteria*: the drawer entry sits at the bottom of the navigation list; opening it renders the modal with
+    its three sections; choosing Dark sets `html[data-theme="dark"]` and the top bar's label follows; Escape, the backdrop
+    and Close all dismiss it; Sign out clears the session and returns to the list; the only storage key touched is
+    `piq-theme`; no package, route or new state container.
+  * *Status*: `DONE` (WAVE-3.13, 2026-11-29)
+  * *Evidence*: `PiqNavDrawer.razor` renders a **Settings** action pinned to the drawer's bottom (`margin-top: auto`, a top
+    border) that raises `OnOpenSettings`; `PiqMainLayout` owns the open flag and renders `PiqSettingsDialog`, a
+    `role="dialog"`/`aria-modal="true"` overlay dismissed by Escape, the backdrop and Close, with focus moved into it.
+    Sections: **Appearance** (Light/Dark through the existing `piq-theme` key), **Session** (principal, capabilities,
+    expiry, Sign out / Sign in), **About** (API origin, client version) and the sentence that host configuration is not
+    edited here. `PiqTopAppBar` subscribes to the one theme service, so a change made in the modal relabels the bar and
+    repaints the charts. **Render evidence** (both themes): the settings route asserts the drawer entry, the modal, the
+    three sections and a theme change made inside the modal (`html[data-theme]` flips to the other palette), then restores
+    and closes. **1 unit fact** (`SettingsLiveAtTheBottomOfTheDrawerAndOpenAModal`).
 
 ---
 ## 6. Traceability Matrix & ID Reference
@@ -1958,6 +2036,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.10: The Detail Page and the Diagnostics Panel (`DEC-129` -> WI-0178, WI-0179)
       └── WAVE-3.11: The Client Proves It Paints (`DEC-130`, `DEC-131`, `DEC-132` -> WI-0096, WI-0170, WI-0114, WI-0180)
       └── WAVE-3.12: The Diagnostics Panel Belongs to the Page (`DEC-133` -> WI-0181; `WI-0182` `PROPOSED`)
+      └── WAVE-3.13: The Docked Panel and the Settings Modal (`DEC-134`, `DEC-135` -> WI-0183, WI-0184)
 ```
 
 ---
