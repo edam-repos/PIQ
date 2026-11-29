@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.19` |
-| **Wave range covered** | `WAVE-3.19` — single wave, opened 2026-11-29 by `DEC-144` on the lead's report that there is no clear path to onboard a symbol; `WI-0194` (trace level) recorded `PROPOSED` |
-| **Work-item range** | `WI-0193` (tracking a ticker); last allocated `WI-0194`. **37 items remain `PROPOSED`**, `WI-0194` among them |
-| **Wave status** | **`DONE`** — `WAVE-3.19` gives the client its one write, so a ticker can be tracked (2026-11-29); the programme remains closed (Stages 1–3, 45 waves, 153 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
+| **Session** | `Session: Stage-3-Wave-3.20` |
+| **Wave range covered** | `WAVE-3.20` — single wave, opened 2026-11-29 by `DEC-145` on the lead's request for a settings-chosen diagnostics trace level; entry item `WI-0194` |
+| **Work-item range** | `WI-0194` (the trace level); last allocated `WI-0194`. **36 items remain `PROPOSED`** |
+| **Wave status** | **`DONE`** — `WAVE-3.20` adds the opt-in diagnostics trace level (2026-11-29); the programme remains closed (Stages 1–3, 46 waves, 154 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **A path to track a ticker** (and `WI-0182` closed by it) (`DEC-144`): `POST /api/opportunities` (`Opportunity.Update`) resolves the symbol through the market-data provider and records it through the one ingestion path (empty id = create), best-effort 90-day bars; 409/400/403/401/503/422 refusals; the **Track a new opportunity** form on the opportunities page; the actor in the ingestion job id · host evidence: **MSFT created with 63 sessions**, listed as Microsoft Corporation / Technology · **14 unit cases + 4 integration facts**, **47 render assertions** per theme, image `piq/webapi:3.3.18` · `WI-0194` (trace level) recorded `PROPOSED` with `DEC-145` drafted |
-| **Next work item** | **None is `READY`.** The immediate pending item is **`WI-0194`** (the diagnostics trace level: Failures / Workflow / Verbose, `piq-trace`), whose `DEC-145` is drafted and needs the Level-1 go; `WI-0112` (thesis authoring) is the alternative. Seed `docs/handoff/Wave-3-20-Kickoff.md` (the immediate session); `UI-Session-2-Kickoff.md` remains the broader UI track |
+| **Completed in this session** | **The diagnostics trace level** (`DEC-145`, `WI-0194`): **Failures only** (default), **Workflow** and **Verbose** in Settings, stored per browser under **`piq-trace`**; one `Info` entry per successful API call (method, path, status, elapsed ms); Verbose adds navigation and session lines; failures always recorded; Info never evicts a failure; the sink keeps its 200-entry bound · render evidence **11 routes / 69 assertions** per theme, including a fresh Workflow load's info entries beside **no issues** · **18 unit facts**, integration unchanged **158**, image `piq/webapi:3.3.19` |
+| **Next work item** | **None is `READY`.** No wave is defined; a next session needs its own Level-1 `DEC-`. The recommended next scope is **`WI-0112`** (the thesis write path); `WI-0158` (the cloud arm) is the alternative; **36** items remain `PROPOSED` |
 
 ---
 
@@ -68,11 +68,11 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0191` | The dock starts below the banner, is titled Diagnostics, and clears its border | `DONE` | anchored in the workspace (`absolute; top/right/bottom: 0`), so it begins at the banner's bottom; the rail says **Diagnostics** only, with padding; counts are a status line inside; `.piq-main` reserves `3rem`; asserted `window-right|below-banner|to-bottom|absolute` |
 | `WI-0192` | The diagnostics dock is an in-flow column and overlaps nothing | `DONE` | the workspace is a row of drawer, page and dock; the dock is `flex: 0 0 auto`, `3rem`/`min(22rem, 40vw)`, no `position` or `z-index`; asserted `window-right|below-banner|to-bottom|static` and the page ending left of it closed **and** open |
 | `WI-0193` | An analyst can track a ticker: the onboarding route and the one client write | `DONE` | `POST /api/opportunities` (`Opportunity.Update`) resolves the symbol through the provider and records it via `ICanonicalIngestionService` with an empty id; 409/400/403/401/503/422; **Track a new opportunity** form on the list; host evidence **MSFT with 63 sessions**; `DEC-090` amended for this write |
-| `WI-0194` | A trace level in Settings: failures, workflow or verbose | `PROPOSED` | `DEC-145` drafted: Failures / Workflow / Verbose, stored under `piq-trace`, admitted by the sink; the lead asked for it |
+| `WI-0194` | A trace level in Settings: failures, workflow or verbose | `DONE` | `DEC-145`: **Failures only** (default) / **Workflow** / **Verbose**, stored per browser under **`piq-trace`**; `PiqDiagnostics.TraceLevel` with `Trace`/`TraceVerbose`, one Info per successful call at the API boundary (method, `AbsolutePath`, status, elapsed ms), Verbose navigation + session lines; Info never evicts a failure; **18 unit facts**; render check `trace` / `trace-verbose` (Info entries beside **no issues**); image `piq/webapi:3.3.19` |
 
-Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.11` section is the newest). Wave closure:
-`docs/handoff/Wave-3-11.md`. The client's earlier evidence stays under the sections each wave wrote; decisions
-`DEC-130` … `DEC-132` and `DEC-117` … `DEC-129` are in `docs/handoff/decisions-log.md`.
+Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.20` section is the newest). Wave closure:
+`docs/handoff/Wave-3-20.md`. The client's earlier evidence stays under the sections each wave wrote; decisions
+`DEC-130` … `DEC-145` and `DEC-117` … `DEC-129` are in `docs/handoff/decisions-log.md`.
 
 ## 2. Verification Commands
 
@@ -89,13 +89,13 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false  
 # Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 695 passed / 0 failed → verified 2026-11-29
-pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 154 passed / 0 failed → verified 2026-11-28
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 713 passed / 0 failed → verified 2026-11-29
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 158 passed / 0 failed → verified 2026-11-29
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 8 routes / 47 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 11 routes / 69 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark  # 11 routes / 69 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 
 dotnet run --project src/PIQ.WebAPI/PIQ.WebAPI.csproj       # http://localhost:5100 (Development)
@@ -116,7 +116,7 @@ pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, e
 
 ```powershell
 pwsh -File tools/Start-HostedGroup.ps1              # the whole check, in order: groups, schema, image, migrations, 9 claims
-pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.18; prints id, size, digest
+pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.19; prints id, size, digest
 docker compose -f compose.hosted.yaml up -d         # system-of-record (1435) + api (5100)
 # the schema is applied by an operator, never at startup:
 $env:PIQ_SQLSERVER_CONNECTION = 'Server=localhost,1435;Database=PIQ_SystemOfRecord;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=True;'
@@ -176,7 +176,7 @@ curl -s -X POST ... /api/analytics/moif/calibration?ids={id},{id}          # rec
 ```
 PIQ.slnx · global.json (SDK 11.0.100 / latestPatch, DEC-077) · Directory.Build.props (C# 13, nullable,
                           warnings-as-errors) · compose.yaml (postgres, catalog-mssql, rabbitmq) ·
-                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.18) · .env.example
+                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.19) · .env.example
 deploy/Dockerfile        the runtime image: aspnet:10.0, API at the root + client under wwwroot, non-root, 8080 (DEC-121, DEC-124)
 tools/Build-PiqImage.ps1 publish + build + digest          tools/Invoke-HostedSmokeTest.ps1  the four facts (DEC-122)
 src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
@@ -187,7 +187,7 @@ src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
                                      CorrelationMatrix, SectorConcentration, OptionChainExposure, ModelTrainingSet,
                                      RidgeRegression, RiskModelEvaluation, AnalogueDiscovery, MoifWeightSet,
                                      MoifCalibrationCalculator)
-src/PIQ.Client.Shared/   package-free (DEC-132): 14 read methods, the payload contracts, PiqChartGeometry, PiqChartPalette …
+src/PIQ.Client.Shared/   package-free (DEC-132): 14 read methods, the payload contracts, PiqTraceLevel, PiqChartGeometry, PiqChartPalette …
 src/PIQ.AgentEngine/     Model/ · Channels/ · Audit/ · Guardrails/ · Roles/ · Tools/ · Runtime/ ·
                          Bus/ (IAgentMessageBus, AgentBusOptions, AgentMessageLedger, InProcessAgentMessageBus,
                                AgentBusTurnPump) · Collaboration/ · AddPiqAgentEngine
@@ -204,14 +204,14 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      Memory, ForecastVariance, BarSeries, OptionChain, Backtest, RiskAnalytics,
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
-                         PiqChartTheme) · wwwroot/js (theme, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     695 tests      tests/PIQ.IntegrationTests/ 158 tests
+                         PiqTraceStorage, PiqTracePreference, PiqChartTheme) · wwwroot/js (theme, trace level, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
+tests/PIQ.UnitTests/     713 tests      tests/PIQ.IntegrationTests/ 158 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
-docs/handoff/            Wave closures … Wave-3-15, Wave-3-16, Wave-3-17, Wave-3-18, Wave-3-19 ·
-                         UI-Session-Kickoff.md (this session's seed) · UI-Session-2-Kickoff.md (the next) ·
+docs/handoff/            Wave closures … Wave-3-16, Wave-3-17, Wave-3-18, Wave-3-19, Wave-3-20 ·
+                         Wave-3-20-Kickoff.md (the last session's seed) · UI-Session-2-Kickoff.md (the broader UI track) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
                          decisions-log (DEC-001 … DEC-145)
 ```
@@ -270,8 +270,12 @@ docs/handoff/            Wave closures … Wave-3-15, Wave-3-16, Wave-3-17, Wave
   ingestion remains the only hand that mints a row. The actor travels as `onboarding:{principal}` in the provenance; a
   duplicate is 409 with the existing id, a malformed symbol 400, a host with no provider 503, a provider refusal 422. The
   **Track a new opportunity** form sits at the top of the opportunities page, and the screening workbench points at it.
-- **The diagnostics trace level is not built yet** (`WI-0194`, `DEC-145` proposed): Failures / Workflow / Verbose, stored
-  under `piq-trace`, admitted by the sink, with failures always recorded. It is the lead's next ask.
+- **The diagnostics panel has an opt-in trace level** (`WI-0194`, `DEC-145`). Settings offers **Failures only** (the
+  default), **Workflow** and **Verbose**; the choice is a per-browser display preference under **`piq-trace`**, read
+  before the first trace and before the session restore, and applied to the one sink. Workflow records one `Info` entry
+  per successful API call (method, path, status, elapsed ms); Verbose adds navigation and session-lifecycle lines.
+  Failures are recorded at every level, the panel's counts stay issue counts, and an `Info` entry never evicts a failure.
+  The route is a path, never a query value — the failure detail was narrowed from `PathAndQuery` at the same time.
 - **The top bar ends in a user menu** (`DEC-139`): one short word (`Analyst`), with the full name, the capability count
   and Sign out inside; Escape, an outside click and sign-out close it; signed out it is a Sign in link. **Settings live at
   the bottom of the drawer** (`DEC-135`) and are the **only** theme control (`DEC-136`). The agent-reasoning button is
@@ -374,13 +378,21 @@ running host, `MSFT` was created with **63 recorded sessions** and the list read
 actor is recorded in the ingestion job id; `DEC-090` is amended for this one write. The lead's request for a diagnostics
 **trace level** is recorded as `WI-0194` with `DEC-145` drafted (Failures / Workflow / Verbose, `piq-trace`).
 
-**The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **37 work items
+**`WAVE-3.20` built the diagnostics trace level** (`DEC-145`, accepted with its five open points settled). Settings has a
+**Traceability** section with **Failures only** (the unchanged default), **Workflow** and **Verbose**; the choice is a
+per-browser preference under `piq-trace`, read before the first trace and before the session restore. Workflow records one
+`Info` entry per successful API call (method, path, status, elapsed ms); Verbose adds navigation and session-lifecycle
+lines. Failures are recorded at every level, Info never counts as an issue or opens the panel, and an Info entry never
+evicts a failure — it is dropped instead. The trace route names the `AbsolutePath`, never a query value. The render check
+proves both levels on a fresh page load, and the image is `piq/webapi:3.3.19`.
+
+**The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **36 work items
 remain `PROPOSED`** — registered in `docs/handoff/Programme-Close.md` §3 under six themes, each with the trigger that
 would make it worth doing. Nothing is scheduled, so a next session needs a **Level-1 decision** recorded as its own
 `DEC-` entry, exactly as `DEC-125` opened `WAVE-3.4`, `DEC-130` opened `WAVE-3.11`, `DEC-133` opened `WAVE-3.12`,
 `DEC-134`/`DEC-135` opened `WAVE-3.13`, `DEC-136`/`DEC-137` opened `WAVE-3.14`, `DEC-138`…`DEC-140` opened `WAVE-3.15`,
-`DEC-141` opened `WAVE-3.16`, `DEC-142` opened `WAVE-3.17`, `DEC-143` opened `WAVE-3.18`, `DEC-144` opened `WAVE-3.19`
-and `DEC-126` closed the programme.
+`DEC-141` opened `WAVE-3.16`, `DEC-142` opened `WAVE-3.17`, `DEC-143` opened `WAVE-3.18`, `DEC-144` opened `WAVE-3.19`,
+`DEC-145` opened `WAVE-3.20` and `DEC-126` closed the programme.
 
 `docs/handoff/Programme-Close.md` §5 names the three tracks in the order this programme would take them — deployability
 and browser identity (`WI-0158`, `WI-0097`), real data (`WI-0136`, `WI-0071`, `WI-0072`), the agent runtime (`WI-0092`,
@@ -389,7 +401,8 @@ anything.
 
 | Session | Waves | State |
 | :--- | :--- | :--- |
-| `Stage-3-Wave-3.20` (proposed) | UI — the diagnostics trace level (`WI-0194`, recommended), or the thesis authoring path (`WI-0112`) | **`DEFERRED`** — seed `docs/handoff/Wave-3-20-Kickoff.md`; needs its own Level-1 `DEC-` (drafted as `DEC-145`) |
+| `Stage-3-Wave-3.20` | UI — the diagnostics trace level (`WI-0194`) | **`DONE`** — `DEC-145`; seed `docs/handoff/Wave-3-20-Kickoff.md`; closure `docs/handoff/Wave-3-20.md` |
+| next session (not defined) | — | **No wave is defined** — the next session needs its own Level-1 `DEC-`; recommended `WI-0112` (thesis write path), alternative `WI-0158` (the cloud arm) |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the
@@ -415,6 +428,9 @@ write path), `WI-0113` (a catalog read), `WI-0115` (the memory narrative), `WI-0
 | The render gate needs an installed browser (`DEC-131`) | A machine or CI host without Chrome cannot make a visual claim | Exit **2** names the absence; the host provisions a browser; `DEC-131` records the trade rather than hiding it |
 | The npm registry is unreachable from this workstation | A package-based harness (Playwright) cannot be installed here | `DEC-131` chose Node built-ins and the installed browser; adopting Playwright later is its own decision |
 | The render fixture lives in the disposable store | A fresh store answers the empty state and the chart routes cannot be proved | `tools/Seed-RenderFixture.ps1`; the check fails loudly with the instruction when the store is empty |
+| The trace level is a **browser preference**, not telemetry | Another browser, another origin or a cleared profile starts quiet; there is no server-side record of it | `DEC-145`; the level is display-only and the sink remains page-scoped, like `DEC-129`'s |
+| Information can be dropped when the sink is full of issues | A page holding 200 failures records no workflow lines | `DEC-145` point 5; an Info entry never evicts a failure, and failures are always recorded |
+| The trace names a path, never a query value | A query's search phrase or identifier cannot be reconstructed from the trace | `DEC-145` point 4; deliberate, and the failure detail was narrowed to `AbsolutePath` at the same time |
 | A chart is recreated on a theme change (`WI-0170`) | Interaction state inside the library figure (zoom, hover) does not survive the repaint | The figure is redrawn from the same recorded payload; the alternative (a library update path) did not repaint |
 | The system of record holds **no recorded bars** | The risk model answers a named absence in production | `WI-0136` (`DEC-104`, `DEC-113`) |
 | `ML.NET` is declined but the title names it (`WI-0149`) | A later reader may read the decline as an omission | `DEC-112` records the trade |
@@ -441,16 +457,14 @@ write path), `WI-0113` (a catalog read), `WI-0115` (the memory narrative), `WI-0
 `WAVE-3.12` logged **one** discovery and absorbed none of it: **`WI-0182`** — an analyst cannot add an opportunity to
 investigate. There is no route and no screen, and the ingestion job reads the symbols of *existing* opportunities and
 enriches them — it never creates one, so today the only new row is the fixture a tool wrote in SQL. It is a write path,
-a capability, an audit row and a `DEC-090` amendment: a decision.
+a capability, an audit row and a `DEC-090` amendment: a decision. **It was closed by `WI-0193` in `WAVE-3.19`** (`DEC-144`).
 
 `WAVE-3.11` logged and absorbed **`WI-0180`** (the dashboard's attribution panel bound to a string literal — found by the
 first render-check run and fixed).
 
-Still `PROPOSED` from earlier waves (**39** in all): `WI-0182`, `WI-0149`, `WI-0150`, `WI-0136`, `WI-0137`, `WI-0138`,
-`WI-0139`, `WI-0112`, `WI-0113`, `WI-0115`, `WI-0111`, `WI-0110`, `WI-0109`, `WI-0106`, `WI-0104`, `WI-0103`,
-`WI-0101`, `WI-0097`, `WI-0095`, `WI-0094`, `WI-0093`, `WI-0092`, `WI-0091`, `WI-0090`, `WI-0088`, `WI-0087`,
-`WI-0084`, `WI-0082`, `WI-0074`, `WI-0071`–`WI-0072`, `WI-0068`, `WI-0048` and `WI-0041`–`WI-0043`. See
-`docs/backlog/backlog-index.md` and `docs/handoff/UI-Session-2-Kickoff.md`.
+`WAVE-3.20` logged **no** new item: the trace level was already `WI-0194`, and it is now `DONE`. **36 items remain
+`PROPOSED`**; `docs/backlog/backlog-index.md` is the index of record and `docs/handoff/Programme-Close.md` §3 groups them
+by theme, each with the trigger that would make it worth doing.
 
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`),
 the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — closed by

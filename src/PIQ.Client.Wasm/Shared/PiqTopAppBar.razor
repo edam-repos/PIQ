@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject PiqSessionState Session
+@inject PiqDiagnostics Diagnostics
 @inject NavigationManager Navigation
 
 @*
@@ -140,6 +141,7 @@
     {
         menuOpen = false;
         Session.SignOut();
+        Diagnostics.TraceVerbose("Session", "Signed out.");
         Navigation.NavigateTo(string.Empty);
     }
 }

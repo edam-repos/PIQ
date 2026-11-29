@@ -41,6 +41,10 @@ builder.Services.AddScoped<PiqDiagnosticsView>();
 // The session survives a page load (WAVE-3.8, DEC-128): one record in browser storage, owned by these two services.
 builder.Services.AddScoped<PiqSessionStorage>();
 
+// The diagnostics trace level survives a page load too (WAVE-3.20, DEC-145): one preference under `piq-trace`, owned by
+// one module and one service, read before the first trace.
+builder.Services.AddScoped<PiqTraceStorage>();
+
 // The two Blazor-rendered chart libraries take their colours from the same stylesheet tokens the page uses
 // (WAVE-3.11, WI-0170): one palette per page, re-read when the theme changes, so no panel carries a private palette.
 builder.Services.AddScoped<PiqChartTheme>();
@@ -50,6 +54,10 @@ builder.Services.AddScoped<PiqChartTheme>();
 builder.Services.AddApexCharts();
 
 var host = builder.Build();
+
+// The trace level is read before anything can be traced or restored, so a Verbose restore is admitted at the level the
+// reader chose rather than at the quiet default it would have had a moment earlier (WAVE-3.20, DEC-145).
+await PiqTracePreference.InitializeAsync(host.Services);
 
 // Restore before the first render, so a refresh keeps the analyst signed in and an expired or refused record is cleared
 // instead of showing a session the platform will not accept.

@@ -72,7 +72,7 @@ public sealed class PiqShellSurfacesTests
         Assert.DoesNotContain("localStorage", Settings, StringComparison.Ordinal);
         Assert.Contains("Sign out", Settings, StringComparison.Ordinal);
 
-        foreach (var section in new[] { "Appearance", "Session", "About" })
+        foreach (var section in new[] { "Appearance", "Traceability", "Session", "About" })
         {
             Assert.Contains(section, Settings, StringComparison.Ordinal);
         }

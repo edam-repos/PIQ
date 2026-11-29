@@ -24,6 +24,7 @@ public static class PiqSessionPersistence
         var storage = services.GetRequiredService<PiqSessionStorage>();
         var session = services.GetRequiredService<PiqSessionState>();
         var api = services.GetRequiredService<PiqApiClient>();
+        var diagnostics = services.GetRequiredService<PiqDiagnostics>();
 
         var stored = await storage.ReadAsync().ConfigureAwait(false);
 
@@ -40,12 +41,22 @@ public static class PiqSessionPersistence
             {
                 session.Credentials.Forget();
                 await storage.ClearAsync().ConfigureAwait(false);
+                diagnostics.TraceVerbose("Session", "The platform refused the stored session; it was cleared.");
+            }
+            else
+            {
+                diagnostics.TraceVerbose("Session", $"Restored the stored session for {stored.DisplayName}.");
             }
         }
         else if (stored is not null)
         {
             // A record that cannot be used is removed rather than left to fail again on the next load.
             await storage.ClearAsync().ConfigureAwait(false);
+            diagnostics.TraceVerbose("Session", "The stored session had expired and was cleared.");
+        }
+        else
+        {
+            diagnostics.TraceVerbose("Session", "No stored session; the client starts signed out.");
         }
 
         // Subscribed after the restore, so restoring does not immediately write the record back, and attached even when

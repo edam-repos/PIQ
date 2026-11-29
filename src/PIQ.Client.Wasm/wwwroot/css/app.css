@@ -411,12 +411,15 @@ code {
     color: var(--piq-muted);
 }
 
-.piq-theme-choice {
+.piq-theme-choice,
+.piq-trace-choice {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
 }
 
-.piq-theme-choice .is-selected {
+.piq-theme-choice .is-selected,
+.piq-trace-choice .is-selected {
     border-color: var(--piq-accent);
     background: var(--piq-accent-tint);
     color: var(--piq-accent);

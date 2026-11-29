@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject PiqSessionState Session
 @inject PiqAgentDrawerState Drawer
+@inject PiqDiagnostics Diagnostics
+@inject NavigationManager Navigation
 
 <CascadingValue Value="Session" IsFixed="true">
     <div class="piq-shell">
@@ -39,13 +41,42 @@
     private bool settingsOpen;
 
     /// <inheritdoc />
-    protected override void OnInitialized() => Drawer.Changed += OnDrawerChanged;
+    protected override void OnInitialized()
+    {
+        Drawer.Changed += OnDrawerChanged;
+
+        // WAVE-3.20 (DEC-145): navigation is a Verbose line, recorded where the shell can see every move — including the
+        // location this page opened on. It is one subscription, released with the shell.
+        Navigation.LocationChanged += OnLocationChanged;
+        Diagnostics.TraceVerbose("Navigation", $"Opened {RelativeLocation(Navigation.Uri)}");
+    }
 
     /// <summary>
     /// Stops listening when the shell is torn down. The drawer state is the shell's, so the shell is what subscribes
     /// to it; a page that asks for the drawer only calls <see cref="PiqAgentDrawerState.Open"/> (WI-0036).
     /// </summary>
-    public void Dispose() => Drawer.Changed -= OnDrawerChanged;
+    public void Dispose()
+    {
+        Drawer.Changed -= OnDrawerChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) =>
+        Diagnostics.TraceVerbose("Navigation", $"Navigated to {RelativeLocation(args.Location)}");
+
+    /// <summary>The location as a reader recognises it: the client's own path, never the host origin.</summary>
+    private string RelativeLocation(string location)
+    {
+        try
+        {
+            var relative = Navigation.ToBaseRelativePath(location);
+            return string.IsNullOrEmpty(relative) ? "/" : "/" + relative;
+        }
+        catch (ArgumentException)
+        {
+            return "(outside this client)";
+        }
+    }
 
     private void ToggleNavigation() => navigationOpen = !navigationOpen;
 

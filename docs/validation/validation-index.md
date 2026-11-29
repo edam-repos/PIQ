@@ -2780,4 +2780,59 @@ one onboarding route and the one client write. **No migration, no package.**
 * **No new audit table.** The actor travels in the ingestion job id; a dedicated audit table would be a migration and its
   own decision.
 * **`WI-0194` (trace level) is `PROPOSED`**, with `DEC-145` drafted: Failures / Workflow / Verbose, stored under
-  `piq-trace`.
+  `piq-trace`. *(Delivered by `WAVE-3.20` on 2026-11-29; see the `WAVE-3.20` section.)*
+
+## WAVE-3.20 · Work Item `WI-0194` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.20` — opened by `DEC-145` on the human lead's request for "a setting option to define the
+level of traceability … to see the workflow of any work that is being performed". *Scope*: the client's diagnostics
+trace level — a display preference, stored per browser, admitted by the one sink. **No route, migration, package,
+schema or server-side change.**
+
+### The trace level (`DEC-145`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The default is Failures only and behaves exactly as today | `PiqDiagnostics.TraceLevel` starts at `PiqTraceLevel.Failures`; `PiqDiagnosticsTests.TheDefaultIsFailuresOnlySoInformationIsNotRecordedAtAll` proves an Info report returns `null` and publishes nothing, while a warning is recorded. The render check's `settings` route reads **Failures only \| Workflow \| Verbose** with the first selected; the `shell` route's opened panel still reads **no issues** |
+| Workflow records one information entry per successful call | `PiqApiClientTests.ASuccessfulCallAtWorkflowRecordsExactlyOneInformationEntry`: a `GET /api/opportunities` at Workflow yields **one** `Info` entry containing the method, path, **200** and `ms`; the render check's `trace` route (a fresh load with `piq-trace = workflow`) shows `GET /api/opportunities answered 200 in 36 ms` and `GET /api/security/me answered 200 in 24 ms` |
+| Information is never an issue and never opens the panel | `PiqDiagnosticsTests.WorkflowAdmitsInformationAndStillCountsOnlyIssues` (counters stay 0, `HasIssues` false). The render check's `trace` route leaves the panel **collapsed** (the rail is asserted) after two traced calls, the dot class is `piq-diagnostics-dot is-quiet`, and the opened status line reads **no issues** — `DEC-129`'s issue-driven auto-expand did not fire |
+| Verbose adds navigation and session lifecycle lines | `PiqDiagnosticsTests.VerboseIsTheOnlyLevelThatAdmitsALifecycleLine` (`TraceVerbose` is null at Failures and Workflow, recorded at Verbose). The `trace-verbose` route (fresh load with `piq-trace = verbose`) shows `Info Navigation Opened /`, `Info Session Restored the stored session for Development Analyst.` and the API entries, beside **no issues**; the `trace` route proves a Workflow load records **zero** navigation lines |
+| The choice survives a reload | `settings-trace` chooses **Workflow** in the modal and observes `localStorage.getItem('piq-trace') === 'workflow'`; `trace` is a **new page load** in the same browser that reads the stored value during startup and records its calls at Workflow. `PiqTraceContractTests.TheLevelIsReadBeforeTheFirstTraceAndBeforeTheSessionRestore` pins the read before the session restore |
+| Failures are recorded at every level | `PiqDiagnosticsTests.FailuresAreRecordedAtEveryLevel`: a warning and an error are admitted at Failures, Workflow and Verbose. `AFailedCallIsStillOneEntryAndItCarriesItsElapsedTime` proves a refusal is one warning entry (not an Info duplicate) carrying `404 … ms` |
+| The sink keeps its 200-entry bound | `PiqDiagnosticsTests.TheSinkIsBoundedAndItsCountersFollowWhatItDrops`, `InformationIsBoundedWhenItIsTheOnlyThingHeld`; **200** is `PiqDiagnostics.Capacity` |
+| Information never evicts a failure | `PiqDiagnosticsTests.InformationNeverEvictsAFailureAndIsDroppedWhenThereIsNoRoom` (full of errors → the Info report returns `null`, 200 errors remain) and `InformationSharesTheBoundAndIsEvictedBeforeAnyFailure` (an issue displaces the oldest Info first) |
+| `piq-trace` is the only new stored preference | `PiqTraceContractTests.OneModuleOwnsTheThirdKeyAndTheQuietDefault` (`const StorageKey = 'piq-trace'`), `TheSettingsModalOffersTheThreeExactLabelsAndWritesThroughOneService` (the modal has no `localStorage`), `TheLevelIsReadBeforeTheFirstTraceAndBeforeTheSessionRestore` (one service, one module). The only new client files are `piq-trace.js`, `PiqTraceStorage.cs`, `PiqTracePreference.cs` and `PiqTraceLevel.cs` |
+| The trace is at the one boundary and carries no credential or query value | `PiqTraceContractTests.TheTraceHappensOnceAtTheApiBoundaryAndNeverNamesAQueryValue` (one `_diagnostics.Trace(` call, `AbsolutePath`, no `PathAndQuery`); `PiqApiClientTests.TheTraceAndTheFailureNameThePathAndNeverAQueryValue` proves a `covered call` search never appears in the entry and no message contains `?` |
+| No package and no API change | no `PackageReference` changed; `git diff --stat` touches only the client, its tests, the render tool and documentation; the integration suite is unchanged at **158** |
+| It survives the browser build and the served image | image `piq/webapi:3.3.19` carries the new module (the render check ran against the served bundle); hosted smoke **14 claims**; seam **7 checks** |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **713 passed / 0 failed** — 695 plus **18** trace-level facts |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **158 passed / 0 failed** — unchanged |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **11 routes / 69 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **11 routes / 69 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.19`**, id `sha256:715d91151af029e57e18d8285b99f2ab0de5b542aebe641259626b47d5329e86`, **158 092 061 B**, **350 files** |
+
+### Limits
+
+* **Information is bounded, not guaranteed.** It shares the 200-entry capacity, is the first eviction candidate, and is
+  dropped rather than evicting a failure when the sink is full of issues. A page already holding 200 failures records no
+  workflow lines — by decision (`DEC-145` point 5).
+* **Workflow traces successful calls only.** A refusal keeps the one warning/error entry it always had, now carrying its
+  elapsed time; it is not duplicated as Information.
+* **The route is the path only.** Two calls to the same route with different query values are indistinguishable in the
+  trace, deliberately: a search phrase is not a diagnostic surface (`DEC-145` point 4).
+* **The level is per browser and per origin**, not per principal; it travels in `localStorage` with no server record, so
+  another browser or another origin starts at the quiet default.
+* **Nothing leaves the browser.** No telemetry, no server-side log and no cross-tab synchronisation; the sink is the same
+  page-scoped sink `WAVE-3.10` introduced.
+* **The render check gained a `route.storage` hook** so a route can be loaded with a stored level; that is tooling, not
+  a client feature.
+* **The image default tag in `tools/Build-PiqImage.ps1` was stale (`3.3.6`)** and is now `3.3.19`, matching
+  `compose.hosted.yaml`; the command in the kickoff therefore builds the tag the group runs.

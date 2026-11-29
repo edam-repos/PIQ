@@ -313,6 +313,72 @@ $routes = @(
                 @{ type = 'text'; selector = '.piq-modal'; contains = 'Session'; description = 'the modal carries the session section' }
                 @{ type = 'text'; selector = '.piq-modal'; contains = 'About'; description = 'the modal carries the about section' }
                 @{ type = 'attribute'; selector = 'html'; name = 'data-theme'; equals = $otherTheme; description = "choosing a theme in the modal applies $otherTheme" }
+                @{ type = 'text'; selector = '.piq-modal'; contains = 'Traceability'; description = 'the modal carries the traceability section (DEC-145)' }
+                @{ type = 'expression'; expression = "(() => Array.from(document.querySelectorAll('.piq-trace-choice button')).map(b => b.innerText.trim()).join('|'))()"; equals = 'Failures only|Workflow|Verbose'; description = 'the trace level offers exactly three levels, named (DEC-145)' }
+                @{ type = 'attribute'; selector = '.piq-trace-choice button:nth-child(1)'; name = 'aria-pressed'; equals = 'true'; description = 'Failures only is the default level' }
+            )
+        }
+    }
+    @{
+        name       = 'settings-trace'
+        path       = '/'
+        waitFor    = '.piq-nav-settings'
+        assertions = @(
+            @{ type = 'count'; selector = '.piq-nav-settings'; atLeast = 1; description = 'the drawer still holds Settings' }
+        )
+        # Chooses Workflow in the modal and waits for the choice to reach both the control and the stored key.
+        then = @{
+            action     = "new Promise((resolve) => { document.querySelector('.piq-nav-settings').click(); let chosen = false; const timer = setInterval(() => { const buttons = document.querySelectorAll('.piq-trace-choice button'); if (!chosen && buttons.length === 3) { buttons[1].click(); chosen = true; return; } if (chosen && buttons.length === 3 && buttons[1].getAttribute('aria-pressed') === 'true' && localStorage.getItem('piq-trace') === 'workflow') { clearInterval(timer); resolve(true); } }, 50); })"
+            restore    = "new Promise((resolve) => { const buttons = document.querySelectorAll('.piq-trace-choice button'); if (buttons.length === 3) { buttons[0].click(); } setTimeout(() => { localStorage.setItem('piq-trace', 'failures'); const close = document.querySelector('.piq-modal-header button'); if (close) { close.click(); } resolve(true); }, 200); })"
+            assertions = @(
+                @{ type = 'count'; selector = '[role="dialog"][aria-modal="true"]'; atLeast = 1; description = 'the settings modal opens' }
+                @{ type = 'attribute'; selector = '.piq-trace-choice button:nth-child(2)'; name = 'aria-pressed'; equals = 'true'; description = 'choosing Workflow marks it selected' }
+                @{ type = 'expression'; expression = "localStorage.getItem('piq-trace')"; equals = 'workflow'; description = 'choosing Workflow remembers it under piq-trace' }
+            )
+        }
+    }
+    @{
+        name       = 'trace'
+        path       = '/'
+        waitFor    = '.piq-diagnostics-rail'
+        # A stored Workflow level is a fresh page load's state: the page reads `piq-trace` during startup, which is what
+        # "the choice survives a reload" means. The entries are asserted after the rail is opened.
+        storage    = @{ 'piq-trace' = 'workflow' }
+        assertions = @(
+            @{ type = 'count'; selector = '.piq-diagnostics-rail'; atLeast = 1; description = 'the tray is still a rail at the right edge' }
+            @{ type = 'expression'; expression = "(() => { const d = document.querySelector('.piq-diagnostics-dot'); return d ? d.className : 'missing'; })()"; equals = 'piq-diagnostics-dot is-quiet'; description = 'information keeps the severity dot quiet (DEC-145)' }
+        )
+        then = @{
+            action     = "new Promise((resolve) => { document.querySelector('.piq-diagnostics-rail').click(); const timer = setInterval(() => { if (document.querySelectorAll('.piq-diagnostics-entry').length > 0) { clearInterval(timer); resolve(true); } }, 50); })"
+            restore    = "new Promise((resolve) => { const hide = document.querySelector('.piq-diagnostics-toggle'); if (hide) { hide.click(); } localStorage.setItem('piq-trace', 'failures'); setTimeout(resolve, 100); })"
+            assertions = @(
+                @{ type = 'count'; selector = '.piq-diagnostics-entry.is-info'; atLeast = 1; description = 'a Workflow load records the calls it made (DEC-145)' }
+                @{ type = 'text'; selector = '.piq-diagnostics-list'; contains = '/api/opportunities'; description = 'the entry names the route the page called' }
+                @{ type = 'text'; selector = '.piq-diagnostics-list'; contains = 'answered 200'; description = 'the entry carries the status and the elapsed time' }
+                @{ type = 'text'; selector = '.piq-diagnostics-counts'; contains = 'no issues'; description = 'information does not become an issue count' }
+                @{ type = 'expression'; expression = "(() => Array.from(document.querySelectorAll('.piq-diagnostics-entry')).every(e => e.classList.contains('is-info')))()"; equals = $true; description = 'every recorded entry at Workflow is information, not an issue' }
+                @{ type = 'expression'; expression = "(() => Array.from(document.querySelectorAll('.piq-diagnostics-entry')).filter(e => /Navigated to|Opened /.test(e.innerText)).length)()"; equals = 0; description = 'Workflow records no navigation line (DEC-145)' }
+            )
+        }
+    }
+    @{
+        name       = 'trace-verbose'
+        path       = '/'
+        waitFor    = '.piq-diagnostics-rail'
+        storage    = @{ 'piq-trace' = 'verbose' }
+        assertions = @(
+            @{ type = 'expression'; expression = "(() => { const d = document.querySelector('.piq-diagnostics-dot'); return d ? d.className : 'missing'; })()"; equals = 'piq-diagnostics-dot is-quiet'; description = 'a verbose page still carries no issue (DEC-145)' }
+        )
+        then = @{
+            action     = "new Promise((resolve) => { document.querySelector('.piq-diagnostics-rail').click(); const timer = setInterval(() => { if (document.querySelectorAll('.piq-diagnostics-entry').length > 0) { clearInterval(timer); resolve(true); } }, 50); })"
+            restore    = "new Promise((resolve) => { const hide = document.querySelector('.piq-diagnostics-toggle'); if (hide) { hide.click(); } localStorage.setItem('piq-trace', 'failures'); setTimeout(resolve, 100); })"
+            assertions = @(
+                @{ type = 'text'; selector = '.piq-diagnostics-list'; contains = 'Navigation'; description = 'Verbose adds the navigation source (DEC-145)' }
+                @{ type = 'text'; selector = '.piq-diagnostics-list'; contains = 'Opened /'; description = 'Verbose records the location the shell opened on' }
+                @{ type = 'text'; selector = '.piq-diagnostics-list'; contains = 'Restored the stored session'; description = 'Verbose records the session restore' }
+                @{ type = 'text'; selector = '.piq-diagnostics-list'; contains = 'answered 200'; description = 'Verbose still records the API calls' }
+                @{ type = 'text'; selector = '.piq-diagnostics-counts'; contains = 'no issues'; description = 'the verbose lines are not issue counts' }
+                @{ type = 'expression'; expression = "document.querySelectorAll('.piq-diagnostics-entry.is-warning, .piq-diagnostics-entry.is-error').length"; equals = 0; description = 'a healthy verbose page records no issue' }
             )
         }
     }

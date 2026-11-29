@@ -1,6 +1,7 @@
 @page "/signin"
 @inject PiqApiClient Api
 @inject PiqSessionState Session
+@inject PiqDiagnostics Diagnostics
 @inject NavigationManager Navigation
 
 <PageTitle>PIQ · Sign in</PageTitle>
@@ -72,6 +73,7 @@
             {
                 // The container owns the selection; a sign-in starts a new session with nothing selected.
                 Session.SelectOpportunity(null);
+                Diagnostics.TraceVerbose("Session", $"Signed in as {signedIn.Value!.Name}.");
 
                 password = string.Empty;
                 Navigation.NavigateTo(string.Empty);

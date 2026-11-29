@@ -372,6 +372,15 @@ async function main() {
         consoleMessages.length = 0;
         networkErrors.length = 0;
 
+        // A route may depend on browser storage written by an earlier page (the trace level, WAVE-3.20). It is written
+        // on the app's own origin immediately before the navigation, so the page reads it during startup exactly as it
+        // would after a reload. A null value removes the key.
+        for (const [key, value] of Object.entries(route.storage ?? {})) {
+            await evaluate(value === null
+                ? `localStorage.removeItem(${JSON.stringify(key)}); true`
+                : `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(String(value))}); true`);
+        }
+
         const started = Date.now();
         let failure = null;
         let assertions = [];

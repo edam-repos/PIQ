@@ -284,6 +284,127 @@ public sealed class PiqApiClientTests
         Assert.Equal($"/api/memory/records/{memoryRecordId}", handler.LastRequest!.RequestUri!.PathAndQuery);
     }
 
+    [Fact]
+    public async Task ASuccessfulCallAtWorkflowRecordsExactlyOneInformationEntry()
+    {
+        var diagnostics = new PiqDiagnostics();
+        diagnostics.SetTraceLevel(PiqTraceLevel.Workflow);
+
+        var handler = new RecordingHandler(PageJson);
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(
+            new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") },
+            credentials,
+            diagnostics);
+
+        var result = await client.GetOpportunitiesAsync(0, 25);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(diagnostics.Entries);
+
+        var entry = diagnostics.Entries[0];
+        Assert.Equal(PiqDiagnosticSeverity.Info, entry.Severity);
+        Assert.Contains("GET /api/opportunities", entry.Message, StringComparison.Ordinal);
+        Assert.Contains("200", entry.Message, StringComparison.Ordinal);
+        Assert.Contains(" ms", entry.Message, StringComparison.Ordinal);
+
+        // The panel's counts measure issues, not volume: a traced call opens nothing and reddens nothing.
+        Assert.Equal(0, diagnostics.ErrorCount);
+        Assert.Equal(0, diagnostics.WarningCount);
+        Assert.False(diagnostics.HasIssues);
+    }
+
+    [Fact]
+    public async Task TheQuietDefaultRecordsNothingForASuccessfulCall()
+    {
+        var diagnostics = new PiqDiagnostics();
+        var handler = new RecordingHandler(PageJson);
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(
+            new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") },
+            credentials,
+            diagnostics);
+
+        var result = await client.GetOpportunitiesAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(diagnostics.Entries);
+        Assert.False(diagnostics.HasIssues);
+    }
+
+    [Fact]
+    public async Task AFailedCallIsStillOneEntryAndItCarriesItsElapsedTime()
+    {
+        var diagnostics = new PiqDiagnostics();
+        diagnostics.SetTraceLevel(PiqTraceLevel.Workflow);
+
+        var handler = new RecordingHandler("{}", HttpStatusCode.NotFound);
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(
+            new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") },
+            credentials,
+            diagnostics);
+
+        var result = await client.GetOpportunitiesAsync();
+
+        Assert.False(result.IsSuccess);
+
+        // One call is one entry: the failure is not duplicated as a workflow line.
+        Assert.Single(diagnostics.Entries);
+        var entry = diagnostics.Entries[0];
+        Assert.Equal(PiqDiagnosticSeverity.Warning, entry.Severity);
+        Assert.Contains("404", entry.Message, StringComparison.Ordinal);
+        Assert.Contains(" ms", entry.Message, StringComparison.Ordinal);
+        Assert.Equal(1, diagnostics.WarningCount);
+    }
+
+    [Fact]
+    public async Task TheTraceAndTheFailureNameThePathAndNeverAQueryValue()
+    {
+        var diagnostics = new PiqDiagnostics();
+        diagnostics.SetTraceLevel(PiqTraceLevel.Workflow);
+
+        const string search = """
+            { "query": "covered call", "results": [], "note": null }
+            """;
+
+        var handler = new RecordingHandler(search);
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(
+            new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") },
+            credentials,
+            diagnostics);
+
+        await client.SearchMemoryAsync("covered call");
+
+        Assert.Single(diagnostics.Entries);
+        var message = diagnostics.Entries[0].Message;
+        Assert.Contains("/api/memory/search", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("covered", message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("?", message, StringComparison.Ordinal);
+
+        // A refusal names the same path: the query string (skip/take) is not a diagnostic surface either.
+        var refusedDiagnostics = new PiqDiagnostics();
+        refusedDiagnostics.SetTraceLevel(PiqTraceLevel.Workflow);
+
+        var refused = new RecordingHandler("{}", HttpStatusCode.NotFound);
+        var refusingClient = new PiqApiClient(
+            new HttpClient(refused) { BaseAddress = new Uri("http://localhost:5100/") },
+            credentials,
+            refusedDiagnostics);
+
+        await refusingClient.GetOpportunitiesAsync();
+
+        var refusal = Assert.Single(refusedDiagnostics.Entries);
+        Assert.Contains("/api/opportunities", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("skip=", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("?", refusal.Message, StringComparison.Ordinal);
+    }
+
     private sealed class RecordingHandler : HttpMessageHandler
     {
         private readonly string _payload;

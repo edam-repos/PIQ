@@ -2,15 +2,18 @@
 @implements IAsyncDisposable
 @inject PiqSessionState Session
 @inject PiqChartTheme ChartTheme
+@inject PiqDiagnostics Diagnostics
+@inject PiqTraceStorage TraceStorage
 @inject IJSRuntime Javascript
 @inject NavigationManager Navigation
 @inject IConfiguration Configuration
 
 @*
     WAVE-3.13 (DEC-135): the settings surface the left drawer opens. It is a same-page modal, not a route: Appearance
-    (the theme, the one preference a browser can honestly hold), Session (what the platform granted and how to end it)
-    and About (the origin this client calls and the assembly it runs). Host configuration — connector keys, the
-    scheduler, CORS — is deliberately not editable here, and the dialog says so rather than pretending otherwise.
+    (the theme, the one preference a browser can honestly hold), Traceability (how much the diagnostics sink records —
+    WAVE-3.20, DEC-145), Session (what the platform granted and how to end it) and About (the origin this client calls
+    and the assembly it runs). Host configuration — connector keys, the scheduler, CORS — is deliberately not editable
+    here, and the dialog says so rather than pretending otherwise.
 *@
 
 @if (IsOpen)
@@ -49,6 +52,32 @@
                     The choice is kept in this browser and applied before the page paints (<code>DEC-127</code>); it is a
                     display preference, not a credential.
                 </p>
+            </div>
+
+            <div class="piq-modal-section">
+                <h3>Traceability</h3>
+                <div class="piq-trace-choice">
+                    @foreach (var level in PiqTraceLevels.All)
+                    {
+                        <button type="button"
+                                class="piq-button @(TraceLevel == level ? "is-selected" : null)"
+                                aria-pressed="@(TraceLevel == level ? "true" : "false")"
+                                @onclick="() => SetTraceLevelAsync(level)">
+                            @PiqTraceLevels.Label(level)
+                        </button>
+                    }
+                </div>
+                <p class="piq-muted">
+                    <strong>Failures only</strong> is the quiet default. <strong>Workflow</strong> adds one entry per
+                    successful API call (method, path, status, elapsed milliseconds); <strong>Verbose</strong> adds
+                    navigation and session lines. Failures are recorded at every level and never move the issue counts.
+                    The choice is kept in this browser under <code>piq-trace</code>; it is a display preference, not a
+                    credential.
+                </p>
+                @if (traceProblem is not null)
+                {
+                    <p class="piq-muted">@traceProblem</p>
+                }
             </div>
 
             <div class="piq-modal-section">
@@ -98,6 +127,7 @@
     private IJSObjectReference? module;
     private string theme = "light";
     private bool wasOpen;
+    private string? traceProblem;
 
     /// <summary>Whether the modal is showing.</summary>
     [Parameter]
@@ -109,6 +139,9 @@
 
     private string ApiOrigin =>
         Configuration["PiqApi:BaseAddress"] is { Length: > 0 } origin ? origin : "(this origin)";
+
+    /// <summary>The level in force for this page; the one sink owns it (<c>WAVE-3.20</c>, <c>DEC-145</c>).</summary>
+    private PiqTraceLevel TraceLevel => Diagnostics.TraceLevel;
 
     private string ClientVersion =>
         typeof(PiqSettingsDialog).Assembly.GetName().Version?.ToString() ?? "unknown";
@@ -207,6 +240,29 @@
         }
     }
 
+    /// <summary>
+    /// Applies a trace level to the one sink and remembers it in this browser (<c>WAVE-3.20</c>, <c>DEC-145</c>). A
+    /// browser that refuses storage still gets the level for this page; the dialog says the choice was not remembered
+    /// rather than claiming it was.
+    /// </summary>
+    private async Task SetTraceLevelAsync(PiqTraceLevel level)
+    {
+        Diagnostics.SetTraceLevel(level);
+        traceProblem = null;
+
+        try
+        {
+            if (!await TraceStorage.WriteAsync(level))
+            {
+                traceProblem = "The level applies to this page, but this browser refused to remember it.";
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            traceProblem = "The page is closing; the choice was not remembered.";
+        }
+    }
+
     private async Task OnKeyDown(KeyboardEventArgs args)
     {
         if (string.Equals(args.Key, "Escape", StringComparison.Ordinal))
@@ -220,6 +276,7 @@
     private async Task SignOut()
     {
         Session.SignOut();
+        Diagnostics.TraceVerbose("Session", "Signed out.");
         await OnClose.InvokeAsync();
         Navigation.NavigateTo(string.Empty);
     }

@@ -65,7 +65,7 @@ Full evidence: `docs/validation/validation-index.md` § `WAVE-3.19`.
 - **A host with no market-data provider answers 503** with the named absence.
 - **No dedicated audit table**: the actor is in the ingestion job id. A table would be a migration and its own decision.
 - **`WI-0194` (the trace level) remains `PROPOSED`** with `DEC-145` drafted — Failures / Workflow / Verbose, stored under
-  `piq-trace`. It is the next thing the lead asked for.
+  `piq-trace`. It is the next thing the lead asked for. *(Delivered by `WAVE-3.20` on 2026-11-29.)*
 
 ## Next
 

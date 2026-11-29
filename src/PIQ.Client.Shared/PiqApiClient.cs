@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -383,6 +384,9 @@ public sealed class PiqApiClient
         Func<int, TBody, PiqResult<TResult>> onSuccess,
         CancellationToken cancellationToken)
     {
+        // WAVE-3.20 (DEC-145): every call is measured here, at the one boundary, and a successful one records exactly one
+        // Info entry at Workflow. A failed call keeps its single warning/error entry and carries the same elapsed time.
+        var started = Stopwatch.GetTimestamp();
         HttpResponseMessage response;
 
         try
@@ -396,7 +400,7 @@ public sealed class PiqApiClient
             _diagnostics.Report(
                 PiqDiagnosticSeverity.Error,
                 "API",
-                $"{request.Method} {Path(request)} could not be reached",
+                $"{request.Method} {Route(request)} could not be reached after {ElapsedMilliseconds(started)} ms",
                 exception.ToString());
 
             return PiqResult<TResult>.Failure(0, $"The API could not be reached ({exception.Message}). Check that it is running and that this origin is allowed.");
@@ -406,6 +410,7 @@ public sealed class PiqApiClient
         {
             var status = (int)response.StatusCode;
             var payload = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var elapsed = ElapsedMilliseconds(started);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -416,7 +421,7 @@ public sealed class PiqApiClient
                 _diagnostics.Report(
                     status >= 500 ? PiqDiagnosticSeverity.Error : PiqDiagnosticSeverity.Warning,
                     "API",
-                    $"{request.Method} {Path(request)} answered {status}",
+                    $"{request.Method} {Route(request)} answered {status} in {elapsed} ms",
                     reason);
 
                 return PiqResult<TResult>.Failure(status, reason);
@@ -431,11 +436,13 @@ public sealed class PiqApiClient
                     _diagnostics.Report(
                         PiqDiagnosticSeverity.Warning,
                         "API",
-                        $"{request.Method} {Path(request)} answered with no body",
+                        $"{request.Method} {Route(request)} answered {status} in {elapsed} ms with no body",
                         null);
 
                     return PiqResult<TResult>.Failure(status, "The platform answered with no body.");
                 }
+
+                _diagnostics.Trace("API", $"{request.Method} {Route(request)} answered {status} in {elapsed} ms");
 
                 return onSuccess(status, body);
             }
@@ -444,7 +451,7 @@ public sealed class PiqApiClient
                 _diagnostics.Report(
                     PiqDiagnosticSeverity.Error,
                     "API",
-                    $"{request.Method} {Path(request)} answered with JSON this client could not read",
+                    $"{request.Method} {Route(request)} answered {status} in {elapsed} ms with JSON this client could not read",
                     exception.Message);
 
                 return PiqResult<TResult>.Failure(status, $"The platform's answer was not JSON this client understands ({exception.Message}).");
@@ -452,8 +459,15 @@ public sealed class PiqApiClient
         }
     }
 
-    private static string Path(HttpRequestMessage request) =>
-        request.RequestUri?.PathAndQuery ?? "(unknown path)";
+    private static long ElapsedMilliseconds(long started) =>
+        (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+
+    /// <summary>
+    /// The route a reader needs to recognise the call: the path only, never the query string. A query value can carry a
+    /// search phrase or an identifier, and this line ends up in a panel a reader may paste into a report (DEC-145).
+    /// </summary>
+    private static string Route(HttpRequestMessage request) =>
+        request.RequestUri?.AbsolutePath ?? "(unknown path)";
 
     private static string ReadProblem(string payload)
     {

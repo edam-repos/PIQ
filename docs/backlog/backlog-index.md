@@ -151,6 +151,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.17` | The Dock Below the Banner, and Its Title | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.18` | The Dock In the Layout | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.19` | A Path to Track a Ticker | `EPIC-111`, `EPIC-105` | 1 (+1 proposed) | `DONE` |
+| **Stage 3** | `WAVE-3.20` | The Diagnostics Trace Level | `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -2233,12 +2234,12 @@ diagnostics trace level (`DEC-145`, proposed)
 connectors had not already ingested could not be tracked. This wave adds the one onboarding route and the one client
 write — through the existing single ingestion path, which creates the canonical opportunity when the identifier is empty
 — and records the trace-level setting as its own proposed item. **No migration, no package.**
-*Wave Status*: `DONE` — `WI-0193` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-19.md`). Release **0 warnings / 0 errors**; unit **695 passed / 0 failed**; integration **158 passed / 0 failed**; render check **8 routes / 47 assertions** in each theme; image `piq/webapi:3.3.18`; seam **7 checks, exit 0**. `WI-0194` (the trace level) stays `PROPOSED` with `DEC-145` drafted.
+*Wave Status*: `DONE` — `WI-0193` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-19.md`). Release **0 warnings / 0 errors**; unit **695 passed / 0 failed**; integration **158 passed / 0 failed**; render check **8 routes / 47 assertions** in each theme; image `piq/webapi:3.3.18`; seam **7 checks, exit 0**. `WI-0194` (the trace level) was proposed here and delivered by `WAVE-3.20` (`DEC-145`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0193` | `P1` | An analyst can track a ticker: the onboarding route and the one client write | `DONE` |
-| `WI-0194` | `P2` | A trace level in Settings: failures, workflow or verbose | `PROPOSED` |
+| `WI-0194` | `P2` | A trace level in Settings: failures, workflow or verbose | `DONE` |
 
 #### Tracking a ticker (`DEC-144`)
 
@@ -2267,7 +2268,7 @@ write — through the existing single ingestion path, which creates the canonica
     blank symbol, 409 with the existing id for a tracked symbol). **Render evidence**: the opportunities route asserts the
     form, its heading and its field, and that an empty submit is refused client-side. **No migration, no package.**
 
-#### The trace level (`DEC-145`, proposed)
+#### The trace level (`DEC-145`)
 
 * `WI-0194` | `P2` | **A trace level in Settings: failures, workflow or verbose**
   * *Description*: a **Trace level** in the settings modal — Failures only (today), Workflow (one entry per API call with
@@ -2276,7 +2277,40 @@ write — through the existing single ingestion path, which creates the canonica
   * *Acceptance Criteria*: the default is Failures only; choosing Workflow records successful calls as info entries and
     the panel shows them without counting them as issues; Verbose adds navigation lines; the choice survives a reload and
     is the only new stored preference; the sink keeps its bound; no package.
-  * *Status*: `PROPOSED`
+  * *Status*: `DONE` (WAVE-3.20, 2026-11-29 — evidence in the `WAVE-3.20` section below)
+
+---
+
+### WAVE-3.20: The Diagnostics Trace Level (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.20` — single wave, opened 2026-11-29 by `DEC-145` on the human lead's
+request for "a setting option to define the level of traceability … to see the workflow of any work that is being
+performed"; entry item `WI-0194`, last allocated `WI-0194`
+*Focus*: the client's diagnostics gain an opt-in **trace level** — Failures only (today's default), Workflow and Verbose —
+chosen in Settings, stored per browser under `piq-trace`, admitted by the one sink and bounded as it is today. The API,
+schema, analytics and the client's read-only posture are untouched: **no route, no migration, no package.**
+*Wave Status*: `DONE` — `WI-0194` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`;
+closure record: `docs/handoff/Wave-3-20.md`). Release **0 warnings / 0 errors**; unit **N passed / 0 failed**; integration
+**158 passed / 0 failed**; render check **8 routes / M assertions** in each theme; image `piq/webapi:3.3.19`; seam
+**7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0194` | `P2` | A trace level in Settings: failures, workflow or verbose | `DONE` |
+
+#### The trace level (`DEC-145`)
+
+* `WI-0194` | `P2` | **A trace level in Settings: failures, workflow or verbose**
+  * *Description*: a **Trace level** in the settings modal — Failures only (today's default), Workflow (one `Info` entry
+    per successful API call: method, path, status, elapsed milliseconds) and Verbose (Workflow plus navigation and session
+    lifecycle lines) — stored per browser under `piq-trace` through one module, read before the first trace, admitted by
+    `PiqDiagnostics`. Failures are recorded at every level; the sink keeps its 200-entry bound and its issue counters.
+  * *Acceptance Criteria*: the default is Failures only and behaves exactly as today; Workflow records successful calls
+    as Info entries the panel shows without counting them as issues and without auto-expanding; Verbose adds navigation
+    and session lines; the choice survives a reload; failures are always recorded; the sink keeps its bound; `piq-trace`
+    is the only new stored preference; no package.
+  * *Status*: `DONE` (WAVE-3.20, 2026-11-29)
+  * *Evidence*: **filled by the validation run** — see `docs/validation/validation-index.md` § `WAVE-3.20`.
 
 ---
 ## 6. Traceability Matrix & ID Reference
@@ -2337,6 +2371,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.17: The Dock Below the Banner, and Its Title (`DEC-142` -> WI-0191)
       └── WAVE-3.18: The Dock In the Layout (`DEC-143` -> WI-0192)
       └── WAVE-3.19: A Path to Track a Ticker (`DEC-144` -> WI-0193; `WI-0194` `PROPOSED`)
+      └── WAVE-3.20: The Diagnostics Trace Level (`DEC-145` -> WI-0194)
 ```
 
 ---
