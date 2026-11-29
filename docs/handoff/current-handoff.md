@@ -14,7 +14,7 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | **Wave status** | **`DONE`** — `WAVE-3.20` adds the opt-in diagnostics trace level (2026-11-29); the programme remains closed (Stages 1–3, 46 waves, 154 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-29 |
 | **Completed in this session** | **The diagnostics trace level** (`DEC-145`, `WI-0194`): **Failures only** (default), **Workflow** and **Verbose** in Settings, stored per browser under **`piq-trace`**; one `Info` entry per successful API call (method, path, status, elapsed ms); Verbose adds navigation and session lines; failures always recorded; Info never evicts a failure; the sink keeps its 200-entry bound · render evidence **11 routes / 69 assertions** per theme, including a fresh Workflow load's info entries beside **no issues** · **18 unit facts**, integration unchanged **158**, image `piq/webapi:3.3.19` |
-| **Next work item** | **`WI-0195`** — archive and restore a tracked ticker — is `PROPOSED` and needs **`DEC-146`** (proposed: archive as the meaning of "remove", `ArchivedAt`/`ArchivedBy`, `Opportunity.Update`, restore-on-re-onboard, list exclusion). `WI-0196` (purge, administrator-only, irreversible) is separate and later. Nothing is `READY`; a next session needs the Level-1 decision |
+| **Next work item** | **`WI-0195`** — archive and restore a tracked ticker — is `PROPOSED` and needs **`DEC-146`** (proposed: archive as the meaning of "remove", `ArchivedAt`/`ArchivedBy`, `Opportunity.Update`, restore-on-re-onboard, list exclusion). Seed **`docs/handoff/Wave-3-21-Kickoff.md`**. `WI-0196` (purge, administrator-only, irreversible) is separate and later. Nothing is `READY`; a next session needs the Level-1 decision |
 
 ---
 
@@ -210,10 +210,10 @@ docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted gr
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
-docs/handoff/            Wave closures … Wave-3-16, Wave-3-17, Wave-3-18, Wave-3-19, Wave-3-20 ·
-                         Wave-3-20-Kickoff.md (the last session's seed) · UI-Session-2-Kickoff.md (the broader UI track) ·
+docs/handoff/            Wave closures … Wave-3-18, Wave-3-19, Wave-3-20 ·
+                         Wave-3-21-Kickoff.md (the next session's seed) · UI-Session-2-Kickoff.md (the broader UI track) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-145)
+                         decisions-log (DEC-001 … DEC-146)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
@@ -410,7 +410,7 @@ anything.
 | Session | Waves | State |
 | :--- | :--- | :--- |
 | `Stage-3-Wave-3.20` | UI — the diagnostics trace level (`WI-0194`) | **`DONE`** — `DEC-145`; seed `docs/handoff/Wave-3-20-Kickoff.md`; closure `docs/handoff/Wave-3-20.md` |
-| next session (not defined) | UI — archive/restore a tracked ticker (`WI-0195`, `PROPOSED`) | **Awaiting `DEC-146`**; one wave, one migration. `WI-0196` (purge) is separate. `WI-0112` (thesis write path) is the alternative |
+| next session (not defined) | UI — archive/restore a tracked ticker (`WI-0195`, `PROPOSED`) | **`DEFERRED`** — awaiting `DEC-146`; seed `docs/handoff/Wave-3-21-Kickoff.md`; one wave, one migration. `WI-0196` (purge) is separate. `WI-0112` (thesis write path) is the alternative |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the
