@@ -14,7 +14,7 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | **Wave status** | **`DONE`** — `WAVE-3.19` gives the client its one write, so a ticker can be tracked (2026-11-29); the programme remains closed (Stages 1–3, 45 waves, 153 work items `DONE`). **No wave is defined ahead; the next session needs its own Level-1 decision** |
 | **Last updated** | 2026-11-29 |
 | **Completed in this session** | **A path to track a ticker** (and `WI-0182` closed by it) (`DEC-144`): `POST /api/opportunities` (`Opportunity.Update`) resolves the symbol through the market-data provider and records it through the one ingestion path (empty id = create), best-effort 90-day bars; 409/400/403/401/503/422 refusals; the **Track a new opportunity** form on the opportunities page; the actor in the ingestion job id · host evidence: **MSFT created with 63 sessions**, listed as Microsoft Corporation / Technology · **14 unit cases + 4 integration facts**, **47 render assertions** per theme, image `piq/webapi:3.3.18` · `WI-0194` (trace level) recorded `PROPOSED` with `DEC-145` drafted |
-| **Next work item** | **None is `READY`.** The immediate pending item is **`WI-0194`** (the diagnostics trace level: Failures / Workflow / Verbose, `piq-trace`), whose `DEC-145` is drafted and needs the Level-1 go; `WI-0112` (thesis authoring) is the alternative. Seed `docs/handoff/UI-Session-2-Kickoff.md` |
+| **Next work item** | **None is `READY`.** The immediate pending item is **`WI-0194`** (the diagnostics trace level: Failures / Workflow / Verbose, `piq-trace`), whose `DEC-145` is drafted and needs the Level-1 go; `WI-0112` (thesis authoring) is the alternative. Seed `docs/handoff/Wave-3-20-Kickoff.md` (the immediate session); `UI-Session-2-Kickoff.md` remains the broader UI track |
 
 ---
 
@@ -389,7 +389,7 @@ anything.
 
 | Session | Waves | State |
 | :--- | :--- | :--- |
-| `Stage-3-Wave-3.20` (proposed) | UI — the diagnostics trace level (`WI-0194`, recommended), or the thesis authoring path (`WI-0112`) | **`DEFERRED`** — seed `docs/handoff/UI-Session-2-Kickoff.md`; needs its own Level-1 `DEC-` |
+| `Stage-3-Wave-3.20` (proposed) | UI — the diagnostics trace level (`WI-0194`, recommended), or the thesis authoring path (`WI-0112`) | **`DEFERRED`** — seed `docs/handoff/Wave-3-20-Kickoff.md`; needs its own Level-1 `DEC-` (drafted as `DEC-145`) |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the

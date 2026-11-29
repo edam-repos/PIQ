@@ -1,5 +1,8 @@
 # UI Session 2 — Kickoff brief
 
+> **Superseded as the immediate seed (2026-11-29):** the next session is WAVE-3.20 on WI-0194; its seed is
+> docs/handoff/Wave-3-20-Kickoff.md. This document remains the broader UI-track seed for the items it lists.
+
 *Seed document for a **new session**: `Session: Stage-3-Wave-3.12` (proposed name — the session chooses its own with its own decision)*
 *Prepared 2026-11-28, after `WAVE-3.11` closed · entry work item `WI-0181` (last allocated: `WI-0180`) · **not an authorization***
 
