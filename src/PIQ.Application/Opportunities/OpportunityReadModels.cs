@@ -13,8 +13,10 @@ namespace PIQ.Application.Opportunities;
 /// <param name="Exchange">Listing exchange.</param>
 /// <param name="Sector">Sector classification.</param>
 /// <param name="Industry">Industry classification.</param>
-/// <param name="IsActive">Whether the security is still actively tracked.</param>
+/// <param name="IsActive">Whether the market reports the security as currently active and tradable — not whether the platform tracks it.</param>
 /// <param name="Thesis">Summary of the opportunity's living thesis.</param>
+/// <param name="ArchivedAt">When the opportunity was archived; <c>null</c> while it is tracked (<c>DEC-146</c>).</param>
+/// <param name="ArchivedBy">The principal that archived it; <c>null</c> while it is tracked.</param>
 public sealed record OpportunitySummaryModel(
     Guid OpportunityId,
     string Symbol,
@@ -23,7 +25,13 @@ public sealed record OpportunitySummaryModel(
     string Sector,
     string Industry,
     bool IsActive,
-    ThesisSummaryModel Thesis);
+    ThesisSummaryModel Thesis,
+    DateTimeOffset? ArchivedAt = null,
+    string? ArchivedBy = null)
+{
+    /// <summary>Whether the opportunity has been archived — the platform's "removed" state, which keeps the record.</summary>
+    public bool IsArchived => ArchivedAt is not null;
+}
 
 /// <summary>Read projection of a living thesis, without its child collections.</summary>
 /// <param name="ThesisId">Thesis identifier.</param>

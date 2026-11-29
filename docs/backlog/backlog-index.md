@@ -152,6 +152,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.18` | The Dock In the Layout | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.19` | A Path to Track a Ticker | `EPIC-111`, `EPIC-105` | 1 (+1 proposed) | `DONE` |
 | **Stage 3** | `WAVE-3.20` | The Diagnostics Trace Level | `EPIC-111` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.21` | Archive and Restore a Tracked Ticker | `EPIC-111`, `EPIC-105` | 1 | `DONE` |
 
 ---
 
@@ -2320,15 +2321,72 @@ integration **158 passed / 0 failed**; render check **11 routes / 69 assertions*
 
 ---
 
-### Post-`WAVE-3.20` Requests (not yet waved)
+### WAVE-3.21: Archive and Restore a Tracked Ticker (`EPIC-111`, `EPIC-105`)
 
-*Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
-(symbol)", and **awaiting a Level-1 decision** (`DEC-146`, proposed). No session is opened and nothing below is
-authorized.
+*Session Context*: `Session: Stage-3-Wave-3.21` — single wave, opened 2026-11-29 by `DEC-146` (accepted, with points 4
+and 9 settled by the human lead) on the lead's request "I need to be able to remove or archive a ticker (symbol)"; entry
+item `WI-0195`, last allocated `WI-0196`.
+*Focus*: a ticker can be **archived** — it leaves the list and its counts, stops being polled by every ingestion job, its
+history stays readable, and it can be **restored** — and the word in the UI is **Archive**, never Delete: this wave
+deletes nothing. Two nullable columns, one filtered list contract, two routes under `Opportunity.Update`,
+restore-on-re-onboard, two readers that skip archived rows, one client action and a **Show archived** filter. **No
+package, no new table, no new capability, no security-configuration change, no purge.**
+*Wave Status*: `DONE` — `WI-0195` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`;
+closure record: `docs/handoff/Wave-3-21.md`). Release **0 warnings / 0 errors**; unit **730 passed / 0 failed**;
+integration **165 passed / 0 failed**; render check **13 routes / 80 assertions** in each theme as `pm` (**11 / 69** as
+`analyst`, the two archive routes named and skipped); the **9th** migration; image `piq/webapi:3.3.20`; seam **7 checks,
+exit 0**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0195` | `P2` | Archive and restore a tracked ticker (the "remove" that keeps the record) | `PROPOSED` |
+| `WI-0195` | `P2` | Archive and restore a tracked ticker (the "remove" that keeps the record) | `DONE` |
+| `WI-0196` | `P2` | Purge a tracked ticker and its dependent rows (administrator, irreversible) | `PROPOSED` |
+
+#### The archive lifecycle (`DEC-146`)
+
+* `WI-0195` | `P2` | **Archive and restore a tracked ticker**
+  * *Description*: `Opportunities` gains `ArchivedAt` (`datetimeoffset`, null = tracked) and `ArchivedBy` (the principal,
+    bounded) — the 9th migration, no new table and `IsActive` untouched. `OpportunityQueryFilter` gains
+    `IncludeArchived` (default `false`) and `OpportunityRepository.Apply` filters on it, so a page and its `TotalCount`
+    cannot disagree; `GET /api/opportunities` passes it through. A small lifecycle write contract sets and clears the
+    two columns; `POST /api/opportunities/{id}/archive` and `POST /api/opportunities/{id}/restore` require
+    `Opportunity.Update` and answer **200** with the current state (idempotent — only an unknown id is 404). Onboarding
+    an archived symbol **restores** it with the same id (`Restored` outcome, 200) instead of a duplicate key or a 409.
+    `TrackedOpportunityReader` and `MemoryMaintenanceJob` skip archived rows, so archive means "stop tracking" rather
+    than "hide". The client gains the row action with a confirmation, a **Show archived** filter, and no new storage key;
+    `DEC-090` is amended for this second write.
+  * *Acceptance Criteria*: the default list excludes archived rows and its total agrees; `includeArchived=true` includes
+    them; an archived ticker stays readable by id and its history is unchanged; restore returns it to the list with the
+    same id; re-onboarding an archived symbol restores it (200) and never inserts a second identity; the reader and the
+    maintenance job exclude archived rows; `analyst` is 403 and anonymous 401 and an unknown id 404 on both routes; a
+    repeat archive/restore is 200 with the current state; the client shows the action, the confirmation and the
+    **Show archived** filter; the render check archives and restores a disposable row and asserts both states, leaving
+    the fixture tracked; no purge, no package, no new table, no new capability.
+  * *Status*: `DONE` (WAVE-3.21, 2026-11-29)
+  * *Evidence*: `Opportunities.ArchivedAt`/`ArchivedBy` — migration `20261129201125_WAVE21_OpportunityArchive` (the
+    **9th**, two nullable columns, schema **36** tables / host **47**) · `OpportunityQueryFilter.IncludeArchived` →
+    `OpportunityRepository.Apply` (one filter for page and total) · `IOpportunityLifecycleRepository` +
+    `OpportunityLifecycleService` · `POST …/archive` and `…/restore` under `Opportunity.Update` (idempotent 200,
+    404 unknown) · `OnboardingOutcome.Restored` (200, same id, no provider) · `TrackedOpportunities.Tracked()` in
+    `TrackedOpportunityReader` and `MemoryMaintenanceJob` · client action with confirmation, **Show archived** filter and
+    no new storage key · `DEC-090` amended for the second write. **17 unit facts** (`OpportunityArchiveTests` 14,
+    `TrackedOpportunitiesTests` 3) and **7 integration facts** (`OpportunityArchiveRouteTests`). Render check
+    **13 routes / 80 assertions** per theme as `pm` (11 / 69 as `analyst`; archive routes skipped by name); image
+    `piq/webapi:3.3.20`. Full evidence: `docs/validation/validation-index.md` § `WAVE-3.21`.
+
+---
+
+
+
+### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
+
+*Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
+(symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
+is awaiting a separate Level-1 decision, because it is destructive and irreversible. No session is opened for it.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0195` | `P2` | Archive and restore a tracked ticker (the "remove" that keeps the record) | `DONE` |
 | `WI-0196` | `P2` | Purge a tracked ticker and its dependent rows (administrator, irreversible) | `PROPOSED` |
 
 #### Why "remove" is two different acts
@@ -2357,17 +2415,18 @@ would look like a removal without being one.
 
 #### Recommendation
 
-Deliver `WI-0195` first — it is the reversible "remove" the request describes, and it keeps the record the platform
-exists to keep. Keep `WI-0196` `PROPOSED` with its trigger (a mistyped or duplicate symbol that must not remain at all),
-and authorize it separately because it destroys audit history.
+Archive was delivered first — it is the reversible "remove" the request describes, and it keeps the record the platform
+exists to keep (`WI-0195`, `WAVE-3.21`). Keep `WI-0196` `PROPOSED` with its trigger (a mistyped or duplicate symbol that
+must not remain at all), and authorize it separately because it destroys audit history.
 
-#### The decision this needs (`DEC-146`, proposed)
+#### The decision archive needed (`DEC-146`, accepted)
 
-Archive is a **Significant** change (a schema column), so the wave cannot open on this analysis alone. The proposed
-decision settles: archive/restore as the meaning of "remove"; `ArchivedAt`/`ArchivedBy` and no new audit table; the
-`Opportunity.Update` capability (pm/admin) rather than a new one; whether adding an archived symbol restores it or
-answers 409 naming the archived id; the list's default exclusion plus `includeArchived`; archived detail staying
-readable; and `IsActive` remaining the market's tradable flag, never overloaded.
+Archive is a **Significant** change (a schema column), so the wave could not open on the analysis alone. `DEC-146` was
+accepted on 2026-11-29 when `Session: Stage-3-Wave-3.21` opened: archive/restore as the meaning of "remove";
+`ArchivedAt`/`ArchivedBy` and no new audit table; the `Opportunity.Update` capability (pm/admin) rather than a new one;
+**adding an archived symbol restores it**; the list's default exclusion plus `includeArchived`; archived detail staying
+readable; a repeat call answering 200 with the current state; and `IsActive` remaining the market's tradable flag, never
+overloaded.
 
 ---
 ## 6. Traceability Matrix & ID Reference
@@ -2429,6 +2488,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.18: The Dock In the Layout (`DEC-143` -> WI-0192)
       └── WAVE-3.19: A Path to Track a Ticker (`DEC-144` -> WI-0193; `WI-0194` `PROPOSED`)
       └── WAVE-3.20: The Diagnostics Trace Level (`DEC-145` -> WI-0194)
+      └── WAVE-3.21: Archive and Restore a Tracked Ticker (`DEC-146` -> WI-0195; `WI-0196` `PROPOSED`)
 ```
 
 ---

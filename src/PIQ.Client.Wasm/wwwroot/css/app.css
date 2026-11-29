@@ -1557,3 +1557,36 @@ code {
 .piq-diagnostics-detail { grid-column: 1 / -1; }
 .piq-diagnostics-detail pre { white-space: pre-wrap; margin: 0.35rem 0 0; font-size: 0.72rem; color: var(--piq-muted); }
 .piq-diagnostics-empty, .piq-diagnostics-copied { margin: 0; padding: 0.5rem 0.6rem; font-size: 0.78rem; }
+
+/* WAVE-3.21 (DEC-146): the archive filter, the archived row and the confirmation.
+   Archiving is the platform's "remove" — the row leaves the list, the history stays — so the filter that brings the
+   archived rows back sits above the table, and a row's state is read from the same palette as every other tag. */
+.piq-archive-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0.75rem 0;
+}
+
+.piq-archive-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--piq-muted);
+    cursor: pointer;
+}
+
+.piq-archive-filter input {
+    accent-color: var(--piq-accent);
+    cursor: pointer;
+}
+
+.piq-table tbody tr.piq-row-archived td {
+    color: var(--piq-muted);
+}
+
+.piq-archive-confirm {
+    margin-top: 0.75rem;
+}

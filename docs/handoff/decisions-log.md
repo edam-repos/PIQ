@@ -2294,6 +2294,13 @@ the route decision that `WI-0112` has to make on its own tier.
 "monitor and challenge from recorded facts; authoring is `WI-0112`". The page states the limit, so a read-only workbench
 cannot be mistaken for a broken one, and the drawer's empty state is inherited rather than invented (`DEC-065`).
 
+**Amended 2026-11-29 — two writes, each recorded by its own decision.** The read-only posture stands for every other
+surface. The client carries exactly two writes, and neither is implied by the code: `POST /api/opportunities` (onboarding
+a ticker, `DEC-144`, `WAVE-3.19`) and `POST /api/opportunities/{id}/archive` / `…/restore` (archiving and restoring one,
+`DEC-146`, `WAVE-3.21`). Both are the platform's own routes under `Opportunity.Update`, both are reversible, and the
+client still holds no credential, no cache and no storage key beyond `piq-theme`, `piq-session` and `piq-trace`. Every
+other edit — authoring a thesis (`WI-0112`) and purging a ticker (`WI-0196`) — remains out of the client's reach.
+
 ### DEC-091 — Render evidence stays build + unit + host facts; no component-test package ships with this wave
 
 *Date*: 2026-11-26 (WAVE-1.20) · *Status*: Accepted (taken at session open, before the first edit)
@@ -3241,11 +3248,11 @@ The shell's reserved width moves from `padding-right` on the shell to `padding-r
 
 ### DEC-146 — "Remove a ticker" means archive; purging it is a separate administrative act
 
-*Date*: 2026-11-29 · *Status*: Proposed (the lead asked "I need to be able to remove or archive a ticker (symbol)"; `WI-0195` and `WI-0196` are the proposed split, and the effort estimate is in the backlog's post-`WAVE-3.20` section — nothing is authorized)
+*Date*: 2026-11-29 · *Status*: Accepted (Level-1 direction, human lead — "I need to be able to remove or archive a ticker (symbol)"; the lead accepted the draft on 2026-11-29 while opening `Session: Stage-3-Wave-3.21`, settling the two points it left open: **re-onboarding an archived symbol restores it** (point 4) and **a repeat call answers 200 with the current state** (point 9, added below). `WI-0195` is authorized; `WI-0196` (purge) stays `PROPOSED`)
 
 **Context.** The platform can add a ticker and read it, but it cannot retire one. There is no archive flag: `SecurityIdentity.IsActive` is the *market's* "currently active and tradable" value — the Yahoo reader sets it true and `CanonicalIngestionService` ORs it into the stored row — so using it as "archived" would be overwritten by the next provider fetch. The unique index on `SecurityIdentities.Symbol` means a row that stays in the table keeps ownership of its ticker. `TrackedOpportunityReader` feeds every ingestion job from *all* opportunities, and `MemoryMaintenanceJob` reindexes *all* of them, so a row left in place would keep being polled unless the readers exclude it. Hard deletion is not a small act: 20 configurations cascade on the opportunity (`OnDelete(Cascade)`), which would take the thesis audit, the expectation history, the notifications and the ingestion provenance with it; `ConnectorIngestionRun` is deliberately `SetNull`. Across stores, PostgreSQL can delete its search documents (`DeleteByOpportunityAsync`) but has no delete-by-opportunity for memory records, and the catalog has `PurgeAsync`. The client has exactly one write (`DEC-144`, amending `DEC-090`), so a remove action is a second write and another amendment.
 
-**Decision (proposed).**
+**Decision.**
 
 1. **Archive is what "remove" means.** An archived ticker leaves the tracked list and its counts, stops being polled by every ingestion job, keeps its history readable by id, and can be restored. Nothing is deleted.
 2. **Storage is two columns, not a table.** `Opportunities` gains `ArchivedAt` (`datetimeoffset`, null = tracked) and `ArchivedBy` (the principal name, bounded). No new table and no new migration beyond these columns; a full opportunity-lifecycle audit table is its own decision if one is ever wanted.
@@ -3255,6 +3262,7 @@ The shell's reserved width moves from `padding-right` on the shell to `padding-r
 6. **Ingestion skips archived rows.** `TrackedOpportunityReader` and `MemoryMaintenanceJob` filter `ArchivedAt == null`, so the three scheduled jobs stop polling the ticker and the projection stops rebuilding it.
 7. **Purge is separate.** `DELETE /api/opportunities/{id}` under `Administration.Manage`, with the typed symbol as confirmation in the client, is `WI-0196`. It must delete SQL rows and verify the cascade per table, delete PostgreSQL search documents **and** add the missing memory-record cleanup, purge the catalog artifacts, and state that the audit trail is destroyed. It is destructive and irreversible: it needs its own authorization (`AGENTS.md` §4) and does not travel with the archive change.
 8. **`IsActive` is not overloaded.** It stays the market's tradable flag, and the read model keeps reporting it as such. "Archived" is its own fact.
+9. **A repeat call is a no-op that reports the state.** Archiving an already-archived ticker, and restoring a tracked one, both answer **200** with the row's current archive state and a `changed` flag rather than 409. The write is idempotent, a retried or double-clicked action is harmless, and the client renders the state it now reads. Only an unknown identifier is a 404 — "nothing was archived twice" is not an error.
 
 **Rationale.** The request has two meanings and only one of them is routine. Archiving is reversible, preserves the record the platform exists to keep, and is the smallest change that actually stops the work — a row in the table is what the jobs read. Purging is an erasure act that removes the evidence of past decisions; bundling it with archive would make the dangerous operation the easy one. Two columns and a filter are cheaper than a soft-delete table, and the unique symbol index turns "add it again" into a restore rather than a second identity.
 

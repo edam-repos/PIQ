@@ -14,6 +14,12 @@ public enum OnboardingOutcome
     /// <summary>The symbol is already tracked; the existing identifier is returned.</summary>
     AlreadyTracked,
 
+    /// <summary>
+    /// The symbol was archived and has been restored by this call (<c>WAVE-3.21</c>, <c>DEC-146</c>): the same
+    /// opportunity comes back with its recorded history rather than a second identity.
+    /// </summary>
+    Restored,
+
     /// <summary>No market-data provider is configured on this host.</summary>
     NoProvider,
 
@@ -39,7 +45,9 @@ public sealed record OpportunityOnboardingResult(
 /// <para>
 /// It does not write canonical rows itself: <see cref="IOpportunityRepository"/> is read-only by contract, and
 /// <see cref="ICanonicalIngestionService"/> creates the opportunity when the request carries an empty identifier. This
-/// service resolves the provider payload and hands it over, which keeps ingestion the single write path.
+/// service resolves the provider payload and hands it over, which keeps ingestion the single write path. A symbol that
+/// already exists but is archived is restored through <see cref="IOpportunityLifecycleRepository"/> instead: the row was
+/// kept, so "track it again" is a restore, not a second identity (<c>WAVE-3.21</c>, <c>DEC-146</c>).
 /// </para>
 /// </summary>
 public interface IOpportunityOnboardingService
@@ -64,6 +72,7 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
     private readonly IConnectorProviderRegistry _registry;
     private readonly ICanonicalIngestionService _ingestion;
     private readonly IOpportunityRepository _opportunities;
+    private readonly IOpportunityLifecycleRepository _lifecycle;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OpportunityOnboardingService> _logger;
 
@@ -71,24 +80,28 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
     /// <param name="registry">Capability router over the configured connectors.</param>
     /// <param name="ingestion">The single write path into the three sinks.</param>
     /// <param name="opportunities">Read side, used for the duplicate check.</param>
+    /// <param name="lifecycle">Restore write, used when the symbol already exists and is archived.</param>
     /// <param name="timeProvider">Clock for the bar window and the provenance instant.</param>
     /// <param name="logger">Logger for the provider and ingestion failures.</param>
     public OpportunityOnboardingService(
         IConnectorProviderRegistry registry,
         ICanonicalIngestionService ingestion,
         IOpportunityRepository opportunities,
+        IOpportunityLifecycleRepository lifecycle,
         TimeProvider timeProvider,
         ILogger<OpportunityOnboardingService> logger)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(ingestion);
         ArgumentNullException.ThrowIfNull(opportunities);
+        ArgumentNullException.ThrowIfNull(lifecycle);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
 
         _registry = registry;
         _ingestion = ingestion;
         _opportunities = opportunities;
+        _lifecycle = lifecycle;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -122,6 +135,21 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
         var existing = await _opportunities.FindBySymbolAsync(normalised, cancellationToken).ConfigureAwait(false);
         if (existing is not null)
         {
+            // WAVE-3.21 (DEC-146): an archived ticker comes back with its recorded history. The row was never deleted, so
+            // "add it again" is a restore of the same identity — never a second insert (the unique symbol index would
+            // refuse one) and never a 409 without a way forward.
+            if (existing.ArchivedAt is not null)
+            {
+                await _lifecycle.RestoreAsync(existing.OpportunityId, cancellationToken).ConfigureAwait(false);
+
+                return new OpportunityOnboardingResult(
+                    OnboardingOutcome.Restored,
+                    existing.OpportunityId,
+                    normalised,
+                    0,
+                    $"{normalised} was archived and is tracked again; its recorded history is unchanged.");
+            }
+
             return new OpportunityOnboardingResult(
                 OnboardingOutcome.AlreadyTracked,
                 existing.OpportunityId,

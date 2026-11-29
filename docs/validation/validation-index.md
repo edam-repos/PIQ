@@ -2836,3 +2836,68 @@ schema or server-side change.**
   a client feature.
 * **The image default tag in `tools/Build-PiqImage.ps1` was stale (`3.3.6`)** and is now `3.3.19`, matching
   `compose.hosted.yaml`; the command in the kickoff therefore builds the tag the group runs.
+
+## WAVE-3.21 · Work Item `WI-0195` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.21` — opened by `DEC-146` (accepted: points 4 and 9 settled by the human lead) on the lead's
+request "I need to be able to remove or archive a ticker (symbol)". *Scope*: a ticker can be **archived** — it leaves the
+default list and its count, every scheduled ingestion job stops polling it, its history stays readable — and **restored**,
+with the same identifier. Two nullable columns on `Opportunities`, one filtered list contract, two routes under
+`Opportunity.Update`, restore-on-re-onboard, two readers that skip archived rows, one client action with a confirmation and
+a **Show archived** filter. **No package, no new table, no new capability, no security configuration, no purge.**
+
+### The archive lifecycle (`DEC-146`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The default list excludes archived rows and its total agrees | `OpportunityArchiveRouteTests.AnArchivedTickerLeavesTheListAndItsTotalAndStaysReadableById` reads the seeded symbol through the route: after the archive the same query answers **0 items / totalCount 0**. The filter is applied once, in `OpportunityRepository.Apply`, which `QueryAsync` and `CountAsync` share — a page and its total cannot disagree about what "the tracked list" holds |
+| `includeArchived=true` includes them | the same fact: `?symbol=…&includeArchived=true` answers **1 item / totalCount 1** with `archivedAt` and `archivedBy`; `OpportunityArchiveTests.TheOrdinaryListDoesNotAskForArchivedRowsAndTheFilterDoes` pins that the client sends `includeArchived=true` only when asked (`/api/opportunities?skip=0&take=50` vs `…&includeArchived=true`) |
+| An archived ticker stays readable by id and by symbol | the same integration fact: `GET /api/opportunities/{id}` **200** and `GET /api/opportunities/by-symbol/{symbol}` **200** while archived. `FindByIdAsync`/`FindBySymbolAsync` carry no archive filter — that is what lets onboarding find the row to restore (`DEC-146` point 5) |
+| Restore returns it to the list with the same identifier | the same fact: `POST …/restore` answers `Restored`, `changed = true`, the same GUID, `archivedAt` null, and the default query answers **1 item** again. `OpportunityArchiveTests.RestoringAnArchivedTickerReportsTheRestoreAndKeepsTheIdentifier` pins the mapping |
+| Re-onboarding an archived symbol restores it and never inserts a second identity | `OpportunityArchiveRouteTests.OnboardingAnArchivedSymbolRestoresItWithTheSameIdentifier`: after the archive, `POST /api/opportunities` answers **200** with outcome `Restored` and the seeded id (not 201, not 409), the list holds it again, and the store holds **1** row for that symbol. `OpportunityArchiveTests.ReOnboardingAnArchivedSymbolRestoresItWithoutResolvingAProviderOrIngesting` uses a registry and an ingestion service that throw if reached: a restore needs neither a provider nor a canonical write |
+| A repeat call is a 200 no-op that reports the state | `OpportunityArchiveRouteTests.ARepeatedArchiveIsANoOpThatReportsTheStateItFound`: second archive `AlreadyArchived` / `changed = false` with the **first** instant and principal intact; second restore `AlreadyTracked`. `OpportunityArchiveTests.ARepeatArchiveIsANoOpThatReportsTheStateRatherThanAnError` pins the same rule in the service |
+| Ingestion stops: the two readers skip archived rows | `OpportunityArchiveRouteTests.TheScheduledReaderStopsSeeingAnArchivedTicker` resolves `ITrackedOpportunityReader` from the host: the archived symbol is absent, a second tracked symbol is present. `TrackedOpportunitiesTests` (**3 facts**) pins the one shared predicate `Tracked()` that the reader and `MemoryMaintenanceJob` both apply |
+| The capability is the existing one; only an unknown id is a 404 | `OpportunityArchiveRouteTests` proves **401** without the application token, **403** for `analyst` (which holds `Opportunity.Read`, not `Opportunity.Update`) and **404** for an unknown identifier on both routes. No capability was added |
+| `IsActive` is not overloaded | `OpportunityArchiveTests.TheListSummaryCarriesTheArchiveStateAndIsActiveStaysTheMarketValue`: an archived summary reports `IsArchived`, keeps the **market's** `IsActive = true`, and the ingestion path is unchanged — a provider fetch can no longer flip an archive flag, because the flag is not `IsActive` (`DEC-146` point 8) |
+| Two columns, one migration, no table | `20261129201125_WAVE21_OpportunityArchive` adds `ArchivedAt datetimeoffset null` and `ArchivedBy nvarchar(128) null`; `dotnet ef migrations list` shows **9**; the migrated schema is **36** tables (the local store's **47** = 36 + Hangfire's 11; the hosted store, whose scheduler is disabled, is **36 / 9** with **0** archived rows after the run) |
+| The client gains the action, the confirmation and the filter — and no storage key | render check `opportunities-archive` and `opportunities-restored` (below): the row action is **Archive**, **no control on the page says Delete**, the confirmation names the consequence, the archived row leaves the default list, and the filter brings it back with `Tracked` again after the restore. No `localStorage` call or key was added; `piq-theme`, `piq-session` and `piq-trace` remain the only three |
+| The second client write is a recorded decision | `DEC-146` point 4 and point 9, and the **Amended 2026-11-29** paragraph inside `DEC-090`: two writes, each with its own decision, neither implied by the code |
+| Nothing was purged | no `DELETE` route, no cascade, no catalog or search deletion: the row keeps its history and the PostgreSQL projection is left as it stands. Erasure remains `WI-0196`, `PROPOSED` |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **730 passed / 0 failed** — 713 plus **17** archive facts (14 + 3) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **165 passed / 0 failed** — 158 plus **7** route facts |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm` | **13 routes / 80 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark` | **13 routes / 80 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` (the default `analyst`) | **11 routes / 69 assertions**, exit 0 — the two archive routes are **skipped by name**, because the analyst holds no `Opportunity.Update` |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.20`**, id `sha256:8c9ff325a66bbfbe3c4b5134b41bd4d3679ebe8f99401f6284b63901653fbf70`, **158 100 211 B**, **350 files** |
+
+**Render evidence, in the recorded output:** `opportunities-archive` asserts the **Show archived** filter, a tracked row
+offering **Archive** and **0** controls saying Delete; its action clicks `Archive`, confirms, and waits until the row is
+gone (the route fails with `the archived ticker is still in the default list` if it is not); its assertions then prove the
+row left the list, the note reads "… is archived … nothing was deleted", and the ordinary read did not ask for archived
+rows. Its restore step turns the filter on, waits for the row with `data-archived="true"`, clicks **Restore**, confirms,
+and waits until `data-archived="false"` with the filter off again. `opportunities-restored` re-reads the page: the row is
+in the default list, its state reads **Tracked**, **Archive** is offered and **Restore** is not.
+
+### Limits
+
+* **Archive is not erasure.** The row, its thesis, its bars, its news and its search documents are kept; only polling and
+  reindexing stop. Removing the evidence is `WI-0196` (purge), which is destructive and needs its own authorization.
+* **The two columns are a state, not an audit trail.** A second archive does not rewrite the first instant or principal,
+  and no history of archives is kept — a lifecycle audit table would be its own migration and decision (`DEC-146` point 2).
+* **Restore does not backfill.** New bars arrive on the next scheduled run, not on the restore call; the recorded history
+  simply resumes.
+* **The unique symbol index owns restore.** An archived ticker still owns its symbol, so it can never be re-created as a
+  second identity; "add it again" restores, and a 409 is reserved for a symbol that is currently tracked.
+* **The render check's archive routes need `pm` or `admin`.** The default `analyst` run names the absence and skips them
+  rather than asserting a refusal and calling it the feature; the fixture repair (before and after the run) keeps
+  `SMOKE-ZZ` tracked even if a route fails midway.
+* **`ArchivedBy` is a principal name, bounded at 128 characters**, truncated by the writer. It is not a foreign key and
+  there is no per-archive record.

@@ -18,6 +18,13 @@ public sealed class OpportunityItemConfiguration : IEntityTypeConfiguration<Oppo
         builder.HasKey(opportunity => opportunity.OpportunityId);
         builder.Property(opportunity => opportunity.OpportunityId).ValueGeneratedNever();
 
+        // WAVE-3.21 (DEC-146): the archive state is its own fact on the opportunity, never IsActive. Both columns are
+        // nullable and no index is added: the list filter reads the whole tracked set anyway, and the unique symbol
+        // index already owns "one row per ticker".
+        builder.Property(opportunity => opportunity.ArchivedAt);
+        builder.Property(opportunity => opportunity.ArchivedBy)
+            .HasMaxLength(OpportunityItem.ArchivedByMaximumLength);
+
         ConfigureSecurityIdentity(builder);
         ConfigureCompanyProfile(builder);
         ConfigureIndustryProfile(builder);

@@ -54,8 +54,12 @@ public sealed class TrackedOpportunityReader : ITrackedOpportunityReader
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> ReadSymbolsAsync(CancellationToken cancellationToken = default)
     {
+        // WAVE-3.21 (DEC-146): an archived ticker is not tracked, so every job that fans out from this reader — market
+        // data, end-of-day indexing and news — stops polling it. That is what makes archive mean "stop tracking" rather
+        // than "hide from the list". The predicate is shared with the memory maintenance job.
         var symbols = await _db.Opportunities
             .AsNoTracking()
+            .Tracked()
             .Select(opportunity => opportunity.Identity.Symbol)
             .Where(symbol => symbol != null && symbol != string.Empty)
             .ToListAsync(cancellationToken)

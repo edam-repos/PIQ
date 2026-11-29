@@ -200,6 +200,12 @@ if ($login.StatusCode -ne 200) {
 $issued = $login.Content | ConvertFrom-Json
 $expiresOnUtc = (Get-Date).ToUniversalTime().AddSeconds([int]$issued.expiresIn).ToString('o')
 
+# The archive routes (WAVE-3.21) need Opportunity.Update, which the analyst does not hold; the one-word account the banner
+# shows is the display name's first non-"Development" word (`PiqDisplayName.Short`).
+$canArchive = @($issued.capabilities) -contains 'Opportunity.Update'
+$shortName = (@($issued.name -split '\s+') | Where-Object { $_ -and $_ -ne 'Development' } | Select-Object -First 1)
+$shortName = if ($shortName) { $shortName } else { 'Account' }
+
 $session = [ordered]@{
     applicationToken = $applicationToken
     accessToken      = $issued.accessToken
@@ -232,6 +238,25 @@ if ($null -eq $recorded) {
 $opportunityId = $recorded.opportunityId
 $symbol = $recorded.symbol
 
+# WAVE-3.21 (DEC-146): the archive route archives and then restores the fixture, so a run interrupted between the two
+# must never leave SMOKE-ZZ archived — the chart routes need its bars, and a stranded fixture would make the next run
+# fail for a reason that has nothing to do with the page. The fixture is repaired through the API before the run and
+# again before this script exits; the route's own restore is the evidence, this is the guarantee.
+function Restore-RenderFixture {
+    $fixture = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&includeArchived=true&take=1" -Headers $authHeaders
+    if ($fixture.StatusCode -ne 200) { return }
+
+    $row = @(($fixture.Content | ConvertFrom-Json).items) | Where-Object { $_ } | Select-Object -First 1
+    if ($null -eq $row -or $null -eq $row.archivedAt) { return }
+
+    $restored = Invoke-Http -Method 'Post' -Uri "$ApiBaseUrl/api/opportunities/$($row.opportunityId)/restore" -Headers $authHeaders
+    if ($restored.StatusCode -eq 200) {
+        Write-Host "  fixture  SMOKE-ZZ was archived; restored it so the chart routes keep their evidence." -ForegroundColor DarkYellow
+    }
+}
+
+Restore-RenderFixture
+
 # The expected chart colour is the token the page itself uses, read from the stylesheet for the theme under test: the
 # assertion cannot drift from the palette because it is not written here (DEC-127).
 $stylesheet = Get-Content -LiteralPath (Join-Path $RepoRoot 'src/PIQ.Client.Wasm/wwwroot/css/app.css') -Raw
@@ -248,13 +273,16 @@ $otherChartText = Read-ThemeToken -Stylesheet $stylesheet -Selector $otherSelect
 $themeButtonIndex = if ($Theme -eq 'light') { 1 } else { 0 }
 $restoreThemeIndex = if ($Theme -eq 'light') { 0 } else { 1 }
 
+# The fixture row the archive routes drive, named by symbol so the route never depends on row order.
+$archiveRow = "tbody tr[data-symbol=$symbol]"
+
 $routes = @(
     @{
         name       = 'shell'
         path       = '/'
         waitFor    = '.piq-user-button'
         assertions = @(
-            @{ type = 'text'; selector = '.piq-user-button'; contains = 'Analyst'; description = 'the banner shows the one-word account (DEC-139)' }
+            @{ type = 'text'; selector = '.piq-user-button'; contains = $shortName; description = 'the banner shows the one-word account (DEC-139)' }
             @{ type = 'count'; selector = '.piq-nav'; atLeast = 1; description = 'the navigation drawer is in the shell' }
             @{ type = 'count'; selector = '.piq-topbar'; atLeast = 1; description = 'the top app bar is in the shell' }
             @{ type = 'expression'; expression = "(() => { const t = document.querySelector('.piq-topbar'); return t ? /theme/i.test(t.innerText) : 'missing'; })()"; equals = $false; description = 'the top bar carries no theme control (DEC-136)' }
@@ -463,6 +491,52 @@ $routes = @(
     }
 )
 
+# WAVE-3.21 (DEC-146): archiving is the platform's "remove" — the ticker leaves the default list, the scheduled jobs stop
+# polling it and nothing is deleted — and Restore brings it back with the same identifier. The two routes drive the page's
+# own controls: one archives the fixture and observes that it left the list, then restores it; the other re-reads the page
+# and observes the restoration. The fixture repair above and below guarantees that an interrupted run cannot strand
+# SMOKE-ZZ archived. They need Opportunity.Update, so a run as the analyst names the absence and skips them rather than
+# asserting a refusal and calling that the feature.
+$archiveRoutes = @(
+    @{
+        name       = 'opportunities-archive'
+        path       = '/'
+        waitFor    = "tbody tr[data-symbol=$symbol]"
+        assertions = @(
+            @{ type = 'count'; selector = '#show-archived'; atLeast = 1; description = 'the list offers a Show archived filter (DEC-146)' }
+            @{ type = 'attribute'; selector = $archiveRow; name = 'data-archived'; equals = 'false'; description = 'the fixture is tracked before the action' }
+            @{ type = 'count'; selector = "$archiveRow [data-action='archive']"; atLeast = 1; description = 'a tracked row offers Archive — the word is never Delete (DEC-146)' }
+            @{ type = 'expression'; expression = 'Array.from(document.querySelectorAll("button")).filter(b => /^\s*delete\s*$/i.test(b.innerText)).length'; equals = 0; description = 'no control on the page says Delete' }
+        )
+        then = @{
+            action     = "new Promise((resolve, reject) => { const sleep = (ms) => new Promise(r => setTimeout(r, ms)); const row = () => document.querySelector('$archiveRow'); (async () => { const archive = row() && row().querySelector('[data-action=archive]'); if (!archive) { throw new Error('the tracked row offers no Archive action'); } archive.click(); for (let i = 0; i < 100 && !document.querySelector('[data-action=confirm-archive]'); i++) { await sleep(50); } const confirm = document.querySelector('[data-action=confirm-archive]'); if (!confirm) { throw new Error('the archive confirmation did not appear'); } confirm.click(); for (let i = 0; i < 100 && row(); i++) { await sleep(50); } if (row()) { throw new Error('the archived ticker is still in the default list'); } resolve(true); })().catch(reject); })"
+            restore    = "new Promise((resolve, reject) => { const sleep = (ms) => new Promise(r => setTimeout(r, ms)); const row = () => document.querySelector('$archiveRow'); (async () => { const filter = document.querySelector('#show-archived'); if (!filter) { throw new Error('the Show archived filter is missing'); } if (!filter.checked) { filter.click(); } for (let i = 0; i < 100 && (!row() || row().getAttribute('data-archived') !== 'true'); i++) { await sleep(50); } const archived = row(); if (!archived || archived.getAttribute('data-archived') !== 'true') { throw new Error('the archived ticker did not return under the filter'); } const restore = archived.querySelector('[data-action=restore]'); if (!restore) { throw new Error('the archived row offers no Restore action'); } restore.click(); for (let i = 0; i < 100 && !document.querySelector('[data-action=confirm-restore]'); i++) { await sleep(50); } const confirm = document.querySelector('[data-action=confirm-restore]'); if (!confirm) { throw new Error('the restore confirmation did not appear'); } confirm.click(); for (let i = 0; i < 100 && (!row() || row().getAttribute('data-archived') !== 'false'); i++) { await sleep(50); } const tracked = row(); if (!tracked || tracked.getAttribute('data-archived') !== 'false') { throw new Error('the ticker did not return to the tracked list'); } const box = document.querySelector('#show-archived'); if (box && box.checked) { throw new Error('the page left the archive filter on after a restore'); } resolve(true); })().catch(reject); })"
+            assertions = @(
+                @{ type = 'expression'; expression = "document.querySelectorAll('$archiveRow').length"; equals = 0; description = 'the archived ticker left the default list' }
+                @{ type = 'text'; selector = '.piq-archive-note'; contains = 'is archived'; description = 'the page says what archiving did' }
+                @{ type = 'expression'; expression = "document.querySelector('#show-archived').checked"; equals = $false; description = 'the ordinary read did not ask for archived rows' }
+            )
+        }
+    }
+    @{
+        name       = 'opportunities-restored'
+        path       = '/'
+        waitFor    = $archiveRow
+        assertions = @(
+            @{ type = 'attribute'; selector = $archiveRow; name = 'data-archived'; equals = 'false'; description = 'the restored ticker is in the default list again (DEC-146)' }
+            @{ type = 'text'; selector = "$archiveRow .piq-archive-state"; contains = 'Tracked'; description = 'the row says it is tracked' }
+            @{ type = 'count'; selector = "$archiveRow [data-action='archive']"; atLeast = 1; description = 'a restored row offers Archive again' }
+            @{ type = 'expression'; expression = "document.querySelectorAll('$archiveRow [data-action=restore]').length"; equals = 0; description = 'a tracked row offers no Restore action' }
+        )
+    }
+)
+
+if ($canArchive) {
+    $routes += $archiveRoutes
+} else {
+    Write-Host "  archive   the '$Identity' identity holds no Opportunity.Update; the two archive routes are skipped." -ForegroundColor DarkYellow
+}
+
 $job = [ordered]@{
     session = $session
     theme   = $Theme
@@ -533,6 +607,9 @@ $rows = foreach ($route in $result.routes) {
 }
 
 $rows | Format-Table -AutoSize -Wrap Route, Assertion, Ok, Detail
+
+# WAVE-3.21 (DEC-146): whatever the routes did, the fixture leaves this run tracked — the chart routes need its bars.
+Restore-RenderFixture
 
 $failed = @($result.routes | Where-Object { -not $_.ok })
 

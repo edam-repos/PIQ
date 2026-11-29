@@ -27,12 +27,21 @@ public static class OpportunityEndpoints
                 string? industry,
                 int? skip,
                 int? take,
+                bool? includeArchived,
                 IOpportunityQueryService service,
                 CancellationToken cancellationToken) =>
             {
+                // WAVE-3.21 (DEC-146): archived tickers are excluded unless the caller asks for them, and the flag goes
+                // into the same filter the count uses.
                 var page = await service
                     .ListAsync(
-                        new OpportunityQueryFilter(symbol, sector, industry, skip ?? 0, take ?? 100),
+                        new OpportunityQueryFilter(
+                            symbol,
+                            sector,
+                            industry,
+                            skip ?? 0,
+                            take ?? 100,
+                            includeArchived ?? false),
                         cancellationToken)
                     .ConfigureAwait(false);
 
@@ -41,7 +50,7 @@ public static class OpportunityEndpoints
             .RequireAuthorization(PiqCapabilities.OpportunityRead)
             .WithName("ListOpportunities")
             .WithSummary(
-                "Lists canonical opportunities, filterable by ticker, sector and industry. " +
+                "Lists canonical opportunities, filterable by ticker, sector, industry and archive state. " +
                 "Requires the Opportunity.Read capability.");
 
         // WAVE-3.19 (DEC-144): the one way a ticker becomes a tracked opportunity. The repository does not create rows;
@@ -63,13 +72,15 @@ public static class OpportunityEndpoints
                         statusCode: StatusCodes.Status400BadRequest);
                 }
 
-                var actor = http.User.Identity?.Name ?? "unknown";
+                var actor = Actor(http);
                 var result = await onboarding.OnboardAsync(symbol, actor, cancellationToken).ConfigureAwait(false);
 
                 return result.Outcome switch
                 {
                     OnboardingOutcome.Created => Results.Created(
                         $"/api/opportunities/{result.OpportunityId}", result),
+                    // WAVE-3.21 (DEC-146): the symbol existed but was archived — it is restored, not duplicated.
+                    OnboardingOutcome.Restored => Results.Ok(result),
                     OnboardingOutcome.AlreadyTracked => Results.Problem(
                         title: "Already tracked",
                         detail: result.Note,
@@ -90,6 +101,46 @@ public static class OpportunityEndpoints
             .WithSummary(
                 "Starts tracking a ticker: resolves it through the configured market-data provider and records it through " +
                 "the single ingestion path. Requires the Opportunity.Update capability.");
+
+        // WAVE-3.21 (DEC-146): archiving is the platform's "remove" — the ticker leaves the list and stops being polled
+        // while its recorded history stays readable — and restoring brings it back with the same identifier. Both are
+        // idempotent: a repeat call answers 200 with the state it found, and only an unknown identifier is a 404.
+        opportunities.MapPost("/{opportunityId:guid}/archive", async (
+                Guid opportunityId,
+                HttpContext http,
+                IOpportunityLifecycleService lifecycle,
+                CancellationToken cancellationToken) =>
+            {
+                var state = await lifecycle
+                    .ArchiveAsync(opportunityId, Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return state is null ? OpportunityNotFound(opportunityId) : Results.Ok(state);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityUpdate)
+            .WithName("ArchiveOpportunity")
+            .WithSummary(
+                "Archives a tracked ticker: it leaves the list and stops being polled, and its history stays readable. " +
+                "A repeat call is a no-op. Requires the Opportunity.Update capability.");
+
+        opportunities.MapPost("/{opportunityId:guid}/restore", async (
+                Guid opportunityId,
+                HttpContext http,
+                IOpportunityLifecycleService lifecycle,
+                CancellationToken cancellationToken) =>
+            {
+                var state = await lifecycle
+                    .RestoreAsync(opportunityId, Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return state is null ? OpportunityNotFound(opportunityId) : Results.Ok(state);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityUpdate)
+            .WithName("RestoreOpportunity")
+            .WithSummary(
+                "Restores an archived ticker: it returns to the list and is polled again, with the same identifier. " +
+                "A repeat call is a no-op. Requires the Opportunity.Update capability.");
+
         opportunities.MapGet("/{opportunityId:guid}", async (
                 Guid opportunityId,
                 IOpportunityQueryService service,
@@ -182,6 +233,20 @@ public static class OpportunityEndpoints
 
         return app;
     }
+
+    /// <summary>The principal a write is attributed to; the gateway has already authenticated it.</summary>
+    /// <param name="http">Request being served.</param>
+    /// <returns>The principal name, or <c>"unknown"</c> when the host supplied none.</returns>
+    private static string Actor(HttpContext http) => http.User.Identity?.Name ?? "unknown";
+
+    /// <summary>The one 404 an unknown identifier gets, so the lifecycle routes agree with the reads.</summary>
+    /// <param name="opportunityId">Identifier that was not found.</param>
+    /// <returns>The problem document.</returns>
+    private static IResult OpportunityNotFound(Guid opportunityId) =>
+        Results.Problem(
+            title: "Opportunity not found",
+            detail: $"No canonical opportunity '{opportunityId}' is recorded.",
+            statusCode: StatusCodes.Status404NotFound);
 }
 
 /// <summary>The onboarding request body (<c>WAVE-3.19</c>, <c>DEC-144</c>).</summary>

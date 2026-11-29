@@ -100,6 +100,14 @@ public sealed class OpportunityRepository : IOpportunityRepository
             .Include(opportunity => opportunity.Thesis)
             .AsQueryable();
 
+        // WAVE-3.21 (DEC-146): the archive filter lives here, in the one place QueryAsync and CountAsync share, so a
+        // page and its total cannot disagree about what "the tracked list" contains. Reads by id and by symbol are
+        // deliberately not filtered: an archived ticker stays readable, and onboarding needs to find it to restore it.
+        if (!filter.IncludeArchived)
+        {
+            query = query.Where(opportunity => opportunity.ArchivedAt == null);
+        }
+
         if (!string.IsNullOrWhiteSpace(filter.Symbol))
         {
             var symbol = Normalize(filter.Symbol);

@@ -5,7 +5,7 @@ memory across the opportunity lifecycle. It is **not** a trading bot, prediction
 standing guardrail is *"analytics determine facts; AI explains meaning"*, and the platform never fabricates a price
 target or a data point.
 
-**Delivery state.** Stages 1, 2 and 3 are closed; the latest closed wave is `WAVE-3.5` (programme close, 2026-11-26).
+**Delivery state.** Stages 1, 2 and 3 are closed; the latest closed wave is `WAVE-3.21` (archive and restore a tracked ticker, 2026-11-29).
 What was delivered, what is deferred and why is in `docs/handoff/Programme-Close.md`; the resume point is
 `docs/handoff/current-handoff.md` and the roadmap's single source of truth is the wave table in
 `docs/backlog/backlog-index.md`. This paragraph deliberately does not enumerate waves — it did once and drifted by
@@ -47,8 +47,8 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false
 #    a green Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit            # 643 passed / 0 failed
-pwsh -File tools/Run-PiqTests.ps1 -Suite Integration     # 152 passed / 0 failed (needs the group from step 2)
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit            # 730 passed / 0 failed
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration     # 165 passed / 0 failed (needs the group from step 2)
 
 # 5. Session boundary check — required before a handoff (AGENTS.md §7). Must exit 0.
 pwsh -File tools/Verify-SessionSeam.ps1

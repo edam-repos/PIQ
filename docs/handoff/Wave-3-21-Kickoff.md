@@ -3,6 +3,9 @@
 *Seed document for a **new session**: `Session: Stage-3-Wave-3.21` (proposed name — the session chooses its own with its own decision)*
 *Prepared 2026-11-29, after `WAVE-3.20` closed · entry work item `WI-0195` (last allocated: `WI-0196`) · **not an authorization***
 
+> **Closed 2026-11-29.** This brief was the seed; the wave is `DONE` and `docs/handoff/Wave-3-21.md` is its closure
+> record. The `state` block below is the state at seeding, kept as written.
+
 ```
 Session: Stage-3-Wave-3.21        single wave
 wave range   WAVE-3.21

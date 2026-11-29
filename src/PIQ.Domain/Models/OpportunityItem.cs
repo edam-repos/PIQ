@@ -10,6 +10,21 @@ public class OpportunityItem
     /// <summary>Single authoritative identifier for the opportunity.</summary>
     public Guid OpportunityId { get; set; }
 
+    /// <summary>
+    /// When the opportunity was archived — the platform's "removed" state (<c>WAVE-3.21</c>, <c>DEC-146</c>): <c>null</c>
+    /// means tracked. An archived row leaves the list and its counts, is skipped by every scheduled ingestion job and
+    /// keeps its recorded history; it is restored by clearing this and <see cref="ArchivedBy"/>. This is deliberately not
+    /// <see cref="SecurityIdentity.IsActive"/>, which is the <em>market's</em> "currently active and tradable" value and is
+    /// overwritten by the next provider fetch.
+    /// </summary>
+    public DateTimeOffset? ArchivedAt { get; set; }
+
+    /// <summary>The principal that archived the opportunity, recorded with <see cref="ArchivedAt"/> (<c>DEC-146</c>).</summary>
+    public string? ArchivedBy { get; set; }
+
+    /// <summary>Longest principal name the archive columns accept; the writer truncates to it.</summary>
+    public const int ArchivedByMaximumLength = 128;
+
     /// <summary>Security classification and normalization (Domain 1).</summary>
     public SecurityIdentity Identity { get; set; } = new();
 

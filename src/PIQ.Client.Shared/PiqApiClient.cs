@@ -93,15 +93,21 @@ public sealed class PiqApiClient
     /// <summary>Reads one page of canonical opportunities, exactly as the API recorded them.</summary>
     /// <param name="skip">Rows to skip.</param>
     /// <param name="take">Rows to ask for.</param>
+    /// <param name="includeArchived">Whether archived tickers are included (<c>WAVE-3.21</c>, <c>DEC-146</c>).</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The page, or the reason it could not be read.</returns>
     public Task<PiqResult<OpportunityPage>> GetOpportunitiesAsync(
         int skip = 0,
         int take = 50,
-        CancellationToken cancellationToken = default) =>
-        SendSignedInAsync<OpportunityPage>(
-            $"api/opportunities?skip={skip}&take={take}",
-            cancellationToken);
+        bool includeArchived = false,
+        CancellationToken cancellationToken = default)
+    {
+        // The flag is only sent when it is true, so the ordinary read stays the ordinary route.
+        var path = $"api/opportunities?skip={skip}&take={take}"
+                   + (includeArchived ? "&includeArchived=true" : string.Empty);
+
+        return SendSignedInAsync<OpportunityPage>(path, cancellationToken);
+    }
 
     /// <summary>
     /// Starts tracking a ticker (<c>WAVE-3.19</c>, <c>DEC-144</c>): the one write this client performs. The route resolves
@@ -132,8 +138,32 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
 
-    /// <summary>Reads one recorded opportunity.</summary>
-    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <summary>
+    /// Archives a tracked ticker (<c>WAVE-3.21</c>, <c>DEC-146</c>): it leaves the list and stops being polled, and its
+    /// recorded history stays readable. The client's second write, and the reversible "remove" — nothing is deleted.
+    /// A repeat call is a no-op that reports the state the platform already holds.
+    /// </summary>
+    /// <param name="opportunityId">The opportunity to archive.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The archive state, or the platform's reason.</returns>
+    public Task<PiqResult<OpportunityArchiveState>> ArchiveOpportunityAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendLifecycleAsync($"api/opportunities/{opportunityId}/archive", cancellationToken);
+
+    /// <summary>
+    /// Restores an archived ticker (<c>WAVE-3.21</c>, <c>DEC-146</c>): it returns to the list and is polled again, with the
+    /// same identifier and its history intact. A repeat call is a no-op.
+    /// </summary>
+    /// <param name="opportunityId">The opportunity to restore.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The archive state, or the platform's reason.</returns>
+    public Task<PiqResult<OpportunityArchiveState>> RestoreOpportunityAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendLifecycleAsync($"api/opportunities/{opportunityId}/restore", cancellationToken);
+
+    /// <summary>Reads one recorded opportunity.</summary>    /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The opportunity, or the reason it could not be read.</returns>
     public async Task<PiqResult<OpportunitySummary>> GetOpportunityAsync(        Guid opportunityId,
@@ -363,6 +393,35 @@ public sealed class PiqApiClient
         var result = await SendSignedInAsync<JsonElement>("api/security/me", cancellationToken).ConfigureAwait(false);
 
         return result.IsSuccess || result.StatusCode == 0;
+    }
+
+    /// <summary>
+    /// Posts a lifecycle action (<c>WAVE-3.21</c>, <c>DEC-146</c>): the route carries the identifier and takes no body, so
+    /// the request only needs the two credentials every call carries.
+    /// </summary>
+    /// <param name="path">The lifecycle route.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The archive state, or the platform's reason.</returns>
+    private async Task<PiqResult<OpportunityArchiveState>> SendLifecycleAsync(
+        string path,
+        CancellationToken cancellationToken)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<OpportunityArchiveState>.Failure(
+                0,
+                "Not signed in. Sign in to change what the platform tracks.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, path);
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<OpportunityArchiveState, OpportunityArchiveState>(
+                request,
+                (statusCode, body) => PiqResult<OpportunityArchiveState>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task<PiqResult<T>> SendSignedInAsync<T>(string path, CancellationToken cancellationToken)    {

@@ -146,7 +146,9 @@ public sealed class OpportunityQueryService : IOpportunityQueryService
             opportunity.Identity.Sector,
             opportunity.Identity.Industry,
             opportunity.Identity.IsActive,
-            ToThesisSummary(opportunity.Thesis));
+            ToThesisSummary(opportunity.Thesis),
+            opportunity.ArchivedAt,
+            opportunity.ArchivedBy);
 
     private static ThesisSummaryModel ToThesisSummary(InvestmentThesis? thesis) =>
         thesis is null

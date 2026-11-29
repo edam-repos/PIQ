@@ -64,8 +64,12 @@ public sealed class MemoryMaintenanceJob
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        // WAVE-3.21 (DEC-146): the projection follows the tracked set. An archived opportunity is not reindexed, so the
+        // monthly pass does not rebuild documents for a ticker the platform has stopped tracking. The predicate is the
+        // same one the ingestion reader uses.
         var opportunities = await _db.Opportunities
             .AsNoTracking()
+            .Tracked()
             .Select(opportunity => new { opportunity.OpportunityId, opportunity.Identity.Symbol })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);

@@ -47,8 +47,10 @@ public sealed record OpportunityPage(
 /// <param name="Exchange">Listing exchange.</param>
 /// <param name="Sector">Sector classification.</param>
 /// <param name="Industry">Industry classification.</param>
-/// <param name="IsActive">Whether the security is still actively tracked.</param>
+/// <param name="IsActive">Whether the market reports the security as currently active and tradable — not whether it is tracked.</param>
 /// <param name="Thesis">Summary of the living thesis.</param>
+/// <param name="ArchivedAt">When the opportunity was archived; <c>null</c> while it is tracked (<c>WAVE-3.21</c>, <c>DEC-146</c>).</param>
+/// <param name="ArchivedBy">The principal that archived it; <c>null</c> while it is tracked.</param>
 public sealed record OpportunitySummary(
     Guid OpportunityId,
     string Symbol,
@@ -57,7 +59,49 @@ public sealed record OpportunitySummary(
     string Sector,
     string Industry,
     bool IsActive,
-    ThesisSummary Thesis);
+    ThesisSummary Thesis,
+    DateTimeOffset? ArchivedAt = null,
+    string? ArchivedBy = null)
+{
+    /// <summary>Whether the opportunity is archived: it has left the tracked list and keeps its history.</summary>
+    public bool IsArchived => ArchivedAt is not null;
+}
+
+/// <summary>What one archive or restore call did, as the API reports it (<c>WAVE-3.21</c>, <c>DEC-146</c>).</summary>
+public enum OpportunityArchiveChange
+{
+    /// <summary>Archived by this call.</summary>
+    Archived,
+
+    /// <summary>Already archived; nothing was written.</summary>
+    AlreadyArchived,
+
+    /// <summary>Restored by this call.</summary>
+    Restored,
+
+    /// <summary>Already tracked; nothing was written.</summary>
+    AlreadyTracked,
+}
+
+/// <summary>
+/// The state <c>POST /api/opportunities/{id}/archive</c> and <c>…/restore</c> answer with. A repeat call is a no-op that
+/// reports the current state, so the client renders what the platform now holds rather than guessing.
+/// </summary>
+/// <param name="Change">What the call did, or found already done.</param>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Authoritative ticker symbol.</param>
+/// <param name="ArchivedAt">When it was archived; <c>null</c> when it is tracked.</param>
+/// <param name="ArchivedBy">The principal that archived it; <c>null</c> when it is tracked.</param>
+public sealed record OpportunityArchiveState(
+    OpportunityArchiveChange Change,
+    Guid OpportunityId,
+    string Symbol,
+    DateTimeOffset? ArchivedAt,
+    string? ArchivedBy)
+{
+    /// <summary>Whether the opportunity is archived now.</summary>
+    public bool IsArchived => ArchivedAt is not null;
+}
 
 /// <summary>
 /// The detail payload <c>GET /api/opportunities/{id}</c> answers with (<c>WAVE-3.10</c>). The page renders the summary

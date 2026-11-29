@@ -9,6 +9,8 @@
 <p class="piq-lede">
     Every row below is a canonical opportunity the platform recorded. Nothing on this page is computed here: the
     scores, the lifecycle state and the counts are the values the API returned, and an absent value is shown as absent.
+    Archiving a ticker is how this platform "removes" one: it leaves this list and the scheduled jobs stop polling it,
+    and nothing is deleted — <strong>Restore</strong> brings it back with the same identifier and its history.
 </p>
 
 @if (!Session.Credentials.IsSignedIn)
@@ -48,15 +50,32 @@ else if (recorded.TotalCount == 0)
             connectors that populate this list are the ingestion path (<code>WAVE-1.2</code>), and this page will show
             what they record.
         </p>
+        @if (showArchived)
+        {
+            <p class="piq-muted">No archived ticker is recorded either.</p>
+        }
     </div>
 }
 else
 {
     <p class="piq-muted">
         Showing @recorded.Items.Count of @recorded.TotalCount recorded
-        opportunit@(recorded.TotalCount == 1 ? "y" : "ies").
+        opportunit@(recorded.TotalCount == 1 ? "y" : "ies")@(showArchived ? ", archived tickers included" : string.Empty).
     </p>
+}
 
+@if (Session.Credentials.IsSignedIn)
+{
+    <div class="piq-archive-toolbar">
+        <label class="piq-archive-filter" for="show-archived">
+            <input id="show-archived" type="checkbox" @bind="showArchived" @bind:after="LoadAsync" />
+            <span>Show archived</span>
+        </label>
+    </div>
+}
+
+@if (result is { IsSuccess: true, Value: { } page } && page.Items.Count > 0)
+{
     <div class="piq-table-wrap">
         <table class="piq-table">
             <thead>
@@ -67,14 +86,16 @@ else
                     <th scope="col">Thesis health</th>
                     <th scope="col">Confidence</th>
                     <th scope="col">Lifecycle</th>
+                    <th scope="col">State</th>
+                    <th scope="col">Tracking</th>
                     <th scope="col">Dashboard</th>
                     <th scope="col">Workbench</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var item in recorded.Items)
+                @foreach (var item in page.Items)
                 {
-                    <tr>
+                    <tr class="@(item.IsArchived ? "piq-row-archived" : null)" data-symbol="@item.Symbol" data-archived="@(item.IsArchived ? "true" : "false")">
                         <td>
                             <a href="@($"opportunities/{item.OpportunityId}")">@item.Symbol</a>
                         </td>
@@ -84,6 +105,33 @@ else
                         <td><PiqScoreBadge Label="Confidence" Score="item.Thesis.ConfidenceScore" /></td>
                         <td>
                             <PiqStatusTag Label="Lifecycle" Value="@item.Thesis.LifecycleState.ToString()" />
+                        </td>
+                        <td>
+                            <span class="piq-archive-state">
+                                <PiqStatusTag Label="Archive" Value="@(item.IsArchived ? "Archived" : "Tracked")" />
+                            </span>
+                        </td>
+                        <td>
+                            @if (item.IsArchived)
+                            {
+                                <button type="button"
+                                        class="piq-button"
+                                        data-action="restore"
+                                        disabled="@(changing || pending is not null)"
+                                        @onclick="() => RequestChange(item, restore: true)">
+                                    Restore
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="piq-button"
+                                        data-action="archive"
+                                        disabled="@(changing || pending is not null)"
+                                        @onclick="() => RequestChange(item, restore: false)">
+                                    Archive
+                                </button>
+                            }
                         </td>
                         <td>
                             <a href="@($"dashboard/{item.OpportunityId}")">Six zones</a>
@@ -98,14 +146,47 @@ else
     </div>
 }
 
+@if (pending is { } request)
+{
+    <div class="piq-callout piq-archive-confirm" role="alertdialog" aria-labelledby="archive-confirm-question">
+        <p id="archive-confirm-question">
+            @(request.Restore
+                ? $"Restore {request.Symbol}? It returns to the tracked list and the scheduled jobs poll it again; its recorded history is unchanged."
+                : $"Archive {request.Symbol}? It leaves this list and the scheduled jobs stop polling it. Nothing is deleted — its recorded history stays readable and Restore brings it back.")
+        </p>
+        <div class="piq-sample-row">
+            <button type="button"
+                    class="piq-button piq-button-primary"
+                    data-action="@(request.Restore ? "confirm-restore" : "confirm-archive")"
+                    disabled="@changing"
+                    @onclick="ConfirmChangeAsync">
+                @(changing ? "Working…" : request.Restore ? "Restore" : "Archive")
+            </button>
+            <button type="button" class="piq-button" data-action="cancel-change" disabled="@changing" @onclick="CancelChange">
+                Cancel
+            </button>
+        </div>
+    </div>
+}
+
+@if (changeProblem is not null)
+{
+    <p class="piq-absent piq-archive-problem" role="alert">@changeProblem</p>
+}
+
+@if (changeNote is not null)
+{
+    <p class="piq-muted piq-archive-note">@changeNote</p>
+}
+
 @if (Session.Credentials.IsSignedIn)
 {
     <section class="piq-panel piq-add-opportunity">
         <h2>Track a new opportunity</h2>
         <p class="piq-muted">
             Type a ticker the platform should track. It resolves the symbol through its market-data provider and records
-            it through the single ingestion path; a symbol it already tracks is named instead of duplicated, and a
-            refusal says why.
+            it through the single ingestion path; a symbol it already tracks is named instead of duplicated, an archived
+            one is brought back, and a refusal says why.
         </p>
 
         <div class="piq-sample-row piq-add-opportunity-form">
@@ -141,6 +222,20 @@ else
     private bool adding;
     private string? addProblem;
     private string? addNote;
+    private bool showArchived;
+    private bool changing;
+    private PendingChange? pending;
+    private string? changeNote;
+    private string? changeProblem;
+
+    /// <summary>
+    /// The action waiting for the reader's confirmation (<c>WAVE-3.21</c>, <c>DEC-146</c>). Archiving is one click plus a
+    /// confirmation, never one click alone: the row leaves the list and the jobs stop, which a reader should see named.
+    /// </summary>
+    /// <param name="Symbol">Ticker the action applies to.</param>
+    /// <param name="OpportunityId">Canonical identifier the route needs.</param>
+    /// <param name="Restore">Whether the pending action restores rather than archives.</param>
+    private sealed record PendingChange(string Symbol, Guid OpportunityId, bool Restore);
 
     /// <summary>
     /// The session the shell cascades (<c>WI-0045</c>). It is a cascading parameter rather than another injection so
@@ -171,6 +266,72 @@ else
         await LoadAsync();
         StateHasChanged();
     });
+
+    private void RequestChange(OpportunitySummary opportunity, bool restore)
+    {
+        changeNote = null;
+        changeProblem = null;
+        pending = new PendingChange(opportunity.Symbol, opportunity.OpportunityId, restore);
+    }
+
+    private void CancelChange() => pending = null;
+
+    private async Task ConfirmChangeAsync()
+    {
+        if (pending is not { } request)
+        {
+            return;
+        }
+
+        changing = true;
+        changeNote = null;
+        changeProblem = null;
+
+        try
+        {
+            var answer = request.Restore
+                ? await Api.RestoreOpportunityAsync(request.OpportunityId)
+                : await Api.ArchiveOpportunityAsync(request.OpportunityId);
+
+            if (!answer.IsSuccess || answer.Value is not { } state)
+            {
+                changeProblem = answer.ProblemDetail ?? "The platform refused the change.";
+                pending = null;
+                return;
+            }
+
+            changeNote = Describe(state, request.Symbol);
+            pending = null;
+
+            // A restore has to be visible from the ordinary list, so the filter is cleared for it; an archive is
+            // acknowledged in place, and the row leaves the list it was read from.
+            if (request.Restore)
+            {
+                showArchived = false;
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            changing = false;
+        }
+    }
+
+    /// <summary>
+    /// The sentence a reader gets after a lifecycle call. A repeat call is not an error — the platform answers 200 with
+    /// the state it already held — so the wording says "already", not "failed" (<c>DEC-146</c> point 9).
+    /// </summary>
+    private static string Describe(OpportunityArchiveState state, string symbol) => state.Change switch
+    {
+        OpportunityArchiveChange.Archived =>
+            $"{symbol} is archived: it left the list and the scheduled jobs no longer poll it. Nothing was deleted.",
+        OpportunityArchiveChange.AlreadyArchived =>
+            $"{symbol} was already archived; nothing changed.",
+        OpportunityArchiveChange.Restored =>
+            $"{symbol} is tracked again, with the same identifier and its recorded history intact.",
+        _ => $"{symbol} was already tracked; nothing changed.",
+    };
 
     private async Task AddAsync()
     {
@@ -216,7 +377,7 @@ else
 
         try
         {
-            result = await Api.GetOpportunitiesAsync(0, 50);
+            result = await Api.GetOpportunitiesAsync(0, 50, showArchived);
         }
         finally
         {
