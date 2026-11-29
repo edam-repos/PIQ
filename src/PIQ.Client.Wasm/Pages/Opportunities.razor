@@ -98,9 +98,49 @@ else
     </div>
 }
 
+@if (Session.Credentials.IsSignedIn)
+{
+    <section class="piq-panel piq-add-opportunity">
+        <h2>Track a new opportunity</h2>
+        <p class="piq-muted">
+            Type a ticker the platform should track. It resolves the symbol through its market-data provider and records
+            it through the single ingestion path; a symbol it already tracks is named instead of duplicated, and a
+            refusal says why.
+        </p>
+
+        <div class="piq-sample-row piq-add-opportunity-form">
+            <label class="piq-field" for="add-opportunity-symbol">
+                <span>Ticker</span>
+                <input id="add-opportunity-symbol"
+                       @bind="newSymbol"
+                       placeholder="AAPL"
+                       autocomplete="off"
+                       spellcheck="false" />
+            </label>
+            <button type="button" class="piq-button" disabled="@adding" @onclick="AddAsync">
+                @(adding ? "Adding…" : "Add opportunity")
+            </button>
+        </div>
+
+        @if (addProblem is not null)
+        {
+            <p class="piq-absent" role="alert">@addProblem</p>
+        }
+
+        @if (addNote is not null)
+        {
+            <p class="piq-muted">@addNote</p>
+        }
+    </section>
+}
+
 @code {
     private PiqResult<OpportunityPage>? result;
     private bool loading;
+    private string? newSymbol;
+    private bool adding;
+    private string? addProblem;
+    private string? addNote;
 
     /// <summary>
     /// The session the shell cascades (<c>WI-0045</c>). It is a cascading parameter rather than another injection so
@@ -131,6 +171,44 @@ else
         await LoadAsync();
         StateHasChanged();
     });
+
+    private async Task AddAsync()
+    {
+        var symbol = (newSymbol ?? string.Empty).Trim();
+
+        if (symbol.Length == 0)
+        {
+            addProblem = "Enter a ticker symbol to track.";
+            addNote = null;
+            return;
+        }
+
+        adding = true;
+        addProblem = null;
+        addNote = null;
+
+        try
+        {
+            var answer = await Api.AddOpportunityAsync(symbol);
+
+            if (!answer.IsSuccess || answer.Value is not { } created)
+            {
+                addProblem = answer.ProblemDetail ?? "The platform refused the symbol.";
+                return;
+            }
+
+            newSymbol = string.Empty;
+            addNote = created.BarsRecorded > 0
+                ? $"{created.Symbol} is now tracked with {created.BarsRecorded} recorded session{(created.BarsRecorded == 1 ? string.Empty : "s")}."
+                : $"{created.Symbol} is now tracked. {created.Note}";
+
+            await LoadAsync();
+        }
+        finally
+        {
+            adding = false;
+        }
+    }
 
     private async Task LoadAsync()
     {

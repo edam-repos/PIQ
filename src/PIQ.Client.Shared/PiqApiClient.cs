@@ -102,12 +102,40 @@ public sealed class PiqApiClient
             $"api/opportunities?skip={skip}&take={take}",
             cancellationToken);
 
+    /// <summary>
+    /// Starts tracking a ticker (<c>WAVE-3.19</c>, <c>DEC-144</c>): the one write this client performs. The route resolves
+    /// the symbol through the configured market-data provider and records it through the single ingestion path; a
+    /// duplicate, a refusal or a host with no provider arrives as the platform's problem detail.
+    /// </summary>
+    /// <param name="symbol">Ticker to track.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The tracked opportunity, or the platform's reason.</returns>
+    public async Task<PiqResult<OnboardedOpportunity>> AddOpportunityAsync(
+        string symbol,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<OnboardedOpportunity>.Failure(0, "Not signed in. Sign in to track a ticker.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/opportunities");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+        request.Content = JsonContent.Create(new OnboardOpportunityRequest(symbol), options: PiqClientJson.Options);
+
+        return await SendAsync<OnboardedOpportunity, OnboardedOpportunity>(
+                request,
+                (statusCode, body) => PiqResult<OnboardedOpportunity>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     /// <summary>Reads one recorded opportunity.</summary>
     /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The opportunity, or the reason it could not be read.</returns>
-    public async Task<PiqResult<OpportunitySummary>> GetOpportunityAsync(
-        Guid opportunityId,
+    public async Task<PiqResult<OpportunitySummary>> GetOpportunityAsync(        Guid opportunityId,
         CancellationToken cancellationToken = default)
     {
         if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))

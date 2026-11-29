@@ -2738,3 +2738,46 @@ that did not honour the padding could still meet the panel. This wave makes it a
 * **The agent-reasoning drawer and the settings modal are overlays** and can cover the dock while open — they are
   transient surfaces, not the page.
 * **`WI-0182` (add an opportunity) remains `PROPOSED`** with its plan and its recommendation.
+
+## WAVE-3.19 · Work Item `WI-0193` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.19` — opened by `DEC-144` on the human lead's report that there is no clear path to onboard a
+symbol, and recording the lead's request for a diagnostics trace level as `WI-0194` (`DEC-145`, proposed). *Scope*: the
+one onboarding route and the one client write. **No migration, no package.**
+
+### Tracking a ticker (`DEC-144`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| A ticker becomes a tracked opportunity through the existing single write path | `OpportunityOnboardingService` resolves `GetSecurityIdentityAsync` and calls `ICanonicalIngestionService.IngestAsync` with `OpportunityId = Guid.Empty`, the documented create-on-resolve mode — no second way to mint a row |
+| The form is where a reader looks | the **Track a new opportunity** panel at the top of the opportunities page (symbol field + button); the screening workbench carries a signpost to it |
+| It works against the running host | `POST /api/opportunities {"symbol":"MSFT"}` → **201**, `{"outcome":"Created","symbol":"MSFT","barsRecorded":63,"note":"63 recorded sessions were read."}`; the list now reads **MSFT — Microsoft Corporation / Technology** |
+| Refusals are refusals | 409 with the existing identifier for a tracked symbol (checked before any provider call); 400 for a malformed symbol; 403 for `analyst` (no `Opportunity.Update`); 401 without the application token; 503 when no provider is configured; 422 when the provider refuses — integration facts cover 401/403/400/409 |
+| The actor is recorded | the ingestion job id is `onboarding:{principal}`; provenance names who asked for the row, and no new table was needed |
+| The client has exactly one write | `PiqApiClient.AddOpportunityAsync`; `DEC-090`'s read-only posture is amended for that call only |
+| Empty input never reaches the platform | the render check clicks **Add opportunity** with a blank field and reads the client's own refusal |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **695 passed / 0 failed** — 681 plus **14 onboarding cases** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **158 passed / 0 failed** — 154 plus **4 route facts** |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **8 routes / 47 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **8 routes / 47 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.18`**, id `sha256:8a209fc7bb7b0fc88cfd5e42eb8629efcbb44393d5f6379077ecb3a617fc5a76`, **158 071 356 B**, **347 files** |
+
+### Limits
+
+* **The onboarding route needs a configured market-data provider.** The hosted group has Yahoo configured; a host
+  without one answers 503 with the named absence rather than failing silently.
+* **The 201 path was proved against the running host, not in the integration suite**, because the suite must not depend
+  on a network call. The suite proves the four deterministic refusals.
+* **The provider is the authority on the symbol.** The shape check only refuses what no provider could resolve.
+* **No new audit table.** The actor travels in the ingestion job id; a dedicated audit table would be a migration and its
+  own decision.
+* **`WI-0194` (trace level) is `PROPOSED`**, with `DEC-145` drafted: Failures / Workflow / Verbose, stored under
+  `piq-trace`.

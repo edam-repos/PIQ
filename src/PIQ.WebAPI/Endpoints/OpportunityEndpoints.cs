@@ -44,6 +44,52 @@ public static class OpportunityEndpoints
                 "Lists canonical opportunities, filterable by ticker, sector and industry. " +
                 "Requires the Opportunity.Read capability.");
 
+        // WAVE-3.19 (DEC-144): the one way a ticker becomes a tracked opportunity. The repository does not create rows;
+        // ingestion does, when the request carries an empty identifier, so this route resolves the provider payload and
+        // hands it over. The actor travels as the ingestion job id, which is where provenance records it.
+        opportunities.MapPost("/", async (
+                OnboardOpportunityBody body,
+                HttpContext http,
+                IOpportunityOnboardingService onboarding,
+                CancellationToken cancellationToken) =>
+            {
+                var symbol = OpportunityOnboardingService.Normalise(body?.Symbol);
+
+                if (!OpportunityOnboardingService.IsPlausible(symbol))
+                {
+                    return Results.Problem(
+                        title: "A ticker symbol is required",
+                        detail: "Supply a ticker such as 'AAPL' — letters, digits and '.', '-', '^' or '=' only.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                var actor = http.User.Identity?.Name ?? "unknown";
+                var result = await onboarding.OnboardAsync(symbol, actor, cancellationToken).ConfigureAwait(false);
+
+                return result.Outcome switch
+                {
+                    OnboardingOutcome.Created => Results.Created(
+                        $"/api/opportunities/{result.OpportunityId}", result),
+                    OnboardingOutcome.AlreadyTracked => Results.Problem(
+                        title: "Already tracked",
+                        detail: result.Note,
+                        statusCode: StatusCodes.Status409Conflict,
+                        extensions: new Dictionary<string, object?> { ["opportunityId"] = result.OpportunityId }),
+                    OnboardingOutcome.NoProvider => Results.Problem(
+                        title: "No market-data provider is configured",
+                        detail: result.Note,
+                        statusCode: StatusCodes.Status503ServiceUnavailable),
+                    _ => Results.Problem(
+                        title: "The provider refused the symbol",
+                        detail: result.Note,
+                        statusCode: StatusCodes.Status422UnprocessableEntity),
+                };
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityUpdate)
+            .WithName("OnboardOpportunity")
+            .WithSummary(
+                "Starts tracking a ticker: resolves it through the configured market-data provider and records it through " +
+                "the single ingestion path. Requires the Opportunity.Update capability.");
         opportunities.MapGet("/{opportunityId:guid}", async (
                 Guid opportunityId,
                 IOpportunityQueryService service,
@@ -137,3 +183,7 @@ public static class OpportunityEndpoints
         return app;
     }
 }
+
+/// <summary>The onboarding request body (<c>WAVE-3.19</c>, <c>DEC-144</c>).</summary>
+/// <param name="Symbol">Ticker the analyst wants to track.</param>
+internal sealed record OnboardOpportunityBody(string Symbol);

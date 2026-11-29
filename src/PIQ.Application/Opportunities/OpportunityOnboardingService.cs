@@ -1,0 +1,228 @@
+using System.Globalization;
+using Microsoft.Extensions.Logging;
+using PIQ.Domain.Connectors;
+using PIQ.Domain.Interfaces;
+
+namespace PIQ.Application.Opportunities;
+
+/// <summary>How an onboarding request ended (<c>WAVE-3.19</c>, <c>DEC-144</c>).</summary>
+public enum OnboardingOutcome
+{
+    /// <summary>The opportunity was created from the provider's identity payload.</summary>
+    Created,
+
+    /// <summary>The symbol is already tracked; the existing identifier is returned.</summary>
+    AlreadyTracked,
+
+    /// <summary>No market-data provider is configured on this host.</summary>
+    NoProvider,
+
+    /// <summary>The provider could not resolve the symbol, or the payload could not be ingested.</summary>
+    ProviderRefused,
+}
+
+/// <summary>What one onboarding request did (<c>WAVE-3.19</c>, <c>DEC-144</c>).</summary>
+/// <param name="Outcome">How it ended.</param>
+/// <param name="OpportunityId">The tracked opportunity, when there is one.</param>
+/// <param name="Symbol">The normalised symbol.</param>
+/// <param name="BarsRecorded">Daily bars inserted from the best-effort read after creation.</param>
+/// <param name="Note">The platform's reason when something was refused or a series was not read.</param>
+public sealed record OpportunityOnboardingResult(
+    OnboardingOutcome Outcome,
+    Guid? OpportunityId,
+    string Symbol,
+    int BarsRecorded,
+    string? Note);
+
+/// <summary>
+/// Turns a typed ticker into a tracked canonical opportunity (<c>WAVE-3.19</c>, <c>DEC-144</c>).
+/// <para>
+/// It does not write canonical rows itself: <see cref="IOpportunityRepository"/> is read-only by contract, and
+/// <see cref="ICanonicalIngestionService"/> creates the opportunity when the request carries an empty identifier. This
+/// service resolves the provider payload and hands it over, which keeps ingestion the single write path.
+/// </para>
+/// </summary>
+public interface IOpportunityOnboardingService
+{
+    /// <summary>Resolves a symbol through the configured provider and tracks it.</summary>
+    /// <param name="symbol">Ticker the analyst typed; trimmed and upper-cased.</param>
+    /// <param name="actor">Principal the provenance attributes the row to.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The outcome; never <c>null</c>.</returns>
+    Task<OpportunityOnboardingResult> OnboardAsync(
+        string symbol,
+        string actor,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Default onboarding service over the provider registry and the single ingestion path.</summary>
+public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
+{
+    private const int BarBackfillDays = 90;
+    private const int MaximumSymbolLength = 16;
+
+    private readonly IConnectorProviderRegistry _registry;
+    private readonly ICanonicalIngestionService _ingestion;
+    private readonly IOpportunityRepository _opportunities;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<OpportunityOnboardingService> _logger;
+
+    /// <summary>Creates the service.</summary>
+    /// <param name="registry">Capability router over the configured connectors.</param>
+    /// <param name="ingestion">The single write path into the three sinks.</param>
+    /// <param name="opportunities">Read side, used for the duplicate check.</param>
+    /// <param name="timeProvider">Clock for the bar window and the provenance instant.</param>
+    /// <param name="logger">Logger for the provider and ingestion failures.</param>
+    public OpportunityOnboardingService(
+        IConnectorProviderRegistry registry,
+        ICanonicalIngestionService ingestion,
+        IOpportunityRepository opportunities,
+        TimeProvider timeProvider,
+        ILogger<OpportunityOnboardingService> logger)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(ingestion);
+        ArgumentNullException.ThrowIfNull(opportunities);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        _registry = registry;
+        _ingestion = ingestion;
+        _opportunities = opportunities;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    /// <summary>Normalises a typed symbol: trimmed and upper-cased.</summary>
+    /// <param name="symbol">The typed value.</param>
+    /// <returns>The normalised symbol, or an empty string when there is nothing to track.</returns>
+    public static string Normalise(string? symbol) => string.IsNullOrWhiteSpace(symbol)
+        ? string.Empty
+        : symbol.Trim().ToUpperInvariant();
+
+    /// <summary>
+    /// Whether a normalised symbol is plausible as a ticker: letters, digits and the punctuation exchanges use, bounded in
+    /// length. The provider is the final authority; this only refuses what no provider could resolve.
+    /// </summary>
+    /// <param name="symbol">A normalised symbol.</param>
+    /// <returns><c>true</c> when the shape is usable.</returns>
+    public static bool IsPlausible(string symbol) =>
+        !string.IsNullOrEmpty(symbol)
+        && symbol.Length <= MaximumSymbolLength
+        && symbol.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '-' or '^' or '=');
+
+    /// <inheritdoc />
+    public async Task<OpportunityOnboardingResult> OnboardAsync(
+        string symbol,
+        string actor,
+        CancellationToken cancellationToken = default)
+    {
+        var normalised = Normalise(symbol);
+
+        var existing = await _opportunities.FindBySymbolAsync(normalised, cancellationToken).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            return new OpportunityOnboardingResult(
+                OnboardingOutcome.AlreadyTracked,
+                existing.OpportunityId,
+                normalised,
+                0,
+                $"The platform already tracks {normalised}.");
+        }
+
+        var provider = _registry.Resolve<IMarketDataProvider>(DataCategory.MarketData, ProviderCapability.Delayed)
+                       ?? _registry.Resolve<IMarketDataProvider>(DataCategory.MarketData, ProviderCapability.RealTime);
+
+        if (provider is null)
+        {
+            return new OpportunityOnboardingResult(
+                OnboardingOutcome.NoProvider,
+                null,
+                normalised,
+                0,
+                "No market-data provider is configured on this host, so no identity can be resolved for the symbol.");
+        }
+
+        var lookup = new SecurityLookup(normalised);
+
+        // The provenance row names who asked for the symbol: the ingestion job identifier is the platform's own audit
+        // carrier, so onboarding needs no new table in this wave (DEC-144).
+        var jobId = $"onboarding:{SanitiseActor(actor)}";
+        IngestionResult identity;
+
+        try
+        {
+            var response = await provider.GetSecurityIdentityAsync(lookup, cancellationToken).ConfigureAwait(false);
+            identity = await _ingestion
+                .IngestAsync(new IngestionRequest(response, Guid.Empty, jobId), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Onboarding {Symbol} was refused by {Provider}", normalised, provider.Profile.ProviderId);
+
+            return new OpportunityOnboardingResult(
+                OnboardingOutcome.ProviderRefused,
+                null,
+                normalised,
+                0,
+                $"{provider.Profile.DisplayName} could not resolve {normalised}: {exception.Message}");
+        }
+
+        if (identity.CanonicalRowsInserted == 0 && identity.CanonicalRowsUpdated == 0)
+        {
+            return new OpportunityOnboardingResult(
+                OnboardingOutcome.ProviderRefused,
+                identity.OpportunityId,
+                normalised,
+                0,
+                $"{provider.Profile.DisplayName} answered for {normalised}, but nothing it returned could be recorded.");
+        }
+
+        var bars = 0;
+        string? note = null;
+
+        try
+        {
+            var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+            var from = today.AddDays(-BarBackfillDays);
+            var response = await provider
+                .GetDailyBarsAsync(new TradeBarRequest(lookup, from, today), cancellationToken)
+                .ConfigureAwait(false);
+
+            var series = await _ingestion
+                .IngestAsync(new IngestionRequest(response, identity.OpportunityId, jobId), cancellationToken)
+                .ConfigureAwait(false);
+
+            bars = series.CanonicalRowsInserted;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "The daily series for the new opportunity {Symbol} was not read", normalised);
+            note = $"The identity was recorded, but the daily series could not be read: {exception.Message}";
+        }
+
+        return new OpportunityOnboardingResult(
+            OnboardingOutcome.Created,
+            identity.OpportunityId,
+            normalised,
+            bars,
+            note ?? (bars == 0
+                ? "The identity was recorded; no daily session came back for the last 90 days."
+                : string.Create(CultureInfo.InvariantCulture, $"{bars} recorded session{(bars == 1 ? string.Empty : "s")} were read.")));
+    }
+
+    private static string SanitiseActor(string actor) => string.IsNullOrWhiteSpace(actor)
+        ? "unknown"
+        : actor.Trim().Length <= 64
+            ? actor.Trim()
+            : actor.Trim()[..64];
+}

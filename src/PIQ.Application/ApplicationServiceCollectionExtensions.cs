@@ -28,6 +28,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
 
         services.TryAddScoped<IOpportunityQueryService, OpportunityQueryService>();
+        services.TryAddScoped<IOpportunityOnboardingService, OpportunityOnboardingService>();
         services.TryAddScoped<IFinancialPerformanceService, FinancialPerformanceService>();
         services.TryAddScoped<IThesisService, ThesisService>();
         services.TryAddScoped<IThesisLifecycleService, ThesisLifecycleService>();

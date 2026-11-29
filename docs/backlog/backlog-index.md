@@ -150,6 +150,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.16` | The Dock at the Window's Edge | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.17` | The Dock Below the Banner, and Its Title | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.18` | The Dock In the Layout | `EPIC-111` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.19` | A Path to Track a Ticker | `EPIC-111`, `EPIC-105` | 1 (+1 proposed) | `DONE` |
 
 ---
 
@@ -2218,6 +2219,60 @@ or schema change.**
     label is exactly **Diagnostics**. **1 unit fact**
     (`TheDiagnosticsPanelIsDockedToTheFarRightOfTheWindowAndNotInTheDrawer`, updated to the in-flow column).
 
+### WAVE-3.19: A Path to Track a Ticker (`EPIC-111`, `EPIC-105`)
+
+*Session Context*: `Session: Stage-3-Wave-3.19` — single wave, opened 2026-11-29 by `DEC-144` on the human lead's report
+that there is no clear path to onboard a symbol; and by the lead's request for a settings option that raises the
+diagnostics trace level (`DEC-145`, proposed)
+*Focus*: the API could read opportunities and nothing else, and the client could not write at all, so a ticker the
+connectors had not already ingested could not be tracked. This wave adds the one onboarding route and the one client
+write — through the existing single ingestion path, which creates the canonical opportunity when the identifier is empty
+— and records the trace-level setting as its own proposed item. **No migration, no package.**
+*Wave Status*: `DONE` — `WI-0193` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-19.md`). Release **0 warnings / 0 errors**; unit **695 passed / 0 failed**; integration **158 passed / 0 failed**; render check **8 routes / 47 assertions** in each theme; image `piq/webapi:3.3.18`; seam **7 checks, exit 0**. `WI-0194` (the trace level) stays `PROPOSED` with `DEC-145` drafted.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0193` | `P1` | An analyst can track a ticker: the onboarding route and the one client write | `DONE` |
+| `WI-0194` | `P2` | A trace level in Settings: failures, workflow or verbose | `PROPOSED` |
+
+#### Tracking a ticker (`DEC-144`)
+
+* `WI-0193` | `P1` | **An analyst can track a ticker: the onboarding route and the one client write**
+  * *Description*: `POST /api/opportunities` (§ `Opportunity.Update`) accepts `{ symbol }`, resolves the security identity
+    through the configured market-data provider and hands it to `ICanonicalIngestionService` with an empty opportunity
+    id — the mode in which ingestion creates the row — then makes a best-effort 90-day bar read. Duplicate → 409 with the
+    existing id; malformed → 400; no provider → 503; provider refusal → 422. The client gains one write and an **Add
+    opportunity** form on the opportunities page; `DEC-090` is amended for that write only.
+  * *Acceptance Criteria*: a `pm` or `admin` can type a symbol and see it appear in the list; a duplicate names the
+    existing opportunity; a refusal says why; the analyst is refused 403 and an anonymous caller 401; the actor is named
+    in the ingestion provenance; the list and the detail page render the new row with the platform's own absences when a
+    series was not recorded; no migration and no package.
+  * *Status*: `DONE` (WAVE-3.19, 2026-11-29)
+  * *Evidence*: `OpportunityOnboardingService` normalises the symbol, refuses a duplicate from
+    `IOpportunityRepository.FindBySymbolAsync` before any provider call, resolves the identity through the configured
+    `IMarketDataProvider` and hands the payload to `ICanonicalIngestionService` with `OpportunityId = Guid.Empty` — the
+    documented create-on-resolve mode — with `JobId = "onboarding:{actor}"` as the provenance record of who asked. A
+    best-effort 90-day `GetDailyBarsAsync` read follows against the new identifier; its failure is a stated note.
+    `POST /api/opportunities` maps the outcome to 201/409/400/503/422 and requires `Opportunity.Update`; the client's one
+    write is `PiqApiClient.AddOpportunityAsync`, surfaced as the **Track a new opportunity** form on the opportunities
+    page, with the screening workbench signposting it. **Host evidence** against the running image: `POST
+    {"symbol":"MSFT"}` → **201**, `opportunityId b3ad258e-…`, `symbol MSFT`, **63 recorded sessions**, and the list now
+    reads `MSFT — Microsoft Corporation / Technology` beside the `SMOKE-ZZ` fixture. **Unit** 14 onboarding cases
+    (`Normalise`/`IsPlausible`); **integration** 4 facts (401 without the application token, 403 as `analyst`, 400 for a
+    blank symbol, 409 with the existing id for a tracked symbol). **Render evidence**: the opportunities route asserts the
+    form, its heading and its field, and that an empty submit is refused client-side. **No migration, no package.**
+
+#### The trace level (`DEC-145`, proposed)
+
+* `WI-0194` | `P2` | **A trace level in Settings: failures, workflow or verbose**
+  * *Description*: a **Trace level** in the settings modal — Failures only (today), Workflow (one entry per API call with
+    method, route, status and elapsed milliseconds), Verbose (plus navigation and session lifecycle lines) — stored per
+    browser under `piq-trace`, admitted by the sink and bounded as it is today. Failures are always recorded.
+  * *Acceptance Criteria*: the default is Failures only; choosing Workflow records successful calls as info entries and
+    the panel shows them without counting them as issues; Verbose adds navigation lines; the choice survives a reload and
+    is the only new stored preference; the sink keeps its bound; no package.
+  * *Status*: `PROPOSED`
+
 ---
 ## 6. Traceability Matrix & ID Reference
 
@@ -2276,6 +2331,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.16: The Dock at the Window's Edge (`DEC-141` -> WI-0190)
       └── WAVE-3.17: The Dock Below the Banner, and Its Title (`DEC-142` -> WI-0191)
       └── WAVE-3.18: The Dock In the Layout (`DEC-143` -> WI-0192)
+      └── WAVE-3.19: A Path to Track a Ticker (`DEC-144` -> WI-0193; `WI-0194` `PROPOSED`)
 ```
 
 ---

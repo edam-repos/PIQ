@@ -3199,3 +3199,30 @@ The shell's reserved width moves from `padding-right` on the shell to `padding-r
 **Rationale.** An in-flow column cannot overlap anything by construction, while `absolute` + reserved padding only works as long as every other surface cooperates. The earlier worry — that an in-flow dock is not at the window's edge — does not hold here: the workspace spans the full width under the banner, so its last column ends at the window's right edge.
 
 **Consequences.** `.piq-main` loses its `padding-right` reservation and the shell no longer needs the open/closed class or a subscription to the dock's state; the dock's own width change reflows the row. The render check asserts the panel's top equals the top bar's bottom, its right equals `window.innerWidth`, its bottom `innerHeight`, its computed position `static`, and that the page's scroll area ends left of it — closed **and** open. `DEC-142`'s below-banner anchor and single-word title stand; its absolute anchoring is superseded.
+
+### DEC-144 — An analyst can add a ticker through one onboarding route, and ingestion remains the only hand that creates the row
+
+*Date*: 2026-11-29 (`WAVE-3.19`) · *Status*: Accepted (Level-1 direction, human lead — "I don't see a clear path for a new symbol on-boarding … where this begin"; the plan was recorded in `WI-0182` and the lead has now asked for it)
+
+**Context.** `IOpportunityRepository` is explicit: *"This contract does not create opportunities. Ingestion is the single write path for a new canonical row."* An analyst could therefore track only what a connector had already ingested, and nothing in the client or the API offered a way to say "track this ticker". `WI-0182` recorded the gap; this decision builds the first half of its plan — the onboarding route and the one client write — while leaving the provider enrichment to the ingestion path that already exists.
+
+**Decision.** One route and one form:
+
+1. **`POST /api/opportunities`**, guarded by **`Opportunity.Update`** (which `pm` and `admin` already hold), body `{ "symbol": "AAPL" }`. A duplicate answers **409** with the existing identifier; a malformed symbol **400**; no configured market-data provider **503**; a provider that refuses the symbol **422** with its reason.
+2. The **application service** normalises the symbol, asks the configured market-data provider for the security identity (`GetSecurityIdentityAsync`), and hands the payload to **`ICanonicalIngestionService` with `OpportunityId = Guid.Empty`** — the documented mode in which ingestion resolves the symbol and **creates the opportunity**. It then makes a best-effort read of the last 90 days of daily bars and ingests them against the new identifier; a failure there is a stated note, not a failed onboarding.
+3. The **actor** is recorded by passing `JobId = "onboarding:{principal}"` to the ingestion path, so provenance names who asked for the row. No new table and no migration in this wave.
+4. The **client** gains exactly one write: `PiqApiClient.AddOpportunityAsync`, called from an **Add opportunity** form on the opportunities page (symbol input, a refusal shown as a refusal, the list refreshed on success). `DEC-090`'s read-only posture is **amended for this write only**.
+
+**Rationale.** The architecture already has the right write path — ingestion creates an opportunity when the identifier is empty — so onboarding is a thin application service and an endpoint, not a second way to mint rows. A typed symbol is the smallest honest input; the provider decides whether it exists, and the platform says so when it does not. Putting the form on the opportunities page answers "where does this begin" at the place the list already lives.
+
+**Consequences.** `IOpportunityOnboardingService` is registered in `AddPiqApplication`; `OpportunityEndpoints` gains the POST. The client's read-only posture is amended in `DEC-090`, and the production credential gap (`WI-0097`) still applies to a deployed browser. The provider call means the route needs a configured market-data connector; the hosted group has Yahoo configured, and a host without one answers the named absence rather than failing silently. Integration facts cover 401/403/400/409 without a network call; the 201 path is proved against the running host.
+
+### DEC-145 — The diagnostics panel has a trace level, chosen in Settings and remembered per browser under `piq-trace`
+
+*Date*: 2026-11-29 (`WAVE-3.19`) · *Status*: Proposed (the lead asked for it: "a setting option to define the level of traceability … to see the workflow of any work that is being performed")
+
+**Context.** The sink records failures; an analyst troubleshooting a workflow also needs to see the work that *succeeded* — which call, to which route, how long it took, in what order. `DEC-129` deliberately kept the sink quiet, and `DEC-137` kept the panel collapsible, so a trace level has to be opt-in and must not change the quiet default.
+
+**Decision (proposed).** A **Trace level** in Settings with three choices — **Failures only** (today's default), **Workflow** (adds one `Info` entry per API call: method, route, status, elapsed milliseconds), and **Verbose** (Workflow plus navigation and session lifecycle lines). The level is a per-browser display preference stored under **`piq-trace`** (a new key, recorded here), applied before the panel renders; the sink records only what the level admits and keeps its 200-entry bound. Failures are always recorded.
+
+**Rationale and consequences (proposed).** It is the observability the lead asked for without turning the default panel into a log firehose; the entry count stays bounded and the counts still measure issues, not volume. It needs a decision before it is built because it introduces a second `localStorage` key and changes what every API call costs to record.

@@ -855,6 +855,18 @@ code {
     outline: 1px solid var(--piq-accent);
 }
 
+.piq-add-opportunity {
+    margin-bottom: 1rem;
+}
+
+.piq-add-opportunity h2 {
+    margin-top: 0;
+}
+
+.piq-add-opportunity-form {
+    align-items: end;
+}
+
 .piq-sample-row {
     display: flex;
     flex-wrap: wrap;

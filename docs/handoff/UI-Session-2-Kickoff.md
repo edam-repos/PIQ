@@ -12,10 +12,10 @@ proposed name above is a proposal; nothing is scheduled.
 
 | Fact | Value |
 | :--- | :--- |
-| Build / suites | Release **0 warnings / 0 errors** · unit **681 passed** · integration **154 passed** |
+| Build / suites | Release **0 warnings / 0 errors** · unit **695 passed** · integration **158 passed** |
 | Render evidence | `pwsh -File tools/Invoke-ClientRenderCheck.ps1` → **8 routes / 37 assertions**, exit 0 · `-Theme dark` → the same, exit 0 |
 | Deployment check | `pwsh -File tools/Invoke-HostedSmokeTest.ps1` → **14 claims**, exit 0 |
-| Image | `piq/webapi:3.3.16` — API + the WASM client under `wwwroot` (**347 files**) |
+| Image | `piq/webapi:3.3.18` — API + the WASM client under `wwwroot` (**347 files**) |
 | The app | <http://localhost:5100> — the API serves the client from the same origin (`DEC-124`) |
 | Theme | light is the default, dark one toggle away; **both chart libraries follow it** (`WI-0170`) |
 | Session | 30-day development token, one `piq-session` record restored before first paint (`DEC-128`) |
@@ -87,8 +87,8 @@ pwsh -File tools/Start-HostedGroup.ps1                 # dev group + image + sto
 dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 681 / 0
-pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 154 / 0 (needs the development group)
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 695 / 0
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 158 / 0 (needs the development group)
 pwsh -File tools/Invoke-HostedSmokeTest.ps1            # 14 claims
 pwsh -File tools/Seed-RenderFixture.ps1                # once per disposable store; bars/attribution/contracts
 pwsh -File tools/Invoke-ClientRenderCheck.ps1          # 8 routes / 37 assertions (light)

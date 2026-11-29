@@ -212,7 +212,13 @@ $session = [ordered]@{
 # 3. A recorded opportunity, so the data pages assert recorded content rather than an empty state. The read is the one
 #    the client makes; no fixture identifier is hard-coded here.
 $authHeaders = @{ 'X-PIQ-Application-Token' = $applicationToken; 'Authorization' = "Bearer $($issued.accessToken)" }
-$opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?take=1" -Headers $authHeaders
+# The charts' evidence needs the seeded fixture (bars, one attribution, six contracts), so the check asks for SMOKE-ZZ
+# first and only falls back to whatever row the store holds. Other rows the analyst tracked are not the fixture.
+$opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&take=1" -Headers $authHeaders
+$recordedRows = if ($opportunities.StatusCode -eq 200) { @(($opportunities.Content | ConvertFrom-Json).items) } else { @() }
+if ($recordedRows.Count -eq 0) {
+    $opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?take=1" -Headers $authHeaders
+}
 
 $recorded = if ($opportunities.StatusCode -eq 200) { ($opportunities.Content | ConvertFrom-Json).items } else { @() }
 $recorded = @($recorded) | Where-Object { $_ } | Select-Object -First 1
@@ -316,8 +322,18 @@ $routes = @(
         waitFor    = 'tbody tr'
         assertions = @(
             @{ type = 'count'; selector = 'tbody tr'; atLeast = 1; description = 'the list renders recorded rows' }
-            @{ type = 'text'; selector = 'tbody tr'; contains = $symbol; description = "the first row is $symbol" }
+            @{ type = 'text'; selector = 'tbody'; contains = $symbol; description = "the list holds $symbol" }
+            @{ type = 'count'; selector = '.piq-add-opportunity'; atLeast = 1; description = 'the onboarding form is on the page (DEC-144)' }
+            @{ type = 'text'; selector = '.piq-add-opportunity h2'; contains = 'Track a new opportunity'; description = 'the form names what it does' }
+            @{ type = 'count'; selector = '#add-opportunity-symbol'; atLeast = 1; description = 'the symbol field is present' }
         )
+        then = @{
+            action     = "document.querySelector('.piq-add-opportunity button').click(); true"
+            assertions = @(
+                @{ type = 'count'; selector = '.piq-add-opportunity [role="alert"]'; atLeast = 1; description = 'an empty symbol is refused before any call' }
+                @{ type = 'text'; selector = '.piq-add-opportunity [role="alert"]'; contains = 'Enter a ticker symbol'; description = 'the refusal says what to do' }
+            )
+        }
     }
     @{
         name       = 'components'

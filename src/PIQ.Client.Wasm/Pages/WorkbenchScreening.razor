@@ -33,8 +33,17 @@ else
         </div>
         <div class="piq-detail-tags">
             <a class="piq-button" href="opportunities">All opportunities</a>
+            <a class="piq-button" href="opportunities">Track a new opportunity</a>
         </div>
     </header>
+
+    @* WAVE-3.19 (DEC-144): the onboarding form lives at the top of the opportunities page; this sentence is the signpost
+       so a reader looking for "add" here knows where the action is. *@
+    <p class="piq-muted">
+        To track a ticker the platform does not hold yet, open
+        <a href="opportunities">Track a new opportunity</a>: the form there resolves the symbol through the platform's
+        market-data provider and records it through the single ingestion path.
+    </p>
 
     <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb2-grid">
         <header class="piq-zone-header">
