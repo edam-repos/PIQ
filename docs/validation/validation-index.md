@@ -2957,3 +2957,35 @@ directions of the action are grouped.
 * **The activity list is bounded at 50** and in memory; a reload forgets every group, as it forgets every entry.
 * **The route stays a path**, never a query value — the readability change moved it, it did not widen what is traced.
 * **No new storage key, no server change, no package.**
+
+### Refinement · Copying one group, or the whole panel (`WI-0198`, `DEC-148`)
+
+*Session*: `Stage-3-Wave-3.22-Refinement` — opened 2026-11-29 on the lead's request that "each group can be copied
+individually or all of them". *Scope*: the panel's copy path only; the grouping, the trace levels and the sink are
+untouched. **Client only: no route, no schema, no storage key, no package.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| A group's Copy copies that action and nothing else | `PiqDiagnosticsTextTests.OneGroupCopiesItsHeaderAndItsOwnEntriesOnly`: the **Archive PIQX** block's text starts with `Archive PIQX · `, holds its own two calls and the `/archive` route, and contains **neither** the neighbouring `Restore PIQX` header **nor** its `/restore` route. `BothCopyControlsShareOneTextOwnerAndOneBridge` pins the per-group control in the header (`data-action="copy-group"`, `CopyGroupAsync(block)`) |
+| Copy all copies the panel as it is shown | `TheDocumentWalksTheBlocksInTheOrderThePanelShowsThem` (newest first, one blank line between blocks, both headers present); `ThePanelRendersAnActionAsOneBlockThroughOneEntryView` and `BlocksSplitWhenTheActionChangesAndKeepEachRunTogether` (the panel and the copy read the same `Blocks`) |
+| An entry keeps its route on its own line when copied | `AnEntryPutsItsRouteOnItsOwnLineAndKeepsItsDetail` (three lines: message without `/api/`, `    /api/opportunities/x/archive`, the detail); `AnUngroupedEntryIsCopiedAsAPlainLineWithoutAHeader` (no header line, the route still beneath) |
+| One text owner, one browser bridge | `BothCopyControlsShareOneTextOwnerAndOneBridge`: the panel holds exactly **one** `InvokeAsync<bool>("copy"`, and both controls call `PiqDiagnosticsText.Group` / `PiqDiagnosticsText.All`; the owner exposes `Entry`, `Group`, `All` and `Meta` |
+| The confirmation names what was copied, and a refusal is reported | the same fact pins `Copied {what}.` and `block.Activity?.Label`; the render check asserts the confirmation **is** `Copied Archive SMOKE-ZZ.` (the check grants the origin the clipboard write so the path is observable, and a browser that refuses still reports its refusal) |
+| Nothing but the panel's text is copied | `DEC-148` point 5; the text is built from the sink's entries and their `Route`/`Detail` only — no credential, no body, no query value (the route stays `AbsolutePath`, `DEC-145` point 4) |
+| The controls exist and work in the served bundle | render check `opportunities-archive`: **each group offers its own Copy**, the bar offers **Copy all**, and the group's Copy reports `Copied Archive SMOKE-ZZ.`; **13 routes / 89 assertions** per theme as `pm`; the analyst run is unchanged at **11 / 69** |
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **748 passed / 0 failed** — 741 plus **7** (6 text + 1 contract) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **165 passed / 0 failed** — unchanged |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm` | **13 routes / 89 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark` | **13 routes / 89 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` (the default `analyst`) | **11 routes / 69 assertions**, exit 0 |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| Image | **`piq/webapi:3.3.22`**, id `sha256:da5f541735508e4b71973b50807ea2149ce38300ae17af3895af6a4d91fa81b9`, **158 120 048 B**, **350 files** |
+
+**Limits.** The copy is text, not a file: no download, no JSON export. A group's copy is the group **as currently held** —
+an evicted entry is not invented back into it. The clipboard is the browser's: a refusal is reported as a refusal. The
+render check grants the origin the clipboard write so the path is observable in a headless browser; that is tooling, not a
+client behaviour.

@@ -200,6 +200,19 @@ async function main() {
     const protocol = new Protocol(socket);
     const browser = await protocol.send('Browser.getVersion');
 
+    // WAVE-3.22 refinement (DEC-148): the check drives the panel's Copy buttons itself, and a script-dispatched click
+    // carries no transient activation, so the browser would refuse the clipboard and the copy path could never be observed.
+    // Granting the write for this origin makes it observable; a browser that will not grant it still reports its refusal,
+    // which the route's assertion names rather than hides.
+    try {
+        await protocol.send('Browser.grantPermissions', {
+            origin: new URL(options.baseUrl).origin,
+            permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+        });
+    } catch {
+        // No grant: the assertion reads whatever the copy path reports.
+    }
+
     const exceptionEvents = [];
     const consoleErrors = [];
     const consoleMessages = [];

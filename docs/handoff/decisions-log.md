@@ -3286,3 +3286,21 @@ The shell's reserved width moves from `padding-right` on the shell to `padding-r
 **Rationale.** The reader thinks in actions, not in calls: "what did the archive do" is answered by a block, and a flat list forces them to reconstruct it from timestamps. An activity scope is the honest grouping key because the call site knows the action, whereas a time window would merge two quick actions and split a slow one. Moving the route to its own row keeps the first line scannable and stops a GUID from setting the column width; it changes no fact the trace carries.
 
 **Consequences.** `PiqDiagnosticEntry` gains `Route` and `ActivityId`; the sink gains `BeginActivity`, records each activity's label, duration, call count and issue count, and stamps entries; `PiqApiClient` passes the route as its own argument and its message no longer repeats it — `DEC-145` point 3 is amended **for presentation only** (the route is still traced, once per call, path only). The opportunities page opens a scope around archive/restore and around onboarding; the panel groups consecutive entries by activity and renders `.piq-diagnostics-route` on its own grid row. Unit facts pin the scope's lifetime, the stamping, the group's counts and the route field; the render check asserts a group named for the action and asserts that the route sits below the message row.
+
+### DEC-148 — One group's diagnostics can be copied on its own, and the whole panel copied as it is shown
+
+*Date*: 2026-11-29 (`WAVE-3.22` refinement) · *Status*: Accepted (Level-1 direction, human lead — "also can you add to make sure that each group can be copied individually or all of them")
+
+**Context.** `DEC-147` renders a user action as one block — a header naming it, its call count, duration and outcome, then its entries — but the panel's Copy still emits one flat list of every entry. A reader investigating one archive has to copy everything and cut the action out of it, and the copied text does not carry the group header at all.
+
+**Decision.**
+
+1. **Two copy controls, one text owner.** `PiqDiagnosticsText` (in `PIQ.Client.Shared`) owns every string the panel copies — one entry, one group, the whole document — and both controls use it through one browser bridge. The panel builds no copy text of its own, so the clipboard cannot drift from what is on screen.
+2. **A group's Copy sits in its header** and copies that action alone: the header line (`Archive PIQX · 2 calls · 33 ms · no issues`) followed by its entries. Another group's entries never travel with it, and an ungrouped line never does.
+3. **Copy all copies the panel document**: every block in the order the panel shows it — a header and its entries for a group, a plain line for something recorded outside an action, its route on its own line, its detail included.
+4. **The confirmation names what was copied** (`Copied Archive PIQX.`) or says the browser refused the clipboard; `piq-diagnostics.js`'s `copy` is unchanged and its `false` is reported, never claimed as success.
+5. **The copy is the panel's own text and nothing else** — no credential, no request or response body, no query value (the route stays `AbsolutePath`, `DEC-145` point 4). No new storage key, no server change, no package.
+
+**Rationale.** The action is the unit a reader pastes into a report: an archive's calls are evidence about the archive, and copying the whole panel to extract them is the friction the lead named. One text owner is what stops the two controls from describing the same entries differently.
+
+**Consequences.** `PiqDiagnosticBlock` and `PiqDiagnosticsText` (`Blocks`, `Meta`, `Entry`, `Group`, `All`) join `PIQ.Client.Shared`; the panel's grouping and header text move there, the bar's button reads **Copy all**, and each group header gains a **Copy** button (`data-action="copy-group"`). Unit facts pin one group's text against another's, the document's order and route rows, and the confirmation wording; the render check asserts both controls exist and that a group's Copy reports an outcome.

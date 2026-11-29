@@ -30,7 +30,7 @@
             <h2 class="piq-diagnostics-title" id="piq-diagnostics-title">Diagnostics</h2>
 
             <span class="piq-diagnostics-actions">
-                <button type="button" class="piq-button" @onclick="CopyAll" title="Copy every entry as text">Copy</button>
+                <button type="button" class="piq-button" @onclick="CopyAllAsync" title="Copy every group and entry as text">Copy all</button>
                 <button type="button" class="piq-button" @onclick="Clear" title="Drop the entries this browser holds">Clear</button>
                 <button type="button"
                         class="piq-button piq-diagnostics-toggle piq-diagnostics-action"
@@ -62,7 +62,14 @@
                         <li class="piq-diagnostics-group @(activity.Failed ? "is-warning" : "is-quiet")" data-activity="@activity.ActivityId">
                             <div class="piq-diagnostics-group-header">
                                 <span class="piq-diagnostics-group-label">@activity.Label</span>
-                                <span class="piq-diagnostics-group-meta">@GroupMeta(activity)</span>
+                                <span class="piq-diagnostics-group-meta">@PiqDiagnosticsText.Meta(activity)</span>
+                                <button type="button"
+                                        class="piq-button piq-diagnostics-group-copy"
+                                        data-action="copy-group"
+                                        title="Copy this action's entries"
+                                        @onclick="() => CopyGroupAsync(block)">
+                                    Copy
+                                </button>
                             </div>
                             <ol class="piq-diagnostics-group-entries">
                                 @foreach (var entry in block.Entries)
@@ -196,17 +203,33 @@
         View.Collapse();
     }
 
-    private async Task CopyAll()
-    {
-        // WAVE-3.22 (DEC-147): the copied text names the action an entry belongs to and keeps the route on its own line,
-        // so a pasted report reads like the panel.
-        var text = string.Join(
-            Environment.NewLine,
-            Diagnostics.Entries.Select(entry =>
-                $"{entry.RecordedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} [{entry.Severity}] {entry.Source}{Activity(entry)}: {entry.Message}" +
-                (entry.Route is { Length: > 0 } route ? Environment.NewLine + "    " + route : string.Empty) +
-                (entry.Detail is { Length: > 0 } detail ? Environment.NewLine + detail : string.Empty)));
+    /// <summary>
+    /// Copies every block as the panel shows them (<c>DEC-148</c>): a header and its entries for each action, a plain line
+    /// for anything recorded outside one. The text comes from the one owner so the clipboard cannot drift from the panel.
+    /// </summary>
+    /// <returns>Nothing; the outcome is reported in <c>copied</c>.</returns>
+    private Task CopyAllAsync() => CopyAsync(PiqDiagnosticsText.All(Blocks()), "the whole panel");
 
+    /// <summary>
+    /// Copies one action's block — its header and its own entries, and nothing else — so a reader investigating one action
+    /// can paste that action alone (<c>DEC-148</c> point 2).
+    /// </summary>
+    /// <param name="block">The block whose Copy button was pressed.</param>
+    /// <returns>Nothing; the outcome is reported in <c>copied</c>.</returns>
+    private Task CopyGroupAsync(PiqDiagnosticBlock block) =>
+        CopyAsync(
+            PiqDiagnosticsText.Group(block),
+            block.Activity?.Label ?? "the recorded entries");
+
+    /// <summary>
+    /// The one copy path: one browser bridge, one confirmation, and a refusal reported as a refusal rather than claimed as
+    /// success (<c>piq-diagnostics.js</c> returns whether the clipboard accepted the text).
+    /// </summary>
+    /// <param name="text">The text to copy.</param>
+    /// <param name="what">What was copied, for the confirmation.</param>
+    /// <returns>Nothing.</returns>
+    private async Task CopyAsync(string text, string what)
+    {
         copied = "Copying…";
 
         try
@@ -218,7 +241,7 @@
             }
 
             var accepted = await module.InvokeAsync<bool>("copy", text);
-            copied = accepted ? "Copied." : "The browser refused the clipboard.";
+            copied = accepted ? $"Copied {what}." : "The browser refused the clipboard.";
         }
         catch (JSException)
         {
@@ -231,84 +254,9 @@
     }
 
     /// <summary>
-    /// The panel's blocks, newest first: one per user action, and one for a run of entries recorded outside an action
-    /// (<c>WAVE-3.22</c>, <c>DEC-147</c>). The order is the sink's; the panel only decides where an action's block begins.
+    /// The panel's blocks, newest first, from the one grouping owner (<c>WAVE-3.22</c>, <c>DEC-147</c>; <c>DEC-148</c>).
     /// </summary>
-    /// <returns>The blocks the list renders.</returns>
-    private IReadOnlyList<EntryBlock> Blocks()
-    {
-        var blocks = new List<EntryBlock>();
-        var entries = new List<PiqDiagnosticEntry>();
-        string? activityId = null;
-
-        void Flush()
-        {
-            if (entries.Count == 0)
-            {
-                return;
-            }
-
-            blocks.Add(new EntryBlock(
-                activityId is null ? null : Diagnostics.FindActivity(activityId),
-                entries.ToArray()));
-
-            entries.Clear();
-        }
-
-        foreach (var entry in Diagnostics.Entries)
-        {
-            if (entry.ActivityId != activityId)
-            {
-                Flush();
-                activityId = entry.ActivityId;
-            }
-
-            entries.Add(entry);
-        }
-
-        Flush();
-
-        return blocks;
-    }
-
-    /// <summary>
-    /// What the group header says about the action: how many calls it made, how long it took and whether anything failed.
-    /// The counts are the sink's record of the action, so a group whose entries were later evicted still tells the truth.
-    /// </summary>
-    /// <param name="activity">The action to describe.</param>
-    /// <returns>One line, for example <c>3 calls · 124 ms · no issues</c>.</returns>
-    private static string GroupMeta(PiqDiagnosticActivity activity)
-    {
-        var calls = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{activity.EntryCount} call{(activity.EntryCount == 1 ? string.Empty : "s")}");
-
-        var elapsed = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{Math.Round(activity.Duration.TotalMilliseconds)} ms");
-
-        var issues = activity.IssueCount switch
-        {
-            0 => "no issues",
-            1 => "1 issue",
-            var count => string.Create(CultureInfo.InvariantCulture, $"{count} issues"),
-        };
-
-        var running = activity.IsComplete ? string.Empty : " · running";
-
-        return $"{calls} · {elapsed}{running} · {issues}";
-    }
-
-    /// <summary>The action an entry belongs to, parenthesised, when the sink still holds it.</summary>
-    /// <param name="entry">The entry being copied.</param>
-    /// <returns>An empty string for an ungrouped entry.</returns>
-    private string Activity(PiqDiagnosticEntry entry) =>
-        entry.ActivityId is { } activityId && Diagnostics.FindActivity(activityId) is { } activity
-            ? $" ({activity.Label})"
-            : string.Empty;
-
-    /// <summary>One block of the panel: a user action and its entries, or the entries recorded outside any action.</summary>
-    /// <param name="Activity">The action, or <c>null</c> for ungrouped entries.</param>
-    /// <param name="Entries">The entries, newest first.</param>
-    private sealed record EntryBlock(PiqDiagnosticActivity? Activity, IReadOnlyList<PiqDiagnosticEntry> Entries);
+    /// <returns>The blocks the list renders and the copy walks.</returns>
+    private IReadOnlyList<PiqDiagnosticBlock> Blocks() =>
+        PiqDiagnosticsText.Blocks(Diagnostics.Entries, Diagnostics.FindActivity);
 }

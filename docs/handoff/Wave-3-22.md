@@ -50,7 +50,7 @@ No route, schema, storage key or package changed.
   and fail the chart routes for an unrelated reason.
 - **`compose.hosted.yaml`**, **`tools/Build-PiqImage.ps1`** — image `piq/webapi:3.3.21`.
 - **Documentation** — `DEC-147` accepted, the `WAVE-3.22` backlog section with its master-table row, this record, the
-  validation section, and the purge seed renumbered to `WAVE-3.23`/`DEC-148` because this wave took the number.
+  validation section, and the purge seed renumbered to `WAVE-3.23`/`DEC-149` because this wave took the number.
 
 ## Validation
 
@@ -87,5 +87,5 @@ Full evidence: `docs/validation/validation-index.md` § `WAVE-3.22`.
 
 ## Next
 
-`WI-0196` (purge) remains `PROPOSED` — destructive, administrator-only, two waves, and it needs its own `DEC-148`
+`WI-0196` (purge) remains `PROPOSED` — destructive, administrator-only, two waves, and it needs its own `DEC-149`
 (seed: `docs/handoff/Wave-3-23-Kickoff.md`); `WI-0112` (the thesis write path) is the non-destructive alternative.

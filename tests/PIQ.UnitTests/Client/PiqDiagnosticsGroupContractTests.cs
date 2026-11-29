@@ -26,6 +26,9 @@ public sealed class PiqDiagnosticsGroupContractTests
     private static string Diagnostics =>
         File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "PIQ.Client.Shared", "PiqDiagnostics.cs"));
 
+    private static string DiagnosticsText =>
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "PIQ.Client.Shared", "PiqDiagnosticsText.cs"));
+
     [Fact]
     public void TheActionsThatDriveCallsOpenOneScopeEach()
     {
@@ -55,12 +58,9 @@ public sealed class PiqDiagnosticsGroupContractTests
         // branches of the panel (a block and a single line).
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(Panel, "PiqDiagnosticsEntryView Entry=\"entry\"").Count);
 
-        // The header says how many calls, how long and whether anything failed; the counts come from the activity record.
-        Assert.Contains("GroupMeta(activity)", Panel, StringComparison.Ordinal);
-        Assert.Contains("activity.EntryCount", Panel, StringComparison.Ordinal);
-        Assert.Contains("activity.Duration", Panel, StringComparison.Ordinal);
-        Assert.Contains("activity.IssueCount", Panel, StringComparison.Ordinal);
-        Assert.Contains("no issues", Panel, StringComparison.Ordinal);
+        // The blocks and the header's words come from the one owner, so the panel and the clipboard cannot disagree.
+        Assert.Contains("PiqDiagnosticsText.Blocks(Diagnostics.Entries, Diagnostics.FindActivity)", Panel, StringComparison.Ordinal);
+        Assert.Contains("PiqDiagnosticsText.Meta(activity)", Panel, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -100,6 +100,31 @@ public sealed class PiqDiagnosticsGroupContractTests
         Assert.Contains("public const int Capacity = 200;", Diagnostics, StringComparison.Ordinal);
         Assert.Contains("public const int ActivityCapacity = 50;", Diagnostics, StringComparison.Ordinal);
         Assert.Contains("_activities.RemoveAt(_activities.Count - 1)", Diagnostics, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void BothCopyControlsShareOneTextOwnerAndOneBridge()
+    {
+        // Each group's header offers its own Copy, and the bar offers the whole panel (`DEC-148`).
+        Assert.Contains("data-action=\"copy-group\"", Panel, StringComparison.Ordinal);
+        Assert.Contains("CopyGroupAsync(block)", Panel, StringComparison.Ordinal);
+        Assert.Contains("CopyAllAsync", Panel, StringComparison.Ordinal);
+        Assert.Contains(">Copy all</button>", Panel, StringComparison.Ordinal);
+
+        // Both go through the one owner and the one browser bridge: a second text builder or a second Invoke would drift.
+        Assert.Contains("PiqDiagnosticsText.Group(block)", Panel, StringComparison.Ordinal);
+        Assert.Contains("PiqDiagnosticsText.All(Blocks())", Panel, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(Panel, "InvokeAsync<bool>\\(\"copy\"").Select(match => match.Value));
+
+        Assert.Contains("public static string Entry(PiqDiagnosticEntry entry)", DiagnosticsText, StringComparison.Ordinal);
+        Assert.Contains("public static string Group(PiqDiagnosticBlock block)", DiagnosticsText, StringComparison.Ordinal);
+        Assert.Contains("public static string All(IReadOnlyList<PiqDiagnosticBlock> blocks)", DiagnosticsText, StringComparison.Ordinal);
+        Assert.Contains("public static string Meta(PiqDiagnosticActivity activity)", DiagnosticsText, StringComparison.Ordinal);
+
+        // The copy names the action in its confirmation, so a reader knows what reached the clipboard.
+        Assert.Contains("$\"Copied {what}.\"", Panel, StringComparison.Ordinal);
+        Assert.Contains("block.Activity?.Label", Panel, StringComparison.Ordinal);
     }
 
     private static string RepositoryRoot()

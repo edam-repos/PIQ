@@ -1650,3 +1650,10 @@ code {
     color: var(--piq-muted);
     word-break: break-all;
 }
+
+/* WAVE-3.22 refinement (DEC-148): each group's Copy sits in its header, right-aligned, small enough not to shout. */
+.piq-diagnostics-group-copy {
+    margin-left: auto;
+    font-size: 0.74rem;
+    padding: 0.15rem 0.5rem;
+}

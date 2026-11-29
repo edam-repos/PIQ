@@ -153,7 +153,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.19` | A Path to Track a Ticker | `EPIC-111`, `EPIC-105` | 1 (+1 proposed) | `DONE` |
 | **Stage 3** | `WAVE-3.20` | The Diagnostics Trace Level | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.21` | Archive and Restore a Tracked Ticker | `EPIC-111`, `EPIC-105` | 1 | `DONE` |
-| **Stage 3** | `WAVE-3.22` | The Diagnostics Group and the Route Row | `EPIC-111` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.22` | The Diagnostics Group and the Route Row | `EPIC-111` | 1 (+1 refinement) | `DONE` |
 
 ---
 
@@ -2389,13 +2389,14 @@ and its calls are rendered as one block under a header naming the action, its ca
 anything failed; every API entry moves its route to its own monospaced row so the first line stays scannable. **Client
 only: no route, no schema, no storage key, no package.**
 *Wave Status*: `DONE` — `WI-0197` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`;
-closure record: `docs/handoff/Wave-3-22.md`). Release **0 warnings / 0 errors**; unit **741 passed / 0 failed**; integration
+closure record: `docs/handoff/Wave-3-22.md`). Refined 2026-11-29 on `WI-0198`/`DEC-148` (see below: unit **748**, render **13 / 89**, image `piq/webapi:3.3.22`, record `docs/handoff/Wave-3-22-Refinement.md`). Release **0 warnings / 0 errors**; unit **741 passed / 0 failed**; integration
 **165 passed / 0 failed**; render check **13 routes / 86 assertions** in each theme as `pm` (**11 / 69** as `analyst`);
 image `piq/webapi:3.3.21`; seam **7 checks, exit 0**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0197` | `P2` | Diagnostics groups the calls of one action, and each API entry names its route on its own line | `DONE` |
+| `WI-0198` | `P2` | Copy one diagnostic group, or every group as the panel shows them (refinement) | `DONE` |
 
 #### The group and the route row (`DEC-147`)
 
@@ -2422,6 +2423,35 @@ image `piq/webapi:3.3.21`; seam **7 checks, exit 0**.
     count, the `/archive` route inside it, `route-separate`, `below|1|-1`) and the **Restore SMOKE-ZZ** group;
     **13 routes / 86 assertions** per theme as `pm` (11 / 69 as `analyst`); image `piq/webapi:3.3.21`. Full evidence:
     `docs/validation/validation-index.md` § `WAVE-3.22`.
+
+---
+#### Refinement · Copying a group, or the whole panel (`WI-0198`, `DEC-148`)
+
+*Session Context*: `Session: Stage-3-Wave-3.22-Refinement` — opened 2026-11-29 on the lead's request that "each group can be
+copied individually or all of them"; it refines the wave's own surface and adds one item.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0198` | `P2` | Copy one diagnostic group, or every group as the panel shows them | `DONE` |
+
+* `WI-0198` | `P2` | **Copy a group, or all of them**
+  * *Description*: `PiqDiagnosticsText` owns the copies — one entry, one group (header plus its own entries), the whole
+    document — and the panel's grouping and header text move there, so both controls describe the same entries. The bar's
+    button reads **Copy all**; each group header gains a **Copy** button that copies that action alone. The confirmation
+    names what was copied, or says the browser refused; the copy is the panel's own text, with the route on its own line
+    and no credential, body or query value. No new storage key, no server change, no package.
+  * *Acceptance Criteria*: a group's Copy copies its header and **only** its own entries (never another group's, never an
+    ungrouped line); Copy all copies every block in the order the panel shows it, with each group's header and each route on
+    its own line; the confirmation names the group; a browser refusal is reported as a refusal; nothing but the panel's
+    text is copied; no new storage key, no server change, no package.
+  * *Status*: `DONE` (WAVE-3.22 refinement, 2026-11-29)
+  * *Evidence*: `PiqDiagnosticsText` + `PiqDiagnosticBlock` (`Blocks`, `Meta`, `Entry`, `Group`, `All`) own every copied
+    string; the panel's grouping and header words moved there; the bar reads **Copy all**, each group header has **Copy**
+    (`data-action="copy-group"`), both through one `CopyAsync` and one browser bridge, with the confirmation naming the
+    action (`Copied Archive SMOKE-ZZ.`) or reporting the browser's refusal. **6 text + 1 contract** unit facts. Render check:
+    the group's Copy exists, the bar offers Copy all, and the confirmation is the exact text; **13 routes / 89 assertions**
+    per theme as `pm` (11 / 69 as `analyst`); image `piq/webapi:3.3.22`. Full evidence:
+    `docs/validation/validation-index.md` § `WAVE-3.22` (refinement) and `docs/handoff/Wave-3-22-Refinement.md`.
 
 ---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
