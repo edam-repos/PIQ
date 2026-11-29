@@ -21,30 +21,28 @@
                 @onclick="Toggle">
             <span class="piq-diagnostics-dot @ToneClass" aria-hidden="true"></span>
             <span class="piq-diagnostics-rail-label">Diagnostics</span>
-            <span class="piq-diagnostics-rail-count">@Counts</span>
             <span class="piq-diagnostics-chevron" aria-hidden="true">&#8249;</span>
         </button>
     }
     else
     {
         <header class="piq-diagnostics-bar">
-            <button type="button"
-                    class="piq-diagnostics-toggle"
-                    aria-expanded="true"
-                    title="Hide diagnostics"
-                    @onclick="Toggle">
-                <span class="piq-diagnostics-dot @ToneClass" aria-hidden="true"></span>
-                <span class="piq-diagnostics-title">Diagnostics</span>
-                <span class="piq-diagnostics-counts">@Counts</span>
-                <span class="piq-diagnostics-action">Hide</span>
-                <span class="piq-diagnostics-chevron" aria-hidden="true">&#8250;</span>
-            </button>
+            <h2 class="piq-diagnostics-title" id="piq-diagnostics-title">Diagnostics</h2>
 
             <span class="piq-diagnostics-actions">
                 <button type="button" class="piq-button" @onclick="CopyAll" title="Copy every entry as text">Copy</button>
                 <button type="button" class="piq-button" @onclick="Clear" title="Drop the entries this browser holds">Clear</button>
+                <button type="button"
+                        class="piq-button piq-diagnostics-toggle piq-diagnostics-action"
+                        aria-expanded="true"
+                        title="Hide diagnostics"
+                        @onclick="Toggle">
+                    Hide
+                </button>
             </span>
         </header>
+
+        <p class="piq-diagnostics-status piq-diagnostics-counts @ToneClass">@Counts</p>
 
         @if (Diagnostics.Entries.Count == 0)
         {

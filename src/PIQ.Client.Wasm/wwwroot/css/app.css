@@ -1429,10 +1429,11 @@ code {
     text-transform: uppercase;
 }
 
-/* Diagnostics panel (WAVE-3.10, DEC-129; far-right window dock WAVE-3.16, DEC-141): fixed to the browser window's right
-   edge, full height from the very top, with the shell reserving its width. No margin, no rounded corners — a dock. */
+/* Diagnostics panel (WAVE-3.10, DEC-129; far-right dock WAVE-3.16, DEC-141; below the banner WAVE-3.17, DEC-142): anchored
+   in the workspace, so its top is the banner's bottom and its right is the window's edge, full height of the workbench.
+   No margin, no rounded corners — a dock. */
 .piq-diagnostics {
-    position: fixed;
+    position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
@@ -1449,14 +1450,14 @@ code {
     width: min(22rem, 40vw);
 }
 
-/* The collapsed rail: the dot, a vertical label, the counts and a chevron, filling the height. */
+/* The collapsed rail: the dot, the single word "Diagnostics" and a chevron, with room so the dot clears the border. */
 .piq-diagnostics-rail {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.85rem 0.3rem;
+    gap: 1.1rem;
+    padding: 1.4rem 0.6rem;
     border: 0;
     background: var(--piq-surface-2);
     color: var(--piq-text);
@@ -1487,27 +1488,12 @@ code {
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.3rem 0.5rem;
+    padding: 0.5rem 0.75rem;
     background: var(--piq-surface-2);
+    border-bottom: 1px solid var(--piq-border);
 }
 
-.piq-diagnostics-toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex: 1;
-    background: none;
-    border: 0;
-    color: var(--piq-text);
-    font: inherit;
-    cursor: pointer;
-    padding: 0.15rem 0.25rem;
-    text-align: left;
-    border-radius: calc(var(--piq-radius) - 4px);
-}
-
-.piq-diagnostics-toggle:hover { background: var(--piq-accent-weak); }
-.piq-diagnostics-toggle:focus-visible { outline: 2px solid var(--piq-accent); outline-offset: 1px; }
+.piq-diagnostics-toggle { cursor: pointer; }
 
 .piq-diagnostics-dot {
     width: 0.55rem;
@@ -1519,9 +1505,11 @@ code {
 .piq-diagnostics-dot.is-warning { background: var(--piq-caution); }
 .piq-diagnostics-dot.is-error { background: var(--piq-critical); }
 
-.piq-diagnostics-title { font-weight: 600; font-size: 0.8rem; }
+.piq-diagnostics-title { margin: 0; font-weight: 600; font-size: 0.9rem; }
 .piq-diagnostics-counts { color: var(--piq-muted); font-size: 0.78rem; }
-.piq-diagnostics-action { margin-left: auto; color: var(--piq-muted); font-size: 0.78rem; }
+.piq-diagnostics-status { margin: 0.55rem 0.75rem 0; }
+.piq-diagnostics-status.is-warning { color: var(--piq-caution); }
+.piq-diagnostics-status.is-error { color: var(--piq-critical); }
 .piq-diagnostics-chevron { color: var(--piq-muted); }
 .piq-diagnostics-actions { display: flex; gap: 0.35rem; }
 

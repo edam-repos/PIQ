@@ -18,33 +18,40 @@ public sealed class PiqShellSurfacesTests
 
     private static string Settings => File.ReadAllText(Path.Combine(ClientRoot, "Shared", "PiqSettingsDialog.razor"));
 
+    private static string Panel => File.ReadAllText(Path.Combine(ClientRoot, "Components", "PiqDiagnosticsPanel.razor"));
+
     [Fact]
     public void TheDiagnosticsPanelIsDockedToTheFarRightOfTheWindowAndNotInTheDrawer()
     {
-        // WAVE-3.16 (DEC-141): the panel is fixed to the browser window's right edge, full height, outside the page
-        // column, and the shell reserves its width so the banner and the page end where the rail begins.
+        // WAVE-3.17 (DEC-142): the panel is anchored in the workspace — its top is the banner's bottom, its right is the
+        // window's edge — and the page reserves its width.
         var mainEnd = Layout.IndexOf("</main>", StringComparison.Ordinal);
         var panel = Layout.IndexOf("<PiqDiagnosticsPanel />", StringComparison.Ordinal);
 
         Assert.True(mainEnd >= 0, "The shell must render a main.piq-main area.");
-        Assert.True(panel > mainEnd, "The diagnostics panel must sit outside the page column.");
+        Assert.True(panel > mainEnd, "The diagnostics panel must sit outside the page column, in the workspace.");
 
         var layoutCss = File.ReadAllText(Path.Combine(ClientRoot, "Layout", "PiqMainLayout.razor.css"));
-        Assert.Contains("padding-right: 3rem;", RuleBlock(layoutCss, ".piq-shell {"), StringComparison.Ordinal);
+        Assert.Contains("position: relative;", RuleBlock(layoutCss, ".piq-workspace {"), StringComparison.Ordinal);
+        Assert.Contains("padding-right: 3rem;", RuleBlock(layoutCss, ".piq-main {"), StringComparison.Ordinal);
         Assert.Contains(
             "padding-right: min(22rem, 40vw);",
-            RuleBlock(layoutCss, ".piq-shell.has-diagnostics-open {"),
+            RuleBlock(layoutCss, ".piq-shell.has-diagnostics-open .piq-main {"),
             StringComparison.Ordinal);
 
-        // Docked to the window: fixed to the right edge, full height, a rail when closed.
+        // Docked: anchored in the workspace, so it starts below the banner and ends at the window's bottom.
         var rule = RuleBlock(Stylesheet, ".piq-diagnostics {");
 
-        Assert.Contains("position: fixed;", rule, StringComparison.Ordinal);
+        Assert.Contains("position: absolute;", rule, StringComparison.Ordinal);
         Assert.Contains("top: 0;", rule, StringComparison.Ordinal);
         Assert.Contains("right: 0;", rule, StringComparison.Ordinal);
         Assert.Contains("bottom: 0;", rule, StringComparison.Ordinal);
         Assert.Contains("width: 3rem;", rule, StringComparison.Ordinal);
         Assert.DoesNotContain("margin", rule, StringComparison.Ordinal);
+
+        // The title is the single word (DEC-142), and the rail keeps the dot clear of the border.
+        Assert.Contains("piq-diagnostics-rail-label\">Diagnostics</span>", Panel, StringComparison.Ordinal);
+        Assert.DoesNotContain("piq-diagnostics-rail-count", Panel, StringComparison.Ordinal);
 
         // It left the tray: the drawer names no Diagnostics entry.
         Assert.DoesNotContain("piq-nav-diagnostics", Drawer, StringComparison.Ordinal);

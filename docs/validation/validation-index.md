@@ -2659,3 +2659,41 @@ layout box in from the window edge and starting below the banner. This wave anch
   two can cover it while they are open.
 * **No keyboard shortcut** focuses the dock; it is reachable by tabbing.
 * **`WI-0182` (add an opportunity) remains `PROPOSED`** with its plan and its recommendation.
+
+## WAVE-3.17 · Work Item `WI-0191` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.17` — opened by `DEC-142` on the human lead's direction: keep the dock at the far right, start
+it **below the main banner**, title it **"Diagnostics" only**, and give the button padding so the dot does not sit
+against the border. *Scope*: the dock's anchoring, its label and its spacing. **No route, package, storage key or schema
+changed.**
+
+### The dock below the banner (`DEC-142`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| It starts below the banner, at the window's right edge, down to the bottom | the shell route asserts the literal **`window-right|below-banner|to-bottom|absolute`**: right = `window.innerWidth`, top = the top bar's bottom, bottom = `innerHeight`, computed `position: absolute` |
+| The page reserves its width | `.piq-main` has `padding-right: 3rem` closed; `.piq-shell.has-diagnostics-open .piq-main` widens it to `min(22rem, 40vw)`; the route asserts the scroll area ends left of the dock |
+| The title is one word | the rail's `.piq-diagnostics-rail-label` text is exactly **Diagnostics**; the counts left the rail and render as a `.piq-diagnostics-status` line only when open |
+| The dot clears the border | the rail is a `3rem` column with `padding: 1.4rem 0.6rem` and a `1.1rem` gap; the open header has `padding: 0.5rem 0.75rem` |
+| It opens and closes from the rail, and reports its status when open | the diagnostics route clicks the rail, asserts `aria-expanded`, the entries/empty state and Hide; the shell's expand step asserts the status line ("no issues") |
+| No new storage key, no package | the open state stays in the scoped `PiqDiagnosticsView` |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **681 passed / 0 failed** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** — unchanged |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **8 routes / 41 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **8 routes / 41 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.15`**, id `sha256:b4727e86ffd266fb69dc36ab800d6ddbf38a01552ca98cbf25e7ce6fa8f81bab`, **158 070 289 B**, **347 files** |
+
+### Limits
+
+* **The rail still reserves 3rem of the workbench width**; open, the page narrows by `min(22rem, 40vw)`.
+* **The counts are only visible when the panel is open** — the rail is the single word plus the severity dot.
+* **The dock starts below the banner**, so the banner's right end is free for the user menu; the two do not overlap.
+* **`WI-0182` (add an opportunity) remains `PROPOSED`** with its plan and its recommendation.

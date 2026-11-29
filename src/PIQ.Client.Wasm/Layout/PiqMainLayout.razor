@@ -22,13 +22,13 @@
                     </article>
                 </div>
             </main>
+
+            @* WAVE-3.17 (DEC-142): the diagnostics panel is anchored in the workspace — its top is the banner's bottom
+               and its right is the window's edge — with the page reserving its width. *@
+            <PiqDiagnosticsPanel />
         </div>
 
         <PiqAgentDrawer IsOpen="Drawer.IsOpen" OnClose="CloseAgentDrawer" />
-
-        @* WAVE-3.16 (DEC-141): the diagnostics panel is fixed to the FAR RIGHT of the browser window, full height, and
-           the shell reserves its width so the banner and the page end where the rail begins. *@
-        <PiqDiagnosticsPanel />
 
         @* WAVE-3.13 (DEC-135): the settings surface the drawer opens; the shell owns only the open flag. *@
         <PiqSettingsDialog IsOpen="settingsOpen" OnClose="CloseSettings" />
@@ -44,7 +44,7 @@
     {
         Drawer.Changed += OnDrawerChanged;
 
-        // The shell reserves the dock's width, so it repaints when the panel opens or closes (WAVE-3.16, DEC-141).
+        // The page reserves the dock's width, so the shell repaints when the panel opens or closes (WAVE-3.16, DEC-141).
         DiagnosticsView.Changed += OnDiagnosticsViewChanged;
     }
 

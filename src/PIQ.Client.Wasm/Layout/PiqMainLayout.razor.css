@@ -5,20 +5,16 @@
     overflow: hidden;
     background: var(--piq-bg);
     color: var(--piq-text);
-
-    /* WAVE-3.16 (DEC-141): the far-right strip belongs to the diagnostics dock. The banner, the drawer and the page all
-       end where the rail begins, so the dock is at the window's edge and nothing hides behind it. */
-    padding-right: 3rem;
-}
-
-.piq-shell.has-diagnostics-open {
-    padding-right: min(22rem, 40vw);
 }
 
 .piq-workspace {
     display: flex;
     flex: 1 1 auto;
     min-height: 0;
+
+    /* WAVE-3.17 (DEC-142): the diagnostics dock is anchored here, so its top is the banner's bottom and its right is the
+       window's edge. The page reserves its width below. */
+    position: relative;
 }
 
 .piq-main {
@@ -27,6 +23,11 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+    padding-right: 3rem;
+}
+
+.piq-shell.has-diagnostics-open .piq-main {
+    padding-right: min(22rem, 40vw);
 }
 
 .piq-main-scroll {

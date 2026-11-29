@@ -3150,7 +3150,7 @@ It is **not** a host-configuration editor, and the modal says so: connector keys
 
 ### DEC-141 — The diagnostics dock is fixed to the browser window's right edge, and the shell reserves its width
 
-*Date*: 2026-11-29 (`WAVE-3.16`) · *Status*: Accepted (Level-1 direction, human lead — dock the expandable diagnostics panel to the far right of the **browser window**)
+*Date*: 2026-11-29 (`WAVE-3.16`) · *Status*: Accepted (Level-1 direction, human lead — dock the expandable diagnostics panel to the far right of the **browser window**) · **amended by `DEC-142`** (2026-11-29): the far-right anchor stands; the dock starts below the banner
 
 **Context.** `DEC-138` docked the panel to the right edge of the main panel, in the layout, below the banner. That is the far right of the *page column*, not of the *window*: the rail is one layout box in from the window edge and starts below the banner, so the lead — who had asked for the far right of the browser window — did not see it there. The direction is literal and has been repeated.
 
@@ -3165,3 +3165,21 @@ It is **not** a host-configuration editor, and the modal says so: connector keys
 **Rationale.** "Far right of the browser window" is a position on the viewport, not on a content column. A fixed full-height rail is the only shape that is unambiguously at the window edge whatever the page, the drawer or the scroll position; reserving its width in the shell is what keeps it a dock rather than an overlay that covers the chrome. The earlier objection to a "floating" panel was to a small bottom-right card with margins and a shadow; this rail touches the top and bottom edges and has square corners, so it reads as part of the window frame.
 
 **Consequences.** The shell repaints when the dock opens or closes (it subscribes to `PiqDiagnosticsView.Changed`) so the reserved width follows. The panel leaves the `<main>` column and sits beside the workspace. The render check asserts the panel's right edge equals `window.innerWidth`, its top is `0` and its bottom `innerHeight`, its computed position is `fixed`, and that the user menu is not covered by it; the unit fact that pinned the in-layout dock is replaced.
+
+### DEC-142 — The dock sits below the banner, its label is "Diagnostics" alone, and its button keeps clear of the border
+
+*Date*: 2026-11-29 (`WAVE-3.17`) · *Status*: Accepted (Level-1 direction, human lead — keep the dock at the far right, start it **below the main banner**, title it **"Diagnostics" only**, and give the button padding so the dot does not touch the border)
+
+**Context.** `DEC-141` fixed the dock to the window's right edge from `top: 0`, so the rail also ran beside the banner. The lead wants it to begin **below the banner**, to be titled **"Diagnostics"** alone (the rail was showing the counts under the label, reading as "Diagnostics no issues"), and to have padding around the button so the severity dot does not sit against the edge.
+
+**Decision.** The dock stays at the far right, with three adjustments:
+
+1. It is anchored in the **workspace**, which begins below the banner: `position: absolute; top: 0; right: 0; bottom: 0` inside a relatively positioned `.piq-workspace`, so its top is the banner's bottom and its bottom is the window's.
+2. The **title is exactly "Diagnostics"** in both states. The counts leave the rail entirely; when the panel is open they are a separate muted status line above the entries, not part of the heading.
+3. The button gets **room to breathe**: the rail is a `3rem` column with `padding: 1.25rem 0.6rem` and a gap between dot, label and chevron; the open header has `padding: 0.5rem 0.75rem`. The dot is never flush with a border.
+
+The shell's reserved width moves from `padding-right` on the shell to `padding-right` on `.piq-main`'s content, since the dock now lives inside the workspace rather than beside it.
+
+**Rationale.** A rail that also runs beside the banner reads as a window frame rather than a panel attached to the workbench; starting it below the banner puts it with the page it reports on. "Diagnostics" alone is the title the lead asked for — the counts are a status, not the name. And a dot pressed against the border looks like a rendering fault, not a severity marker.
+
+**Consequences.** The layout repaints on the dock's state so the content's reserved width follows. The render check asserts the panel's top equals the top bar's bottom, its right equals `window.innerWidth`, its bottom `innerHeight`, its position `absolute`, that the rail's text is exactly **Diagnostics**, and that the main content's right edge stays left of the dock. `DEC-141`'s far-right anchor stands; its `top: 0` and full-window height do not.

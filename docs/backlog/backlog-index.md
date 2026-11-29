@@ -148,6 +148,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.14` | Finding the Diagnostics Panel, and One Theme Control | `EPIC-111` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.15` | The Right Dock, the User Menu, and a Scoped Agent Control | `EPIC-111` | 3 | `DONE` |
 | **Stage 3** | `WAVE-3.16` | The Dock at the Window's Edge | `EPIC-111` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.17` | The Dock Below the Banner, and Its Title | `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -2147,6 +2148,42 @@ begins. **No route, package, storage key or schema change.**
     `fixed` — and that the user menu is hit-testable at its centre (not covered by the dock). The panel opens and closes
     from the rail. **1 unit fact** (`TheDiagnosticsPanelIsDockedToTheFarRightOfTheWindowAndNotInTheDrawer`).
 
+### WAVE-3.17: The Dock Below the Banner, and Its Title (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.17` — single wave, opened 2026-11-29 by `DEC-142` on the human lead's
+direction: keep the dock at the far right, start it **below the main banner**, title it **"Diagnostics" only**, and give
+the button padding so the severity dot does not sit against the border
+*Focus*: `DEC-141` anchored the dock to the window top, so the rail also ran beside the banner and the label carried the
+counts under it. This wave moves the dock into the workspace (its top is the banner's bottom), leaves the title as the
+single word, and opens the button's spacing. **No route, package, storage key or schema change.**
+*Wave Status*: `DONE` — `WI-0191` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-17.md`). Release **0 warnings / 0 errors**; unit **681 passed / 0 failed**; integration **154 passed / 0 failed**; render check **8 routes / 41 assertions** in each theme; image `piq/webapi:3.3.15`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0191` | `P2` | The dock starts below the banner, is titled Diagnostics, and clears its border | `DONE` |
+
+#### The dock below the banner (`DEC-142`)
+
+* `WI-0191` | `P2` | **The dock starts below the banner, is titled Diagnostics, and clears its border**
+  * *Description*: the panel moves inside `.piq-workspace` (positioned relative) as `position: absolute; top: 0; right: 0;
+    bottom: 0`, so its top is the banner's bottom and its right is the window's edge; `.piq-main` reserves the dock's width
+    in `padding-right`. The rail's label is exactly "Diagnostics" (the counts leave the rail and become a status line when
+    open), and the rail/header gain padding so the dot is clear of the border.
+  * *Acceptance Criteria*: the panel's top equals the top bar's bottom, its right equals `window.innerWidth`, its bottom
+    `innerHeight`, its computed position `absolute`; the rail's text is exactly **Diagnostics**; the dot is inset from the
+    rail's edges by the padding; the page's content ends left of the dock; the rail still opens and closes the panel; no
+    package and no new storage key.
+  * *Status*: `DONE` (WAVE-3.17, 2026-11-29)
+  * *Evidence*: the panel is inside `.piq-workspace` (which is `position: relative`) and is
+    `position: absolute; top: 0; right: 0; bottom: 0`, so its top is the banner's bottom and its right is the window's
+    edge; `.piq-main` reserves `padding-right: 3rem` closed and the shell's open class widens it to `min(22rem, 40vw)`.
+    The rail renders only the dot, the single word **Diagnostics** (no counts) and the chevron, with `padding: 1.4rem
+    0.6rem` and a `1.1rem` gap; the counts moved to a `.piq-diagnostics-status` line inside the open panel; the open
+    header has `padding: 0.5rem 0.75rem`. **Render evidence** (both themes): the shell route asserts the literal
+    **`window-right|below-banner|to-bottom|absolute`**, that the rail label's text is exactly **Diagnostics**, and that the
+    page's scroll area ends left of the dock; the status line is asserted after expanding. **1 unit fact**
+    (`TheDiagnosticsPanelIsDockedToTheFarRightOfTheWindowAndNotInTheDrawer`).
+
 ---
 ## 6. Traceability Matrix & ID Reference
 
@@ -2203,6 +2240,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.14: Finding the Diagnostics Panel, and One Theme Control (`DEC-136`, `DEC-137` -> WI-0185, WI-0186)
       └── WAVE-3.15: The Right Dock, the User Menu, and a Scoped Agent Control (`DEC-138`..`DEC-140` -> WI-0187..WI-0189)
       └── WAVE-3.16: The Dock at the Window's Edge (`DEC-141` -> WI-0190)
+      └── WAVE-3.17: The Dock Below the Banner, and Its Title (`DEC-142` -> WI-0191)
 ```
 
 ---
