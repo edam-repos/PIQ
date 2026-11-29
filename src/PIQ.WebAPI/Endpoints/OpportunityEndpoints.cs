@@ -234,10 +234,15 @@ public static class OpportunityEndpoints
         return app;
     }
 
-    /// <summary>The principal a write is attributed to; the gateway has already authenticated it.</summary>
+    /// <summary>
+    /// The principal a write is attributed to. It reads the platform's canonical projection rather than
+    /// <c>User.Identity.Name</c>, because the development token carries its display name as <c>unique_name</c> and the
+    /// configured name claim is <c>name</c> — the shortcut resolved to <c>"unknown"</c> and every archive and onboarding
+    /// recorded an anonymous actor (<c>WAVE-3.21</c> refinement).
+    /// </summary>
     /// <param name="http">Request being served.</param>
-    /// <returns>The principal name, or <c>"unknown"</c> when the host supplied none.</returns>
-    private static string Actor(HttpContext http) => http.User.Identity?.Name ?? "unknown";
+    /// <returns>The principal name, or <c>anonymous</c> when the caller is not authenticated.</returns>
+    private static string Actor(HttpContext http) => http.User.ToSecurityPrincipal().Name;
 
     /// <summary>The one 404 an unknown identifier gets, so the lifecycle routes agree with the reads.</summary>
     /// <param name="opportunityId">Identifier that was not found.</param>

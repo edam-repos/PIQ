@@ -152,7 +152,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.18` | The Dock In the Layout | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.19` | A Path to Track a Ticker | `EPIC-111`, `EPIC-105` | 1 (+1 proposed) | `DONE` |
 | **Stage 3** | `WAVE-3.20` | The Diagnostics Trace Level | `EPIC-111` | 1 | `DONE` |
-| **Stage 3** | `WAVE-3.21` | Archive and Restore a Tracked Ticker | `EPIC-111`, `EPIC-105` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.21` | Archive and Restore a Tracked Ticker | `EPIC-111`, `EPIC-105` | 1 (+1 refinement) | `DONE` |
 | **Stage 3** | `WAVE-3.22` | The Diagnostics Group and the Route Row | `EPIC-111` | 1 (+1 refinement) | `DONE` |
 | **Stage 3** | `WAVE-3.23` | The Whole Request Line | `EPIC-111` | 1 | `DONE` |
 
@@ -2483,6 +2483,32 @@ supersedes `DEC-145` point 4's path-only rule for that line; the body, headers a
     bound and copy controls are unchanged; no new storage key, no server change, no package.
   * *Status*: `DONE` (WAVE-3.23, 2026-11-29)
   * *Evidence*: `PiqDiagnosticEntry.Request` (`METHOD path?query`) replaced the path-only `Route`; `PiqApiClient.RequestLine` builds it from `PathAndQuery` and every message loses the method (`answered 200 in 41 ms`); `.piq-diagnostics-request` renders it on its own grid row; `PiqDiagnosticsText` prints it in a copy. `DEC-145` point 4 and `DEC-147` point 5 carry the amendment inline. Render check: `GET /api/opportunities?skip=0&take=50` in the group, `request-separate`, `below|1|-1|method`; **13 routes / 89 assertions** per theme as `pm` (11 / 69 as `analyst`); image `piq/webapi:3.3.23`. Full evidence: `docs/validation/validation-index.md` § `WAVE-3.23`.
+
+---
+#### Refinement · The action is offered only when the account may use it (`WI-0200`)
+
+*Session Context*: `Session: Stage-3-Wave-3.21-Refinement` — opened 2026-11-29 on the lead's report that "I have archived
+SMOKE-ZZ a few times and it keeps showing up so I guess archiving is not working". It is a defect of this wave, fixed
+against `DEC-146` (points 1–3); no new decision was needed.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0200` | `P2` | Offer Archive/Restore only to an account holding `Opportunity.Update`, and record who archived | `DONE` |
+
+* `WI-0200` | `P2` | **The gate and the actor**
+  * *Description*: the page offers the row action only when the signed-in principal holds `Opportunity.Update`, and names
+    the capability instead of showing a control the server refuses; the endpoint attributes the archive to the canonical
+    principal (it read `User.Identity.Name`, which is null because the development token carries its display name as
+    `unique_name`), so `ArchivedBy` names the account rather than `unknown`.
+  * *Acceptance Criteria*: an analyst sees no Archive/Restore action and a sentence naming `Opportunity.Update`; a pm/admin
+    sees and can use it; the archive records the principal's name; the default list excludes the archived row; the server's
+    401/403/404 and idempotency are unchanged; no route, schema, storage key or package beyond the fix.
+  * *Status*: `DONE` (WAVE-3.21 refinement, 2026-11-29)
+  * *Evidence*: `PiqClientCapabilities` + `CanChangeTracking` gate in `Opportunities.razor`; `Actor(http)` reads
+    `http.User.ToSecurityPrincipal().Name`; **3 UI contract facts**; the analyst render run adds
+    `opportunities-read-only` (no action offered, the capability named) at **12 routes / 71 assertions**; the pm run is
+    **13 / 89**; integration **165** with `ArchivedBy == "Development Portfolio Manager"`; host probe: archive → `archivedBy
+    = Development Portfolio Manager`, default list `totalCount = 0`, restore → `Restored`; image `piq/webapi:3.3.24`.
 
 ---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)

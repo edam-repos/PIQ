@@ -3037,3 +3037,32 @@ no issues**; the group's first request line is **`GET /api/opportunities?skip=0&
   client made.
 * **No body, header or credential is traced**; the tokens are headers, and they never enter a URI.
 * **No new storage key, no server change, no package.**
+
+### Refinement · The action is offered only when the account may use it (`WI-0200`)
+
+*Session*: `Stage-3-Wave-3.21-Refinement` — opened 2026-11-29 on the lead's report that archiving "keeps showing up". *Scope*:
+the archive feature's own UI gate and its actor attribution. **No route, schema, storage key or package beyond the fix.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| Archiving was never broken on the server | host probe: as `pm`, `POST …/archive` → **200** `change=Archived`, `archivedBy = Development Portfolio Manager`; the default list → **totalCount 0**; `restore` → **200** `Restored`. The 403 for `analyst` is `DEC-146` point 3 working |
+| An account without the capability is offered no action | render check `opportunities-read-only` (the analyst run): the row answers **0** Archive/Restore controls and `.piq-archive-readonly` names the capability — **12 routes / 71 assertions**, exit 0 |
+| The page asks its own session, and the capability is named once | `OpportunityArchiveUiTests` (**3 facts**): `PiqClientCapabilities.OpportunityUpdate == "Opportunity.Update"`, the page calls `Session.Credentials.Can(PiqClientCapabilities.OpportunityUpdate)`, and both action buttons sit inside `@if (CanChangeTracking)` with **Read only** and the explanation in its place |
+| A principal who holds it still archives, and the row leaves the list | the pm run is unchanged at **13 routes / 89 assertions**, including the archive group and the restore; `AnArchivedTickerLeavesTheListAndItsTotalAndStaysReadableById` asserts the archived row is absent from the default read and present under `includeArchived` |
+| The archive names the account, not `unknown` | `OpportunityArchiveRouteTests` asserts `ArchivedBy == "Development Portfolio Manager"` in the route's answer **and** in the `includeArchived` read; the endpoint now reads `http.User.ToSecurityPrincipal().Name`, whose fallback covers `unique_name` (`DEC-146` point 2) |
+| Onboarding's provenance had the same hole and is fixed with it | the same helper is used by `Actor(http)` for the onboarding route, so `onboarding:{principal}` now names the account; observed before the fix: `onboarding:unknown` on every run row |
+| The standing decisions are executed, not rewritten | `DEC-146` points 1–3 already required `Opportunity.Update` and the principal's name; no new `DEC-` was taken, and the token/validation configuration was not touched |
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **751 passed / 0 failed** — 748 plus **3** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **165 passed / 0 failed** — with the principal assertion |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm` | **13 routes / 89 assertions**, exit 0 (light) and in dark |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` (the analyst) | **12 routes / 71 assertions**, exit 0 — `opportunities-read-only` added |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| Image | **`piq/webapi:3.3.24`**, id `sha256:507ed2c4a2e12493cd4a59590dc11b4ca1189bb21e55ccbf217ee5cb263034dc`, **158 118 570 B**, **350 files** |
+
+**Limits.** An analyst still cannot archive — the capability model, now stated rather than discovered. `ArchivedBy` is the
+display name, not the principal id, and there is still no per-archive audit row (`DEC-146` point 2). A browser holding the
+previous bundle must hard-refresh after the image bump.

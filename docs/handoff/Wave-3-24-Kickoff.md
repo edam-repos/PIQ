@@ -95,11 +95,11 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false  
 
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug -t:Rebuild
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug -t:Rebuild
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 748 passed / 0 failed
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 751 passed / 0 failed
 pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed
 
 # The hosted group serves the client and the API on one origin; the archive/restore evidence needs `pm`.
-pwsh -File tools/Build-PiqImage.ps1 -Tag piq/webapi:3.3.24
+pwsh -File tools/Build-PiqImage.ps1 -Tag piq/webapi:3.3.25
 docker compose -f compose.hosted.yaml up -d --force-recreate api
 pwsh -File tools/Seed-RenderFixture.ps1
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm            # 13 routes / 89 assertions (light)
@@ -140,7 +140,7 @@ with `PIQ_SQLSERVER_CONNECTION`), never at startup; the local store already hold
   records are gone (the new contract), and its catalog artifacts are purged; the outcome names each store.
 * The audit trail's destruction is stated in `DEC-150`, in the route's problem/summary and in the client's confirmation.
 * The client offers Purge only to a principal holding the capability, requires the typed symbol, and says what is lost.
-* Unit and integration facts recorded as numbers; both themes; smoke; seam 0; image `piq/webapi:3.3.24`.
+* Unit and integration facts recorded as numbers; both themes; smoke; seam 0; image `piq/webapi:3.3.25`.
 * No new table, no package, no security-configuration change; `DEC-090` amended for the third write.
 
 ## 10. First three moves

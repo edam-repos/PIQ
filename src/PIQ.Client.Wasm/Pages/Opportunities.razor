@@ -73,6 +73,17 @@ else
             <span>Show archived</span>
         </label>
     </div>
+
+    @if (!CanChangeTracking)
+    {
+        @* WAVE-3.21 refinement: the server refuses an archive without Opportunity.Update, so the page must not offer one.
+           The earlier build showed the button to every reader, and an analyst's click was refused with the row still in
+           place — which reads as "archiving is broken" rather than "your account may not". *@
+        <p class="piq-muted piq-archive-readonly" role="status">
+            Your account can read this list but not change what the platform tracks: archiving and restoring a ticker need
+            the <code>Opportunity.Update</code> capability.
+        </p>
+    }
 }
 
 @if (result is { IsSuccess: true, Value: { } page } && page.Items.Count > 0)
@@ -113,25 +124,32 @@ else
                             </span>
                         </td>
                         <td>
-                            @if (item.IsArchived)
+                            @if (CanChangeTracking)
                             {
-                                <button type="button"
-                                        class="piq-button"
-                                        data-action="restore"
-                                        disabled="@(changing || pending is not null)"
-                                        @onclick="() => RequestChange(item, restore: true)">
-                                    Restore
-                                </button>
+                                @if (item.IsArchived)
+                                {
+                                    <button type="button"
+                                            class="piq-button"
+                                            data-action="restore"
+                                            disabled="@(changing || pending is not null)"
+                                            @onclick="() => RequestChange(item, restore: true)">
+                                        Restore
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="button"
+                                            class="piq-button"
+                                            data-action="archive"
+                                            disabled="@(changing || pending is not null)"
+                                            @onclick="() => RequestChange(item, restore: false)">
+                                        Archive
+                                    </button>
+                                }
                             }
                             else
                             {
-                                <button type="button"
-                                        class="piq-button"
-                                        data-action="archive"
-                                        disabled="@(changing || pending is not null)"
-                                        @onclick="() => RequestChange(item, restore: false)">
-                                    Archive
-                                </button>
+                                <span class="piq-muted">Read only</span>
                             }
                         </td>
                         <td>
@@ -244,6 +262,13 @@ else
     /// </summary>
     [CascadingParameter]
     public PiqSessionState Session { get; set; } = default!;
+
+    /// <summary>
+    /// Whether this principal may change what the platform tracks (<c>Opportunity.Update</c>). The token carries the
+    /// capability, the server enforces it, and the page uses the same fact to decide whether the action exists at all
+    /// (<c>WAVE-3.21</c> refinement): offering an action the platform will refuse is a lie about the account.
+    /// </summary>
+    private bool CanChangeTracking => Session.Credentials.Can(PiqClientCapabilities.OpportunityUpdate);
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()

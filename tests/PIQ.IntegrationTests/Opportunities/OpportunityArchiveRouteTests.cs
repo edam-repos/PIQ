@@ -98,7 +98,11 @@ public sealed class OpportunityArchiveRouteTests : IClassFixture<PiqWebApplicati
             Assert.Equal(opportunityId, archiveBody.OpportunityId);
             Assert.Equal(symbol, archiveBody.Symbol);
             Assert.NotNull(archiveBody.ArchivedAt);
-            Assert.False(string.IsNullOrWhiteSpace(archiveBody.ArchivedBy));
+
+            // WAVE-3.21 refinement: the archive is attributed to the authenticated principal, not to "unknown". The route
+            // read `User.Identity.Name`, which is null because the development token carries its display name as
+            // `unique_name`; it now reads the platform's canonical projection.
+            Assert.Equal("Development Portfolio Manager", archiveBody.ArchivedBy);
 
             // The default list hides it, and its total agrees with the page — both read the same filter.
             var tracked = await ReadPageAsync(client, symbol, includeArchived: false);
@@ -111,7 +115,7 @@ public sealed class OpportunityArchiveRouteTests : IClassFixture<PiqWebApplicati
             Assert.Equal(symbol, archived.Symbol);
             Assert.Equal(1, withArchived.TotalCount);
             Assert.NotNull(archived.ArchivedAt);
-            Assert.Equal(archiveBody.ArchivedBy, archived.ArchivedBy);
+            Assert.Equal("Development Portfolio Manager", archived.ArchivedBy);
 
             // Reads by id and by symbol keep resolving an archived row: the detail shows the state and the history.
             var detail = await client.GetAsync($"/api/opportunities/{opportunityId}");

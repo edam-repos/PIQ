@@ -47,7 +47,7 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false
 #    a green Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit            # 748 passed / 0 failed
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit            # 751 passed / 0 failed
 pwsh -File tools/Run-PiqTests.ps1 -Suite Integration     # 165 passed / 0 failed (needs the group from step 2)
 
 # 5. Session boundary check — required before a handoff (AGENTS.md §7). Must exit 0.

@@ -564,6 +564,20 @@ if ($canArchive) {
     $routes += $archiveRoutes
 } else {
     Write-Host "  archive   the '$Identity' identity holds no Opportunity.Update; the two archive routes are skipped." -ForegroundColor DarkYellow
+
+    # WAVE-3.21 refinement: a principal without the capability must not be offered the action at all — the defect the lead
+    # hit was an analyst's click being refused while the row stayed, which reads as "archiving is broken".
+    $routes += @(
+        @{
+            name       = 'opportunities-read-only'
+            path       = '/'
+            waitFor    = "tbody tr[data-symbol=$symbol]"
+            assertions = @(
+                @{ type = 'expression'; expression = "document.querySelectorAll('$archiveRow [data-action=archive], $archiveRow [data-action=restore]').length"; equals = 0; description = 'an account without Opportunity.Update is offered no Archive or Restore action (WAVE-3.21 refinement)' }
+                @{ type = 'text'; selector = '.piq-archive-readonly'; contains = 'Opportunity.Update'; description = 'the page names the capability the action needs' }
+            )
+        }
+    )
 }
 
 $job = [ordered]@{
