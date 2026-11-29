@@ -35,6 +35,9 @@ builder.Services.AddScoped<PiqApiClient>();
 // here, and the panel in the shell reads it.
 builder.Services.AddScoped<PiqDiagnostics>();
 
+// Whether the docked panel is open is one page state shared by its bar and the drawer entry (WAVE-3.14, DEC-137).
+builder.Services.AddScoped<PiqDiagnosticsView>();
+
 // The session survives a page load (WAVE-3.8, DEC-128): one record in browser storage, owned by these two services.
 builder.Services.AddScoped<PiqSessionStorage>();
 

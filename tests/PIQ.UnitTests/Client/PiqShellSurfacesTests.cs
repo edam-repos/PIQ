@@ -50,7 +50,7 @@ public sealed class PiqShellSurfacesTests
         Assert.Contains("OnOpenSettings", Drawer, StringComparison.Ordinal);
         Assert.Contains("Settings", Drawer, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"settings\"", Drawer, StringComparison.Ordinal);
-        Assert.Contains("margin-top: auto;", RuleBlock(Stylesheet, ".piq-nav-settings {"), StringComparison.Ordinal);
+        Assert.Contains("margin-top: auto;", RuleBlock(Stylesheet, ".piq-nav-diagnostics {"), StringComparison.Ordinal);
 
         // The modal: dialog semantics, a keyboard exit, the one stored preference, and no storage of its own.
         Assert.Contains("role=\"dialog\"", Settings, StringComparison.Ordinal);
@@ -69,6 +69,37 @@ public sealed class PiqShellSurfacesTests
         // The shell owns the open state and renders the dialog.
         Assert.Contains("<PiqSettingsDialog", Layout, StringComparison.Ordinal);
         Assert.Contains("settingsOpen", Layout, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheDiagnosticsPanelIsReachableFromTheDrawerAndSharesOneState()
+    {
+        // WAVE-3.14 (DEC-137): the drawer is a second way in, above Settings, and both controls read one state.
+        Assert.Contains("piq-nav-diagnostics", Drawer, StringComparison.Ordinal);
+        Assert.Contains("PiqDiagnosticsView", Drawer, StringComparison.Ordinal);
+        Assert.Contains("View.Expand()", Drawer, StringComparison.Ordinal);
+
+        var panel = File.ReadAllText(Path.Combine(ClientRoot, "Components", "PiqDiagnosticsPanel.razor"));
+
+        Assert.Contains("PiqDiagnosticsView View", panel, StringComparison.Ordinal);
+        Assert.Contains("View.IsExpanded", panel, StringComparison.Ordinal);
+        Assert.DoesNotContain("private bool expanded;", panel, StringComparison.Ordinal);
+        Assert.Contains(
+            "AddScoped<PiqDiagnosticsView>()",
+            File.ReadAllText(Path.Combine(ClientRoot, "Program.cs")),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheTopBarNoLongerCarriesAThemeControl()
+    {
+        // WAVE-3.14 (DEC-136): one preference, one control — the settings modal's Appearance section.
+        var topbar = File.ReadAllText(Path.Combine(ClientRoot, "Shared", "PiqTopAppBar.razor"));
+
+        Assert.DoesNotContain("piq-theme.js", topbar, StringComparison.Ordinal);
+        Assert.DoesNotContain("ToggleTheme", topbar, StringComparison.Ordinal);
+        Assert.DoesNotContain("Dark theme", topbar, StringComparison.Ordinal);
+        Assert.DoesNotContain("PiqChartTheme", topbar, StringComparison.Ordinal);
     }
 
     private static string RuleBlock(string css, string selector)

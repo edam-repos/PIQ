@@ -115,14 +115,19 @@ public sealed class PiqDiagnosticsTests
         var panel = File.ReadAllText(Path.Combine(ClientRoot, "Components", "PiqDiagnosticsPanel.razor"));
 
         // Collapsed is the default, and the growth of the issue count is what opens it: a quiet page stays a thin bar.
-        Assert.Contains("private bool expanded;", panel, StringComparison.Ordinal);
+        // WAVE-3.14 (DEC-137): the open state is shared with the drawer, so the growth rule goes through the view.
+        Assert.Contains("private int lastIssueCount;", panel, StringComparison.Ordinal);
         Assert.Contains("if (issues > lastIssueCount)", panel, StringComparison.Ordinal);
-        Assert.Contains("expanded = true;", panel, StringComparison.Ordinal);
+        Assert.Contains("View.Expand();", panel, StringComparison.Ordinal);
+        Assert.Contains("View.IsExpanded", panel, StringComparison.Ordinal);
+        Assert.DoesNotContain("private bool expanded;", panel, StringComparison.Ordinal);
 
-        // It is fed by the sink and by the browser, and it lets go of both.
+        // It is fed by the sink and by the browser, and it lets go of both — and of the shared view.
         Assert.Contains("@implements IDisposable", panel, StringComparison.Ordinal);
         Assert.Contains("Diagnostics.Changed += OnDiagnosticsChanged", panel, StringComparison.Ordinal);
         Assert.Contains("Diagnostics.Changed -= OnDiagnosticsChanged", panel, StringComparison.Ordinal);
+        Assert.Contains("View.Changed +=", panel, StringComparison.Ordinal);
+        Assert.Contains("View.Changed -=", panel, StringComparison.Ordinal);
         Assert.Contains("[JSInvokable]", panel, StringComparison.Ordinal);
         Assert.Contains("ReportBrowserIssue", panel, StringComparison.Ordinal);
         Assert.Contains("piq-diagnostics.js", panel, StringComparison.Ordinal);

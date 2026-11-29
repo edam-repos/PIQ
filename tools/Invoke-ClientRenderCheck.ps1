@@ -252,6 +252,7 @@ $routes = @(
             @{ type = 'text'; selector = '.piq-diagnostics-counts'; contains = 'no issues'; description = 'the diagnostics panel is quiet' }
             @{ type = 'count'; selector = '.piq-nav'; atLeast = 1; description = 'the navigation drawer is in the shell' }
             @{ type = 'count'; selector = '.piq-topbar'; atLeast = 1; description = 'the top app bar is in the shell' }
+            @{ type = 'expression'; expression = "(() => { const t = document.querySelector('.piq-topbar'); return t ? /theme/i.test(t.innerText) : 'missing'; })()"; equals = $false; description = 'the top bar carries no theme control (DEC-136)' }
             @{ type = 'expression'; expression = "(() => { const m = document.querySelector('main.piq-main'); const p = document.querySelector('.piq-diagnostics'); if (!m || !p) { return 'missing'; } const mr = m.getBoundingClientRect(); const pr = p.getBoundingClientRect(); const docked = Math.abs(mr.bottom - pr.bottom) <= 1 ? 'docked' : 'gap=' + Math.round(mr.bottom - pr.bottom); const full = Math.abs(mr.width - pr.width) <= 1 ? 'full' : 'width=' + Math.round(pr.width) + '/' + Math.round(mr.width); return docked + '|' + full + '|' + getComputedStyle(p).position; })()"; equals = 'docked|full|static'; description = 'the diagnostics panel is docked to the bottom edge of the main panel (DEC-134)' }
         )
         then = @{
@@ -260,6 +261,24 @@ $routes = @(
             assertions = @(
                 @{ type = 'attribute'; selector = '.piq-diagnostics-toggle'; name = 'aria-expanded'; equals = 'true'; description = 'the reader expands the docked panel' }
                 @{ type = 'count'; selector = '.piq-diagnostics-list, .piq-diagnostics-empty'; atLeast = 1; description = 'the expanded panel shows its entries or its empty state' }
+            )
+        }
+    }
+    @{
+        name       = 'diagnostics'
+        path       = '/'
+        waitFor    = '.piq-nav-diagnostics'
+        assertions = @(
+            @{ type = 'count'; selector = '.piq-nav-diagnostics'; atLeast = 1; description = 'the drawer holds a Diagnostics entry (DEC-137)' }
+            @{ type = 'text'; selector = '.piq-nav-diagnostics'; contains = 'Diagnostics'; description = 'the entry is named Diagnostics' }
+        )
+        then = @{
+            action     = "document.querySelector('.piq-nav-diagnostics').click(); true"
+            restore    = "document.querySelector('.piq-diagnostics-toggle').click(); true"
+            assertions = @(
+                @{ type = 'attribute'; selector = '.piq-diagnostics-toggle'; name = 'aria-expanded'; equals = 'true'; description = 'the drawer opens the docked panel' }
+                @{ type = 'count'; selector = '.piq-diagnostics-list, .piq-diagnostics-empty'; atLeast = 1; description = 'the opened panel shows its entries or its empty state' }
+                @{ type = 'text'; selector = '.piq-diagnostics-action'; contains = 'Hide'; description = 'the bar offers to hide the panel' }
             )
         }
     }

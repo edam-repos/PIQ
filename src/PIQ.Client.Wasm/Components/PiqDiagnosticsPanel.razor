@@ -1,24 +1,33 @@
 @implements IDisposable
 @inject PiqDiagnostics Diagnostics
+@inject PiqDiagnosticsView View
 @inject IJSRuntime Javascript
 
 @*
     WAVE-3.10 (DEC-129): the diagnostics panel. It is collapsed until something is wrong — a page that reports no issue
-    shows one thin bar — and it expands itself the moment a warning or an error is recorded, so a failure is visible
-    where it happened instead of only in a console nobody has open. The entries are the client's own sink
-    (PiqDiagnostics), fed by every failed API call and by the browser's uncaught errors through piq-diagnostics.js.
+    shows one bar — and it expands itself the moment a warning or an error is recorded, so a failure is visible where it
+    happened instead of only in a console nobody has open. The entries are the client's own sink (PiqDiagnostics), fed
+    by every failed API call and by the browser's uncaught errors through piq-diagnostics.js.
+
+    WAVE-3.13 (DEC-134): it is docked to the bottom edge of the main panel, part of the layout rather than an overlay.
+    WAVE-3.14 (DEC-137): whether it is open is one shared state (PiqDiagnosticsView), so the navigation drawer can open
+    it too, and the bar says Show or Hide instead of relying on a small chevron to advertise itself.
 *@
 
-<section class="piq-diagnostics @(expanded ? "is-open" : null)" aria-label="Diagnostics">
+<section class="piq-diagnostics @(View.IsExpanded ? "is-open" : null)" aria-label="Diagnostics">
     <header class="piq-diagnostics-bar">
-        <button type="button" class="piq-diagnostics-toggle" aria-expanded="@(expanded ? "true" : "false")" @onclick="Toggle">
+        <button type="button"
+                class="piq-diagnostics-toggle"
+                aria-expanded="@(View.IsExpanded ? "true" : "false")"
+                @onclick="Toggle">
             <span class="piq-diagnostics-dot @ToneClass" aria-hidden="true"></span>
             <span class="piq-diagnostics-title">Diagnostics</span>
             <span class="piq-diagnostics-counts">@Counts</span>
-            <span class="piq-diagnostics-chevron" aria-hidden="true">@(expanded ? "▾" : "▸")</span>
+            <span class="piq-diagnostics-action">@(View.IsExpanded ? "Hide" : "Show")</span>
+            <span class="piq-diagnostics-chevron" aria-hidden="true">@(View.IsExpanded ? "▾" : "▸")</span>
         </button>
 
-        @if (expanded)
+        @if (View.IsExpanded)
         {
             <span class="piq-diagnostics-actions">
                 <button type="button" class="piq-button" @onclick="CopyAll" title="Copy every entry as text">Copy</button>
@@ -27,7 +36,7 @@
         }
     </header>
 
-    @if (expanded)
+    @if (View.IsExpanded)
     {
         @if (Diagnostics.Entries.Count == 0)
         {
@@ -66,7 +75,6 @@
 </section>
 
 @code {
-    private bool expanded;
     private int lastIssueCount;
     private string? copied;
     private IJSObjectReference? module;
@@ -87,12 +95,13 @@
     };
 
     /// <summary>
-    /// Listens to the sink and to the browser. The panel expands itself when the number of issues grows: collapsed is
-    /// the default, an issue is not allowed to be silent.
+    /// Listens to the sink and to the browser. The panel expands itself when the number of issues grows — through the
+    /// shared view, so the drawer entry shows the same state — and it subscribes to the view for the reverse direction.
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
         Diagnostics.Changed += OnDiagnosticsChanged;
+        View.Changed += OnViewChanged;
 
         try
         {
@@ -120,6 +129,7 @@
     public void Dispose()
     {
         Diagnostics.Changed -= OnDiagnosticsChanged;
+        View.Changed -= OnViewChanged;
 
         _ = StopAsync();
 
@@ -144,31 +154,30 @@
         }
     }
 
-    private void OnDiagnosticsChanged()
+    private void OnDiagnosticsChanged() => _ = InvokeAsync(() =>
     {
-        _ = InvokeAsync(() =>
+        var issues = Diagnostics.ErrorCount + Diagnostics.WarningCount;
+
+        // A new issue opens the panel; an unchanged list leaves whatever the reader chose alone.
+        if (issues > lastIssueCount)
         {
-            var issues = Diagnostics.ErrorCount + Diagnostics.WarningCount;
+            View.Expand();
+        }
 
-            // A new issue expands the panel; an unchanged list leaves whatever the reader chose alone.
-            if (issues > lastIssueCount)
-            {
-                expanded = true;
-            }
+        lastIssueCount = issues;
+        StateHasChanged();
+    });
 
-            lastIssueCount = issues;
-            StateHasChanged();
-        });
-    }
+    private void OnViewChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private void Toggle() => expanded = !expanded;
+    private void Toggle() => View.Toggle();
 
     private void Clear()
     {
         copied = null;
         Diagnostics.Clear();
         lastIssueCount = 0;
-        expanded = false;
+        View.Collapse();
     }
 
     private async Task CopyAll()

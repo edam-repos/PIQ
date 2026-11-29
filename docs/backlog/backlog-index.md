@@ -145,6 +145,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.11` | The Client Proves It Paints (render evidence, dark-mode library panels, component-system decision) | `EPIC-111` | 3 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.12` | The Diagnostics Panel Belongs to the Page (in-flow, reader-controlled) | `EPIC-111` | 1 (+1 discovered) | `DONE` |
 | **Stage 3** | `WAVE-3.13` | The Docked Panel and the Settings Modal | `EPIC-111` | 2 | `DONE` |
+| **Stage 3** | `WAVE-3.14` | Finding the Diagnostics Panel, and One Theme Control | `EPIC-111` | 2 | `DONE` |
 
 ---
 
@@ -1974,15 +1975,70 @@ assertions** in each theme; image `piq/webapi:3.3.11`; seam **7 checks, exit 0**
     and Close all dismiss it; Sign out clears the session and returns to the list; the only storage key touched is
     `piq-theme`; no package, route or new state container.
   * *Status*: `DONE` (WAVE-3.13, 2026-11-29)
-  * *Evidence*: `PiqNavDrawer.razor` renders a **Settings** action pinned to the drawer's bottom (`margin-top: auto`, a top
-    border) that raises `OnOpenSettings`; `PiqMainLayout` owns the open flag and renders `PiqSettingsDialog`, a
-    `role="dialog"`/`aria-modal="true"` overlay dismissed by Escape, the backdrop and Close, with focus moved into it.
+  * *Evidence*: `PiqNavDrawer.razor` renders a **Settings** action as the drawer's last entry — since `WI-0185` the
+    bottom group is pinned by the Diagnostics entry above it — that raises `OnOpenSettings`; `PiqMainLayout` owns the open
+    flag and renders `PiqSettingsDialog`, a `role="dialog"`/`aria-modal="true"` overlay dismissed by Escape, the backdrop
+    and Close, with focus moved into it.
     Sections: **Appearance** (Light/Dark through the existing `piq-theme` key), **Session** (principal, capabilities,
     expiry, Sign out / Sign in), **About** (API origin, client version) and the sentence that host configuration is not
     edited here. `PiqTopAppBar` subscribes to the one theme service, so a change made in the modal relabels the bar and
     repaints the charts. **Render evidence** (both themes): the settings route asserts the drawer entry, the modal, the
     three sections and a theme change made inside the modal (`html[data-theme]` flips to the other palette), then restores
     and closes. **1 unit fact** (`SettingsLiveAtTheBottomOfTheDrawerAndOpenAModal`).
+
+### WAVE-3.14: Finding the Diagnostics Panel, and One Theme Control (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.14` — single wave, opened 2026-11-29 by `DEC-136` and `DEC-137` on the human
+lead's two directions: the "Dark theme" button on the top banner is no longer needed now that Settings carries the
+theme, and the diagnostics docked panel could not be found
+*Focus*: the panel was delivered and measured correct — a 38-pixel bar flush with the bottom edge, hit-testable — but a
+strip at the extreme bottom of the window reads as a status line, and nothing else in the shell pointed at it. This wave
+makes it **addressable** (a Diagnostics entry in the drawer, above Settings, with an issue count), **labelled** (Show /
+Hide beside the chevron) and **single-state** (`PiqDiagnosticsView`, so the bar, the drawer and the auto-expand rule
+cannot disagree). It also removes the top bar's theme button, leaving one control for one preference. **No route,
+package, storage key or schema change.**
+*Wave Status*: `DONE` — `WI-0185` and `WI-0186` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md` § `WAVE-3.14`; closure record: `docs/handoff/Wave-3-14.md`). Release **0 warnings / 0 errors**; unit **674 passed / 0 failed**; integration **154 passed / 0 failed**; render check **8 routes / 37 assertions** in each theme; image `piq/webapi:3.3.12`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0185` | `P1` | The diagnostics panel is reachable from the drawer, and says how to open it | `DONE` |
+| `WI-0186` | `P3` | The theme control lives only in Settings | `DONE` |
+
+#### Finding the panel (`DEC-137`)
+
+* `WI-0185` | `P1` | **The diagnostics panel is reachable from the drawer, and says how to open it**
+  * *Description*: the docked panel is correct but was not discoverable. The drawer gains a Diagnostics entry immediately
+    above Settings, with an issue count when there is one; activating it expands the panel. The collapsed bar gains a
+    **Show** / **Hide** word beside its chevron. The expanded state moves from the panel's private field into one scoped
+    `PiqDiagnosticsView` that the bar, the drawer and the auto-expand rule share.
+  * *Acceptance Criteria*: the drawer shows Diagnostics above Settings; activating it expands the docked panel without
+    navigating; the bar reads Show when collapsed and Hide when expanded; the panel's own chevron and the drawer agree
+    (one state, no drift); a new issue still expands the panel; no new storage key and no package.
+  * *Status*: `DONE` (WAVE-3.14, 2026-11-29)
+  * *Evidence*: `PiqNavDrawer` renders a **Diagnostics** action immediately above Settings, with a count badge while
+    `PiqDiagnostics.HasIssues`; activating it calls `PiqDiagnosticsView.Expand()`. The panel reads `View.IsExpanded`
+    instead of a private field (the field is gone), subscribes to `View.Changed` and disposes it, and its bar now reads
+    **Show** / **Hide** beside the chevron. `PiqDiagnosticsView` is registered scoped in `Program.cs`; the auto-expand
+    rule calls `View.Expand()`, so the bar, the drawer and the rule share one state. **Render evidence** (both themes):
+    the diagnostics route finds the drawer entry, opens the panel from it, observes `aria-expanded="true"`, the
+    entries/empty state and the bar's **Hide**, then collapses. **2 unit facts** (`TheDiagnosticsPanelIsReachableFromTheDrawerAndSharesOneState`,
+    and the updated collapsible-panel fact).
+
+#### One theme control (`DEC-136`)
+
+* `WI-0186` | `P3` | **The theme control lives only in Settings**
+  * *Description*: the top bar's "Dark theme" button duplicates the Settings modal's Appearance choice. The button, its
+    module import and its theme subscription are removed; the bar keeps navigation, brand, session, Sign in/out and the
+    agent drawer. `DEC-127`'s palette, default and storage key are untouched.
+  * *Acceptance Criteria*: the top bar renders no theme control (no "Dark theme"/"Light theme" text); the Settings modal
+    still switches the theme and the charts still repaint; the bar no longer depends on the theme service; no package or
+    storage change.
+  * *Status*: `DONE` (WAVE-3.14, 2026-11-29)
+  * *Evidence*: `PiqTopAppBar.razor` no longer imports `piq-theme.js`, holds no theme field, injects no `PiqChartTheme`
+    and has no toggle; `DEC-127` is amended on its status line. The settings route still changes the theme
+    (`html[data-theme]` flips) and the chart routes still repaint (Apex/Plotly assertions unchanged). **Render evidence**:
+    the shell route asserts that the top bar's text matches `/theme/i` is `false`. **1 unit fact**
+    (`TheTopBarNoLongerCarriesAThemeControl`).
 
 ---
 ## 6. Traceability Matrix & ID Reference
@@ -2037,6 +2093,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.11: The Client Proves It Paints (`DEC-130`, `DEC-131`, `DEC-132` -> WI-0096, WI-0170, WI-0114, WI-0180)
       └── WAVE-3.12: The Diagnostics Panel Belongs to the Page (`DEC-133` -> WI-0181; `WI-0182` `PROPOSED`)
       └── WAVE-3.13: The Docked Panel and the Settings Modal (`DEC-134`, `DEC-135` -> WI-0183, WI-0184)
+      └── WAVE-3.14: Finding the Diagnostics Panel, and One Theme Control (`DEC-136`, `DEC-137` -> WI-0185, WI-0186)
 ```
 
 ---

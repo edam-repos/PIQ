@@ -1,8 +1,12 @@
 @implements IDisposable
 @inject PiqSessionState Session
-@inject PiqChartTheme ChartTheme
 @inject NavigationManager Navigation
-@inject IJSRuntime Javascript
+
+@*
+    The bar is a status region, not a settings surface. WAVE-3.14 (DEC-136) removed the theme toggle: the one theme
+    control is the Settings modal's Appearance section, so the bar keeps navigation, brand, session, Sign in / Sign out
+    and the agent-reasoning drawer. The session label is a subscription (WAVE-3.9); a snapshot would go stale.
+*@
 
 <header class="piq-topbar">
     <button type="button" class="piq-icon-button" title="Toggle navigation" @onclick="OnToggleNavigation">
@@ -16,12 +20,6 @@
     </a>
 
     <div class="piq-topbar-actions">
-        @* The theme is a display choice and the button says which one it switches to (WAVE-3.7). The light default
-           comes from index.html before the first paint; this control only changes it and lets the module remember. *@
-        <button type="button" class="piq-button" title="@ThemeTitle" @onclick="ToggleTheme">
-            @ThemeLabel
-        </button>
-
         <span class="piq-session">@SessionLabel</span>
 
         @if (Session.Credentials.IsSignedIn)
@@ -48,81 +46,17 @@
     [Parameter]
     public EventCallback OnToggleAgentDrawer { get; set; }
 
-    private const string ThemeModule = "./js/piq-theme.js";
-
-    private IJSObjectReference? themeModule;
-    private string theme = "light";
-
     /// <summary>
     /// The banner is what tells the analyst whether they are signed in, so it must repaint when the session changes —
     /// which is not the same moment as the page underneath (`WAVE-3.9`): a sign-in navigates and replaces the page, and
     /// the shell around it has no reason to re-render unless it is subscribed.
     /// </summary>
-    protected override void OnInitialized()
-    {
-        Session.Changed += OnSessionChanged;
-
-        // WAVE-3.13 (DEC-135): the theme can also change from the settings modal, so the label follows the one theme
-        // service rather than the last value this component happened to read.
-        ChartTheme.Changed += OnThemeChanged;
-    }
+    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        Session.Changed -= OnSessionChanged;
-        ChartTheme.Changed -= OnThemeChanged;
-    }
+    public void Dispose() => Session.Changed -= OnSessionChanged;
 
     private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
-
-    private void OnThemeChanged() => _ = InvokeAsync(() =>
-    {
-        theme = ChartTheme.Palette.Theme;
-        StateHasChanged();
-    });
-
-    private string ThemeLabel => theme == "dark" ? "Light theme" : "Dark theme";
-
-    private string ThemeTitle => theme == "dark" ? "Switch to the light theme" : "Switch to the dark theme";
-
-    /// <summary>
-    /// Reads the theme the inline script already applied. No interop during prerendering means the default stands and
-    /// the button still renders; the first click imports the module and takes over.
-    /// </summary>
-    protected override async Task OnInitializedAsync()
-    {
-        try
-        {
-            await ChartTheme.StartAsync();
-            themeModule = await Javascript.InvokeAsync<IJSObjectReference>("import", ThemeModule);
-            theme = await themeModule.InvokeAsync<string>("get");
-        }
-        catch (JSException)
-        {
-            // Prerendering, or a browser that refused the module: the document's own default is still correct.
-        }
-        catch (JSDisconnectedException)
-        {
-            // The page went away between render and read; there is nothing to update.
-        }
-    }
-
-    private async Task ToggleTheme()
-    {
-        try
-        {
-            themeModule ??= await Javascript.InvokeAsync<IJSObjectReference>("import", ThemeModule);
-            theme = await themeModule.InvokeAsync<string>("toggle");
-        }
-        catch (JSException)
-        {
-            // A failed toggle leaves the theme unchanged rather than claiming a change that did not happen.
-        }
-        catch (JSDisconnectedException)
-        {
-        }
-    }
 
     private string SessionLabel => Session.Credentials.IsSignedIn
         ? $"Signed in as {Session.Credentials.DisplayName}"

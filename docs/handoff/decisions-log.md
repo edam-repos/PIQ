@@ -2925,7 +2925,7 @@ The smoke test grew the claim this exposed: it now reads a framework script out 
 
 ### DEC-127 — The client ships a light theme and it is the default; the theme is one attribute and one palette of variables
 
-*Date*: 2026-11-26 (`WAVE-3.7`) · *Status*: Accepted (Level-1 direction, human lead — "offer a light theme in addition to the dark theme, and make the light theme the default")
+*Date*: 2026-11-26 (`WAVE-3.7`) · *Status*: Accepted (Level-1 direction, human lead — "offer a light theme in addition to the dark theme, and make the light theme the default") · **amended by `DEC-136`** (2026-11-29): the theme control lives in Settings; the top bar no longer carries a toggle
 
 **Context.** The client shipped one palette, dark, hard-coded in the `:root` block of `app.css` plus a handful of colours inside the two JavaScript chart modules. The human lead asked for a light theme **in addition**, with light as the default. A second stylesheet would double every rule; the palette variables were already the whole theme for the hand-written SVG and tables, so the cheap and honest shape was to make the variables the contract and let the attribute choose.
 
@@ -3073,3 +3073,31 @@ It is **not** a host-configuration editor, and the modal says so: connector keys
 **Rationale.** A settings entry at the bottom of the drawer is where readers look for it, and a modal keeps it available signed in or out without adding a route. Theme is the only preference the client legitimately owns; the rest is either the platform's (read-only facts about the session and the build) or the host's (configuration files). Presenting the latter as editable would invite an analyst to expect a browser change to move a server setting.
 
 **Consequences.** The top bar's theme label and the modal's choice must not disagree, so both read the one theme service (`PiqChartTheme`, which already follows `piq-theme-changed`) and a change from either repaints the charts and relabels the bar. The render check asserts the drawer entry, the modal and its sections, a theme change made inside the modal (`html[data-theme="dark"]`), and the close. A unit fact pins the dialog's modal semantics, its Escape path and the absence of a second storage key; another pins the drawer entry and the shell's ownership of the open state.
+
+### DEC-136 — The theme control lives only in Settings; the top bar no longer carries a toggle
+
+*Date*: 2026-11-29 (`WAVE-3.14`) · *Status*: Accepted (Level-1 direction, human lead — "we don't need the 'Dark theme' button on the top banner any more since is on settings")
+
+**Context.** `DEC-127` put a theme toggle in the top app bar because that was the only place a display preference could live. `DEC-135` has since added the Settings modal, whose Appearance section is a better home: the top bar now carries two controls for one preference, and its button labelled "Dark theme" reads as an action on the page rather than a setting.
+
+**Decision.** The **Settings modal is the only theme control**. The top bar keeps the navigation toggle, the brand, the session label, Sign in / Sign out and the agent-reasoning button; its theme button, its theme module import and its theme subscription are removed. `DEC-127`'s palette, default, storage key and pre-paint script are unchanged — only the control's location moves.
+
+**Rationale.** One preference, one control: two writers for the same `piq-theme` value invite a label that disagrees with the page, and the bar is a status region, not a settings surface. The Settings modal is where the lead asked settings to live, and it already shows the current choice with both options visible.
+
+**Consequences.** `PiqTopAppBar` loses its `PiqChartTheme` dependency; the chart repaint path is unaffected because the settings modal changes the theme through `js/piq-theme.js` and `PiqChartTheme` still listens. The render check asserts that no theme control is left in the top bar, and the theme-change evidence moves entirely to the settings route. A keyboard shortcut or a bar toggle would be a new decision.
+
+### DEC-137 — The diagnostics panel is reachable from the drawer, and its expanded state is one shared state
+
+*Date*: 2026-11-29 (`WAVE-3.14`) · *Status*: Accepted (Level-1 direction, human lead — "I don't have access to the diagnostics dockable and expandable panel! where it is?")
+
+**Context.** The docked panel is present and clickable — a 38-pixel bar at the very bottom edge of the main panel (measured: `[276, 1162, 1004, 38]` in a 1280×1200 viewport, `elementFromPoint` hits its toggle). But the lead could not find it: a thin strip at the extreme bottom of the window looks like a status line, not the diagnostics surface, and nothing else in the shell points to it. Discoverability is a defect even when the element is technically visible.
+
+**Decision.** The panel gains a **second, explicit way in**, and one state behind both:
+
+1. The navigation drawer gains a **Diagnostics** entry, immediately **above Settings** at its bottom, showing an issue count when there is one. Activating it **expands** the docked panel (and leaves the drawer alone, since the panel is on the page, not in the drawer).
+2. The panel's collapsed bar **says what it does**: the chevron is joined by a **Show** / **Hide** word, so the strip reads as a control rather than a footer.
+3. The expanded state moves into **one scoped state** (`PiqDiagnosticsView`) that the bar, the drawer entry and the auto-expand-on-new-issue rule all use, so the two controls cannot disagree. It is not a second storage key: the state is per page.
+
+**Rationale.** The docked shape is right (the panel belongs at the bottom edge), so the fix is not to move it again but to make it addressable from where a reader looks — the drawer — and to label the bar. One shared state keeps "expanded" honest across the two entry points; a local flag per control would drift the moment the auto-expand rule fired.
+
+**Consequences.** `PiqDiagnosticsView` is registered scoped in `Program.cs`; `PiqDiagnosticsPanel` reads `View.IsExpanded` instead of its own field, and `PiqNavDrawer` injects the sink for the count and the view for the action (so the drawer becomes `IDisposable`). The render check adds a route that opens the panel from the drawer, asserts `aria-expanded="true"` with the entries/empty state, and restores; a unit fact pins the drawer entry, the shared state and the Show/Hide label.

@@ -2504,3 +2504,56 @@ package, new storage key or schema changed.**
   trade of docking over overlaying.
 * **`WI-0182` (add an opportunity) remains `PROPOSED`.** This wave answered the settings and dock directives; the
   symbol-onboarding plan is recorded in the backlog item and awaits its own decision.
+
+## WAVE-3.14 · Work Items `WI-0185`, `WI-0186` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.14` — opened by `DEC-136` and `DEC-137` on the human lead's two directions: the "Dark theme"
+button on the top banner is no longer needed now that Settings carries the theme, and the diagnostics docked panel could
+not be found. *Scope*: the panel's discoverability and the theme control's single home. **No route, package, storage key
+or schema changed.**
+
+### The panel was there — and unfindable (`WI-0185`, `DEC-137`)
+
+Measured before changing anything, against the running image: the docked panel occupied `[276, 1162, 1004, 38]` in a
+1280×1200 viewport — flush with the bottom edge, full width — and `elementFromPoint` at the centre of its bar returned
+`BUTTON.piq-diagnostics-toggle`. It worked; a 38-pixel strip at the extreme bottom of the window simply does not read as
+the diagnostics surface.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The drawer offers Diagnostics, above Settings, with a count when there are issues | `PiqNavDrawer` renders `.piq-nav-diagnostics` before `.piq-nav-settings`; the badge appears only while `HasIssues` |
+| Activating it opens the docked panel without navigating | the diagnostics route clicks the entry and observes `aria-expanded="true"` and the entries/empty state — both themes |
+| The bar says what it does | the collapsed bar reads **Show**, the expanded one **Hide**; the route reads **Hide** after opening |
+| One state behind both controls | `PiqDiagnosticsView` (scoped) is read by the panel and written by the drawer and the auto-expand rule; the panel's private `expanded` field is gone; `TheDiagnosticsPanelIsReachableFromTheDrawerAndSharesOneState` |
+| A new issue still opens it | the growth rule calls `View.Expand()`; `PiqDiagnosticsTests` keeps the rule |
+| No new storage key | the view is per page; the only browser key remains `piq-theme` |
+
+### One theme control (`WI-0186`, `DEC-136`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The top bar has no theme control | the shell route asserts the bar's text does not match `/theme/i` — observed `false`; `TheTopBarNoLongerCarriesAThemeControl` |
+| The theme still changes, and the charts still follow | the settings route flips `html[data-theme]` inside the modal (dark in the light run, light in the dark run); the Apex and Plotly colour assertions are unchanged and green |
+| The bar no longer depends on the theme service | `PiqTopAppBar` injects only the session and navigation; no `piq-theme.js` import, no `PiqChartTheme` |
+| `DEC-127` is amended, not reversed | the palette, the light default, the `piq-theme` key and the pre-paint script are untouched |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **674 passed / 0 failed** — 672 plus **2 facts**, with the collapsible-panel fact updated to the shared state |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **154 passed / 0 failed** — unchanged; no API, route or schema touched |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` | **8 routes / 37 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Theme dark` | **8 routes / 37 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed**, exit 0 |
+| Image | **`piq/webapi:3.3.12`**, id `sha256:7c2277671b3cee0a12fddc9bfc567a9199e9f660599ccd9623098fa763171df1`, **158 063 829 B**, **347 files** |
+
+### Limits
+
+* **The panel is still at the bottom edge.** This wave makes it findable and labelled; it does not move it again.
+* **The count badge is a live subscription** in the drawer (`Diagnostics.Changed`), which is why the drawer now implements
+  `IDisposable`; a drawer left mounted across a session keeps the subscription until it is disposed with the page.
+* **Discoverability is not reach.** The entry is in the drawer; a keyboard shortcut or a top-bar status chip would still
+  be a new decision.

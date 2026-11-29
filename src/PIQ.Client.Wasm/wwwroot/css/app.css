@@ -276,8 +276,11 @@ code {
     color: var(--piq-accent);
 }
 
-/* The settings entry is an action, pinned to the bottom of the drawer (WAVE-3.13, DEC-135). */
+/* The settings and diagnostics entries are actions, pinned to the bottom of the drawer (WAVE-3.13, WAVE-3.14). */
 .piq-nav-action {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     width: 100%;
     text-align: left;
     background: none;
@@ -286,8 +289,36 @@ code {
     cursor: pointer;
 }
 
-.piq-nav-settings {
+.piq-nav-diagnostics {
     margin-top: auto;
+}
+
+.piq-nav-badge {
+    margin-left: auto;
+    min-width: 1.25rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    border: 1px solid var(--piq-border);
+    background: var(--piq-surface-2);
+    color: var(--piq-muted);
+    font-size: 0.72rem;
+    line-height: 1.25rem;
+    text-align: center;
+}
+
+.piq-nav-badge.is-warning {
+    background: var(--piq-caution);
+    border-color: transparent;
+    color: var(--piq-on-caution);
+}
+
+.piq-nav-badge.is-error {
+    background: var(--piq-critical);
+    border-color: transparent;
+    color: var(--piq-on-accent);
+}
+
+.piq-nav-settings {
     border-top: 1px solid var(--piq-border);
     border-radius: 0;
     padding-top: 0.7rem;
@@ -1410,7 +1441,8 @@ code {
 
 .piq-diagnostics-title { font-weight: 600; font-size: 0.8rem; }
 .piq-diagnostics-counts { color: var(--piq-muted); font-size: 0.78rem; }
-.piq-diagnostics-chevron { margin-left: auto; color: var(--piq-muted); }
+.piq-diagnostics-action { margin-left: auto; color: var(--piq-muted); font-size: 0.78rem; }
+.piq-diagnostics-chevron { color: var(--piq-muted); }
 .piq-diagnostics-actions { display: flex; gap: 0.35rem; }
 
 .piq-diagnostics-list {
