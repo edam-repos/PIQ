@@ -153,6 +153,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.19` | A Path to Track a Ticker | `EPIC-111`, `EPIC-105` | 1 (+1 proposed) | `DONE` |
 | **Stage 3** | `WAVE-3.20` | The Diagnostics Trace Level | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.21` | Archive and Restore a Tracked Ticker | `EPIC-111`, `EPIC-105` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.22` | The Diagnostics Group and the Route Row | `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -2378,11 +2379,56 @@ exit 0**.
 
 
 
+### WAVE-3.22: The Diagnostics Group and the Route Row (`EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.22` — single wave, opened 2026-11-29 by `DEC-147` (accepted) on the human
+lead's request that the diagnostics panel group "this particular group of tasks" instead of listing a bunch of calls, and
+that each API entry's request URL sit on a line below; entry item `WI-0197`, last allocated `WI-0196`.
+*Focus*: the panel's presentation of what it already records. A user action (archive, restore, track) opens an **activity**
+and its calls are rendered as one block under a header naming the action, its call count, its duration and whether
+anything failed; every API entry moves its route to its own monospaced row so the first line stays scannable. **Client
+only: no route, no schema, no storage key, no package.**
+*Wave Status*: `DONE` — `WI-0197` complete and validated 2026-11-29 (validation: `docs/validation/validation-index.md`;
+closure record: `docs/handoff/Wave-3-22.md`). Release **0 warnings / 0 errors**; unit **741 passed / 0 failed**; integration
+**165 passed / 0 failed**; render check **13 routes / 86 assertions** in each theme as `pm` (**11 / 69** as `analyst`);
+image `piq/webapi:3.3.21`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0197` | `P2` | Diagnostics groups the calls of one action, and each API entry names its route on its own line | `DONE` |
+
+#### The group and the route row (`DEC-147`)
+
+* `WI-0197` | `P2` | **The activity group and the route row**
+  * *Description*: `PiqDiagnostics.BeginActivity(label)` returns a disposable scope; while it is open the sink stamps
+    every entry with the activity, and on close it records the label, duration, call count and issue count. The archive
+    and restore action and the onboarding form open a scope named for the action and its symbol; page loads, navigation
+    and session lines stay ungrouped. The panel renders a group as a header plus its entries (which keep their own time,
+    severity and source), and each API entry renders its route — `AbsolutePath` only — on a second, monospaced grid row
+    instead of inside the message line. Grouping is presentational: levels, counts, the 200-entry bound, eviction order and
+    the auto-expand rule are unchanged.
+  * *Acceptance Criteria*: archiving a ticker produces one group labelled `Archive <symbol>` holding that action's calls;
+    restoring produces `Restore <symbol>`; tracking produces `Track <symbol>`; calls made outside an activity remain
+    ungrouped and in order; the group header states the call count, the elapsed time and whether it failed; a group closes
+    even when the call is refused (the failure is inside it); every API entry's first line carries method, status and
+    elapsed while its route is on the row below, still path-only with no query value; no new storage key, no server
+    change, no package; the quiet default, the counters and the bound behave exactly as before.
+  * *Status*: `DONE` (WAVE-3.22, 2026-11-29)
+  * *Evidence*: `PiqDiagnosticActivity` + `PiqActivityScope` with `BeginActivity`/`CompleteActivity`/`FindActivity` and
+    `PiqDiagnosticEntry.Route`/`ActivityId` in `PiqDiagnostics`; the panel groups an action into one block through
+    `PiqDiagnosticsEntryView`; `Archive <symbol>`/`Restore <symbol>` and `Track <symbol>` scopes in `Opportunities.razor`;
+    `.piq-diagnostics-route` as `grid-column: 1 / -1` with a monospace face. **6 activity + 5 contract** unit facts, plus
+    the three API-boundary facts updated for the route field. Render check: the **Archive SMOKE-ZZ** group (label, call
+    count, the `/archive` route inside it, `route-separate`, `below|1|-1`) and the **Restore SMOKE-ZZ** group;
+    **13 routes / 86 assertions** per theme as `pm` (11 / 69 as `analyst`); image `piq/webapi:3.3.21`. Full evidence:
+    `docs/validation/validation-index.md` § `WAVE-3.22`.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-23-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -2489,6 +2535,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.19: A Path to Track a Ticker (`DEC-144` -> WI-0193; `WI-0194` `PROPOSED`)
       └── WAVE-3.20: The Diagnostics Trace Level (`DEC-145` -> WI-0194)
       └── WAVE-3.21: Archive and Restore a Tracked Ticker (`DEC-146` -> WI-0195; `WI-0196` `PROPOSED`)
+      └── WAVE-3.22: The Diagnostics Group and the Route Row (`DEC-147` -> WI-0197)
 ```
 
 ---

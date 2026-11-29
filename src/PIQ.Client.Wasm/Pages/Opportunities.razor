@@ -2,6 +2,7 @@
 @page "/opportunities"
 @implements IDisposable
 @inject PiqApiClient Api
+@inject PiqDiagnostics Diagnostics
 
 <PageTitle>PIQ · Opportunities</PageTitle>
 
@@ -287,6 +288,10 @@ else
         changeNote = null;
         changeProblem = null;
 
+        // WAVE-3.22 (DEC-147): the action and the reload it causes are one group in the diagnostics, named for what the
+        // reader just did — the calls of one action, not a run of unrelated lines.
+        using var activity = Diagnostics.BeginActivity($"{(request.Restore ? "Restore" : "Archive")} {request.Symbol}");
+
         try
         {
             var answer = request.Restore
@@ -347,6 +352,9 @@ else
         adding = true;
         addProblem = null;
         addNote = null;
+
+        // WAVE-3.22 (DEC-147): tracking a ticker is one action, so its calls are one group.
+        using var activity = Diagnostics.BeginActivity($"Track {symbol}");
 
         try
         {

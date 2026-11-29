@@ -1,0 +1,42 @@
+@using System.Globalization
+@using PIQ.Client.Shared
+
+@*
+    WAVE-3.22 (DEC-147): one recorded entry. The first line carries the time, severity, source and what happened; the
+    route an API call used sits on its own row below, because a route carrying an identifier is several times the width
+    of the rest of the line and used to set the column width (or wrap mid-word). The detail stays collapsed.
+*@
+
+<li class="piq-diagnostics-entry @Class">
+    <span class="piq-diagnostics-time">@Entry.RecordedAtUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture)</span>
+    <span class="piq-diagnostics-severity">@Entry.Severity</span>
+    <span class="piq-diagnostics-source">@Entry.Source</span>
+    <span class="piq-diagnostics-message">@Entry.Message</span>
+
+    @if (Entry.Route is { Length: > 0 } route)
+    {
+        <span class="piq-diagnostics-route" title="@route">@route</span>
+    }
+
+    @if (Entry.Detail is { Length: > 0 } detail)
+    {
+        <details class="piq-diagnostics-detail">
+            <summary>Detail</summary>
+            <pre>@detail</pre>
+        </details>
+    }
+</li>
+
+@code {
+    /// <summary>The entry to render.</summary>
+    [Parameter]
+    [EditorRequired]
+    public PiqDiagnosticEntry Entry { get; set; } = default!;
+
+    private string Class => Entry.Severity switch
+    {
+        PiqDiagnosticSeverity.Error => "is-error",
+        PiqDiagnosticSeverity.Warning => "is-warning",
+        _ => "is-info",
+    };
+}

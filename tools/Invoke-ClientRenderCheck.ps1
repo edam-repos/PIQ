@@ -219,7 +219,20 @@ $session = [ordered]@{
 #    the client makes; no fixture identifier is hard-coded here.
 $authHeaders = @{ 'X-PIQ-Application-Token' = $applicationToken; 'Authorization' = "Bearer $($issued.accessToken)" }
 # The charts' evidence needs the seeded fixture (bars, one attribution, six contracts), so the check asks for SMOKE-ZZ
-# first and only falls back to whatever row the store holds. Other rows the analyst tracked are not the fixture.
+# first and only falls back to whatever row the store holds. The fixture is read WITH archived rows and repaired before it
+# is used: a run interrupted between archiving and restoring would otherwise strand it, the fallback would bind another
+# row, and the chart routes would fail for a reason that has nothing to do with the page (WAVE-3.21 trap 6).
+$fixture = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&includeArchived=true&take=1" -Headers $authHeaders
+$fixtureRows = if ($fixture.StatusCode -eq 200) { @(($fixture.Content | ConvertFrom-Json).items) } else { @() }
+$fixtureRow = @($fixtureRows) | Where-Object { $_ } | Select-Object -First 1
+
+if ($null -ne $fixtureRow -and $null -ne $fixtureRow.archivedAt) {
+    $restoredFixture = Invoke-Http -Method 'Post' -Uri "$ApiBaseUrl/api/opportunities/$($fixtureRow.opportunityId)/restore" -Headers $authHeaders
+    if ($restoredFixture.StatusCode -eq 200) {
+        Write-Host "  fixture  SMOKE-ZZ was archived; restored it before the run." -ForegroundColor DarkYellow
+    }
+}
+
 $opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&take=1" -Headers $authHeaders
 $recordedRows = if ($opportunities.StatusCode -eq 200) { @(($opportunities.Content | ConvertFrom-Json).items) } else { @() }
 if ($recordedRows.Count -eq 0) {
@@ -497,11 +510,19 @@ $routes = @(
 # and observes the restoration. The fixture repair above and below guarantees that an interrupted run cannot strand
 # SMOKE-ZZ archived. They need Opportunity.Update, so a run as the analyst names the absence and skips them rather than
 # asserting a refusal and calling that the feature.
+# WAVE-3.21 (DEC-146) and WAVE-3.22 (DEC-147): archiving is the platform's "remove" — the ticker leaves the default list,
+# the scheduled jobs stop polling it and nothing is deleted — and Restore brings it back with the same identifier. The route
+# drives the page's own controls with Workflow tracing on, so the archive's calls are recorded and must appear as ONE group
+# named for the action, with each call's route on its own row below the message; the restore then closes the action and its
+# own group is asserted. The fixture repair above and below guarantees an interrupted run cannot strand SMOKE-ZZ archived.
+# They need Opportunity.Update, so a run as the analyst names the absence and skips them rather than asserting a refusal and
+# calling that the feature.
 $archiveRoutes = @(
     @{
         name       = 'opportunities-archive'
         path       = '/'
         waitFor    = "tbody tr[data-symbol=$symbol]"
+        storage    = @{ 'piq-trace' = 'workflow' }
         assertions = @(
             @{ type = 'count'; selector = '#show-archived'; atLeast = 1; description = 'the list offers a Show archived filter (DEC-146)' }
             @{ type = 'attribute'; selector = $archiveRow; name = 'data-archived'; equals = 'false'; description = 'the fixture is tracked before the action' }
@@ -509,12 +530,18 @@ $archiveRoutes = @(
             @{ type = 'expression'; expression = 'Array.from(document.querySelectorAll("button")).filter(b => /^\s*delete\s*$/i.test(b.innerText)).length'; equals = 0; description = 'no control on the page says Delete' }
         )
         then = @{
-            action     = "new Promise((resolve, reject) => { const sleep = (ms) => new Promise(r => setTimeout(r, ms)); const row = () => document.querySelector('$archiveRow'); (async () => { const archive = row() && row().querySelector('[data-action=archive]'); if (!archive) { throw new Error('the tracked row offers no Archive action'); } archive.click(); for (let i = 0; i < 100 && !document.querySelector('[data-action=confirm-archive]'); i++) { await sleep(50); } const confirm = document.querySelector('[data-action=confirm-archive]'); if (!confirm) { throw new Error('the archive confirmation did not appear'); } confirm.click(); for (let i = 0; i < 100 && row(); i++) { await sleep(50); } if (row()) { throw new Error('the archived ticker is still in the default list'); } resolve(true); })().catch(reject); })"
-            restore    = "new Promise((resolve, reject) => { const sleep = (ms) => new Promise(r => setTimeout(r, ms)); const row = () => document.querySelector('$archiveRow'); (async () => { const filter = document.querySelector('#show-archived'); if (!filter) { throw new Error('the Show archived filter is missing'); } if (!filter.checked) { filter.click(); } for (let i = 0; i < 100 && (!row() || row().getAttribute('data-archived') !== 'true'); i++) { await sleep(50); } const archived = row(); if (!archived || archived.getAttribute('data-archived') !== 'true') { throw new Error('the archived ticker did not return under the filter'); } const restore = archived.querySelector('[data-action=restore]'); if (!restore) { throw new Error('the archived row offers no Restore action'); } restore.click(); for (let i = 0; i < 100 && !document.querySelector('[data-action=confirm-restore]'); i++) { await sleep(50); } const confirm = document.querySelector('[data-action=confirm-restore]'); if (!confirm) { throw new Error('the restore confirmation did not appear'); } confirm.click(); for (let i = 0; i < 100 && (!row() || row().getAttribute('data-archived') !== 'false'); i++) { await sleep(50); } const tracked = row(); if (!tracked || tracked.getAttribute('data-archived') !== 'false') { throw new Error('the ticker did not return to the tracked list'); } const box = document.querySelector('#show-archived'); if (box && box.checked) { throw new Error('the page left the archive filter on after a restore'); } resolve(true); })().catch(reject); })"
+            action     = "new Promise((resolve, reject) => { const sleep = (ms) => new Promise(r => setTimeout(r, ms)); const row = () => document.querySelector('$archiveRow'); (async () => { const archive = row() && row().querySelector('[data-action=archive]'); if (!archive) { throw new Error('the tracked row offers no Archive action'); } archive.click(); for (let i = 0; i < 100 && !document.querySelector('[data-action=confirm-archive]'); i++) { await sleep(50); } const confirm = document.querySelector('[data-action=confirm-archive]'); if (!confirm) { throw new Error('the archive confirmation did not appear'); } confirm.click(); for (let i = 0; i < 100 && row(); i++) { await sleep(50); } if (row()) { throw new Error('the archived ticker is still in the default list'); } const rail = document.querySelector('.piq-diagnostics-rail'); if (!rail) { throw new Error('the diagnostics rail is missing'); } rail.click(); for (let i = 0; i < 100 && !document.querySelector('.piq-diagnostics-group'); i++) { await sleep(50); } if (!document.querySelector('.piq-diagnostics-group')) { throw new Error('the archive calls were not grouped'); } resolve(true); })().catch(reject); })"
+            restore    = "new Promise((resolve, reject) => { const sleep = (ms) => new Promise(r => setTimeout(r, ms)); const row = () => document.querySelector('$archiveRow'); (async () => { const hide = document.querySelector('.piq-diagnostics-toggle'); if (hide && document.querySelector('.piq-diagnostics-list')) { hide.click(); } for (let i = 0; i < 100 && document.querySelector('.piq-diagnostics-list'); i++) { await sleep(50); } const filter = document.querySelector('#show-archived'); if (!filter) { throw new Error('the Show archived filter is missing'); } if (!filter.checked) { filter.click(); } for (let i = 0; i < 100 && (!row() || row().getAttribute('data-archived') !== 'true'); i++) { await sleep(50); } const archived = row(); if (!archived || archived.getAttribute('data-archived') !== 'true') { throw new Error('the archived ticker did not return under the filter'); } const restore = archived.querySelector('[data-action=restore]'); if (!restore) { throw new Error('the archived row offers no Restore action'); } restore.click(); for (let i = 0; i < 100 && !document.querySelector('[data-action=confirm-restore]'); i++) { await sleep(50); } const confirm = document.querySelector('[data-action=confirm-restore]'); if (!confirm) { throw new Error('the restore confirmation did not appear'); } confirm.click(); for (let i = 0; i < 100 && (!row() || row().getAttribute('data-archived') !== 'false'); i++) { await sleep(50); } const tracked = row(); if (!tracked || tracked.getAttribute('data-archived') !== 'false') { throw new Error('the ticker did not return to the tracked list'); } const box = document.querySelector('#show-archived'); if (box && box.checked) { throw new Error('the page left the archive filter on after a restore'); } const rail = document.querySelector('.piq-diagnostics-rail'); if (rail) { rail.click(); } for (let i = 0; i < 100 && !document.querySelector('.piq-diagnostics-group-label'); i++) { await sleep(50); } const label = document.querySelector('.piq-diagnostics-group-label'); if (!label || !label.innerText.startsWith('Restore $symbol')) { throw new Error('the restore was not grouped: ' + (label ? label.innerText : 'no group')); } resolve(true); })().catch(reject); })"
             assertions = @(
                 @{ type = 'expression'; expression = "document.querySelectorAll('$archiveRow').length"; equals = 0; description = 'the archived ticker left the default list' }
                 @{ type = 'text'; selector = '.piq-archive-note'; contains = 'is archived'; description = 'the page says what archiving did' }
                 @{ type = 'expression'; expression = "document.querySelector('#show-archived').checked"; equals = $false; description = 'the ordinary read did not ask for archived rows' }
+                @{ type = 'text'; selector = '.piq-diagnostics-group-label'; contains = "Archive $symbol"; description = 'the archive calls are one group named for the action (DEC-147)' }
+                @{ type = 'text'; selector = '.piq-diagnostics-group-meta'; contains = 'call'; description = 'the group header counts the calls' }
+                @{ type = 'text'; selector = '.piq-diagnostics-group .piq-diagnostics-route'; contains = '/api/'; description = 'the group carries the call routes' }
+                @{ type = 'expression'; expression = "(() => Array.from(document.querySelectorAll('.piq-diagnostics-group .piq-diagnostics-route')).some(r => r.innerText.includes('/archive')) ? 'has-archive-route' : 'no-archive-route')()"; equals = 'has-archive-route'; description = 'the group holds the archive POST' }
+                @{ type = 'expression'; expression = "(() => Array.from(document.querySelectorAll('.piq-diagnostics-group .piq-diagnostics-message')).some(m => m.innerText.includes('/api/')) ? 'route-in-message' : 'route-separate')()"; equals = 'route-separate'; description = 'no message line repeats the route (DEC-147)' }
+                @{ type = 'expression'; expression = "(() => { const g = document.querySelector('.piq-diagnostics-group'); const m = g && g.querySelector('.piq-diagnostics-message'); const r = g && g.querySelector('.piq-diagnostics-route'); if (!m || !r) { return 'missing'; } const mr = m.getBoundingClientRect(); const rr = r.getBoundingClientRect(); return (rr.top >= mr.bottom - 1 ? 'below' : 'same-row') + '|' + getComputedStyle(r).gridColumnStart + '|' + getComputedStyle(r).gridColumnEnd; })()"; equals = 'below|1|-1'; description = 'the route is its own row spanning the entry (DEC-147)' }
             )
         }
     }
@@ -530,7 +557,6 @@ $archiveRoutes = @(
         )
     }
 )
-
 if ($canArchive) {
     $routes += $archiveRoutes
 } else {

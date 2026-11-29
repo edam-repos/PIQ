@@ -305,9 +305,14 @@ public sealed class PiqApiClientTests
 
         var entry = diagnostics.Entries[0];
         Assert.Equal(PiqDiagnosticSeverity.Info, entry.Severity);
-        Assert.Contains("GET /api/opportunities", entry.Message, StringComparison.Ordinal);
+
+        // WAVE-3.22 (DEC-147): the first line carries method, status and elapsed; the route is its own field so the panel
+        // can render it on the row below.
+        Assert.Contains("GET", entry.Message, StringComparison.Ordinal);
         Assert.Contains("200", entry.Message, StringComparison.Ordinal);
         Assert.Contains(" ms", entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("/api/", entry.Message, StringComparison.Ordinal);
+        Assert.Equal("/api/opportunities", entry.Route);
 
         // The panel's counts measure issues, not volume: a traced call opens nothing and reddens nothing.
         Assert.Equal(0, diagnostics.ErrorCount);
@@ -382,10 +387,12 @@ public sealed class PiqApiClientTests
         await client.SearchMemoryAsync("covered call");
 
         Assert.Single(diagnostics.Entries);
-        var message = diagnostics.Entries[0].Message;
-        Assert.Contains("/api/memory/search", message, StringComparison.Ordinal);
-        Assert.DoesNotContain("covered", message, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("?", message, StringComparison.Ordinal);
+        var entry = diagnostics.Entries[0];
+        Assert.Equal("/api/memory/search", entry.Route);
+        Assert.DoesNotContain("covered", entry.Route, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("?", entry.Route, StringComparison.Ordinal);
+        Assert.DoesNotContain("covered", entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("?", entry.Message, StringComparison.Ordinal);
 
         // A refusal names the same path: the query string (skip/take) is not a diagnostic surface either.
         var refusedDiagnostics = new PiqDiagnostics();
@@ -400,9 +407,10 @@ public sealed class PiqApiClientTests
         await refusingClient.GetOpportunitiesAsync();
 
         var refusal = Assert.Single(refusedDiagnostics.Entries);
-        Assert.Contains("/api/opportunities", refusal.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("skip=", refusal.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("?", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal("/api/opportunities", refusal.Route);
+        Assert.DoesNotContain("skip=", refusal.Route, StringComparison.Ordinal);
+        Assert.DoesNotContain("?", refusal.Route, StringComparison.Ordinal);
+        Assert.DoesNotContain("/api/", refusal.Message, StringComparison.Ordinal);
     }
 
     private sealed class RecordingHandler : HttpMessageHandler

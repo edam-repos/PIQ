@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace PIQ.Client.Shared;
 
 /// <summary>How serious a diagnostic message is (<c>WAVE-3.10</c>).</summary>
@@ -22,15 +24,84 @@ public enum PiqDiagnosticSeverity
 /// <param name="RecordedAtUtc">When the client recorded it.</param>
 /// <param name="Severity">How serious it is.</param>
 /// <param name="Source">Where it came from, for example <c>API</c> or <c>Browser</c>.</param>
-/// <param name="Message">What happened, in one line.</param>
+/// <param name="Message">What happened, in one line — method, status and elapsed for a call, never the route.</param>
 /// <param name="Detail">Optional detail: the problem document, the exception, the payload fragment.</param>
+/// <param name="Route">
+/// The route an API call used, kept apart from <paramref name="Message"/> so the panel can render it on its own row: a
+/// route carrying an identifier is several times the width of the rest of the line (<c>WAVE-3.22</c>, <c>DEC-147</c>).
+/// It is the path only, never a query value.
+/// </param>
+/// <param name="ActivityId">The action this entry belongs to, when one was in progress (<c>DEC-147</c>); otherwise <c>null</c>.</param>
 public sealed record PiqDiagnosticEntry(
     long Sequence,
     DateTimeOffset RecordedAtUtc,
     PiqDiagnosticSeverity Severity,
     string Source,
     string Message,
-    string? Detail);
+    string? Detail,
+    string? Route = null,
+    string? ActivityId = null);
+
+/// <summary>
+/// One user action's activity, as the panel reports it (<c>WAVE-3.22</c>, <c>DEC-147</c>): the reader's label for the
+/// action, when it ran, and what it did. The counts are of what the sink recorded, so a group whose entries were later
+/// evicted still tells the truth about the action.
+/// </summary>
+/// <param name="ActivityId">Identifier the entries were stamped with.</param>
+/// <param name="Label">What the reader did, for example <c>Archive PIQX</c>.</param>
+/// <param name="StartedAtUtc">When the scope opened.</param>
+/// <param name="CompletedAtUtc">When it closed; <c>null</c> while the action is still running.</param>
+/// <param name="EntryCount">How many entries the action recorded.</param>
+/// <param name="IssueCount">How many of them were warnings or errors.</param>
+public sealed record PiqDiagnosticActivity(
+    string ActivityId,
+    string Label,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset? CompletedAtUtc,
+    int EntryCount,
+    int IssueCount)
+{
+    /// <summary>Whether the action finished.</summary>
+    public bool IsComplete => CompletedAtUtc is not null;
+
+    /// <summary>Whether anything the action did was refused or broke.</summary>
+    public bool Failed => IssueCount > 0;
+
+    /// <summary>How long the action took; still counting while it runs.</summary>
+    public TimeSpan Duration => (CompletedAtUtc ?? StartedAtUtc) - StartedAtUtc;
+}
+
+/// <summary>
+/// The scope of one user action (<c>WAVE-3.22</c>, <c>DEC-147</c>): while it is alive the sink stamps every entry with its
+/// identifier, and disposing it closes the activity so the panel can report how the action went. A call site writes
+/// <c>using var activity = Diagnostics.BeginActivity("Archive PIQX");</c> and nothing else.
+/// </summary>
+public sealed class PiqActivityScope : IDisposable
+{
+    private readonly PiqDiagnostics _sink;
+    private bool _completed;
+
+    internal PiqActivityScope(PiqDiagnostics sink, string activityId)
+    {
+        _sink = sink;
+        ActivityId = activityId;
+    }
+
+    /// <summary>The identifier the entries of this action carry.</summary>
+    public string ActivityId { get; }
+
+    /// <summary>Closes the activity. Disposing twice closes it once, so a <c>using</c> inside a <c>finally</c> is safe.</summary>
+    public void Dispose()
+    {
+        if (_completed)
+        {
+            return;
+        }
+
+        _completed = true;
+        _sink.CompleteActivity(ActivityId);
+    }
+}
 
 /// <summary>
 /// The client's one diagnostics sink (<c>WAVE-3.10</c>, <c>DEC-129</c>): every failure the client can see is reported
@@ -45,20 +116,72 @@ public sealed record PiqDiagnosticEntry(
 /// at every level, and information never displaces an issue: when the 200-entry bound is reached an Info entry is the
 /// first eviction candidate, and an Info entry that finds no Info to displace is dropped rather than evicting a failure.
 /// </para>
+/// <para>
+/// <c>WAVE-3.22</c> (<c>DEC-147</c>) adds activities: a user action opens a scope, its calls are stamped with it, and the
+/// panel renders them as one block instead of a run of unrelated lines. The grouping is presentation only — the level's
+/// rules, the counters and the bound are unchanged.
+/// </para>
 /// </summary>
 public sealed class PiqDiagnostics
 {
     /// <summary>How many entries are kept; the oldest is dropped when the sink is full.</summary>
     public const int Capacity = 200;
 
+    /// <summary>How many activities are kept, so a long session cannot accumulate group headers without bound.</summary>
+    public const int ActivityCapacity = 50;
+
     private readonly List<PiqDiagnosticEntry> _entries = new(Capacity);
+    private readonly List<PiqDiagnosticActivity> _activities = new(ActivityCapacity);
+    private readonly List<OpenActivity> _open = new();
     private long _sequence;
+    private long _activitySequence;
 
     /// <summary>Raised after every report, every admitted change and every clear, so a panel repaints without polling.</summary>
     public event Action? Changed;
 
     /// <summary>The entries, newest first.</summary>
     public IReadOnlyList<PiqDiagnosticEntry> Entries => _entries;
+
+    /// <summary>The activities, most recently closed first (<c>DEC-147</c>).</summary>
+    public IReadOnlyList<PiqDiagnosticActivity> Activities => _activities;
+
+    /// <summary>The action currently in progress, or <c>null</c> when none is open.</summary>
+    public PiqDiagnosticActivity? CurrentActivity => _open.Count == 0 ? null : _open[^1].Snapshot();
+
+    /// <summary>
+    /// Opens an activity: every entry recorded until the scope is disposed is stamped with it, and the panel renders those
+    /// entries as one block under the label (<c>WAVE-3.22</c>, <c>DEC-147</c>).
+    /// </summary>
+    /// <param name="label">What the reader did, for example <c>Archive PIQX</c>.</param>
+    /// <returns>The scope; disposing it closes the activity.</returns>
+    public PiqActivityScope BeginActivity(string label)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(label);
+
+        var activity = new OpenActivity(
+            string.Create(CultureInfo.InvariantCulture, $"activity-{++_activitySequence}"),
+            label.Trim(),
+            DateTimeOffset.UtcNow);
+
+        _open.Add(activity);
+        Changed?.Invoke();
+
+        return new PiqActivityScope(this, activity.ActivityId);
+    }
+
+    /// <summary>Finds a recorded activity by the identifier its entries carry, for the panel's grouping.</summary>
+    /// <param name="activityId">Identifier stamped on the entries.</param>
+    /// <returns>The activity, or <c>null</c> when it is not held (cleared, or evicted).</returns>
+    public PiqDiagnosticActivity? FindActivity(string activityId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(activityId);
+
+        var open = _open.FindLast(activity => activity.ActivityId == activityId);
+
+        return open is not null
+            ? open.Snapshot()
+            : _activities.Find(activity => activity.ActivityId == activityId);
+    }
 
     /// <summary>How many errors the sink currently holds.</summary>
     public int ErrorCount { get; private set; }
@@ -107,23 +230,28 @@ public sealed class PiqDiagnostics
 
     /// <summary>
     /// Records one diagnostic message the level admits and publishes it. A message the level does not admit is not
-    /// recorded, and information is dropped rather than evicting an issue when the sink is full.
+    /// recorded, and information is dropped rather than evicting an issue when the sink is full. An entry recorded while
+    /// an activity is open is stamped with it (<c>DEC-147</c>).
     /// </summary>
     /// <param name="severity">How serious it is.</param>
     /// <param name="source">Where it came from.</param>
     /// <param name="message">What happened; a blank message is recorded as an unnamed issue rather than dropped.</param>
     /// <param name="detail">Optional detail for a reader investigating.</param>
+    /// <param name="route">The route an API call used, when the entry describes one; the path only.</param>
     /// <returns>The recorded entry, or <c>null</c> when the level or the bound did not admit it.</returns>
     public PiqDiagnosticEntry? Report(
         PiqDiagnosticSeverity severity,
         string source,
         string message,
-        string? detail = null)
+        string? detail = null,
+        string? route = null)
     {
         if (!Admits(severity))
         {
             return null;
         }
+
+        var activity = _open.Count == 0 ? null : _open[^1];
 
         var entry = new PiqDiagnosticEntry(
             ++_sequence,
@@ -131,7 +259,9 @@ public sealed class PiqDiagnostics
             severity,
             string.IsNullOrWhiteSpace(source) ? "Client" : source,
             string.IsNullOrWhiteSpace(message) ? "An issue was reported without a message." : message,
-            string.IsNullOrWhiteSpace(detail) ? null : detail);
+            string.IsNullOrWhiteSpace(detail) ? null : detail,
+            string.IsNullOrWhiteSpace(route) ? null : route,
+            activity?.ActivityId);
 
         if (_entries.Count >= Capacity)
         {
@@ -147,6 +277,7 @@ public sealed class PiqDiagnostics
         }
 
         _entries.Insert(0, entry);
+        activity?.Record(severity);
 
         if (severity == PiqDiagnosticSeverity.Error)
         {
@@ -166,11 +297,12 @@ public sealed class PiqDiagnostics
     /// Failures, so a call site can trace unconditionally.
     /// </summary>
     /// <param name="source">Where the line came from, for example <c>API</c>.</param>
-    /// <param name="message">What happened, in one line.</param>
+    /// <param name="message">What happened, in one line: method, status and elapsed.</param>
     /// <param name="detail">Optional detail.</param>
+    /// <param name="route">The call's route, rendered on its own row (<c>DEC-147</c>).</param>
     /// <returns>The recorded entry, or <c>null</c>.</returns>
-    public PiqDiagnosticEntry? Trace(string source, string message, string? detail = null) =>
-        IsTracingWorkflow ? Report(PiqDiagnosticSeverity.Info, source, message, detail) : null;
+    public PiqDiagnosticEntry? Trace(string source, string message, string? detail = null, string? route = null) =>
+        IsTracingWorkflow ? Report(PiqDiagnosticSeverity.Info, source, message, detail, route) : null;
 
     /// <summary>
     /// Records one lifecycle line — navigation or a session change — at <see cref="PiqTraceLevel.Verbose"/> only.
@@ -178,16 +310,47 @@ public sealed class PiqDiagnostics
     /// <param name="source">Where the line came from, for example <c>Navigation</c> or <c>Session</c>.</param>
     /// <param name="message">What happened, in one line.</param>
     /// <param name="detail">Optional detail.</param>
+    /// <param name="route">An optional route, when the line describes one.</param>
     /// <returns>The recorded entry, or <c>null</c>.</returns>
-    public PiqDiagnosticEntry? TraceVerbose(string source, string message, string? detail = null) =>
-        IsTracingVerbose ? Report(PiqDiagnosticSeverity.Info, source, message, detail) : null;
+    public PiqDiagnosticEntry? TraceVerbose(string source, string message, string? detail = null, string? route = null) =>
+        IsTracingVerbose ? Report(PiqDiagnosticSeverity.Info, source, message, detail, route) : null;
 
-    /// <summary>Drops everything the sink holds. The panel's "Clear" is this, and nothing else.</summary>
+    /// <summary>Drops everything the sink holds, activities included. The panel's "Clear" is this, and nothing else.</summary>
     public void Clear()
     {
         _entries.Clear();
+        _activities.Clear();
+        _open.Clear();
         ErrorCount = 0;
         WarningCount = 0;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Closes one activity: stamps its completion, records its counts and publishes the change. Called by
+    /// <see cref="PiqActivityScope.Dispose"/>; an activity already closed or cleared is a no-op.
+    /// </summary>
+    /// <param name="activityId">Identifier the scope opened.</param>
+    public void CompleteActivity(string activityId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(activityId);
+
+        var index = _open.FindLastIndex(activity => activity.ActivityId == activityId);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var activity = _open[index];
+        _open.RemoveAt(index);
+
+        _activities.Insert(0, activity.Complete(DateTimeOffset.UtcNow));
+
+        while (_activities.Count > ActivityCapacity)
+        {
+            _activities.RemoveAt(_activities.Count - 1);
+        }
+
         Changed?.Invoke();
     }
 
@@ -221,5 +384,48 @@ public sealed class PiqDiagnostics
         {
             WarningCount--;
         }
+    }
+
+    /// <summary>An activity that is still running: its counts move as the action records entries (<c>DEC-147</c>).</summary>
+    private sealed class OpenActivity
+    {
+        private int _entryCount;
+        private int _issueCount;
+
+        public OpenActivity(string activityId, string label, DateTimeOffset startedAtUtc)
+        {
+            ActivityId = activityId;
+            Label = label;
+            StartedAtUtc = startedAtUtc;
+        }
+
+        public string ActivityId { get; }
+
+        public string Label { get; }
+
+        public DateTimeOffset StartedAtUtc { get; }
+
+        /// <summary>Counts one entry the action recorded; an issue counts once, whatever its severity.</summary>
+        /// <param name="severity">Severity of the entry.</param>
+        public void Record(PiqDiagnosticSeverity severity)
+        {
+            _entryCount++;
+
+            if (severity != PiqDiagnosticSeverity.Info)
+            {
+                _issueCount++;
+            }
+        }
+
+        /// <summary>The running activity as the panel reads it.</summary>
+        /// <returns>An incomplete activity record.</returns>
+        public PiqDiagnosticActivity Snapshot() =>
+            new(ActivityId, Label, StartedAtUtc, null, _entryCount, _issueCount);
+
+        /// <summary>The activity as it stands when its scope closes.</summary>
+        /// <param name="completedAtUtc">When the scope closed.</param>
+        /// <returns>The completed activity record.</returns>
+        public PiqDiagnosticActivity Complete(DateTimeOffset completedAtUtc) =>
+            new(ActivityId, Label, StartedAtUtc, completedAtUtc, _entryCount, _issueCount);
     }
 }

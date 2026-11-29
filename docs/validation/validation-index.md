@@ -2901,3 +2901,59 @@ in the default list, its state reads **Tracked**, **Archive** is offered and **R
   `SMOKE-ZZ` tracked even if a route fails midway.
 * **`ArchivedBy` is a principal name, bounded at 128 characters**, truncated by the writer. It is not a foreign key and
   there is no per-archive record.
+
+## WAVE-3.22 · Work Item `WI-0197` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.22` — opened by `DEC-147` (accepted) on the human lead's request that "when tracing a request
+like archiving a group should be created for this particular group of tasks instead of just listing a bunch of calls", and
+that "the HTTP request URL/URI … should be in a line below" inside each API call. *Scope*: the diagnostics panel's
+presentation of what it already records — an action's calls become one group, and each call's route moves to its own row.
+**Client only: no route, no schema, no storage key, no package.**
+
+### The group and the route row (`DEC-147`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| An action's calls are one group, named for the action | `OpportunityArchiveTests` drives the page's archive through the API; the render check's `opportunities-archive` route (Workflow tracing on) clicks **Archive**, confirms, and waits for `.piq-diagnostics-group`; it then asserts the group's label reads **Archive SMOKE-ZZ**, that its header counts the calls (`… call …`), that the group holds the `/archive` POST, and that a **Restore SMOKE-ZZ** group appears after the restore step (the step fails unless it does) |
+| The scope stamps exactly what happened inside it | `PiqDiagnosticActivityTests.EntriesRecordedDuringAnActionCarryItsIdentifierAndLaterOnesDoNot` (two entries stamped, the next one after the scope closes unstamped); `ANestedScopeStampsTheInnermostActionAndTheOuterOneResumes` (nesting, and the outer action resumes) |
+| A group closes with its counts, duration and outcome | `TheActivityClosesWithItsCallCountItsDurationAndWhetherItFailed` (`2` calls, `1` issue, `IsComplete`, `Failed`, a non-negative `Duration`); `ADisposedScopeClosesItsActivityOnce` (a double dispose closes once) |
+| A refused action still closes its group | the same fact: the warning recorded inside the scope is the action's issue, and the group reports `Failed`; the panel styles a failed group with the caution border |
+| Grouping changes nothing about levels, counters or the bound | `TheQuietDefaultRecordsNothingInsideAnActionEither` (at Failures an Info trace inside a scope records nothing and the group's count is `0`; `HasIssues` false); `PiqDiagnosticsGroupContractTests.TheSinkKeepsOneBoundForEntriesAndOneForActions` (`Capacity = 200`, `ActivityCapacity = 50`); the WAVE-3.20 facts for eviction and counters are unchanged and still green |
+| The route is its own row, never part of the message | render check `opportunities-archive`: **no message line repeats the route** (`route-separate`), the route is `below` the message row and spans the entry's grid (`below|1|-1`), and the group carries the call routes; `PiqDiagnosticsGroupContractTests.TheRouteIsItsOwnRowInsideTheEntryAndNeverPartOfTheMessageLine` pins the markup (`Entry.Route` in `.piq-diagnostics-route`, absent from the message span, `grid-column: 1 / -1`, `word-break`), and `TheApiBoundaryPassesTheRouteSeparatelyAndKeepsItPathOnly` pins `route: Route(request)` and the absence of `{Route(request)}` from the message |
+| The route is still the path only | `PiqApiClientTests.TheTraceAndTheFailureNameThePathAndNeverAQueryValue`: the trace's `Route` is `/api/memory/search` with no `covered call` and no `?`; the refusal's is `/api/opportunities` with no `skip=`; neither message carries `/api/`. `DEC-145` point 4 stands |
+| Ungrouped entries still render as single lines | `PiqDiagnosticsGroupContractTests.ThePanelRendersAnActionAsOneBlockThroughOneEntryView` (one entry view used by both branches — `2` usages, so two markups cannot drift); the render check's `trace` route still reads the page-load calls, and `opportunities-restored` still finds the tracked row |
+| The labels are written by the call site | `TheActionsThatDriveCallsOpenOneScopeEach`: `Diagnostics.BeginActivity($"Track {symbol}")` and `Diagnostics.BeginActivity($"{(request.Restore ? "Restore" : "Archive")} {request.Symbol}")`, each disposed by a `using` declaration |
+| No storage key, no server change, no package | `git diff` touches the client, its tests, the render tool and documentation only; `piq-theme`, `piq-session` and `piq-trace` remain the only keys; the integration suite is unchanged at **165** |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **741 passed / 0 failed** — 730 plus **11** facts (6 activity + 5 contract) |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **165 passed / 0 failed** — unchanged |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm` | **13 routes / 86 assertions**, exit 0 (light) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark` | **13 routes / 86 assertions**, exit 0 (dark) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` (the default `analyst`) | **11 routes / 69 assertions**, exit 0 — the two archive routes are skipped by name (no `Opportunity.Update`) |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.21`**, id `sha256:2767a8f0691e6295c7eaf5bff49c3f56163e1e7737d755ef5475b2ed3103e417`, **158 120 274 B**, **350 files** |
+
+**Render evidence, in the recorded output:** with Workflow tracing on, the archive route's group header reads
+**Archive SMOKE-ZZ** with `… call(s) …`, its entries carry the `/api/opportunities/…/archive` POST and the list reload;
+`route-separate` proves no message line contains `/api/`, and `below|1|-1` proves the route element sits on the row below
+the message and spans the entry's grid columns. After the restore step the first group is **Restore SMOKE-ZZ**, so both
+directions of the action are grouped.
+
+### Limits
+
+* **Grouping is presentation.** The sink still records only what the level admits, the counters still measure issues, the
+  200-entry bound and its eviction order are unchanged, and Information still never opens the panel.
+* **Only the actions that drive calls open a scope** — archive/restore and onboarding. A page load, a navigation and a
+  session line are not one action and stay single lines (`DEC-147` point 3).
+* **Nesting stamps the innermost scope**; the panel groups by the stamped identifier, so an inner action renders as its own
+  block inside the outer one's run of lines.
+* **A group's counts are what the sink recorded**, not what it still holds: an evicted entry does not rewrite the header.
+* **The activity list is bounded at 50** and in memory; a reload forgets every group, as it forgets every entry.
+* **The route stays a path**, never a query value — the readability change moved it, it did not widen what is traced.
+* **No new storage key, no server change, no package.**

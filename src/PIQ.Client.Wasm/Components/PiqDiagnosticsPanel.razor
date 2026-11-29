@@ -52,23 +52,33 @@
         }
         else
         {
+            @* WAVE-3.22 (DEC-147): a user action's calls are one block under a header naming the action. Entries recorded
+               outside an action stay single lines, exactly as before. *@
             <ol class="piq-diagnostics-list">
-                @foreach (var entry in Diagnostics.Entries)
+                @foreach (var block in Blocks())
                 {
-                    <li class="piq-diagnostics-entry @EntryClass(entry.Severity)">
-                        <span class="piq-diagnostics-time">@entry.RecordedAtUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture)</span>
-                        <span class="piq-diagnostics-severity">@entry.Severity</span>
-                        <span class="piq-diagnostics-source">@entry.Source</span>
-                        <span class="piq-diagnostics-message">@entry.Message</span>
-
-                        @if (entry.Detail is { Length: > 0 } detail)
+                    if (block.Activity is { } activity)
+                    {
+                        <li class="piq-diagnostics-group @(activity.Failed ? "is-warning" : "is-quiet")" data-activity="@activity.ActivityId">
+                            <div class="piq-diagnostics-group-header">
+                                <span class="piq-diagnostics-group-label">@activity.Label</span>
+                                <span class="piq-diagnostics-group-meta">@GroupMeta(activity)</span>
+                            </div>
+                            <ol class="piq-diagnostics-group-entries">
+                                @foreach (var entry in block.Entries)
+                                {
+                                    <PiqDiagnosticsEntryView Entry="entry" />
+                                }
+                            </ol>
+                        </li>
+                    }
+                    else
+                    {
+                        @foreach (var entry in block.Entries)
                         {
-                            <details class="piq-diagnostics-detail">
-                                <summary>Detail</summary>
-                                <pre>@detail</pre>
-                            </details>
+                            <PiqDiagnosticsEntryView Entry="entry" />
                         }
-                    </li>
+                    }
                 }
             </ol>
         }
@@ -188,10 +198,13 @@
 
     private async Task CopyAll()
     {
+        // WAVE-3.22 (DEC-147): the copied text names the action an entry belongs to and keeps the route on its own line,
+        // so a pasted report reads like the panel.
         var text = string.Join(
             Environment.NewLine,
             Diagnostics.Entries.Select(entry =>
-                $"{entry.RecordedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} [{entry.Severity}] {entry.Source}: {entry.Message}" +
+                $"{entry.RecordedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} [{entry.Severity}] {entry.Source}{Activity(entry)}: {entry.Message}" +
+                (entry.Route is { Length: > 0 } route ? Environment.NewLine + "    " + route : string.Empty) +
                 (entry.Detail is { Length: > 0 } detail ? Environment.NewLine + detail : string.Empty)));
 
         copied = "Copying…";
@@ -217,10 +230,85 @@
         }
     }
 
-    private static string EntryClass(PiqDiagnosticSeverity severity) => severity switch
+    /// <summary>
+    /// The panel's blocks, newest first: one per user action, and one for a run of entries recorded outside an action
+    /// (<c>WAVE-3.22</c>, <c>DEC-147</c>). The order is the sink's; the panel only decides where an action's block begins.
+    /// </summary>
+    /// <returns>The blocks the list renders.</returns>
+    private IReadOnlyList<EntryBlock> Blocks()
     {
-        PiqDiagnosticSeverity.Error => "is-error",
-        PiqDiagnosticSeverity.Warning => "is-warning",
-        _ => "is-info",
-    };
+        var blocks = new List<EntryBlock>();
+        var entries = new List<PiqDiagnosticEntry>();
+        string? activityId = null;
+
+        void Flush()
+        {
+            if (entries.Count == 0)
+            {
+                return;
+            }
+
+            blocks.Add(new EntryBlock(
+                activityId is null ? null : Diagnostics.FindActivity(activityId),
+                entries.ToArray()));
+
+            entries.Clear();
+        }
+
+        foreach (var entry in Diagnostics.Entries)
+        {
+            if (entry.ActivityId != activityId)
+            {
+                Flush();
+                activityId = entry.ActivityId;
+            }
+
+            entries.Add(entry);
+        }
+
+        Flush();
+
+        return blocks;
+    }
+
+    /// <summary>
+    /// What the group header says about the action: how many calls it made, how long it took and whether anything failed.
+    /// The counts are the sink's record of the action, so a group whose entries were later evicted still tells the truth.
+    /// </summary>
+    /// <param name="activity">The action to describe.</param>
+    /// <returns>One line, for example <c>3 calls · 124 ms · no issues</c>.</returns>
+    private static string GroupMeta(PiqDiagnosticActivity activity)
+    {
+        var calls = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{activity.EntryCount} call{(activity.EntryCount == 1 ? string.Empty : "s")}");
+
+        var elapsed = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Math.Round(activity.Duration.TotalMilliseconds)} ms");
+
+        var issues = activity.IssueCount switch
+        {
+            0 => "no issues",
+            1 => "1 issue",
+            var count => string.Create(CultureInfo.InvariantCulture, $"{count} issues"),
+        };
+
+        var running = activity.IsComplete ? string.Empty : " · running";
+
+        return $"{calls} · {elapsed}{running} · {issues}";
+    }
+
+    /// <summary>The action an entry belongs to, parenthesised, when the sink still holds it.</summary>
+    /// <param name="entry">The entry being copied.</param>
+    /// <returns>An empty string for an ungrouped entry.</returns>
+    private string Activity(PiqDiagnosticEntry entry) =>
+        entry.ActivityId is { } activityId && Diagnostics.FindActivity(activityId) is { } activity
+            ? $" ({activity.Label})"
+            : string.Empty;
+
+    /// <summary>One block of the panel: a user action and its entries, or the entries recorded outside any action.</summary>
+    /// <param name="Activity">The action, or <c>null</c> for ungrouped entries.</param>
+    /// <param name="Entries">The entries, newest first.</param>
+    private sealed record EntryBlock(PiqDiagnosticActivity? Activity, IReadOnlyList<PiqDiagnosticEntry> Entries);
 }

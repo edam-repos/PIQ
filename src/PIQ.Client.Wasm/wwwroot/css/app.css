@@ -1590,3 +1590,63 @@ code {
 .piq-archive-confirm {
     margin-top: 0.75rem;
 }
+
+/* WAVE-3.22 (DEC-147): the activity group and the route row.
+   A user action is one block under a header that names it, counts its calls and says how it went; the route an API call
+   used sits on its own monospaced row because it is several times the width of the rest of the line. */
+.piq-diagnostics-group {
+    list-style: none;
+    border-bottom: 1px solid var(--piq-border);
+}
+
+.piq-diagnostics-group-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.45rem 0.6rem;
+    background: var(--piq-surface-2);
+    border-left: 3px solid var(--piq-accent);
+}
+
+.piq-diagnostics-group.is-warning .piq-diagnostics-group-header {
+    border-left-color: var(--piq-caution);
+}
+
+.piq-diagnostics-group-label {
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.piq-diagnostics-group-meta {
+    color: var(--piq-muted);
+    font-size: 0.74rem;
+}
+
+.piq-diagnostics-group-entries {
+    margin: 0 0 0 0.6rem;
+    padding: 0;
+    list-style: none;
+    border-left: 1px solid var(--piq-border);
+}
+
+.piq-diagnostics-group-entries .piq-diagnostics-entry {
+    border-bottom: 0;
+    border-top: 1px dashed var(--piq-border);
+    padding-left: 0.45rem;
+}
+
+.piq-diagnostics-group-entries .piq-diagnostics-entry:first-child {
+    border-top: 0;
+}
+
+/* The route is its own row: it spans the entry's grid instead of widening the message column. */
+.piq-diagnostics-route {
+    grid-column: 1 / -1;
+    margin-top: 0.1rem;
+    padding-left: 0.6rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.72rem;
+    color: var(--piq-muted);
+    word-break: break-all;
+}

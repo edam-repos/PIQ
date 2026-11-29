@@ -459,8 +459,9 @@ public sealed class PiqApiClient
             _diagnostics.Report(
                 PiqDiagnosticSeverity.Error,
                 "API",
-                $"{request.Method} {Route(request)} could not be reached after {ElapsedMilliseconds(started)} ms",
-                exception.ToString());
+                $"{request.Method} could not be reached after {ElapsedMilliseconds(started)} ms",
+                exception.ToString(),
+                Route(request));
 
             return PiqResult<TResult>.Failure(0, $"The API could not be reached ({exception.Message}). Check that it is running and that this origin is allowed.");
         }
@@ -480,8 +481,9 @@ public sealed class PiqApiClient
                 _diagnostics.Report(
                     status >= 500 ? PiqDiagnosticSeverity.Error : PiqDiagnosticSeverity.Warning,
                     "API",
-                    $"{request.Method} {Route(request)} answered {status} in {elapsed} ms",
-                    reason);
+                    $"{request.Method} answered {status} in {elapsed} ms",
+                    reason,
+                    Route(request));
 
                 return PiqResult<TResult>.Failure(status, reason);
             }
@@ -495,13 +497,14 @@ public sealed class PiqApiClient
                     _diagnostics.Report(
                         PiqDiagnosticSeverity.Warning,
                         "API",
-                        $"{request.Method} {Route(request)} answered {status} in {elapsed} ms with no body",
-                        null);
+                        $"{request.Method} answered {status} in {elapsed} ms with no body",
+                        null,
+                        Route(request));
 
                     return PiqResult<TResult>.Failure(status, "The platform answered with no body.");
                 }
 
-                _diagnostics.Trace("API", $"{request.Method} {Route(request)} answered {status} in {elapsed} ms");
+                _diagnostics.Trace("API", $"{request.Method} answered {status} in {elapsed} ms", route: Route(request));
 
                 return onSuccess(status, body);
             }
@@ -510,8 +513,9 @@ public sealed class PiqApiClient
                 _diagnostics.Report(
                     PiqDiagnosticSeverity.Error,
                     "API",
-                    $"{request.Method} {Route(request)} answered {status} in {elapsed} ms with JSON this client could not read",
-                    exception.Message);
+                    $"{request.Method} answered {status} in {elapsed} ms with JSON this client could not read",
+                    exception.Message,
+                    Route(request));
 
                 return PiqResult<TResult>.Failure(status, $"The platform's answer was not JSON this client understands ({exception.Message}).");
             }
