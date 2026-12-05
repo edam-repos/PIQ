@@ -3066,3 +3066,46 @@ the archive feature's own UI gate and its actor attribution. **No route, schema,
 **Limits.** An analyst still cannot archive — the capability model, now stated rather than discovered. `ArchivedBy` is the
 display name, not the principal id, and there is still no per-archive audit row (`DEC-146` point 2). A browser holding the
 previous bundle must hard-refresh after the image bump.
+
+## WAVE-3.24 · Work Item `WI-0201` (validated 2026-11-29)
+
+*Session*: `Stage-3-Wave-3.24` — opened by `DEC-150` (accepted) after the lead asked for the logical next step, chose the
+thesis path and started it. *Scope*: the first increment of `WI-0112` — the decision, the capability gate, and a statement
+you can save from the workbench. **No new table, migration, package, capability or BFF; `DEC-090` amended a third time,
+narrowly.** The lifecycle, evidence and expectation writes were **split into `WAVE-3.25`** at the boundary (the budget
+rule, said out loud).
+
+### A thesis you can state (`DEC-150`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| A principal holding `Thesis.Modify` can state or edit the thesis | render check `workbench-thesis` as `pm`: `[data-role=thesis-editor]`, `#thesis-statement` and `[data-action=save-thesis]` each **1** (light and dark, **14 routes / 92 assertions**). Host probe: `pm` posted SMOKE-ZZ's statement — **200**, `thesisId` returned, `GET /api/thesis/{id}` read the same statement back with `confidence 45` |
+| Every save is a revision against the principal | the probe's `GET …/revisions` answered **1** row whose `actorName` is *Development Portfolio Manager* — the route writes `ThesisContentRevisions` (`DEC-150` point 4), so no audit table was added |
+| A save never drops a recorded assumption, risk or catalyst | `ThesisAuthoringTests.TheSubmissionCarriesTheRecordedChildrenThrough`: the submission from a recorded thesis keeps the assumption's **id**, statement, status, confidence and date, and the risk's and catalyst's recorded fields, while the statement and scores are replaced (`DEC-150` point 3) |
+| An opportunity with no thesis can be given one | `ThesisSubmission.Draft` sends no children; the probe's symbol had no thesis and the route created it. The editor renders after both the read and the absence branches (`TheEditorIsRenderedForAnOpportunityWithNoRecordedThesis`) |
+| A principal without the capability is offered no form, and is told why | render check `workbench-thesis` as `analyst`: **0** editor or Save controls and `.piq-thesis-readonly` naming `Thesis.Modify` (**13 routes / 73 assertions**); `analyst` POST to `/api/thesis` answered **403** in the probe |
+| An empty statement is refused before the call, and a platform refusal is shown | `Enter the thesis statement` in the form's guard; a refusal path sets the platform's problem detail (`SaveThesisAsync`), the same shape as onboarding's |
+| The write goes through the one boundary, traced as one action | `TheClientPostsTheWholeThesisThroughTheOneBoundary` (`HttpMethod.Post, "api/thesis"`, `JsonContent.Create(submission…)`, `request: RequestLine(request)`); the save opens one diagnostics activity, so its calls are one group (`DEC-147`) |
+| Nothing wider changed | `DEC-090`'s amendment paragraph is the record of the third write; no route, schema, storage key or package beyond the client and its page |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **756 passed / 0 failed** — 751 plus **5** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **165 passed / 0 failed** — unchanged |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm` | **14 routes / 92 assertions**, exit 0 (light and dark) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` (the analyst) | **13 routes / 73 assertions**, exit 0 |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.25`**, id `sha256:c5521d0931bfae78ecaad83afe5585bc26480d47dd30a781dd2aca329cd2f11b`, **158 139 406 B**, **350 files** |
+
+### Limits
+
+* **The statement and the two scores only.** Assumptions, risks and catalysts travel through unchanged; editing their lists,
+  and the lifecycle, evidence and expectation controls, are `WAVE-3.25`.
+* **`Thesis.Modify` is pm/admin.** An analyst reads and may recompute the health assessment (`Analytics.Execute`); drafting
+  would need a new capability, which is a security-configuration change and was not taken.
+* **The credential story is unchanged.** The write relies on the browser holding the application token (`DEC-128`), which a
+  deployed browser cannot (`WI-0097`); the workbench states the limit rather than hiding it.

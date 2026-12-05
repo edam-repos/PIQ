@@ -119,3 +119,126 @@ public sealed record RecordedThesis(
     IReadOnlyList<RecordedCatalyst> Catalysts,
     RecordedThesisHealth? LatestAssessment,
     IReadOnlyList<RecordedThesisTransition> Transitions);
+
+/// <summary>
+/// The body <c>POST /api/thesis</c> accepts (<c>WAVE-3.24</c>, <c>DEC-150</c>): the whole thesis document, because the route
+/// replaces the draft rather than patching it. The client builds it from the thesis it read, so the recorded assumptions,
+/// risks and catalysts travel through unchanged and a statement edit cannot silently delete one.
+/// </summary>
+/// <param name="OpportunityId">Opportunity the thesis belongs to.</param>
+/// <param name="ThesisStatement">Narrative investment rationale.</param>
+/// <param name="ConfidenceScore">Depth of supporting evidence (0–100).</param>
+/// <param name="PredictabilityScore">Stability of the operating environment (0–100).</param>
+/// <param name="Assumptions">Assumptions to record, unchanged unless the caller edited them.</param>
+/// <param name="Risks">Risk factors to record.</param>
+/// <param name="Catalysts">Catalysts to record.</param>
+public sealed record ThesisSubmission(
+    Guid OpportunityId,
+    string ThesisStatement,
+    decimal ConfidenceScore,
+    decimal PredictabilityScore,
+    IReadOnlyList<ThesisAssumptionSubmission>? Assumptions,
+    IReadOnlyList<ThesisRiskSubmission>? Risks,
+    IReadOnlyList<ThesisCatalystSubmission>? Catalysts)
+{
+    /// <summary>
+    /// Builds a submission from the thesis as recorded, with a new statement and scores: the recorded children are carried
+    /// through with their identifiers, statuses and dates, so the replacement the route performs changes only what the
+    /// reader edited.
+    /// </summary>
+    /// <param name="recorded">The thesis as the client read it.</param>
+    /// <param name="thesisStatement">The edited statement.</param>
+    /// <param name="confidenceScore">The edited confidence score.</param>
+    /// <param name="predictabilityScore">The edited predictability score.</param>
+    /// <returns>The submission body.</returns>
+    public static ThesisSubmission From(
+        RecordedThesis recorded,
+        string thesisStatement,
+        decimal confidenceScore,
+        decimal predictabilityScore)
+    {
+        ArgumentNullException.ThrowIfNull(recorded);
+
+        return new ThesisSubmission(
+            recorded.OpportunityId,
+            thesisStatement,
+            confidenceScore,
+            predictabilityScore,
+            recorded.Assumptions
+                .Select(assumption => new ThesisAssumptionSubmission(
+                    assumption.AssumptionId,
+                    assumption.Statement,
+                    assumption.ValidationStatus,
+                    assumption.ConfidenceScore,
+                    assumption.LastEvaluatedDate))
+                .ToArray(),
+            recorded.Risks
+                .Select(risk => new ThesisRiskSubmission(
+                    risk.Name,
+                    risk.Description,
+                    risk.Severity,
+                    risk.ProbabilityPercent,
+                    risk.Mitigation))
+                .ToArray(),
+            recorded.Catalysts
+                .Select(catalyst => new ThesisCatalystSubmission(
+                    catalyst.Name,
+                    catalyst.Description,
+                    catalyst.ExpectedDate,
+                    catalyst.PotentialImpact))
+                .ToArray());
+    }
+
+    /// <summary>
+    /// Builds a submission for an opportunity that holds no thesis yet — the route creates one — with no children, because
+    /// there are none to carry.
+    /// </summary>
+    /// <param name="opportunityId">Opportunity the thesis will belong to.</param>
+    /// <param name="thesisStatement">The statement.</param>
+    /// <param name="confidenceScore">Confidence score.</param>
+    /// <param name="predictabilityScore">Predictability score.</param>
+    /// <returns>The submission body.</returns>
+    public static ThesisSubmission Draft(
+        Guid opportunityId,
+        string thesisStatement,
+        decimal confidenceScore,
+        decimal predictabilityScore) =>
+        new(opportunityId, thesisStatement, confidenceScore, predictabilityScore, [], [], []);
+}
+
+/// <summary>One assumption in a thesis submission, as the route accepts it.</summary>
+/// <param name="AssumptionId">Recorded identifier, or <c>null</c> for a new assumption.</param>
+/// <param name="Statement">The assumption as a testable statement.</param>
+/// <param name="ValidationStatus">One of Unverified, Validated, Challenged, Contradicted.</param>
+/// <param name="ConfidenceScore">Confidence that it holds (0–100).</param>
+/// <param name="LastEvaluatedDate">When evidence last evaluated it; required once it is not Unverified.</param>
+public sealed record ThesisAssumptionSubmission(
+    Guid? AssumptionId,
+    string Statement,
+    string ValidationStatus,
+    decimal ConfidenceScore,
+    DateTime? LastEvaluatedDate);
+
+/// <summary>One risk factor in a thesis submission.</summary>
+/// <param name="Name">Short name of the risk.</param>
+/// <param name="Description">How the risk would affect the thesis.</param>
+/// <param name="Severity">One of Low, Moderate, High, Severe.</param>
+/// <param name="ProbabilityPercent">Recorded likelihood (0–100).</param>
+/// <param name="Mitigation">Monitoring or mitigation approach.</param>
+public sealed record ThesisRiskSubmission(
+    string Name,
+    string Description,
+    string Severity,
+    decimal ProbabilityPercent,
+    string Mitigation);
+
+/// <summary>One catalyst in a thesis submission.</summary>
+/// <param name="Name">Short name of the catalyst.</param>
+/// <param name="Description">The expected event or development.</param>
+/// <param name="ExpectedDate">When it is expected; the catalyst invariant requires one.</param>
+/// <param name="PotentialImpact">One of Strong Positive, Positive, Neutral, Negative, Strong Negative.</param>
+public sealed record ThesisCatalystSubmission(
+    string Name,
+    string Description,
+    DateTime? ExpectedDate,
+    string PotentialImpact);

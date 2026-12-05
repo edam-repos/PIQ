@@ -3,16 +3,18 @@
 @inject PiqApiClient Api
 @inject PiqSessionState Session
 @inject PiqAgentDrawerState Drawer
+@inject PiqDiagnostics Diagnostics
 
 @*
-    WI-0040: Workbench 1 — the living thesis and expectation workbench. It is a read-only assembly (DEC-090): the recorded
-    thesis statement and lifecycle, the assumption health meters, the platform's recorded expectation scenario, the event
-    and recalibration timeline, and the agent drawer with its named empty state.
+    WI-0040: Workbench 1 — the living thesis and expectation workbench. It assembles the recorded thesis statement and
+    lifecycle, the assumption health meters, the platform's recorded expectation scenario, the event and recalibration
+    timeline, and the agent drawer with its named empty state.
 
-    Nothing on the page authors a fact. The "scenario builder" the backlog named is the recorded assessment panel (DEC-092):
-    the bands are the platform's arithmetic, recorded with an evidence fingerprint, and an opportunity the platform could not
-    assess shows the platform's reason instead of a zero band. Authoring is WI-0112; the client has no route that writes a
-    thesis, and a form that cannot save would claim a capability the platform does not expose.
+    WAVE-3.24 (DEC-150): the page authors the thesis for a principal that holds Thesis.Modify — the statement and its two
+    scores save through POST /api/thesis, which records a content revision against that principal. Assumptions, risks and
+    catalysts travel through unchanged, because the route replaces the whole document. A reader without the capability sees
+    the recorded thesis and a sentence naming what authoring needs; the lifecycle, evidence and expectation writes follow
+    as this wave's later items.
 
     The meters read PIQ.Client.Shared's PiqAssumptionBoard: one recorded row in, one meter out, coloured by the one
     threshold table and grey rather than red when nobody evaluated it (DEC-044, DEC-085).
@@ -97,7 +99,7 @@ else
             {
                 <p class="piq-absent">
                     The platform recorded no state this thesis may move to next. The transitions it has already recorded
-                    are listed below; the moves themselves are not offered here.
+                    are listed below.
                 </p>
             }
             else
@@ -105,7 +107,7 @@ else
                 <p class="piq-muted">
                     The platform reports that this thesis may move to
                     <strong>@string.Join(", ", recordedThesis.AvailableTransitions)</strong> next. These are the recorded
-                    allowed moves, not buttons: this client has no route that changes a lifecycle state (<code>WI-0112</code>).
+                    allowed moves; the controls that take one arrive with this wave's lifecycle item (<code>WI-0202</code>).
                 </p>
             }
 
@@ -121,16 +123,69 @@ else
                     }
                 </ul>
             }
-
-            <p class="piq-absent">
-                <strong>Authoring is not exposed to this client.</strong> Every read here is a <code>GET</code>; the write
-                route a thesis editor needs — its capability, its audit row and its credential story — is
-                <code>WI-0112</code> (<code>DEC-090</code>).
-            </p>
         }
         else
         {
             <p class="piq-absent">@(thesisProblem ?? "The living thesis could not be read.")</p>
+        }
+
+        @* WAVE-3.24 (DEC-150): the statement is the platform's own write route; a reader without the capability is told
+           which one it needs rather than shown a form the server will refuse. *@
+        @if (CanAuthor)
+        {
+            <div class="piq-thesis-editor" data-role="thesis-editor">
+                <h3 class="piq-zone-subheading">@(thesis is null ? "State this thesis" : "Edit the thesis statement")</h3>
+                <p class="piq-muted">
+                    Saving posts the whole document to the platform, which records a content revision against your account.
+                    The assumptions, risks and catalysts already recorded travel through unchanged.
+                </p>
+
+                <label class="piq-field" for="thesis-statement">
+                    <span>Thesis statement</span>
+                    <textarea id="thesis-statement"
+                              rows="4"
+                              @bind="draftStatement"
+                              @bind:after="MarkDirty"
+                              spellcheck="false"
+                              placeholder="What you believe, and why the recorded evidence supports it"></textarea>
+                </label>
+
+                <div class="piq-sample-row">
+                    <label class="piq-field" for="thesis-confidence">
+                        <span>Confidence (0–100)</span>
+                        <input id="thesis-confidence" type="number" min="0" max="100" @bind="draftConfidence" @bind:after="MarkDirty" />
+                    </label>
+                    <label class="piq-field" for="thesis-predictability">
+                        <span>Predictability (0–100)</span>
+                        <input id="thesis-predictability" type="number" min="0" max="100" @bind="draftPredictability" @bind:after="MarkDirty" />
+                    </label>
+                    <button type="button"
+                            class="piq-button piq-button-primary"
+                            data-action="save-thesis"
+                            disabled="@saving"
+                            @onclick="SaveThesisAsync">
+                        @(saving ? "Saving…" : "Save thesis")
+                    </button>
+                    <button type="button" class="piq-button" disabled="@saving" @onclick="ResetDraft">Cancel</button>
+                </div>
+
+                @if (saveProblem is not null)
+                {
+                    <p class="piq-absent piq-thesis-problem" role="alert">@saveProblem</p>
+                }
+
+                @if (saveNote is not null)
+                {
+                    <p class="piq-muted piq-thesis-saved">@saveNote</p>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="piq-absent piq-thesis-readonly" role="status">
+                Your account can read this thesis but not author it: saving needs the <code>Thesis.Modify</code> capability,
+                which a portfolio manager or an administrator holds.
+            </p>
         }
     </section>
 
@@ -259,10 +314,10 @@ else
             <p class="piq-muted">@recordedScenario.Rationale</p>
 
             <p class="piq-absent">
-                <strong>These bands are recorded, not authored.</strong> The panel shows what the platform's expectation
+                <strong>These bands are recorded, not authored here.</strong> The panel shows what the platform's expectation
                 governance recorded against an evidence fingerprint (<code>DEC-042</code>, <code>DEC-092</code>); it has no
-                slider, and it derives no band in the browser (<code>DEC-035</code>). Authoring a scenario needs the write
-                path in <code>WI-0112</code>.
+                slider, and it derives no band in the browser (<code>DEC-035</code>). Submitting an expectation arrives with
+                this wave's later item (<code>WI-0204</code>).
             </p>
         }
         else if (expectations is { } recordedExpectations)
@@ -368,9 +423,23 @@ else
     private PiqAssumptionBoard board = new([], [], 0);
     private PiqRecordedScenario? scenario;
 
+    private string? draftStatement;
+    private decimal draftConfidence;
+    private decimal draftPredictability;
+    private bool draftDirty;
+    private bool saving;
+    private string? saveProblem;
+    private string? saveNote;
+
     /// <summary>Canonical opportunity identifier from the route.</summary>
     [Parameter]
     public Guid OpportunityId { get; set; }
+
+    /// <summary>
+    /// Whether this principal may author the thesis (<c>Thesis.Modify</c>, <c>DEC-150</c> point 2 and 6). The token carries
+    /// the capability, the server enforces it, and the page uses the same fact to decide whether the form exists at all.
+    /// </summary>
+    private bool CanAuthor => Session.Credentials.Can(PiqClientCapabilities.ThesisModify);
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
@@ -444,6 +513,13 @@ else
 
             board = PiqAssumptionBoard.From(thesis);
             scenario = PiqExpectationPanel.From(expectations?.LatestAssessment);
+
+            // A load replaces the draft only when the reader has not edited it: a session change must not silently
+            // discard typing (the same rule the save path follows about recorded children).
+            if (!draftDirty)
+            {
+                ResetDraft();
+            }
         }
         finally
         {
@@ -493,4 +569,85 @@ else
     private static string? Problem<T>(PiqResult<T> result) => result.IsSuccess
         ? null
         : result.ProblemDetail ?? $"The platform answered {result.StatusCode} without saying why.";
+
+    /// <summary>
+    /// Puts the draft back to the recorded thesis — the statement and the two scores — and clears the save messages. It
+    /// carries no children: they are not editable here (<c>DEC-150</c> point 3).
+    /// </summary>
+    private void ResetDraft()
+    {
+        draftStatement = thesis?.ThesisStatement;
+        draftConfidence = thesis?.ConfidenceScore ?? 0m;
+        draftPredictability = thesis?.PredictabilityScore ?? 0m;
+        draftDirty = false;
+        saveProblem = null;
+        saveNote = null;
+    }
+
+    /// <summary>Marks the draft as edited, so a reload does not overwrite it.</summary>
+    private void MarkDirty() => draftDirty = true;
+
+    /// <summary>Keeps a typed score inside the range the platform accepts, without rejecting the whole form.</summary>
+    /// <param name="value">The typed score.</param>
+    /// <returns>The score clamped to 0–100.</returns>
+    private static decimal Clamp(decimal value) => Math.Clamp(value, 0m, 100m);
+
+    /// <summary>
+    /// Saves the thesis through <c>POST /api/thesis</c> (<c>WAVE-3.24</c>, <c>DEC-150</c>): the whole document, with the
+    /// recorded children carried through by <see cref="ThesisSubmission.From"/>, and the platform's refusal shown as its own
+    /// reason. The action is one diagnostics group (<c>DEC-147</c>).
+    /// </summary>
+    /// <returns>Nothing; the outcome is shown in the form.</returns>
+    private async Task SaveThesisAsync()
+    {
+        var statement = (draftStatement ?? string.Empty).Trim();
+
+        if (statement.Length == 0)
+        {
+            saveProblem = "Enter the thesis statement: the platform refuses an empty one.";
+            saveNote = null;
+            return;
+        }
+
+        saving = true;
+        saveProblem = null;
+        saveNote = null;
+
+        using var activity = Diagnostics.BeginActivity($"Save thesis {opportunity?.Symbol ?? "thesis"}");
+
+        try
+        {
+            var submission = thesis is { } recorded
+                ? ThesisSubmission.From(recorded, statement, Clamp(draftConfidence), Clamp(draftPredictability))
+                : ThesisSubmission.Draft(OpportunityId, statement, Clamp(draftConfidence), Clamp(draftPredictability));
+
+            var answer = await Api.SaveThesisAsync(submission);
+
+            if (!answer.IsSuccess || answer.Value is not { } saved)
+            {
+                saveProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without saving the thesis.";
+                return;
+            }
+
+            thesis = saved;
+            thesisProblem = null;
+            board = PiqAssumptionBoard.From(thesis);
+            draftStatement = saved.ThesisStatement;
+            draftConfidence = saved.ConfidenceScore;
+            draftPredictability = saved.PredictabilityScore;
+            draftDirty = false;
+            saveNote = string.Format(
+                CultureInfo.InvariantCulture,
+                "Saved: {0} assumption(s), {1} risk(s) and {2} catalyst(s) recorded, revision attributed to {3}.",
+                saved.Assumptions.Count,
+                saved.Risks.Count,
+                saved.Catalysts.Count,
+                Session.Credentials.DisplayName ?? "this account");
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
 }

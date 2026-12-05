@@ -12,4 +12,10 @@ public static class PiqClientCapabilities
 
     /// <summary>Change what the platform tracks: onboarding, archiving and restoring a ticker.</summary>
     public const string OpportunityUpdate = "Opportunity.Update";
+
+    /// <summary>Read the living thesis, its assumptions, its expectations and its audit trail.</summary>
+    public const string ThesisRead = "Thesis.Read";
+
+    /// <summary>Author a thesis: state it, move it, and record the evidence behind it.</summary>
+    public const string ThesisModify = "Thesis.Modify";
 }

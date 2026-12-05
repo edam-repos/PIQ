@@ -203,6 +203,7 @@ $expiresOnUtc = (Get-Date).ToUniversalTime().AddSeconds([int]$issued.expiresIn).
 # The archive routes (WAVE-3.21) need Opportunity.Update, which the analyst does not hold; the one-word account the banner
 # shows is the display name's first non-"Development" word (`PiqDisplayName.Short`).
 $canArchive = @($issued.capabilities) -contains 'Opportunity.Update'
+$canAuthorThesis = @($issued.capabilities) -contains 'Thesis.Modify'
 $shortName = (@($issued.name -split '\s+') | Where-Object { $_ -and $_ -ne 'Development' } | Select-Object -First 1)
 $shortName = if ($shortName) { $shortName } else { 'Account' }
 
@@ -560,6 +561,30 @@ $archiveRoutes = @(
         )
     }
 )
+# WAVE-3.24 (DEC-150): the workbench authors the thesis for a principal holding Thesis.Modify, and names the capability it
+# needs otherwise. One route, its assertions chosen by the identity the check signed in as.
+$thesisAssertions = if ($canAuthorThesis) {
+    @(
+        @{ type = 'count'; selector = '[data-role=thesis-editor]'; atLeast = 1; description = 'the workbench offers the thesis editor to a principal holding Thesis.Modify (DEC-150)' }
+        @{ type = 'count'; selector = '#thesis-statement'; atLeast = 1; description = 'the statement field is present' }
+        @{ type = 'count'; selector = '[data-action=save-thesis]'; atLeast = 1; description = 'the editor offers Save' }
+    )
+} else {
+    @(
+        @{ type = 'expression'; expression = "document.querySelectorAll('[data-role=thesis-editor], [data-action=save-thesis]').length"; equals = 0; description = 'an account without Thesis.Modify is offered no thesis editor (DEC-150)' }
+        @{ type = 'text'; selector = '.piq-thesis-readonly'; contains = 'Thesis.Modify'; description = 'the page names the capability authoring needs' }
+    )
+}
+
+$routes += @(
+    @{
+        name       = 'workbench-thesis'
+        path       = "/workbench/thesis/$opportunityId"
+        waitFor    = 'h1'
+        assertions = $thesisAssertions
+    }
+)
+
 if ($canArchive) {
     $routes += $archiveRoutes
 } else {

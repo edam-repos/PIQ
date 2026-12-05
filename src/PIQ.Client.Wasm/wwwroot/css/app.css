@@ -1658,3 +1658,31 @@ code {
     font-size: 0.74rem;
     padding: 0.15rem 0.5rem;
 }
+
+/* WAVE-3.24 (DEC-150): the thesis editor. A textarea is a field like any other, so it takes the same border, palette and
+   focus treatment; the editor sits under the recorded thesis it edits. */
+.piq-thesis-editor {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--piq-border);
+}
+
+.piq-field textarea {
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: 8px;
+    color: var(--piq-text);
+    padding: 0.45rem 0.6rem;
+    font: inherit;
+    resize: vertical;
+}
+
+.piq-field textarea:focus {
+    border-color: var(--piq-accent);
+    outline: 1px solid var(--piq-accent);
+}
+
+.piq-thesis-editor .piq-sample-row {
+    margin-top: 0.6rem;
+    align-items: end;
+}

@@ -102,5 +102,5 @@ Full evidence: `docs/validation/validation-index.md` § `WAVE-3.21`.
 ## Next
 
 No wave is defined ahead: `WI-0196` (purge) is `PROPOSED`, destructive and needs its own Level-1 `DEC-`
-(seed: `docs/handoff/Wave-3-24-Kickoff.md`); `WI-0112` (the thesis write path) remains the recommended non-destructive
+(seed: `docs/handoff/Wave-3-26-Kickoff.md`); `WI-0112` (the thesis write path) remains the recommended non-destructive
 alternative.

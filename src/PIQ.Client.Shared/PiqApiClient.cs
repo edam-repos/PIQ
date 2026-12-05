@@ -224,8 +224,38 @@ public sealed class PiqApiClient
             $"api/thesis/{opportunityId}",
             cancellationToken);
 
-    /// <summary>Reads the recorded expectations of an opportunity and the latest assessment they supported.</summary>
-    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <summary>
+    /// Authors a thesis (<c>WAVE-3.24</c>, <c>DEC-150</c>): posts the whole document to <c>POST /api/thesis</c>, which
+    /// replaces the draft and records a content revision against the principal. The client's third write, through the one
+    /// API boundary; a refusal — including the platform's <c>400</c> for an invalid submission — arrives as its reason.
+    /// </summary>
+    /// <param name="submission">The whole thesis document, usually built by <see cref="ThesisSubmission.From"/>.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The saved thesis as the platform recorded it, or the reason it was refused.</returns>
+    public async Task<PiqResult<RecordedThesis>> SaveThesisAsync(
+        ThesisSubmission submission,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(submission);
+
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<RecordedThesis>.Failure(0, "Not signed in. Sign in to author a thesis.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/thesis");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+        request.Content = JsonContent.Create(submission, options: PiqClientJson.Options);
+
+        return await SendAsync<RecordedThesis, RecordedThesis>(
+                request,
+                (statusCode, body) => PiqResult<RecordedThesis>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Reads the recorded expectations of an opportunity and the latest assessment they supported.</summary>    /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The expectation state, or the reason it could not be read.</returns>
     public Task<PiqResult<ExpectationGovernanceState>> GetExpectationsAsync(
