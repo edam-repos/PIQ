@@ -3304,3 +3304,19 @@ period mapping, not the configuration.
 | Remaining | the market snapshot: Yahoo's v7 quote endpoint answers **401** (`WI-0208`); segments: the SEC's segment request yields nothing this reader maps, so `segmentRows = 0` |
 
 **Images**: `piq/webapi:3.3.31` (decompression, per-payload tracker, end-date period mapping).
+
+### Operational check · `WI-0208`: the crumb flow (2026-12-05)
+
+The Yahoo quote endpoint no longer answers anonymous calls. The endpoint now needs a **crumb bound to a cookie**: the consent
+host sets the cookie even though it answers 404, `/v1/test/getcrumb` names the token, and the quote carries it.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The flow is implemented | the shared handler keeps cookies (`CookieContainer`, `UseCookies`), `YahooConnector` obtains the crumb once per process (cached, lock-guarded) and one refusal (`401`/`403`) drops it and retries once |
+| It is pinned | `YahooConnectorTests`: the quote URI carries `crumb=crumb-1` after the consent 404 and the getcrumb call; a refused pair is refreshed and retried (`crumb-2`), and the existing snapshot test now queues the flow — unit **776 / 0** |
+| It worked when the endpoint would answer | from a shell with a browser-ish agent, cookie jar, getcrumb and `v7/finance/quote?symbols=MSFT&crumb=…` returned **200** with the full quote payload |
+| The provider then refused | the first refreshes after the change answered a snapshot refusal of **429 TooManyRequests** on `…/v1/test/getcrumb` — Yahoo''s rate limit on that endpoint for this address, not a platform error |
+| What is unchanged | the refresh still reports per-source counts; statements still land (77 periods for MSFT); integration **170 / 0**; smoke **14 claims** |
+| Remaining | no `MarketStatistics` row yet. Either wait for Yahoo''s window (the crumb is cached once obtained) or add a free Finnhub key and decide to prefer it for quotes |
+
+**Image**: `piq/webapi:3.3.32`.

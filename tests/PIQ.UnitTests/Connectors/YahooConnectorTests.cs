@@ -1,3 +1,4 @@
+using System.Net;
 using PIQ.Domain.Connectors;
 using PIQ.Infrastructure.Connectors;
 using PIQ.Infrastructure.Connectors.Normalization;
@@ -169,7 +170,11 @@ public sealed class YahooConnectorTests
     [Fact]
     public async Task GetMarketStatistics_MapsQuotePayloadToTheCanonicalSnapshot()
     {
-        var http = new StubProviderHttpClient().Enqueue(QuotePayload);
+        // The quote is crumbed now (WI-0208): the consent host 404s and sets the cookie, getcrumb names the token.
+        var http = new StubProviderHttpClient()
+            .Throw(new ProviderTransportException("consent", "yahoo", "https://fc.yahoo.com", HttpStatusCode.NotFound))
+            .Enqueue("crumb-1")
+            .Enqueue(QuotePayload);
         var connector = CreateConnector(http);
 
         var response = await connector.GetMarketStatisticsAsync(
@@ -229,6 +234,43 @@ public sealed class YahooConnectorTests
         var exception = Assert.Throws<ProviderPayloadException>(() => new YahooPayloadReader().Read(response));
 
         Assert.Contains("no reader", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheQuoteCarriesTheCrumbYahooNowRequires()
+    {
+        // fc.yahoo.com answers 404 but sets the cookie the crumb is bound to; the transport raises on that 404, so the
+        // connector catches it and asks getcrumb for the token (WI-0208).
+        var http = new StubProviderHttpClient()
+            .Throw(new ProviderTransportException("consent", "yahoo", "https://fc.yahoo.com", HttpStatusCode.NotFound))
+            .Enqueue("crumb-1")
+            .Enqueue("""{ "quoteResponse": { "result": [ { "symbol": "TEST" } ] } }""");
+
+        var connector = CreateConnector(http);
+        await connector.GetMarketStatisticsAsync(new SecurityLookup("TEST"));
+
+        Assert.Equal(3, http.RequestedUris.Count);
+        Assert.Equal("https://fc.yahoo.com", http.RequestedUris[0]);
+        Assert.EndsWith("/v1/test/getcrumb", http.RequestedUris[1], StringComparison.Ordinal);
+        Assert.Contains("crumb=crumb-1", http.RequestedUris[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARefusedCrumbIsRefreshedOnceAndTheQuoteRetried()
+    {
+        var http = new StubProviderHttpClient()
+            .Throw(new ProviderTransportException("consent", "yahoo", "https://fc.yahoo.com", HttpStatusCode.NotFound))
+            .Enqueue("crumb-1")
+            .Throw(new ProviderTransportException("refused", "yahoo", "quote", HttpStatusCode.Unauthorized))
+            .Throw(new ProviderTransportException("consent", "yahoo", "https://fc.yahoo.com", HttpStatusCode.NotFound))
+            .Enqueue("crumb-2")
+            .Enqueue("""{ "quoteResponse": { "result": [ { "symbol": "TEST" } ] } }""");
+
+        var connector = CreateConnector(http);
+        await connector.GetMarketStatisticsAsync(new SecurityLookup("TEST"));
+
+        Assert.Contains("crumb=crumb-1", http.RequestedUris[2], StringComparison.Ordinal);
+        Assert.Contains("crumb=crumb-2", http.RequestedUris[5], StringComparison.Ordinal);
     }
 
     private static YahooConnector CreateConnector(StubProviderHttpClient http) =>

@@ -2670,9 +2670,11 @@ migration, package or capability; news is not per-symbol and is not claimed.**
   a fiscal label that a concept without one cannot erase. `SecEdgarPayloadReaderTests` pins it; the first configured refresh
   wrote **77 statement periods** for MSFT (FY2026 revenue 331 839 000 000, EPS 17.95), and a second refresh updated 5 and
   wrote no duplicate.
-* `WI-0208` | `P2` | **The Yahoo quote endpoint answers 401** — `query1.finance.yahoo.com/v7/finance/quote` refused the market
-  snapshot in the probe, so `MarketStatistics` stays empty and every market-dependent score reports its absence. A crumb/
-  cookie flow or another provider is the fix. Trigger: the first time market statistics are wanted.
+* `WI-0208` | `P2` | **The Yahoo quote endpoint answers 401** — `IN PROGRESS`: the crumb/cookie flow the endpoint now requires is
+  implemented (cookies on the shared handler, `/v1/test/getcrumb` cached per process, one refresh-and-retry on a refused pair) and
+  unit-tested; Yahoo then answered **429 TooManyRequests** on `getcrumb` from this IP, so no snapshot has landed yet. The code
+  is believed correct — the same flow answered **200** with the full quote from a shell — and the limit is the provider's, not
+  the platform's. Next: retry after Yahoo's window, or add a free Finnhub key and decide to prefer it for quotes.
 #### Refinement · The host names its data sources, and every connector reaches the router (`WI-0209`)
 
 *Session Context*: `Session: Stage-3-Wave-3.27-Refinement` — opened 2026-12-05 on the lead's "work on WI-0207"; it executes

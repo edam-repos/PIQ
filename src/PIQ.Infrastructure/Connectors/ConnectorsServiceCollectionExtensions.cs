@@ -45,6 +45,8 @@ public static class ConnectorsServiceCollectionExtensions
         services.TryAddSingleton(_ => new HttpClient(new System.Net.Http.SocketsHttpHandler
         {
             AutomaticDecompression = System.Net.DecompressionMethods.All,
+            CookieContainer = new System.Net.CookieContainer(),
+            UseCookies = true,
         })
         {
             Timeout = Timeout.InfiniteTimeSpan,
