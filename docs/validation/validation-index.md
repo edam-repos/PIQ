@@ -3320,3 +3320,17 @@ host sets the cookie even though it answers 404, `/v1/test/getcrumb` names the t
 | Remaining | no `MarketStatistics` row yet. Either wait for Yahoo''s window (the crumb is cached once obtained) or add a free Finnhub key and decide to prefer it for quotes |
 
 **Image**: `piq/webapi:3.3.32`.
+
+### Operational check · `WI-0208`, options 1 and 2 (2026-12-05)
+
+The lead chose **both**: retry Yahoo, and prepare a second source.
+
+| Check | Result |
+| :--- | :--- |
+| 1 — retry Yahoo | retried ~40 minutes later: still **429 TooManyRequests** on `/v1/test/getcrumb`, so no snapshot. The crumb flow itself remains implemented and unit-tested |
+| 2 — the second source | `FINNHUB_API_KEY` is now forwarded by `compose.hosted.yaml` (empty by default) and the key is already the placeholder in `appsettings.json`; the data-source page shows `finnhub configured=False` until a key is set |
+| 2 — the snapshot is no longer all-or-nothing | the refresh asks **every configured market-data provider in turn** for the snapshot and takes the first that writes, recording each refusal — so a configured Finnhub serves the snapshot while Yahoo is rate-limited, without naming a vendor in the application (`DEC-151` point 3) |
+| What is unchanged | statements still land (77 periods for MSFT); the refresh reports per source; unit **776 / 0**, integration **170 / 0**, smoke **14 claims** |
+| Remaining | the key itself: `FINNHUB_API_KEY=<key>` in `.env`, recreate, refresh. Nothing else is needed |
+
+**Image**: `piq/webapi:3.3.33`.

@@ -129,14 +129,29 @@ public sealed class OpportunityRefreshService : IOpportunityRefreshService
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            statisticsRows = await IngestAsync(
-                    () => market.GetMarketStatisticsAsync(lookup, cancellationToken),
-                    opportunityId,
-                    jobId,
-                    refused,
-                    "the market snapshot",
-                    cancellationToken)
-                .ConfigureAwait(false);
+            // The snapshot is best asked of every configured market provider in turn: one rate-limited source must not leave
+            // the snapshot empty while another can serve it (DEC-151 point 3, WI-0208).
+            foreach (var snapshotProvider in _registry.ResolveAll<IMarketDataProvider>(DataCategory.MarketData))
+            {
+                statisticsRows = await IngestAsync(
+                        () => snapshotProvider.GetMarketStatisticsAsync(lookup, cancellationToken),
+                        opportunityId,
+                        jobId,
+                        refused,
+                        $"the market snapshot from {snapshotProvider.Profile.DisplayName}",
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (statisticsRows > 0)
+                {
+                    break;
+                }
+            }
+
+            if (statisticsRows == 0 && !refused.Any(reason => reason.Contains("market snapshot", StringComparison.Ordinal)))
+            {
+                refused.Add("the market snapshot was not served: no configured market-data provider returned one.");
+            }
 
             if (market.Profile.Supports(ProviderCapability.Adjusted))
             {

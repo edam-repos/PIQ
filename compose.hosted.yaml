@@ -5,7 +5,7 @@
 # network, so the two compose projects behave as one solution without merging their lifecycles.
 #
 #   docker compose up -d                                   # the development group first: postgres, catalog, rabbitmq
-#   pwsh -File tools/Build-PiqImage.ps1                    # publish + build piq/webapi:3.3.32
+#   pwsh -File tools/Build-PiqImage.ps1                    # publish + build piq/webapi:3.3.33
 #   docker compose -f compose.hosted.yaml up -d            # the system of record + the API
 #   pwsh -File tools/Invoke-HostedSmokeTest.ps1            # the four facts `DEC-122` fixed, as numbers
 #
@@ -56,7 +56,7 @@ services:
     build:
       context: .artifacts/publish/webapi
       dockerfile: ../../deploy/Dockerfile
-    image: piq/webapi:3.3.32
+    image: piq/webapi:3.3.33
     container_name: piq-hosted-api
     restart: unless-stopped
     depends_on:
@@ -95,6 +95,9 @@ services:
       # operator names their contact identity in `.env` (see .env.example). An empty value keeps the current behaviour: the
       # refresh reports "no financial-statement provider" rather than failing.
       SEC_USER_AGENT: ${SEC_USER_AGENT:-}
+      # A free Finnhub key turns on a second market-data source (quotes and news, 60 requests/minute). The refresh tries
+      # each configured provider in turn for the snapshot, so a key here is a fallback for Yahoo's rate limits (WI-0208).
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
 
       # One replica, no scheduler: Hangfire writes to the system of record and N replicas would enqueue the
       # same jobs N times. A scaled deployment needs `WI-0160`, not a second cron.

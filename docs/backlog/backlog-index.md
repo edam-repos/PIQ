@@ -2674,7 +2674,7 @@ migration, package or capability; news is not per-symbol and is not claimed.**
   implemented (cookies on the shared handler, `/v1/test/getcrumb` cached per process, one refresh-and-retry on a refused pair) and
   unit-tested; Yahoo then answered **429 TooManyRequests** on `getcrumb` from this IP, so no snapshot has landed yet. The code
   is believed correct — the same flow answered **200** with the full quote from a shell — and the limit is the provider's, not
-  the platform's. Next: retry after Yahoo's window, or add a free Finnhub key and decide to prefer it for quotes.
+  the platform's. The retry still answered 429; the second source is ready — `FINNHUB_API_KEY` is forwarded by compose, the key is the only missing value, and the refresh now asks every configured market-data provider for the snapshot and takes the first that writes, so a key alone makes it work. **The key is the remaining line.**
 #### Refinement · The host names its data sources, and every connector reaches the router (`WI-0209`)
 
 *Session Context*: `Session: Stage-3-Wave-3.27-Refinement` — opened 2026-12-05 on the lead's "work on WI-0207"; it executes
