@@ -54,6 +54,68 @@ public sealed class SecEdgarPayloadReaderTests
         Assert.Equal("Q4", period.FiscalQuarter);
     }
 
+    [Fact]
+    public void TheBusinessSegmentAxisWinsWhenTheInstanceReportsBothAxes()
+    {
+        // A filer can report revenue by segment and by product; mixing them in one breakdown would double-count, so the
+        // higher level wins (WI-0211).
+        const string payload = """
+            <xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2025" xmlns:srt="http://fasb.org/srt/2025" xmlns:msft="http://www.microsoft.com/20260930">
+              <xbrli:context id="c-business">
+                <xbrli:period><xbrli:startDate>2026-07-01</xbrli:startDate><xbrli:endDate>2026-09-30</xbrli:endDate></xbrli:period>
+                <xbrli:entity><xbrli:segment><xbrldi:explicitMember xmlns:xbrldi="http://xbrl.org/2006/xbrldi" dimension="us-gaap:StatementBusinessSegmentsAxis">msft:CloudMember</xbrldi:explicitMember></xbrli:segment></xbrli:entity>
+              </xbrli:context>
+              <xbrli:context id="c-product">
+                <xbrli:period><xbrli:startDate>2026-07-01</xbrli:startDate><xbrli:endDate>2026-09-30</xbrli:endDate></xbrli:period>
+                <xbrli:entity><xbrli:segment><xbrldi:explicitMember xmlns:xbrldi="http://xbrl.org/2006/xbrldi" dimension="srt:ProductOrServiceAxis">msft:AzureMember</xbrldi:explicitMember></xbrli:segment></xbrli:entity>
+              </xbrli:context>
+              <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-business" unitRef="usd">100</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+              <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-product" unitRef="usd">60</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+            </xbrli:xbrl>
+            """;
+
+        var outcome = new SecEdgarPayloadReader().Read(SegmentPayload(payload));
+        var segment = Assert.Single(outcome.SegmentPerformances);
+
+        Assert.Equal("Cloud", segment.SegmentName);
+        Assert.Equal(100m, segment.Revenue);
+    }
+
+    [Fact]
+    public void TheProductAxisIsTheFallbackWhenTheInstanceReportsOnlyThat()
+    {
+        const string payload = """
+            <xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2025" xmlns:srt="http://fasb.org/srt/2025" xmlns:msft="http://www.microsoft.com/20260930">
+              <xbrli:context id="c-product">
+                <xbrli:period><xbrli:startDate>2026-07-01</xbrli:startDate><xbrli:endDate>2026-09-30</xbrli:endDate></xbrli:period>
+                <xbrli:entity><xbrli:segment><xbrldi:explicitMember xmlns:xbrldi="http://xbrl.org/2006/xbrldi" dimension="srt:ProductOrServiceAxis">msft:AzureMember</xbrldi:explicitMember></xbrli:segment></xbrli:entity>
+              </xbrli:context>
+              <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-product" unitRef="usd">60</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+            </xbrli:xbrl>
+            """;
+
+        var outcome = new SecEdgarPayloadReader().Read(SegmentPayload(payload));
+        var segment = Assert.Single(outcome.SegmentPerformances);
+
+        Assert.Equal("Azure", segment.SegmentName);
+        Assert.Equal(60m, segment.Revenue);
+    }
+
+    private static ProviderResponse SegmentPayload(string xml) => new()
+    {
+        ProviderId = SecEdgarConnector.ProviderId,
+        Category = DataCategory.FinancialStatements,
+        Format = ProviderPayloadFormat.Xbrl,
+        Dataset = ProviderDatasets.SecSegmentInstance,
+        Symbol = "TEST",
+        Payload = xml,
+        Provenance = new ProviderProvenance(
+            SecEdgarConnector.ProviderId,
+            "segment-instance",
+            "sec-edgar-public-terms-2026-11",
+            DateTimeOffset.UtcNow,
+            "unit-test"),
+    };
     private static ProviderResponse Payload(string json) => new()
     {
         ProviderId = SecEdgarConnector.ProviderId,

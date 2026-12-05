@@ -328,6 +328,19 @@ public sealed class SecEdgarConnector : ConnectorProviderBase, IFinancialDataPro
             return null;
         }
 
+        // A modern filing names its XBRL instance '<ticker>-<date>_htm.xml', and the index also lists the viewer's
+        // 'FilingSummary.xml' — which is XML, has no linkbase suffix, and carries no facts at all. Preferring the instance is
+        // what makes the segment read possible; the earlier rule skipped it and read the summary (WI-0211).
+        foreach (var file in files.EnumerateArray())
+        {
+            var name = file.GetStringOrNull("name");
+
+            if (name is not null && name.EndsWith("_htm.xml", StringComparison.OrdinalIgnoreCase))
+            {
+                return name;
+            }
+        }
+
         foreach (var file in files.EnumerateArray())
         {
             var name = file.GetStringOrNull("name");
@@ -337,12 +350,12 @@ public sealed class SecEdgarConnector : ConnectorProviderBase, IFinancialDataPro
                 continue;
             }
 
-            // The instance document is the only XBRL file without a presentation/label/calculation suffix.
+            // The remaining XBRL files are linkbases or the viewer's summary; neither is an instance document.
             if (name.EndsWith("_cal.xml", StringComparison.OrdinalIgnoreCase) ||
                 name.EndsWith("_def.xml", StringComparison.OrdinalIgnoreCase) ||
                 name.EndsWith("_lab.xml", StringComparison.OrdinalIgnoreCase) ||
                 name.EndsWith("_pre.xml", StringComparison.OrdinalIgnoreCase) ||
-                name.EndsWith("_htm.xml", StringComparison.OrdinalIgnoreCase))
+                string.Equals(name, "FilingSummary.xml", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }

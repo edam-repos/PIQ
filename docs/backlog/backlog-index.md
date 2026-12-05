@@ -2704,6 +2704,27 @@ migration, package or capability; news is not per-symbol and is not claimed.**
     image `piq/webapi:3.3.29`.
 
 ---
+#### The segment read (`WI-0211`, `DONE`)
+
+*Session Context*: continued from the `WI-0208` turn — the refresh reported `segmentRows = 0` with no refusal, so the payload
+was fetched and parsed but mapped nothing.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0211` | `P2` | The SEC segment read: the instance document, and one axis at a time | `DONE` |
+
+* `WI-0211` | `P2` | **Why segments were always zero, and the fix**
+  * *Cause*: `SecEdgarConnector.FindInstanceDocumentAsync` **skipped** `*_htm.xml` — the XBRL instance modern filings carry — and
+    returned the first other `.xml`, which in every SEC filing index is the viewer's **`FilingSummary.xml`**: XML with no facts,
+    so the reader's warning ("no business-segment or product/services revenue facts") was the only trace.
+  * *Fix*: the instance is preferred by name (`*_htm.xml`), and `FilingSummary.xml` is excluded from the fallback. The reader
+    also chooses **one axis**: revenue by business segment wins when the instance reports it, and the product/service axis is
+    the fallback, so the breakdown never mixes two levels of the same hierarchy (`SecEdgarPayloadReaderTests`, 2 facts).
+  * *Evidence*: the refresh now answers **`segmentRows = 12`**; the store holds **12** `SegmentPerformances` for MSFT and
+    `GET …/financials` serves them (largest `ServiceOther` 77 648 000 000, then `AgentsAndInfra` 76 795 000 000, `Azure`
+    33 165 000 000); unit **778**, integration **170**, smoke **14**; image `piq/webapi:3.3.34`.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker

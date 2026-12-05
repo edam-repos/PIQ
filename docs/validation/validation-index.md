@@ -3349,3 +3349,17 @@ With a free Finnhub key in the untracked `.env` (`FINNHUB_API_KEY`), the API was
 | Gates | render **15 / 104** as `pm` (light and dark), **14 / 81** as `analyst`; smoke **14 claims** |
 
 **Image**: `piq/webapi:3.3.33`. The key is untracked; if this transcript is shared, rotate it in the Finnhub dashboard and replace the `.env` line.
+
+### Operational check · `WI-0211`: the segment read (2026-12-05)
+
+The refresh reported `segmentRows = 0` with no refusal: the payload was fetched and parsed, and mapped nothing.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The cause | `FindInstanceDocumentAsync` skipped `*_htm.xml` and returned the first other `.xml` — the SEC index lists **`FilingSummary.xml`** first, which is XML with no facts. The reader's warning was the only trace |
+| The fix | the instance is preferred by name (`*_htm.xml`) and `FilingSummary.xml` is excluded; the reader picks **one** axis (business segment, else product/service) so levels are never mixed |
+| The facts | `SecEdgarPayloadReaderTests` (**+2**): both axes present → the business segment wins; only product → the product is used |
+| The outcome | refresh **`segmentRows = 12`**; the store holds **12** `SegmentPerformances` for MSFT and `GET …/financials` serves **77 periods / 12 segments** (largest `ServiceOther` 77 648 000 000, `AgentsAndInfra` 76 795 000 000, `Azure` 33 165 000 000) |
+| Gates | unit **778 / 0**, integration **170 / 0**, smoke **14 claims** |
+
+**Image**: `piq/webapi:3.3.34`.

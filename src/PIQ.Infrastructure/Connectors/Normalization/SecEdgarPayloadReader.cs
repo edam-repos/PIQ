@@ -217,7 +217,11 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
         var document = ParseXml(response);
         var symbol = response.Symbol ?? "unknown";
 
-        var segmentContexts = new Dictionary<string, (string Segment, DateOnly PeriodEnd)>(StringComparer.Ordinal);
+        // Two axes name revenue by segment, and they are different levels of the same hierarchy. Mixing them in one breakdown
+        // would double-count (a product member and the segment that contains it); the business-segment axis wins, and the
+        // product/service axis is the fallback for a filer that reports only that (WI-0211).
+        var businessContexts = new Dictionary<string, (string Segment, DateOnly PeriodEnd)>(StringComparer.Ordinal);
+        var productContexts = new Dictionary<string, (string Segment, DateOnly PeriodEnd)>(StringComparer.Ordinal);
 
         foreach (var context in document.Descendants().Where(element => element.Name.LocalName == "context"))
         {
@@ -239,6 +243,9 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                 continue;
             }
 
+            var dimensionValue = member.Attribute("dimension")?.Value ?? string.Empty;
+            var isBusinessSegment = dimensionValue.EndsWith("StatementBusinessSegmentsAxis", StringComparison.Ordinal);
+
             var periodEnd = context.Descendants()
                 .Where(element => element.Name.LocalName is "endDate" or "instant")
                 .Select(element => ProviderValues.ParseDate(element.Value))
@@ -249,10 +256,20 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                 continue;
             }
 
-            segmentContexts[identifier] = (FriendlySegmentName(member.Value), periodEnd.Value);
+            var label = (FriendlySegmentName(member.Value), periodEnd.Value);
+
+            if (isBusinessSegment)
+            {
+                businessContexts[identifier] = label;
+            }
+            else
+            {
+                productContexts[identifier] = label;
+            }
         }
 
-        var revenueBySegment = new Dictionary<(DateOnly PeriodEnd, string Segment), decimal>();
+        var revenueByBusiness = new Dictionary<(DateOnly PeriodEnd, string Segment), decimal>();
+        var revenueByProduct = new Dictionary<(DateOnly PeriodEnd, string Segment), decimal>();
 
         foreach (var fact in document.Root!.Elements())
         {
@@ -262,7 +279,26 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             }
 
             var contextReference = fact.Attribute("contextRef")?.Value;
-            if (contextReference is null || !segmentContexts.TryGetValue(contextReference, out var context))
+
+            if (contextReference is null)
+            {
+                continue;
+            }
+
+            // The axis is chosen by the facts that exist, not by the contexts that are declared: a filer may declare the
+            // business-segment axis and still report its revenue only by product/service (WI-0211).
+            var fromBusiness = businessContexts.TryGetValue(contextReference, out var business);
+            (string Segment, DateOnly PeriodEnd) context;
+
+            if (fromBusiness)
+            {
+                context = business;
+            }
+            else if (productContexts.TryGetValue(contextReference, out var product))
+            {
+                context = product;
+            }
+            else
             {
                 continue;
             }
@@ -272,8 +308,20 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                 continue;
             }
 
-            revenueBySegment[(context.PeriodEnd, context.Segment)] = revenue;
+            var key = (context.PeriodEnd, context.Segment);
+
+            if (fromBusiness)
+            {
+                revenueByBusiness[key] = revenue;
+            }
+            else
+            {
+                revenueByProduct[key] = revenue;
+            }
         }
+
+        // The higher level wins when it has facts; the product/service axis is the fallback.
+        var revenueBySegment = revenueByBusiness.Count > 0 ? revenueByBusiness : revenueByProduct;
 
         var latestPeriod = revenueBySegment.Count == 0
             ? (DateOnly?)null
