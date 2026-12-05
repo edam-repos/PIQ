@@ -545,6 +545,9 @@ audit trail) stays `PROPOSED`; it is **two waves**, destructive, needs its own L
 `docs/handoff/Wave-3-28-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
 remains the recommended non-destructive alternative.
 
+**Working preference (lead, 2026-12-05):** every answer about what comes next names a **recommendation** with its reason,
+not only a list of options — and a session close always ends with the suggested next step.
+
 **The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **37 work items
 remain `PROPOSED`** — registered in `docs/handoff/Programme-Close.md` §3 under six themes, each with the trigger that
 would make it worth doing. Nothing is scheduled, so a next session needs a **Level-1 decision** recorded as its own
