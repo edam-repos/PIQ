@@ -40,7 +40,15 @@ public static class ConnectorsServiceCollectionExtensions
         // invisible to Resolve/ResolveAll (the defect the data-source read found, WI-0209).
         // One client for every provider: per-call timeouts are applied with a linked token, and the quota
         // gate — not the socket lifetime — is what throttles requests.
-        services.TryAddSingleton(_ => new HttpClient { Timeout = Timeout.InfiniteTimeSpan });
+        // Decompression is on: the SEC answers gzip, and a handler that hands the bytes through as text produced
+        // "'0x1F' is an invalid start of a value" on the first configured refresh (WI-0207).
+        services.TryAddSingleton(_ => new HttpClient(new System.Net.Http.SocketsHttpHandler
+        {
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+        })
+        {
+            Timeout = Timeout.InfiniteTimeSpan,
+        });
         services.TryAddSingleton<IProviderHttpClient, ProviderHttpClient>();
 
         services.TryAddSingleton<YahooConnector>();

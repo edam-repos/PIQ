@@ -3269,3 +3269,20 @@ source that is not configured is a stated absence) and closes the composition de
 
 **Gates**: Release **0 / 0**; unit **773** (772 + 1 registration fact); integration **170** (168 + 2); render **15 / 104** as
 `pm` (light and dark) and **14 / 81** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.29`; seam **7**.
+
+### Operational check · `WI-0207` and the first configured refresh (2026-12-05)
+
+*The lead asked to execute `WI-0207`.* `SEC_USER_AGENT` was set to the operator's contact identity (this machine's git
+identity: **Eduardo Sobrino esobrino@openk.com**) in the untracked `.env`; compose forwards it; the API was recreated.
+
+| Check | Result |
+| :--- | :--- |
+| The source is configured | `GET /api/connectors` as `pm`: `sec-edgar configured=True` — and **all six** connectors are now listed (`yahoo`, `finnhub` ×2, `sec-edgar`, `fred`, `news-rss`) |
+| The refresh reaches the SEC | the first configured refresh no longer says *"no financial-statement provider"*; it fails at the ingestion step, which proves the provider, the request and the parse |
+| Defect fixed on the way (1) | the shared `HttpClient` had no automatic decompression: the SEC answers **gzip**, and the payload died on `'0x1F' is an invalid start of a value`. `SocketsHttpHandler { AutomaticDecompression = All }` |
+| Defect fixed on the way (2) | each `IngestAsync` left its entities tracked, so the second payload in one request (segments after statements) collided with the first; the service now clears the change tracker per payload |
+| Defect remaining | one SEC company-facts payload yields two `FinancialPeriod` rows with the same deterministic key — EF refuses to attach them: *"another instance with the same key value for {'FinancialPeriodId'} is already being tracked"*. Logged as **`WI-0210`** |
+| Suites after the fixes | unit **773 / 0**, integration **170 / 0** |
+
+**No statement row was written.** The honest state: the provider is reachable and configured; the remaining defect is in the
+period mapping, not the configuration.

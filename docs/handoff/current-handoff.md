@@ -14,7 +14,7 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | **Wave status** | **`DONE`** — `WAVE-3.27` refined: every connector reaches the router (a `TryAdd` defect had hidden the SEC, FRED and the news feeds from `Resolve`), and the app names each data source with whether it is configured (2026-12-05). **No wave is defined ahead**: `WI-0207` needs the operator's `SEC_USER_AGENT`, `WI-0208` a working quote source, the purge `DEC-152`. Stages 1–3 remain closed: **53 waves, 166 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
 | **Completed in this session** | **The host names its data sources — and every connector now reaches the router** (`WI-0209`): `GET /api/connectors` (`Opportunity.Read`) lists each source with its categories, configured flag and provenance feed, and Settings gains a **Data sources** section, so a missing kind of fact has a visible reason · the read exposed a composition defect: `AddPiqConnectors` used `TryAdd` for `IConnectorProvider`, which keeps only the first registration, so the router saw Yahoo alone and the SEC, FRED, Finnhub and RSS were invisible to `Resolve`/`ResolveAll`; every connector now registers with `AddSingleton` · controlled probe: with `SEC_USER_AGENT` set the SEC reads **configured**, removed it reads not configured (no SEC request made; state restored) · **1 registration + 3 unit + 2 integration facts**, render **15 routes / 104 assertions** as `pm` (SEC `data-configured=false`, Yahoo `true`) and **14 / 81** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.29` |
-| **Next work item** | **`WI-0207` is one line for you**: set `SEC_USER_AGENT=Your Name your@email` in `.env`, recreate the API, refresh a ticker — the wiring is proved and the statements should arrive. Then `WI-0208` (a quote source that answers), then `WI-0136`. The purge (`WI-0196`) needs `DEC-152` |
+| **Next work item** | **`WI-0210`** — one SEC company-facts payload produces two `FinancialPeriod` rows with the same deterministic key, which EF refuses to attach; that is the last defect between a configured SEC and reported periods in the store (`WI-0207` is configured and proved to reach the SEC). Then `WI-0208` (the Yahoo quote 401) and `WI-0136` |
 
 ---
 
@@ -555,6 +555,12 @@ integration**, analyst render **12 routes / 71 assertions** with the new `opport
 audit trail) stays `PROPOSED`; it is **two waves**, destructive, needs its own Level-1 decision (proposed `DEC-149`, seed
 `docs/handoff/Wave-3-28-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
 remains the recommended non-destructive alternative.
+
+**`WI-0207` was executed (2026-12-05).** `SEC_USER_AGENT` is set to the operator's own contact identity from this machine's git
+config (`Eduardo Sobrino esobrino@openk.com`) in the untracked `.env`; `/api/connectors` now reports `sec-edgar` configured
+and the refresh reaches the SEC. Two defects fell out and are fixed — no automatic decompression (the SEC answers gzip) and a
+change tracker that leaked entities between payloads. The last defect is the period mapping, logged as `WI-0210`: one payload
+yields two `FinancialPeriod` rows with the same key and EF refuses to attach them. **No statement row was written yet.**
 
 **Working preference (lead, 2026-12-05):** every answer about what comes next names a **recommendation** with its reason,
 not only a list of options — and a session close always ends with the suggested next step.

@@ -2658,10 +2658,17 @@ migration, package or capability; news is not per-symbol and is not claimed.**
 ---
 #### Discovered by the refresh probe (`PROPOSED`, not executed)
 
-* `WI-0207` | `P2` | **The hosted group configures no financial-statement provider** — `SEC_USER_AGENT` is absent from `.env`. The
-  wiring was **fixed and proved** by `WI-0209` (every connector now reaches the router; a controlled value flips the SEC to
-  *configured*), so only the operator's contact identity remains: set the key, recreate the API, refresh a ticker. Trigger:
-  the first time reported periods are wanted on the hosted store.
+* `WI-0207` | `P2` | **The SEC statement provider: configured, decompressed, one ingest defect left** — `SEC_USER_AGENT` is now
+  set (the operator's contact identity, from this machine's git identity, in the untracked `.env`), so `/api/connectors` shows
+  `sec-edgar` configured and the refresh reaches the SEC. Two defects fell out of the first real call and are fixed: the shared
+  `HttpClient` had no automatic decompression (`'0x1F'` — the SEC answers gzip) and each `IngestAsync` left its entities
+  tracked for the next one in the same scope. **Statements still do not land**, because one SEC company-facts payload produces
+  two `FinancialPeriod` rows with the same deterministic key, which EF refuses to attach (`WI-0210`).
+* `WI-0210` | `P2` | **The SEC statement payload attaches two periods with one key** — the first configured refresh reached the
+  SEC, parsed, and failed at `FinancialPeriod`: *"another instance with the same key value for {'FinancialPeriodId'} is
+  already being tracked"*. The normalizer (or the reader) maps two facts to one deterministic period id within a single
+  payload; the fix is to deduplicate the drafts by key (or correct the reader's period mapping). Trigger: the first reported
+  periods — that is, now.
 * `WI-0208` | `P2` | **The Yahoo quote endpoint answers 401** — `query1.finance.yahoo.com/v7/finance/quote` refused the market
   snapshot in the probe, so `MarketStatistics` stays empty and every market-dependent score reports its absence. A crumb/
   cookie flow or another provider is the fix. Trigger: the first time market statistics are wanted.
