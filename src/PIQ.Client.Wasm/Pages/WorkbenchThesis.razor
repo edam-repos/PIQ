@@ -317,6 +317,78 @@ else
                 }
             </ul>
 
+            @* WAVE-3.26 (DEC-150): the evidence behind one assumption is recorded, not implied — the platform recomputes the
+               health and the review flag from what is recorded here. *@
+            @if (CanAuthor)
+            {
+                <div class="piq-thesis-evidence" data-role="thesis-evidence">
+                    <h3 class="piq-zone-subheading">Record evidence for an assumption</h3>
+                    <p class="piq-muted">
+                        The platform recomputes the thesis health from the evidence recorded here. An evaluation needs a
+                        date once the status is no longer <code>Unverified</code>, and a wrong status is the platform's
+                        refusal, not a corrected number.
+                    </p>
+
+                    @foreach (var meter in board.Meters)
+                    {
+                        var draft = EvidenceDraftFor(meter);
+
+                        <div class="piq-sample-row piq-evidence-row" data-assumption="@meter.AssumptionId">
+                            <span class="piq-evidence-statement">@(string.IsNullOrWhiteSpace(meter.Statement) ? "No statement recorded" : meter.Statement)</span>
+
+                            <label class="piq-field" for="evidence-status-@meter.AssumptionId">
+                                <span>Status</span>
+                                <select id="evidence-status-@meter.AssumptionId" @bind="draft.Status">
+                                    @foreach (var status in EvidenceStatuses)
+                                    {
+                                        <option value="@status">@status</option>
+                                    }
+                                </select>
+                            </label>
+
+                            <label class="piq-field" for="evidence-confidence-@meter.AssumptionId">
+                                <span>Confidence (0–100)</span>
+                                <input id="evidence-confidence-@meter.AssumptionId"
+                                       type="number"
+                                       min="0"
+                                       max="100"
+                                       @bind="draft.Confidence" />
+                            </label>
+
+                            <label class="piq-field" for="evidence-date-@meter.AssumptionId">
+                                <span>Evaluated</span>
+                                <input id="evidence-date-@meter.AssumptionId" type="date" @bind="draft.EvaluatedAt" />
+                            </label>
+
+                            <button type="button"
+                                    class="piq-button"
+                                    data-action="record-evidence"
+                                    disabled="@(evidenceSaving is not null)"
+                                    @onclick="() => RecordEvidenceAsync(meter)">
+                                Record evidence
+                            </button>
+                        </div>
+                    }
+
+                    @if (evidenceProblem is not null)
+                    {
+                        <p class="piq-absent piq-thesis-problem" role="alert">@evidenceProblem</p>
+                    }
+
+                    @if (evidenceNote is not null)
+                    {
+                        <p class="piq-muted piq-thesis-evidence-note">@evidenceNote</p>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="piq-muted piq-thesis-evidence-readonly">
+                    Recording evidence needs the <code>Thesis.Modify</code> capability; your account reads the measured
+                    assumptions and cannot change what they were measured against.
+                </p>
+            }
+
             <p class="piq-muted">
                 The same recorded rows drawn as a diagram, grouped by their recorded status:
                 <a class="piq-button" href="@($"thesis-map/{OpportunityId}")">Open the thesis map</a>
@@ -396,6 +468,101 @@ else
         else
         {
             <p class="piq-absent">@(expectationsProblem ?? "The recorded expectations could not be read.")</p>
+        }
+
+        @* WAVE-3.26 (DEC-150): an expectation is the yardstick the thesis is later measured against; the platform records the
+           instant, the open status and, when the outcome is known, the variance. The client derives no band from it. *@
+        @if (CanAuthor)
+        {
+            <div class="piq-thesis-expectation" data-role="thesis-expectation">
+                <h3 class="piq-zone-subheading">Record an expectation</h3>
+                <p class="piq-muted">
+                    The platform records the instant, the open status and, when the outcome is known, the variance. A
+                    submission that repeats an unresolved expectation is answered with that row rather than duplicated.
+                </p>
+
+                <div class="piq-sample-row">
+                    <label class="piq-field" for="expectation-type">
+                        <span>Measure</span>
+                        <input id="expectation-type"
+                               list="piq-expectation-measures"
+                               @bind="draftExpectationType"
+                               placeholder="Revenue"
+                               autocomplete="off" />
+                    </label>
+
+                    <datalist id="piq-expectation-measures">
+                        <option value="Revenue"></option>
+                        <option value="EarningsPerShare"></option>
+                        <option value="GrossMargin"></option>
+                    </datalist>
+
+                    <label class="piq-field" for="expectation-value">
+                        <span>Expected value</span>
+                        <input id="expectation-value" type="number" step="0.01" @bind="draftExpectationValue" />
+                    </label>
+
+                    <button type="button"
+                            class="piq-button piq-button-primary"
+                            data-action="submit-expectation"
+                            disabled="@expectationSaving"
+                            @onclick="SubmitExpectationAsync">
+                        @(expectationSaving ? "Recording…" : "Record expectation")
+                    </button>
+                </div>
+
+                @if (OpenExpectations.Count > 0)
+                {
+                    <h3 class="piq-zone-subheading">Record an outcome</h3>
+                    <p class="piq-muted">
+                        What actually happened to a recorded expectation. The status names the direction of the value, not
+                        whether it was good news.
+                    </p>
+
+                    @foreach (var expectation in OpenExpectations)
+                    {
+                        <div class="piq-sample-row piq-expectation-row" data-expectation="@expectation.ExpectationId">
+                            <span class="piq-expectation-statement">
+                                @expectation.ExpectationType — expected
+                                @expectation.ExpectedValue.ToString("0.##", CultureInfo.InvariantCulture)
+                            </span>
+
+                            <label class="piq-field" for="outcome-@expectation.ExpectationId">
+                                <span>Realised</span>
+                                <input id="outcome-@expectation.ExpectationId"
+                                       type="number"
+                                       step="0.01"
+                                       @bind="outcomeDrafts[expectation.ExpectationId]" />
+                            </label>
+
+                            <button type="button"
+                                    class="piq-button"
+                                    data-action="record-outcome"
+                                    disabled="@(outcomeSaving == expectation.ExpectationId)"
+                                    @onclick="() => RecordOutcomeAsync(expectation)">
+                                Record outcome
+                            </button>
+                        </div>
+                    }
+                }
+
+                @if (expectationProblem is not null)
+                {
+                    <p class="piq-absent piq-thesis-problem" role="alert">@expectationProblem</p>
+                }
+
+                @if (expectationNote is not null)
+                {
+                    <p class="piq-muted piq-thesis-expectation-note">@expectationNote</p>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="piq-muted piq-thesis-expectation-readonly">
+                Recording an expectation needs the <code>Thesis.Modify</code> capability; your account reads what the
+                platform recorded and the bands it derived.
+            </p>
         }
     </section>
 
@@ -486,7 +653,36 @@ else
     private string? draftTransitionReason;
     private bool moving;
     private string? transitionProblem;
-    private string? transitionNote;
+    private string? transitionNote;    private static readonly string[] EvidenceStatuses = ["Unverified", "Validated", "Challenged", "Contradicted"];
+
+    private readonly Dictionary<Guid, EvidenceDraft> evidenceDrafts = new();
+    private Guid? evidenceSaving;
+    private string? evidenceProblem;
+    private string? evidenceNote;
+
+    private string? draftExpectationType;
+    private decimal draftExpectationValue;
+    private bool expectationSaving;
+    private Guid? outcomeSaving;
+    private string? expectationProblem;
+    private string? expectationNote;
+    private readonly Dictionary<Guid, decimal> outcomeDrafts = new();
+
+    /// <summary>The recorded expectations that still have no outcome, so a control is offered only where one can be recorded.</summary>
+    private IReadOnlyList<RecordedExpectation> OpenExpectations =>
+        (expectations?.Expectations ?? [])
+        .Where(expectation => string.Equals(expectation.Status, "Open", StringComparison.OrdinalIgnoreCase))
+        .ToArray();
+
+    /// <summary>The evidence form's draft for one assumption, seeded from the recorded meter the first time it is drawn.</summary>
+    private sealed class EvidenceDraft
+    {
+        public string Status { get; set; } = "Unverified";
+
+        public decimal Confidence { get; set; }
+
+        public DateTime? EvaluatedAt { get; set; }
+    }
 
     /// <summary>Canonical opportunity identifier from the route.</summary>
     [Parameter]
@@ -577,6 +773,8 @@ else
             {
                 ResetDraft();
             }
+
+            SeedOutcomeDrafts();
         }
         finally
         {
@@ -765,6 +963,212 @@ else
         finally
         {
             moving = false;
+        }
+    }
+
+    /// <summary>
+    /// The evidence form's draft for one assumption, seeded from the recorded meter: a reader starts from what was
+    /// recorded, and the form is the only thing that changes it (<c>WAVE-3.26</c>, <c>DEC-150</c>).
+    /// </summary>
+    /// <param name="meter">The recorded meter the row belongs to.</param>
+    /// <returns>The draft, created on first use.</returns>
+    private EvidenceDraft EvidenceDraftFor(PiqAssumptionMeter meter)
+    {
+        if (!evidenceDrafts.TryGetValue(meter.AssumptionId, out var draft))
+        {
+            draft = new EvidenceDraft
+            {
+                Status = string.IsNullOrWhiteSpace(meter.Status) ? "Unverified" : meter.Status,
+                Confidence = meter.Confidence,
+                EvaluatedAt = meter.LastEvaluatedDate,
+            };
+
+            evidenceDrafts[meter.AssumptionId] = draft;
+        }
+
+        return draft;
+    }
+
+    /// <summary>
+    /// Records the evidence behind one assumption (<c>WAVE-3.26</c>, <c>DEC-150</c>): posts the status, the confidence and
+    /// the evaluation date, replaces the thesis with the answer so the meters and the review flag follow, and shows the
+    /// platform's refusal — a status it will not accept, or an evaluation with no date — as its own reason.
+    /// </summary>
+    /// <param name="meter">The recorded assumption the row belongs to.</param>
+    /// <returns>Nothing; the outcome is shown beneath the form.</returns>
+    private async Task RecordEvidenceAsync(PiqAssumptionMeter meter)
+    {
+        if (thesis is not { } recorded)
+        {
+            return;
+        }
+
+        var draft = EvidenceDraftFor(meter);
+        var status = (draft.Status ?? string.Empty).Trim();
+
+        if (!string.Equals(status, "Unverified", StringComparison.OrdinalIgnoreCase) && draft.EvaluatedAt is null)
+        {
+            evidenceProblem = "The platform requires an evaluation date once the status is no longer Unverified.";
+            evidenceNote = null;
+            return;
+        }
+
+        evidenceSaving = meter.AssumptionId;
+        evidenceProblem = null;
+        evidenceNote = null;
+
+        using var activity = Diagnostics.BeginActivity($"Record evidence for {opportunity?.Symbol ?? "thesis"}");
+
+        try
+        {
+            var answer = await Api.RecordAssumptionEvidenceAsync(
+                recorded.ThesisId,
+                meter.AssumptionId,
+                status,
+                Clamp(draft.Confidence),
+                draft.EvaluatedAt);
+
+            if (!answer.IsSuccess || answer.Value is not { } updated)
+            {
+                evidenceProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without recording the evidence.";
+                return;
+            }
+
+            thesis = updated;
+            board = PiqAssumptionBoard.From(thesis);
+            evidenceDrafts.Clear();
+            evidenceNote = string.Format(
+                CultureInfo.InvariantCulture,
+                "Evidence recorded for \"{0}\": {1} at {2:0.##}.",
+                meter.Statement,
+                status,
+                Clamp(draft.Confidence));
+        }
+        finally
+        {
+            evidenceSaving = null;
+        }
+    }
+
+    /// <summary>
+    /// Records one expectation (<c>WAVE-3.26</c>, <c>DEC-150</c>): the measure and the value, then re-reads the governance
+    /// state so the record and any assessment are the platform's, not the client's.
+    /// </summary>
+    /// <returns>Nothing; the outcome is shown beneath the form.</returns>
+    private async Task SubmitExpectationAsync()
+    {
+        var type = (draftExpectationType ?? string.Empty).Trim();
+
+        if (type.Length == 0)
+        {
+            expectationProblem = "Enter the measure the expectation is about, for example Revenue.";
+            expectationNote = null;
+            return;
+        }
+
+        expectationSaving = true;
+        expectationProblem = null;
+        expectationNote = null;
+
+        using var activity = Diagnostics.BeginActivity(
+            $"Record expectation {type} for {opportunity?.Symbol ?? "opportunity"}");
+
+        try
+        {
+            var answer = await Api.SubmitExpectationAsync(OpportunityId, type, draftExpectationValue);
+
+            if (!answer.IsSuccess || answer.Value is not { } recorded)
+            {
+                expectationProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without recording the expectation.";
+                return;
+            }
+
+            expectationNote = string.Format(
+                CultureInfo.InvariantCulture,
+                "Expectation recorded: {0} at {1:0.##} ({2}).",
+                recorded.ExpectationType,
+                recorded.ExpectedValue,
+                recorded.Status);
+
+            draftExpectationType = null;
+            draftExpectationValue = 0m;
+
+            await ReloadExpectationsAsync();
+        }
+        finally
+        {
+            expectationSaving = false;
+        }
+    }
+
+    /// <summary>
+    /// Records what happened to one expectation (<c>WAVE-3.26</c>, <c>DEC-150</c>): the realised value, from which the
+    /// platform records the variance and the status, then re-reads the governance state.
+    /// </summary>
+    /// <param name="expectation">The recorded expectation being resolved.</param>
+    /// <returns>Nothing; the outcome is shown beneath the form.</returns>
+    private async Task RecordOutcomeAsync(RecordedExpectation expectation)
+    {
+        outcomeSaving = expectation.ExpectationId;
+        expectationProblem = null;
+        expectationNote = null;
+
+        using var activity = Diagnostics.BeginActivity(
+            $"Record outcome {expectation.ExpectationType} for {opportunity?.Symbol ?? "opportunity"}");
+
+        try
+        {
+            var actual = outcomeDrafts.TryGetValue(expectation.ExpectationId, out var drafted)
+                ? drafted
+                : expectation.ExpectedValue;
+
+            var answer = await Api.RecordExpectationOutcomeAsync(
+                OpportunityId,
+                expectation.ExpectationId,
+                actual);
+
+            if (!answer.IsSuccess || answer.Value is not { } recorded)
+            {
+                expectationProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without recording the outcome.";
+                return;
+            }
+
+            expectationNote = string.Format(
+                CultureInfo.InvariantCulture,
+                "Outcome recorded: realised {0:0.##} — {1} (variance {2:0.##}).",
+                recorded.ActualValue,
+                recorded.Status,
+                recorded.Variance);
+
+            await ReloadExpectationsAsync();
+        }
+        finally
+        {
+            outcomeSaving = null;
+        }
+    }
+
+    /// <summary>Re-reads the expectation governance state after a write, so the panel binds the platform's record.</summary>
+    /// <returns>Nothing.</returns>
+    private async Task ReloadExpectationsAsync()
+    {
+        var answer = await Api.GetExpectationsAsync(OpportunityId);
+
+        expectations = answer.Value;
+        expectationsProblem = Problem(answer);
+        scenario = PiqExpectationPanel.From(expectations?.LatestAssessment);
+        SeedOutcomeDrafts();
+    }
+
+    /// <summary>Seeds an outcome draft per recorded expectation, so the form starts from the expected value.</summary>
+    private void SeedOutcomeDrafts()
+    {
+        foreach (var expectation in expectations?.Expectations ?? [])
+        {
+            outcomeDrafts.TryAdd(expectation.ExpectationId, expectation.ExpectedValue);
         }
     }
 }

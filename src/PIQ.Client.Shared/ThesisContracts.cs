@@ -250,3 +250,18 @@ public sealed record ThesisCatalystSubmission(
 /// <param name="TargetState">State to move to; the platform refuses a move its sequence does not allow.</param>
 /// <param name="Reason">Why the thesis is moving; recorded with the actor and the transition.</param>
 public sealed record ThesisTransitionSubmission(ThesisLifecycleState TargetState, string Reason);
+
+/// <summary>
+/// The body <c>POST /api/thesis/{thesisId}/assumptions/evidence</c> accepts (<c>WAVE-3.26</c>, <c>DEC-150</c>): the
+/// assumption the evidence applies to, the status it supports, the confidence and when it was evaluated. The platform
+/// requires an evaluation date once the status is no longer <c>Unverified</c>.
+/// </summary>
+/// <param name="AssumptionId">Assumption the evidence applies to.</param>
+/// <param name="ValidationStatus">One of Unverified, Validated, Challenged, Contradicted.</param>
+/// <param name="ConfidenceScore">Confidence after the evaluation (0–100).</param>
+/// <param name="EvaluatedAt">When the evidence was evaluated; the platform defaults it to now when omitted.</param>
+public sealed record ThesisEvidenceSubmission(
+    Guid AssumptionId,
+    string ValidationStatus,
+    decimal ConfidenceScore,
+    DateTime? EvaluatedAt);

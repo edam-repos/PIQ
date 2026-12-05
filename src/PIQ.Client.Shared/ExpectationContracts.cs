@@ -72,3 +72,19 @@ public sealed record ExpectationGovernanceState(
     decimal PredictabilityScore,
     IReadOnlyList<RecordedExpectation> Expectations,
     RecordedExpectationAssessment? LatestAssessment);
+
+/// <summary>
+/// The body <c>POST /api/opportunities/{opportunityId}/expectations</c> accepts (<c>WAVE-3.26</c>, <c>DEC-150</c>): the
+/// measure and the value. The platform records the instant, the open status and (later) the variance; the client derives
+/// nothing.
+/// </summary>
+/// <param name="ExpectationType">Measure the expectation is about, for example <c>Revenue</c>.</param>
+/// <param name="ExpectedValue">Value expected.</param>
+public sealed record ExpectationSubmission(string ExpectationType, decimal ExpectedValue);
+
+/// <summary>
+/// The body <c>POST /api/opportunities/{opportunityId}/expectations/{expectationId}/outcome</c> accepts
+/// (<c>WAVE-3.26</c>, <c>DEC-150</c>): the realised value, from which the platform records the variance and the status.
+/// </summary>
+/// <param name="ActualValue">Value realised.</param>
+public sealed record ExpectationOutcome(decimal ActualValue);

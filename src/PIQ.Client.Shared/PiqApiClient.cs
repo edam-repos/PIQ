@@ -289,6 +289,122 @@ public sealed class PiqApiClient
                 cancellationToken)
             .ConfigureAwait(false);
     }
+    /// <summary>
+    /// Records the evidence behind one assumption (<c>WAVE-3.26</c>, <c>DEC-150</c>): posts the status, the confidence and
+    /// the evaluation date to <c>POST /api/thesis/{thesisId}/assumptions/evidence</c> and binds the thesis it answers with,
+    /// so the meters and the review flag follow the recorded rule. The platform refuses an evaluation with no date.
+    /// </summary>
+    /// <param name="thesisId">Thesis that holds the assumption.</param>
+    /// <param name="assumptionId">Assumption the evidence applies to.</param>
+    /// <param name="validationStatus">Recorded status the evidence supports.</param>
+    /// <param name="confidenceScore">Confidence after the evaluation (0–100).</param>
+    /// <param name="evaluatedAt">When the evidence was evaluated.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The thesis as recorded after the evidence, or the reason it was refused.</returns>
+    public async Task<PiqResult<RecordedThesis>> RecordAssumptionEvidenceAsync(
+        Guid thesisId,
+        Guid assumptionId,
+        string validationStatus,
+        decimal confidenceScore,
+        DateTime? evaluatedAt,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<RecordedThesis>.Failure(0, "Not signed in. Sign in to record evidence.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"api/thesis/{thesisId}/assumptions/evidence");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+        request.Content = JsonContent.Create(
+            new ThesisEvidenceSubmission(assumptionId, validationStatus, confidenceScore, evaluatedAt),
+            options: PiqClientJson.Options);
+
+        return await SendAsync<RecordedThesis, RecordedThesis>(
+                request,
+                (statusCode, body) => PiqResult<RecordedThesis>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Records one expectation against an opportunity (<c>WAVE-3.26</c>, <c>DEC-150</c>): the measure and the value, with
+    /// the recorded instant and open status supplied by the platform. A submission that repeats an unresolved expectation
+    /// is answered with that row and writes nothing.
+    /// </summary>
+    /// <param name="opportunityId">Opportunity the expectation is about.</param>
+    /// <param name="expectationType">Measure the expectation is about.</param>
+    /// <param name="expectedValue">Value expected.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded expectation, or the platform's reason.</returns>
+    public Task<PiqResult<RecordedExpectation>> SubmitExpectationAsync(
+        Guid opportunityId,
+        string expectationType,
+        decimal expectedValue,
+        CancellationToken cancellationToken = default) =>
+        SendPostAsync<ExpectationSubmission, RecordedExpectation>(
+            $"api/opportunities/{opportunityId}/expectations",
+            new ExpectationSubmission(expectationType, expectedValue),
+            "Not signed in. Sign in to record an expectation.",
+            cancellationToken);
+
+    /// <summary>
+    /// Records what actually happened to one expectation (<c>WAVE-3.26</c>, <c>DEC-150</c>): the realised value, from which
+    /// the platform records the variance and the status. A different value on an already-resolved expectation is the
+    /// platform's <c>409</c>, shown as its reason.
+    /// </summary>
+    /// <param name="opportunityId">Opportunity the expectation belongs to.</param>
+    /// <param name="expectationId">Expectation being resolved.</param>
+    /// <param name="actualValue">Value realised.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded expectation, or the platform's reason.</returns>
+    public Task<PiqResult<RecordedExpectation>> RecordExpectationOutcomeAsync(
+        Guid opportunityId,
+        Guid expectationId,
+        decimal actualValue,
+        CancellationToken cancellationToken = default) =>
+        SendPostAsync<ExpectationOutcome, RecordedExpectation>(
+            $"api/opportunities/{opportunityId}/expectations/{expectationId}/outcome",
+            new ExpectationOutcome(actualValue),
+            "Not signed in. Sign in to record an outcome.",
+            cancellationToken);
+
+    /// <summary>
+    /// Posts a body to a route and binds the answer, through the one boundary every client write uses
+    /// (<c>WAVE-3.26</c>): one credential pair, one refusal shape, one trace line.
+    /// </summary>
+    /// <typeparam name="TBody">Request body contract.</typeparam>
+    /// <typeparam name="TResult">Answer contract, which is also the success value.</typeparam>
+    /// <param name="path">The route.</param>
+    /// <param name="body">The body to post.</param>
+    /// <param name="signedOutReason">What to say when nobody is signed in.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The answer, or the platform's reason.</returns>
+    private async Task<PiqResult<TResult>> SendPostAsync<TBody, TResult>(
+        string path,
+        TBody body,
+        string signedOutReason,
+        CancellationToken cancellationToken)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<TResult>.Failure(0, signedOutReason);
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, path);
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+        request.Content = JsonContent.Create(body, options: PiqClientJson.Options);
+
+        return await SendAsync<TResult, TResult>(
+                request,
+                (statusCode, answer) => PiqResult<TResult>.Success(answer, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
     /// <summary>Reads the recorded expectations of an opportunity and the latest assessment they supported.</summary>    /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The expectation state, or the reason it could not be read.</returns>

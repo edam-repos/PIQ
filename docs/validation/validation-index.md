@@ -3153,3 +3153,55 @@ evidence/expectation surfaces remain `WAVE-3.26`.
 * **The fixture thesis is now `Validated` with one recorded assumption**, left by the probe; `down -v` deletes it, and the
   render check recreates a bare one when the store has none.
 * **Assumption evidence and expectations remain `WAVE-3.26`** (`WI-0203` … `WI-0205`), authorized by the same decision.
+
+## WAVE-3.26 · Work Items `WI-0203`, `WI-0204`, `WI-0205` (validated 2026-12-05)
+
+*Session*: `Stage-3-Wave-3.26` — the wave split out of `WAVE-3.24`/`WAVE-3.25`, opened on the lead's "next?". *Scope*: the
+rest of the thesis document — assumption evidence, the expectation submit/outcome forms, and the proof pass — all
+**authorized by `DEC-150`** with no new decision. **No new table, migration, package, capability or BFF.**
+
+### Assumption evidence (`WI-0203`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| Evidence is recorded against one recorded assumption | host probe: `pm` posted to `POST /api/thesis/{id}/assumptions/evidence` and the thesis answered with that assumption `Unverified/55 → Challenged/35` |
+| The status needs an evaluation date, and the form says so first | `ThesisEvidenceAndExpectationsTests.AnEvaluationWithNoDateIsRefusedBeforeTheCallOnceTheStatusIsNotUnverified` (the client guard and the platform's refusal path); the control seeds its date from the recorded evaluation |
+| Only recorded assumptions get a control | `TheEvidenceControlSitsInsideTheCapabilityCheckAndOnlyOverRecordedAssumptions` (`@foreach (var meter in board.Meters)`); an empty board shows no form at all |
+| An `analyst` is offered none and is refused | probe: analyst evidence **403**; render check as `analyst`: **0** evidence controls and `.piq-thesis-evidence-readonly` naming `Thesis.Modify` |
+| The meter and the flag follow the recorded rule | the probe's answer carried the new status and confidence, and the page replaces the thesis with it (the board is rebuilt from the answer) |
+
+### Expectations (`WI-0204`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| An expectation is recorded with its measure and value | probe: `pm` posted `Revenue / 100` to `POST /api/opportunities/{id}/expectations`; the answer is `status = Open`, `expectationId` returned |
+| An outcome records the realised value, variance and status | probe: `pm` posted `105` to `…/{id}/outcome`; the answer is `actual = 105`, `variance = 5`, `status = Exceeded` |
+| Only an open expectation offers an outcome control | `AnOutcomeIsOfferedOnlyForAnExpectationStillOpen` (`Status == "Open"` filter); a resolved row is history and the platform refuses a different value with **409** |
+| A blank measure is refused before the call, the platform's refusal is shown otherwise | `AnExpectationIsSubmittedWithItsMeasureAndValueThroughTheOpportunityRoute` (`Enter the measure the expectation is about`), and both handlers assign `ProblemDetail` |
+| An `analyst` is offered none and is refused | probe: analyst expectation **403**; render check: **0** submit/outcome controls and `.piq-thesis-expectation-readonly` naming the capability |
+| The bands stay the platform's | the panel still binds `PiqExpectationPanel.From` and re-reads the governance state after each write (`ReloadExpectationsAsync`); the client derives no band |
+
+### The proof pass (`WI-0205`)
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **766 passed / 0 failed** — 760 plus **6** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **165 passed / 0 failed** — unchanged (the routes' 401/403/400/409 facts are already pinned) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm` | **14 routes / 100 assertions**, exit 0 (light and dark) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` (the analyst) | **13 routes / 77 assertions**, exit 0 |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.27`**, id `sha256:c606db8db44c382a3ebc47644546e335ac4f87b4561a84eff78663573aca4ef7`, **158 168 904 B**, **350 files** |
+
+### Limits
+
+* **The health score follows the next assessment**, not the evidence call: `POST …/assessments` (`Analytics.Execute`) is
+  what recomputes it; the evidence call records the facts the assessment reads.
+* **The expectation forms offer the platform's own vocabulary** — a measure name is free text and stored normalised; the
+  datalist suggests common measures rather than inventing a closed list.
+* **An outcome on a resolved expectation is the platform's 409**, shown as its reason; the client does not offer the control
+  for one that is no longer `Open`.
+* **The fixture thesis now records `Challenged/35` evidence and one resolved `Revenue` expectation** (the probe);
+  `down -v` deletes them, and the render check recreates a bare thesis with one assumption when the store has none.
+* **No new table, migration, package, capability or BFF**; the credential limit (`WI-0097`) is unchanged.

@@ -157,7 +157,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.23` | The Whole Request Line | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.24` | A Thesis You Can State | `EPIC-111`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.25` | The Thesis Moves Through Its Lifecycle | `EPIC-111`, `EPIC-106` | 1 | `DONE` |
-| **Stage 3** | `WAVE-3.26` | The Rest of the Thesis Document | `EPIC-111`, `EPIC-106` | 3 | `PROPOSED` |
+| **Stage 3** | `WAVE-3.26` | The Rest of the Thesis Document | `EPIC-111`, `EPIC-106` | 3 | `DONE` |
 
 ---
 
@@ -2602,16 +2602,15 @@ constraints as `WAVE-3.24`: no new table, migration, package, capability or BFF;
 
 ### WAVE-3.26: The Rest of the Thesis Document (`EPIC-111`, `EPIC-106`)
 
-*Session Context*: none yet — split out of `WAVE-3.24` and `WAVE-3.25` at their closes. **Authorized by `DEC-150`**, whose
-points 1 and 3 cover every thesis write; the session that takes it records its section and needs no new decision.
+*Session Context*: `Session: Stage-3-Wave-3.26` — single wave, opened 2026-12-05 on the lead's "next?"; entry item `WI-0203`. **Authorized by `DEC-150`**, so no new decision was needed.
 *Focus*: assumption evidence, the expectation submit/outcome forms, and the evidence pass for the whole authoring path.
-*Wave Status*: `PROPOSED` — seed `docs/handoff/Wave-3-26-Kickoff.md`.
+*Wave Status*: `DONE` — `WI-0203` … `WI-0205` complete and validated 2026-12-05 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-26.md`). Release **0 warnings / 0 errors**; unit **766 passed / 0 failed**; integration **165 passed / 0 failed**; render check **14 routes / 100 assertions** in each theme as `pm` (**13 / 77** as `analyst`); image `piq/webapi:3.3.27`; seam **7 checks, exit 0**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0203` | `P2` | An assumption is challenged with recorded evidence | `PROPOSED` |
-| `WI-0204` | `P2` | An expectation is submitted, and its outcome recorded | `PROPOSED` |
-| `WI-0205` | `P2` | Prove the authoring path where it matters, and record it | `PROPOSED` |
+| `WI-0203` | `P2` | An assumption is challenged with recorded evidence | `DONE` |
+| `WI-0204` | `P2` | An expectation is submitted, and its outcome recorded | `DONE` |
+| `WI-0205` | `P2` | Prove the authoring path where it matters, and record it | `DONE` |
 
 * `WI-0203` — each recorded assumption gains an evidence control (status, confidence, evaluated date) over
   `POST /api/thesis/{id}/assumptions/evidence`; the health meter and the review flag follow the recorded rule.

@@ -262,7 +262,7 @@ if ($canAuthorThesis) {
             thesisStatement     = 'The render fixture thesis: stated so the workbench has something to author and to move.'
             confidenceScore     = 40
             predictabilityScore = 50
-            assumptions         = @()
+            assumptions         = @(@{ statement = 'The render fixture records one assumption so evidence can be recorded for it.'; validationStatus = 'Unverified'; confidenceScore = 55; lastEvaluatedDate = $null })
             risks               = @()
             catalysts           = @()
         }
@@ -593,6 +593,11 @@ $thesisAssertions = if ($canAuthorThesis) {
         @{ type = 'count'; selector = '[data-role=thesis-transition]'; atLeast = 1; description = 'the workbench offers the lifecycle control (DEC-150)' }
         @{ type = 'count'; selector = '#thesis-transition-reason'; atLeast = 1; description = 'the move requires a reason' }
         @{ type = 'count'; selector = '[data-action=transition-thesis]'; atLeast = 1; description = 'the move is one control' }
+        @{ type = 'count'; selector = '[data-role=thesis-evidence]'; atLeast = 1; description = 'the workbench offers the assumption evidence control (DEC-150)' }
+        @{ type = 'count'; selector = '[data-action=record-evidence]'; atLeast = 1; description = 'evidence is recorded per assumption' }
+        @{ type = 'count'; selector = '[data-role=thesis-expectation]'; atLeast = 1; description = 'the workbench offers the expectation form (DEC-150)' }
+        @{ type = 'count'; selector = '#expectation-value'; atLeast = 1; description = 'the expectation form takes a value' }
+        @{ type = 'count'; selector = '[data-action=submit-expectation]'; atLeast = 1; description = 'the expectation is one control' }
     )
 } else {
     @(
@@ -600,6 +605,8 @@ $thesisAssertions = if ($canAuthorThesis) {
         @{ type = 'text'; selector = '.piq-thesis-readonly'; contains = 'Thesis.Modify'; description = 'the page names the capability authoring needs' }
         @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=transition-thesis], #thesis-transition-reason').length"; equals = 0; description = 'an account without Thesis.Modify is offered no lifecycle control (DEC-150)' }
         @{ type = 'text'; selector = '.piq-thesis-transition-readonly'; contains = 'Thesis.Modify'; description = 'the page names the capability the move needs' }
+        @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=record-evidence], [data-action=submit-expectation], [data-action=record-outcome]').length"; equals = 0; description = 'an account without Thesis.Modify is offered no evidence or expectation control (DEC-150)' }
+        @{ type = 'text'; selector = '.piq-thesis-expectation-readonly'; contains = 'Thesis.Modify'; description = 'the page names the capability the expectation needs' }
     )
 }
 
