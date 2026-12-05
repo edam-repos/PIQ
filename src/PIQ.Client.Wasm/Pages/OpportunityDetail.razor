@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject PiqApiClient Api
 @inject PiqSessionState Session
+@inject PiqDiagnostics Diagnostics
 
 <PageTitle>@(item is null ? "PIQ · Opportunity" : $"PIQ · {item.Symbol}")</PageTitle>
 
@@ -31,8 +32,31 @@ else if (item is { } opportunity)
             <PiqStatusTag Label="Sector" Value="@opportunity.Sector" />
             <PiqStatusTag Label="Lifecycle" Value="@opportunity.Thesis.LifecycleState.ToString()" />
             <a class="piq-button" href="@($"dashboard/{opportunity.OpportunityId}")">Six-zone dashboard</a>
+
+            @* WAVE-3.27 (DEC-151): the record is filled on request, through the same providers and ingestion path the
+               scheduled jobs use, because the hosted group runs no scheduler. *@
+            @if (CanRefresh)
+            {
+                <button type="button"
+                        class="piq-button"
+                        data-action="refresh-ticker"
+                        disabled="@refreshing"
+                        @onclick="RefreshAsync">
+                    @(refreshing ? "Refreshing…" : "Refresh this ticker")
+                </button>
+            }
         </div>
     </header>
+
+    @if (refreshProblem is not null)
+    {
+        <p class="piq-absent piq-refresh-problem" role="alert">@refreshProblem</p>
+    }
+
+    @if (refreshNote is not null)
+    {
+        <p class="piq-muted piq-refresh-note">@refreshNote</p>
+    }
 
     <section class="piq-panel">
         <h2>Living thesis</h2>
@@ -72,9 +96,19 @@ else if (item is { } opportunity)
     private string? problem;
     private bool loading;
 
+    private bool refreshing;
+    private string? refreshProblem;
+    private string? refreshNote;
+
     /// <summary>Canonical opportunity identifier from the route.</summary>
     [Parameter]
     public Guid OpportunityId { get; set; }
+
+    /// <summary>
+    /// Whether this principal may fill the record (<c>Opportunity.Update</c>, <c>DEC-151</c> point 4). The token carries the
+    /// capability, the server enforces it, and the page offers the action only when it holds it.
+    /// </summary>
+    private bool CanRefresh => Session.Credentials.Can(PiqClientCapabilities.OpportunityUpdate);
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
@@ -119,6 +153,51 @@ else if (item is { } opportunity)
         finally
         {
             loading = false;
+        }
+    }
+
+    /// <summary>
+    /// Fills the ticker's record from the configured providers (<c>WAVE-3.27</c>, <c>DEC-151</c>) and reports what each source
+    /// wrote. An unconfigured provider is a stated absence in the answer, not a failed refresh; one action, one diagnostics
+    /// group (<c>DEC-147</c>).
+    /// </summary>
+    /// <returns>Nothing; the outcome is shown beneath the header.</returns>
+    private async Task RefreshAsync()
+    {
+        refreshing = true;
+        refreshProblem = null;
+        refreshNote = null;
+
+        using var activity = Diagnostics.BeginActivity($"Refresh {item?.Symbol ?? "ticker"}");
+
+        try
+        {
+            var answer = await Api.RefreshOpportunityAsync(OpportunityId);
+
+            if (!answer.IsSuccess || answer.Value is not { } refreshed)
+            {
+                refreshProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without refreshing the ticker.";
+                return;
+            }
+
+            var written = string.Format(
+                CultureInfo.InvariantCulture,
+                "Refreshed {0}: {1} profile, {2} snapshot, {3} bar, {4} statement and {5} segment row(s) written.",
+                refreshed.Symbol,
+                refreshed.ProfileRows,
+                refreshed.StatisticsRows,
+                refreshed.BarRows,
+                refreshed.StatementRows,
+                refreshed.SegmentRows);
+
+            refreshNote = refreshed.Refused.Count == 0
+                ? written
+                : written + " Not covered: " + string.Join("; ", refreshed.Refused);
+        }
+        finally
+        {
+            refreshing = false;
         }
     }
 }

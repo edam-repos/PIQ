@@ -158,6 +158,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.24` | A Thesis You Can State | `EPIC-111`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.25` | The Thesis Moves Through Its Lifecycle | `EPIC-111`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.26` | The Rest of the Thesis Document | `EPIC-111`, `EPIC-106` | 3 | `DONE` |
+| **Stage 3** | `WAVE-3.27` | A Tracked Ticker Can Be Refreshed | `EPIC-111`, `EPIC-103`, `EPIC-105` | 1 | `DONE` |
 
 ---
 
@@ -2620,11 +2621,55 @@ constraints as `WAVE-3.24`: no new table, migration, package, capability or BFF;
   host probe on a disposable opportunity, the closure record, and the image bump.
 
 ---
+### WAVE-3.27: A Tracked Ticker Can Be Refreshed (`EPIC-111`, `EPIC-103`, `EPIC-105`)
+
+*Session Context*: `Session: Stage-3-Wave-3.27` — single wave, opened 2026-12-05 by `DEC-151` (accepted) on the lead's
+"next?" after the refresh was recommended; entry item `WI-0206`, last allocated `WI-0205`.
+*Focus*: one tracked ticker's record can be filled on request — its profile and market statistics, 90 days of bars, its
+reported statement periods and segments — through the same connectors and the same single ingestion path the scheduled jobs
+use, because the hosted group runs no scheduler and onboarding reads only the identity and the bars. **No new table,
+migration, package or capability; news is not per-symbol and is not claimed.**
+*Wave Status*: `DONE` — `WI-0206` complete and validated 2026-12-05 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-27.md`). Release **0 warnings / 0 errors**; unit **769 passed / 0 failed**; integration **168 passed / 0 failed**; render check **15 routes / 101 assertions** as `pm` (**14 / 78** as `analyst`); image `piq/webapi:3.3.28`; seam **7 checks, exit 0**. The probe logged `WI-0207` (no `SEC_USER_AGENT`) and `WI-0208` (Yahoo quote 401) as `PROPOSED`, not executed.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0206` | `P2` | A tracked ticker's statements, bars and snapshot can be refreshed on request | `DONE` |
+
+#### The refresh (`DEC-151`)
+
+* `WI-0206` | `P2` | **A tracked ticker can be refreshed**
+  * *Description*: `POST /api/opportunities/{id}/refresh` under `Opportunity.Update` reads the opportunity, resolves the
+    configured market-data and financial-data providers, and hands each payload to `ICanonicalIngestionService` with
+    `JobId = "refresh:{principal}"`: the security profile, the market statistics, 90 days of daily bars when the provider
+    serves adjusted series, the reported `10-K`/`10-Q` periods and the segment breakdown. Each source is best effort; the
+    answer reports the rows each wrote and the reasons any were refused. The client gains `RefreshOpportunityAsync` and a
+    **Refresh this ticker** action on the opportunity detail page for a principal holding `Opportunity.Update`.
+  * *Acceptance Criteria*: `pm`/`admin` refresh a tracked ticker and the answer reports per-source counts; the stored record
+    gains the reported periods and segments the provider returned, through ingestion and attributed to the actor;
+    an unconfigured provider is a stated absence rather than a failure of the others; an unknown id is 404, an `analyst` 403,
+    anonymous 401; a repeat refresh of an unchanged payload writes nothing; no new table, migration, package or capability.
+  * *Status*: `DONE` (WAVE-3.27, 2026-12-05)
+  * *Evidence*: `OpportunityRefreshService` + `OpportunityRefreshResult`, `POST /api/opportunities/{id}/refresh` under
+    `Opportunity.Update`, `PiqApiClient.RefreshOpportunityAsync`, and **Refresh this ticker** on the detail page gated on
+    `Opportunity.Update`; **3 unit + 3 integration facts**; render **15 routes / 101 assertions** as `pm`, **14 / 78** as
+    `analyst`; host probe on MSFT: **200**, `profileRows 1`, `barRows 5`, with the two refusals that became `WI-0207` and
+    `WI-0208`; image `piq/webapi:3.3.28`. Full evidence: `docs/validation/validation-index.md` § `WAVE-3.27`.
+
+---
+#### Discovered by the refresh probe (`PROPOSED`, not executed)
+
+* `WI-0207` | `P2` | **The hosted group configures no financial-statement provider** — `SEC_USER_AGENT` is absent from `.env`, so
+  `SecEdgarConnector` is unregistered by configuration and a refresh reports *"No financial-statement provider is
+  configured on this host."* Compose now forwards the key (empty by default); an operator sets their contact identity and
+  re-runs a refresh. Trigger: the first time reported periods are wanted on the hosted store.
+* `WI-0208` | `P2` | **The Yahoo quote endpoint answers 401** — `query1.finance.yahoo.com/v7/finance/quote` refused the market
+  snapshot in the probe, so `MarketStatistics` stays empty and every market-dependent score reports its absence. A crumb/
+  cookie flow or another provider is the fix. Trigger: the first time market statistics are wanted.
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-27-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-28-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -2736,6 +2781,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.24: A Thesis You Can State (`DEC-150` -> WI-0201; delivers `WI-0112`'s statement path)
       └── WAVE-3.25: The Thesis Moves Through Its Lifecycle (`DEC-150` -> WI-0202)
       └── WAVE-3.26: The Rest of the Thesis Document (`DEC-150` -> WI-0203..WI-0205)
+      └── WAVE-3.27: A Tracked Ticker Can Be Refreshed (`DEC-151` -> WI-0206)
 ```
 
 ---

@@ -138,3 +138,25 @@ public sealed record ThesisSummary(
     int RiskCount,
     int CatalystCount,
     DateTime? LastHealthAssessmentAt);
+
+/// <summary>
+/// What one refresh wrote for a ticker (<c>WAVE-3.27</c>, <c>DEC-151</c>): the canonical rows each source contributed and the
+/// sources that were not configured or were refused. An unconfigured provider is a stated absence, not a failed refresh.
+/// </summary>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Authoritative ticker symbol.</param>
+/// <param name="ProfileRows">Rows the security profile contributed.</param>
+/// <param name="StatisticsRows">Rows the market snapshot contributed.</param>
+/// <param name="BarRows">Rows the daily series contributed.</param>
+/// <param name="StatementRows">Rows the reported statement periods contributed.</param>
+/// <param name="SegmentRows">Rows the segment breakdown contributed.</param>
+/// <param name="Refused">Sources that were not configured or refused, with the reason.</param>
+public sealed record OpportunityRefresh(
+    Guid OpportunityId,
+    string Symbol,
+    int ProfileRows,
+    int StatisticsRows,
+    int BarRows,
+    int StatementRows,
+    int SegmentRows,
+    IReadOnlyList<string> Refused);

@@ -585,6 +585,26 @@ $archiveRoutes = @(
 )
 # WAVE-3.24 (DEC-150): the workbench authors the thesis for a principal holding Thesis.Modify, and names the capability it
 # needs otherwise. One route, its assertions chosen by the identity the check signed in as.
+# WAVE-3.27 (DEC-151): the detail page fills the ticker's record for a principal holding Opportunity.Update, and offers no
+# action to one that does not.
+$refreshAssertions = if ($canArchive) {
+    @(
+        @{ type = 'count'; selector = '[data-action=refresh-ticker]'; atLeast = 1; description = 'the detail page offers the refresh to a principal holding Opportunity.Update (DEC-151)' }
+    )
+} else {
+    @(
+        @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=refresh-ticker]').length"; equals = 0; description = 'an account without Opportunity.Update is offered no refresh action' }
+    )
+}
+
+$routes += @(
+    @{
+        name       = 'detail-refresh'
+        path       = "/opportunities/$opportunityId"
+        waitFor    = 'h1'
+        assertions = @($refreshAssertions)
+    }
+)
 $thesisAssertions = if ($canAuthorThesis) {
     @(
         @{ type = 'count'; selector = '[data-role=thesis-editor]'; atLeast = 1; description = 'the workbench offers the thesis editor to a principal holding Thesis.Modify (DEC-150)' }

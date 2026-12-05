@@ -141,6 +141,28 @@ public static class OpportunityEndpoints
                 "Restores an archived ticker: it returns to the list and is polled again, with the same identifier. " +
                 "A repeat call is a no-op. Requires the Opportunity.Update capability.");
 
+        // WAVE-3.27 (DEC-151): the hosted group runs no scheduler and onboarding reads only the identity and the bars, so a
+        // ticker would stay a bare quote. This route fills its record through the same connectors and the same single
+        // ingestion path the scheduled jobs use, one ticker at a time, and reports what each source wrote.
+        opportunities.MapPost("/{opportunityId:guid}/refresh", async (
+                Guid opportunityId,
+                HttpContext http,
+                IOpportunityRefreshService refresh,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await refresh
+                    .RefreshAsync(opportunityId, Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result is null ? OpportunityNotFound(opportunityId) : Results.Ok(result);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityUpdate)
+            .WithName("RefreshOpportunity")
+            .WithSummary(
+                "Fills a tracked ticker's record from the configured providers: the security profile, the market snapshot, " +
+                "90 days of daily bars, the reported statement periods and the segment breakdown, all through the single " +
+                "ingestion path. An unconfigured provider is reported rather than assumed. Requires the Opportunity.Update " +
+                "capability.");
         opportunities.MapGet("/{opportunityId:guid}", async (
                 Guid opportunityId,
                 IOpportunityQueryService service,

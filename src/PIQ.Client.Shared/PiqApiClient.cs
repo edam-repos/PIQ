@@ -164,6 +164,34 @@ public sealed class PiqApiClient
         CancellationToken cancellationToken = default) =>
         SendLifecycleAsync($"api/opportunities/{opportunityId}/restore", cancellationToken);
 
+    /// <summary>
+    /// Fills a tracked ticker''s record (<c>WAVE-3.27</c>, <c>DEC-151</c>): posts to
+    /// <c>POST /api/opportunities/{id}/refresh</c>, which reads the profile, the market snapshot, 90 days of bars and the
+    /// reported statements and segments through the single ingestion path and answers per-source counts. An unconfigured
+    /// provider is reported in <see cref="OpportunityRefresh.Refused"/> rather than failing the refresh.
+    /// </summary>
+    /// <param name="opportunityId">The tracked ticker to refresh.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>What was written, or the platform's reason.</returns>
+    public async Task<PiqResult<OpportunityRefresh>> RefreshOpportunityAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<OpportunityRefresh>.Failure(0, "Not signed in. Sign in to refresh a ticker.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/opportunities/{opportunityId}/refresh");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<OpportunityRefresh, OpportunityRefresh>(
+                request,
+                (statusCode, body) => PiqResult<OpportunityRefresh>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
     /// <summary>Reads one recorded opportunity.</summary>    /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The opportunity, or the reason it could not be read.</returns>

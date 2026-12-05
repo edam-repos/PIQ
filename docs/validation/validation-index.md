@@ -3205,3 +3205,50 @@ rest of the thesis document — assumption evidence, the expectation submit/outc
 * **The fixture thesis now records `Challenged/35` evidence and one resolved `Revenue` expectation** (the probe);
   `down -v` deletes them, and the render check recreates a bare thesis with one assumption when the store has none.
 * **No new table, migration, package, capability or BFF**; the credential limit (`WI-0097`) is unchanged.
+
+## WAVE-3.27 · Work Item `WI-0206` (validated 2026-12-05)
+
+*Session*: `Stage-3-Wave-3.27` — opened by `DEC-151` (accepted) on the lead's "next?" after refresh was recommended. *Scope*:
+one tracked ticker's record can be filled on request through the existing connectors and the single ingestion path, because
+the hosted group runs no scheduler and onboarding reads only the identity and the bars. **No new table, migration, package
+or capability.**
+
+### The refresh (`DEC-151`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| A principal holding `Opportunity.Update` refreshes one ticker and sees what each source wrote | host probe: `pm` posted `/api/opportunities/{MSFT}/refresh` — **200** with `profileRows = 1`, `barRows = 5`, `statementRows = 0`, `statisticsRows = 0` and the two refusals below |
+| The write goes through ingestion and is attributed to the actor | `OpportunityRefreshService` hands every payload to `ICanonicalIngestionService` with `JobId = "refresh:{principal}"`; the probe's five bars are canonical rows, not a side write |
+| An unconfigured source is a stated absence, not a failed refresh | the same answer's `refused`: *"the market snapshot was refused: Provider 'yahoo' answered 401 Unauthorized…"* and *"No financial-statement provider is configured on this host."* — the profile and bars were still written |
+| News is not claimed | `DEC-151` point 2 and the service's comment: the RSS request carries no ticker, so the refresh does not pretend to collect it |
+| The route is refused to the wrong caller | `OpportunityRefreshRouteTests`: anonymous **401**, `analyst` **403**, unknown id **404** (integration **168**) |
+| The client offers the action only to an account that can track | `OpportunityRefreshTests` (three facts: the POST with both credentials and no body, the unsigned refusal, and the page's `data-action="refresh-ticker"` inside `CanRefresh`); render check as `pm` **15 routes / 101 assertions** with the control, as `analyst` **14 / 78** without it |
+| The note distinguishes what was written from what was not | the page prints the per-source counts and appends `Not covered:` with the refusals |
+
+### The two discoveries (logged, not executed)
+
+| WI | Finding |
+| :--- | :--- |
+| `WI-0207` | The hosted group carries no `SEC_USER_AGENT`, so `SecEdgarConnector` is unregistered by configuration — the refresh's financial half needs an operator's contact identity. Compose now forwards the key, empty by default. |
+| `WI-0208` | The Yahoo v7 quote endpoint answers **401**, so the market snapshot is never recorded and every market-dependent score reports its absence. |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **769 passed / 0 failed** — 766 plus **3** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **168 passed / 0 failed** — 165 plus **3** |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm` | **15 routes / 101 assertions**, exit 0 (light and dark) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` (the analyst) | **14 routes / 78 assertions**, exit 0 |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.28`**, id `sha256:4231cbef2391c0021271af1329c1807424c2e14b74edf55ed3a19d1e3e73c6f5`, **158 174 698 B**, **350 files** |
+
+### Limits
+
+* **The statement half needs configuration, not code.** The route asks the provider; with no `SEC_USER_AGENT` there is no
+  provider to ask, and it says so (`WI-0207`).
+* **The market snapshot is refused by the provider itself** (`WI-0208`); the refresh reports it rather than retrying silently.
+* **News is out of scope** — it is not per-symbol.
+* **A refresh is idempotent by the ingestion fingerprints**: a second run of an unchanged payload writes nothing.
