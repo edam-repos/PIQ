@@ -3286,3 +3286,21 @@ identity: **Eduardo Sobrino esobrino@openk.com**) in the untracked `.env`; compo
 
 **No statement row was written.** The honest state: the provider is reachable and configured; the remaining defect is in the
 period mapping, not the configuration.
+
+### `WI-0210` and the first reported periods (2026-12-05)
+
+*After `WI-0207` configured the SEC, the first call failed at the period mapping.* The reader keyed periods by
+`(end, fiscal year, fiscal quarter)` while a `FinancialPeriod`'s identity is `DeterministicGuid("sec-edgar|statement|{symbol}|{end}")`
+— so a payload repeating an end date produced two rows with one key and EF refused to attach them.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A repeated end date is one period | `SecEdgarPayloadReaderTests.ARepeatedEndDateBecomesOnePeriodCarryingTheMostRecentlyFiledFacts`: two `Revenues` facts and two `GrossProfit` facts for one end date yield **one** period, with the later filed value (1200/600) and the fiscal label `2026`/`Q4` — a concept without a label no longer erases it |
+| The statements reach the store | first configured refresh after the fix: `statementRows = 77`; the store holds **77** `FinancialPeriods` for MSFT (FY2026 revenue **331 839 000 000**, EPS **17.95**; 2027 Q1 92 279 000 000 / 4.92) |
+| The API serves them | `GET /api/opportunities/{MSFT}/financials`: **77 periods**, 1 year-over-year comparison, 0 segments |
+| A second refresh is idempotent | it answered `statementRows = 5` (the five rows whose fiscal label changed) and wrote no duplicate: still **77** periods |
+| The transport and the tracker fixes hold | `SEC_USER_AGENT` configured; the SEC payload parses (gzip decompression) and statements-then-segments in one request no longer collide (the tracker is cleared per payload) |
+| Suites | unit **774 / 0** (773 + the reader fact), integration **170 / 0**, smoke **14 claims** |
+| Remaining | the market snapshot: Yahoo's v7 quote endpoint answers **401** (`WI-0208`); segments: the SEC's segment request yields nothing this reader maps, so `segmentRows = 0` |
+
+**Images**: `piq/webapi:3.3.31` (decompression, per-payload tracker, end-date period mapping).

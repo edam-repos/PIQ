@@ -85,7 +85,11 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             return Empty(response, symbol, "The payload carries no us-gaap concept block.");
         }
 
-        var byPeriod = new Dictionary<PeriodKey, Dictionary<string, decimal>>();
+        // One row per period END DATE, because that is what the row's deterministic identity is built from: a payload that
+        // repeats an end date under different fiscal labels (the SEC does) would otherwise produce two periods with one key,
+        // which EF refuses to attach (WI-0210).
+        var byPeriod = new Dictionary<DateOnly, Dictionary<string, decimal>>();
+        var fiscalByPeriod = new Dictionary<DateOnly, (int? Year, string? Quarter)>();
 
         foreach (var concept in concepts.EnumerateObject())
         {
@@ -124,12 +128,25 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                     }
 
                     var fiscalYear = fact.GetDecimalOrNull("fy") is { } year ? (int)year : (int?)null;
-                    var key = new PeriodKey(end.Value, fiscalYear, fact.GetStringOrNull("fp"));
 
-                    if (!byPeriod.TryGetValue(key, out var values))
+                    if (!byPeriod.TryGetValue(end.Value, out var values))
                     {
                         values = new Dictionary<string, decimal>(StringComparer.Ordinal);
-                        byPeriod[key] = values;
+                        byPeriod[end.Value] = values;
+                    }
+
+                    // The filing that carries the fiscal label supplies it; a concept without one (gross profit often is)
+                    // must not erase a label another concept already gave this period.
+                    var fiscalQuarter = fact.GetStringOrNull("fp");
+                    if (fiscalByPeriod.TryGetValue(end.Value, out var known))
+                    {
+                        fiscalByPeriod[end.Value] = (
+                            fiscalYear ?? known.Year,
+                            string.IsNullOrWhiteSpace(fiscalQuarter) ? known.Quarter : fiscalQuarter);
+                    }
+                    else
+                    {
+                        fiscalByPeriod[end.Value] = (fiscalYear, fiscalQuarter);
                     }
 
                     // EDGAR lists a concept's facts oldest filing first, so later facts overwrite earlier
@@ -142,11 +159,11 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
         var periods = new List<FinancialPeriod>();
         var warnings = new List<string>();
 
-        foreach (var (key, values) in byPeriod.OrderBy(entry => entry.Key.PeriodEnd))
+        foreach (var (periodEnd, values) in byPeriod.OrderBy(entry => entry.Key))
         {
             if (!values.TryGetValue("revenue", out var revenue))
             {
-                warnings.Add($"Period ending {key.PeriodEnd:yyyy-MM-dd}: no revenue concept; statement skipped.");
+                warnings.Add($"Period ending {periodEnd:yyyy-MM-dd}: no revenue concept; statement skipped.");
                 continue;
             }
 
@@ -161,10 +178,10 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             periods.Add(new FinancialPeriod
             {
                 FinancialPeriodId = DeterministicGuid.Create(
-                    $"{ProviderId}|statement|{symbol}|{key.PeriodEnd:yyyy-MM-dd}"),
-                PeriodEndDate = key.PeriodEnd.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-                FiscalQuarter = ProviderValues.Truncate(key.FiscalQuarter, 32),
-                FiscalYear = key.FiscalYear?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    $"{ProviderId}|statement|{symbol}|{periodEnd:yyyy-MM-dd}"),
+                PeriodEndDate = periodEnd.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                FiscalQuarter = ProviderValues.Truncate(fiscalByPeriod[periodEnd].Quarter, 32),
+                FiscalYear = fiscalByPeriod[periodEnd].Year?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 Revenue = revenue,
                 GrossProfit = grossProfit,
                 GrossMarginPercent = revenue == 0m ? 0m : grossProfit / revenue * 100m,
@@ -474,5 +491,4 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
         };
 
     /// <summary>Statement period identity: period end, fiscal year and fiscal period label.</summary>
-    private readonly record struct PeriodKey(DateOnly PeriodEnd, int? FiscalYear, string? FiscalQuarter);
 }

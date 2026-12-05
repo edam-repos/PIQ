@@ -14,7 +14,7 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | **Wave status** | **`DONE`** — `WAVE-3.27` refined: every connector reaches the router (a `TryAdd` defect had hidden the SEC, FRED and the news feeds from `Resolve`), and the app names each data source with whether it is configured (2026-12-05). **No wave is defined ahead**: `WI-0207` needs the operator's `SEC_USER_AGENT`, `WI-0208` a working quote source, the purge `DEC-152`. Stages 1–3 remain closed: **53 waves, 166 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
 | **Completed in this session** | **The host names its data sources — and every connector now reaches the router** (`WI-0209`): `GET /api/connectors` (`Opportunity.Read`) lists each source with its categories, configured flag and provenance feed, and Settings gains a **Data sources** section, so a missing kind of fact has a visible reason · the read exposed a composition defect: `AddPiqConnectors` used `TryAdd` for `IConnectorProvider`, which keeps only the first registration, so the router saw Yahoo alone and the SEC, FRED, Finnhub and RSS were invisible to `Resolve`/`ResolveAll`; every connector now registers with `AddSingleton` · controlled probe: with `SEC_USER_AGENT` set the SEC reads **configured**, removed it reads not configured (no SEC request made; state restored) · **1 registration + 3 unit + 2 integration facts**, render **15 routes / 104 assertions** as `pm` (SEC `data-configured=false`, Yahoo `true`) and **14 / 81** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.29` |
-| **Next work item** | **`WI-0210`** — one SEC company-facts payload produces two `FinancialPeriod` rows with the same deterministic key, which EF refuses to attach; that is the last defect between a configured SEC and reported periods in the store (`WI-0207` is configured and proved to reach the SEC). Then `WI-0208` (the Yahoo quote 401) and `WI-0136` |
+| **Next work item** | **`WI-0208`** — the Yahoo v7 quote endpoint answers **401**, so the market snapshot (and every market-dependent score) stays empty; a crumb/cookie flow or another provider is the fix. Then the SEC segment payload (the reader maps nothing from it yet) and `WI-0136` (bulk history). The purge (`WI-0196`) needs `DEC-152` |
 
 ---
 
@@ -556,11 +556,13 @@ audit trail) stays `PROPOSED`; it is **two waves**, destructive, needs its own L
 `docs/handoff/Wave-3-28-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
 remains the recommended non-destructive alternative.
 
-**`WI-0207` was executed (2026-12-05).** `SEC_USER_AGENT` is set to the operator's own contact identity from this machine's git
-config (`Eduardo Sobrino esobrino@openk.com`) in the untracked `.env`; `/api/connectors` now reports `sec-edgar` configured
-and the refresh reaches the SEC. Two defects fell out and are fixed — no automatic decompression (the SEC answers gzip) and a
-change tracker that leaked entities between payloads. The last defect is the period mapping, logged as `WI-0210`: one payload
-yields two `FinancialPeriod` rows with the same key and EF refuses to attach them. **No statement row was written yet.**
+**`WI-0207` and `WI-0210` are delivered (2026-12-05).** `SEC_USER_AGENT` is set to the operator's own contact identity from this
+machine's git config (`Eduardo Sobrino esobrino@openk.com`) in the untracked `.env`, so `/api/connectors` reports `sec-edgar`
+configured. Three defects fell out of the first real calls and are all fixed: no automatic decompression (the SEC answers gzip),
+a change tracker that leaked entities between the statements and segments payloads, and a period mapping that keyed rows by
+(end, fiscal year, quarter) while the identity is the end date — producing two rows with one key. **The store now holds 77
+reported periods for MSFT** (FY2026 revenue 331 839 000 000, EPS 17.95), the API serves them with a year-over-year comparison,
+and a second refresh writes no duplicate.
 
 **Working preference (lead, 2026-12-05):** every answer about what comes next names a **recommendation** with its reason,
 not only a list of options — and a session close always ends with the suggested next step.
