@@ -2658,13 +2658,42 @@ migration, package or capability; news is not per-symbol and is not claimed.**
 ---
 #### Discovered by the refresh probe (`PROPOSED`, not executed)
 
-* `WI-0207` | `P2` | **The hosted group configures no financial-statement provider** — `SEC_USER_AGENT` is absent from `.env`, so
-  `SecEdgarConnector` is unregistered by configuration and a refresh reports *"No financial-statement provider is
-  configured on this host."* Compose now forwards the key (empty by default); an operator sets their contact identity and
-  re-runs a refresh. Trigger: the first time reported periods are wanted on the hosted store.
+* `WI-0207` | `P2` | **The hosted group configures no financial-statement provider** — `SEC_USER_AGENT` is absent from `.env`. The
+  wiring was **fixed and proved** by `WI-0209` (every connector now reaches the router; a controlled value flips the SEC to
+  *configured*), so only the operator's contact identity remains: set the key, recreate the API, refresh a ticker. Trigger:
+  the first time reported periods are wanted on the hosted store.
 * `WI-0208` | `P2` | **The Yahoo quote endpoint answers 401** — `query1.finance.yahoo.com/v7/finance/quote` refused the market
   snapshot in the probe, so `MarketStatistics` stays empty and every market-dependent score reports its absence. A crumb/
   cookie flow or another provider is the fix. Trigger: the first time market statistics are wanted.
+#### Refinement · The host names its data sources, and every connector reaches the router (`WI-0209`)
+
+*Session Context*: `Session: Stage-3-Wave-3.27-Refinement` — opened 2026-12-05 on the lead's "work on WI-0207"; it executes
+`DEC-151`'s honesty rule and closes the composition defect the data-source read exposed.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0209` | `P2` | The app names which data sources the host can use, and every connector reaches the router | `DONE` |
+
+* `WI-0209` | `P2` | **The data sources, and the registration defect**
+  * *Description*: `GET /api/connectors` under `Opportunity.Read` lists every registered source with the categories it serves
+    and whether its configuration is present; Settings gains a **Data sources** section that shows it, so a missing fact has a
+    visible reason. The read exposed a composition defect: `AddPiqConnectors` registered `IConnectorProvider` with `TryAdd`,
+    which keeps only the first registration of a service type — the router saw **Yahoo alone**, so the SEC, FRED, Finnhub and
+    the RSS feed were invisible to `Resolve`/`ResolveAll` and the scheduled jobs could never use them. Every connector is now
+    registered with `AddSingleton`.
+  * *Acceptance Criteria*: the route is 401 anonymous and 200 for a reader; the settings modal lists each source with a
+    configured flag; the SEC is shown as not configured on this host; the router exposes all six connectors; a controlled
+    `SEC_USER_AGENT` flips the SEC to configured and removing it flips back; no credential is exposed; no table, package or
+    capability change.
+  * *Status*: `DONE` (WAVE-3.27 refinement, 2026-12-05)
+  * *Evidence*: `ConnectorEndpoints` + `ConnectorAvailabilityModel`; `PiqDataSource` + `GetConnectorAvailabilityAsync`; the
+    Settings **Data sources** section; `ConnectorsServiceCollectionExtensions` registers every connector with `AddSingleton`.
+    **1 registration fact** (six connectors over five vendors, SEC unconfigured) plus **3 unit** and **2 integration** facts;
+    render **15 routes / 104 assertions** as `pm` (the modal lists the sources, SEC `data-configured=false`, Yahoo `true`) and
+    **14 / 81** as `analyst`; probe: with `SEC_USER_AGENT` set the SEC reads configured, removed it reads not configured;
+    image `piq/webapi:3.3.29`.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker

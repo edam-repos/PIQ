@@ -148,6 +148,7 @@ app.MapPiqSecurityEndpoints();
 // intelligence surface (WI-0025): the endpoints that replace the WAVE-1.1 placeholders. Handlers are thin projections
 // over the application services.
 app.MapPiqOpportunityEndpoints();
+app.MapPiqConnectorEndpoints();
 app.MapPiqThesisEndpoints();
 app.MapPiqAnalyticsEndpoints();
 app.MapPiqAttributionEndpoints();

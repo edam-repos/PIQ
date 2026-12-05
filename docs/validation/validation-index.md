@@ -3252,3 +3252,20 @@ or capability.**
 * **The market snapshot is refused by the provider itself** (`WI-0208`); the refresh reports it rather than retrying silently.
 * **News is out of scope** — it is not per-symbol.
 * **A refresh is idempotent by the ingestion fingerprints**: a second run of an unchanged payload writes nothing.
+
+### Refinement · The host names its data sources, and every connector reaches the router (`WI-0209`)
+
+*Session*: `Stage-3-Wave-3.27-Refinement` — opened on the lead's "work on WI-0207". It executes `DEC-151`'s honesty rule (a
+source that is not configured is a stated absence) and closes the composition defect it exposed.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The app lists every data source with a configured flag | render check `settings` as `pm`: **3** `.piq-data-source` rows or more, Yahoo `data-configured=true`, and **SEC `data-configured=false`** — the missing statements are visible as a missing source, not a broken feature (**15 routes / 104 assertions**; **14 / 81** as `analyst`) |
+| The read is a reader's, and names no credential | `ConnectorAvailabilityRouteTests`: **401** anonymous, **200** as `analyst` (integration **170**); the payload carries provider ids, categories, a configured flag and the provenance feed only |
+| **Every connector now reaches the router** | `ConnectorRegistrationTests`: six connectors over five vendors resolve through `IConnectorProvider` — the SEC, FRED, Finnhub (market and news) and the RSS feed included, SEC unconfigured. Before the fix `TryAdd` kept **one** registration, so the router saw Yahoo alone |
+| Setting the SEC's contact identity flips it to configured, and removing it flips back | controlled probe on the running container: with `SEC_USER_AGENT` set (a synthetic value, no SEC request made) `sec-edgar` read `configured=True`; with it removed it read `configured=False` — the state was restored afterwards |
+| The client binds the read | `ConnectorAvailabilityTests`: the JSON's categories and configured flag bind, the route is `/api/connectors`, and the Settings section names `SEC_USER_AGENT` and says it lists no credential |
+| What the fix changes beyond this surface | the scheduled jobs resolve through the same router: `EndOfDayIndexingJob` can now see the financial provider, `NewsIngestionJob` the news providers, and FRED the macro provider — previously only the market-data connector was reachable |
+
+**Gates**: Release **0 / 0**; unit **773** (772 + 1 registration fact); integration **170** (168 + 2); render **15 / 104** as
+`pm` (light and dark) and **14 / 81** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.29`; seam **7**.

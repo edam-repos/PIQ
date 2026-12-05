@@ -35,6 +35,9 @@ public static class ConnectorsServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ProviderRequestGate>();
 
+        // Every connector is registered against IConnectorProvider with AddSingleton, not TryAdd: TryAdd keeps only the
+        // first registration of a service type, so the router would see one connector and every other provider would be
+        // invisible to Resolve/ResolveAll (the defect the data-source read found, WI-0209).
         // One client for every provider: per-call timeouts are applied with a linked token, and the quota
         // gate — not the socket lifetime — is what throttles requests.
         services.TryAddSingleton(_ => new HttpClient { Timeout = Timeout.InfiniteTimeSpan });
@@ -42,27 +45,27 @@ public static class ConnectorsServiceCollectionExtensions
 
         services.TryAddSingleton<YahooConnector>();
         services.TryAddSingleton<IMarketDataProvider>(provider => provider.GetRequiredService<YahooConnector>());
-        services.TryAddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<YahooConnector>());
+        services.AddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<YahooConnector>());
 
         services.TryAddSingleton<FinnhubMarketDataConnector>();
         services.TryAddSingleton<IMarketDataProvider>(provider => provider.GetRequiredService<FinnhubMarketDataConnector>());
-        services.TryAddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<FinnhubMarketDataConnector>());
+        services.AddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<FinnhubMarketDataConnector>());
 
         services.TryAddSingleton<FinnhubNewsConnector>();
         services.TryAddSingleton<INewsProvider>(provider => provider.GetRequiredService<FinnhubNewsConnector>());
-        services.TryAddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<FinnhubNewsConnector>());
+        services.AddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<FinnhubNewsConnector>());
 
         services.TryAddSingleton<SecEdgarConnector>();
         services.TryAddSingleton<IFinancialDataProvider>(provider => provider.GetRequiredService<SecEdgarConnector>());
-        services.TryAddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<SecEdgarConnector>());
+        services.AddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<SecEdgarConnector>());
 
         services.TryAddSingleton<FredConnector>();
         services.TryAddSingleton<IMacroDataProvider>(provider => provider.GetRequiredService<FredConnector>());
-        services.TryAddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<FredConnector>());
+        services.AddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<FredConnector>());
 
         services.TryAddSingleton<NewsRssConnector>();
         services.TryAddSingleton<INewsProvider>(provider => provider.GetRequiredService<NewsRssConnector>());
-        services.TryAddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<NewsRssConnector>());
+        services.AddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<NewsRssConnector>());
 
         services.TryAddSingleton<IConnectorProviderRegistry, ConnectorProviderRegistry>();
 

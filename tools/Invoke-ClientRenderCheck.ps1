@@ -369,7 +369,7 @@ $routes = @(
         # Opens the modal and chooses the opposite theme, then restores the run's theme and closes. The poll is what makes
         # the two-step interaction deterministic: the modal is rendered by Blazor after the click.
         then = @{
-            action     = "new Promise((resolve) => { document.querySelector('.piq-nav-settings').click(); const timer = setInterval(() => { const buttons = document.querySelectorAll('.piq-theme-choice button'); if (buttons.length > 1) { clearInterval(timer); buttons[$themeButtonIndex].click(); resolve(true); } }, 50); })"
+            action     = "new Promise((resolve) => { document.querySelector('.piq-nav-settings').click(); const timer = setInterval(() => { const buttons = document.querySelectorAll('.piq-theme-choice button'); const sources = document.querySelectorAll('.piq-data-source').length; if (buttons.length > 1 && sources > 0) { clearInterval(timer); buttons[$themeButtonIndex].click(); resolve(true); } }, 50); })"
             restore    = "new Promise((resolve) => { const buttons = document.querySelectorAll('.piq-theme-choice button'); buttons[$restoreThemeIndex].click(); document.querySelector('.piq-modal-header button').click(); resolve(true); })"
             assertions = @(
                 @{ type = 'count'; selector = '[role="dialog"][aria-modal="true"]'; atLeast = 1; description = 'the settings modal opens' }
@@ -380,6 +380,9 @@ $routes = @(
                 @{ type = 'text'; selector = '.piq-modal'; contains = 'Traceability'; description = 'the modal carries the traceability section (DEC-145)' }
                 @{ type = 'expression'; expression = "(() => Array.from(document.querySelectorAll('.piq-trace-choice button')).map(b => b.innerText.trim()).join('|'))()"; equals = 'Failures only|Workflow|Verbose'; description = 'the trace level offers exactly three levels, named (DEC-145)' }
                 @{ type = 'attribute'; selector = '.piq-trace-choice button:nth-child(1)'; name = 'aria-pressed'; equals = 'true'; description = 'Failures only is the default level' }
+                @{ type = 'count'; selector = '.piq-data-source'; atLeast = 2; description = 'the settings modal names the data sources this host can use (WI-0209)' }
+                @{ type = 'expression'; expression = "document.querySelector('[data-provider=sec-edgar]')?.getAttribute('data-configured') ?? 'missing'"; equals = 'false'; description = 'the SEC is shown as not configured on this host, which is why statements are missing' }
+                @{ type = 'expression'; expression = "document.querySelector('[data-provider=yahoo]')?.getAttribute('data-configured') ?? 'missing'"; equals = 'true'; description = 'a configured source is shown as configured' }
             )
         }
     }

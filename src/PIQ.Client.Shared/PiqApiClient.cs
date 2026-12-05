@@ -192,6 +192,15 @@ public sealed class PiqApiClient
                 cancellationToken)
             .ConfigureAwait(false);
     }
+    /// <summary>
+    /// Reads which data sources this host can use (<c>WAVE-3.27</c> refinement, <c>WI-0209</c>): provider, categories, whether
+    /// its configuration is present and the provenance feed. No credential is exposed.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The sources, or the reason they could not be read.</returns>
+    public Task<PiqResult<IReadOnlyList<PiqDataSource>>> GetPiqDataSourceAsync(
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<IReadOnlyList<PiqDataSource>>("api/connectors", cancellationToken);
     /// <summary>Reads one recorded opportunity.</summary>    /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The opportunity, or the reason it could not be read.</returns>

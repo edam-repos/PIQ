@@ -7,6 +7,7 @@
 @inject IJSRuntime Javascript
 @inject NavigationManager Navigation
 @inject IConfiguration Configuration
+@inject PiqApiClient Api
 
 @*
     WAVE-3.13 (DEC-135): the settings surface the left drawer opens. It is a same-page modal, not a route: Appearance
@@ -103,6 +104,44 @@
                 }
             </div>
 
+            <div class="piq-modal-section piq-data-sources">
+                <h3>Data sources</h3>
+
+                @if (connectorSources is null)
+                {
+                    <p class="piq-muted">Reading which data sources this host can use…</p>
+                }
+                else if (connectorProblem is not null)
+                {
+                    <p class="piq-muted">@connectorProblem</p>
+                }
+                else if (connectorSources.Count == 0)
+                {
+                    <p class="piq-muted">This host registered no data source.</p>
+                }
+                else
+                {
+                    <ul class="piq-data-source-list">
+                        @foreach (var source in connectorSources)
+                        {
+                            <li class="piq-data-source"
+                                data-provider="@source.ProviderId"
+                                data-configured="@(source.IsConfigured ? "true" : "false")">
+                                <span class="piq-data-source-name">@source.DisplayName</span>
+                                <span class="piq-data-source-categories">@string.Join(", ", source.Categories)</span>
+                                <span class="piq-data-source-state">@(source.IsConfigured ? "Configured" : "Not configured")</span>
+                            </li>
+                        }
+                    </ul>
+
+                    <p class="piq-muted">
+                        A source marked <strong>not configured</strong> is why its kind of fact is missing: the SEC needs a
+                        contact identity in <code>SEC_USER_AGENT</code>, and the market and news sources need their keys.
+                        This list names no credential.
+                    </p>
+                }
+            </div>
+
             <div class="piq-modal-section">
                 <h3>About</h3>
                 <dl class="piq-modal-facts">
@@ -127,6 +166,8 @@
     private IJSObjectReference? module;
     private string theme = "light";
     private bool wasOpen;
+    private IReadOnlyList<PiqDataSource>? connectorSources;
+    private string? connectorProblem;
     private string? traceProblem;
 
     /// <summary>Whether the modal is showing.</summary>
@@ -180,6 +221,8 @@
             catch (JSDisconnectedException)
             {
             }
+
+            await LoadConnectorsAsync();
         }
         else if (!IsOpen)
         {
@@ -279,5 +322,31 @@
         Diagnostics.TraceVerbose("Session", "Signed out.");
         await OnClose.InvokeAsync();
         Navigation.NavigateTo(string.Empty);
+    }
+
+    /// <summary>
+    /// Reads which data sources this host can use, once per opening (WAVE-3.27 refinement, WI-0209). A source that is not
+    /// configured is the reason its kind of fact is missing, so the settings dialog names it rather than leaving the reader
+    /// to guess. Nothing here is a credential.
+    /// </summary>
+    /// <returns>Nothing.</returns>
+    private async Task LoadConnectorsAsync()
+    {
+        if (!Session.Credentials.IsSignedIn || connectorSources is not null)
+        {
+            return;
+        }
+
+        var answer = await Api.GetPiqDataSourceAsync();
+
+        if (answer.IsSuccess && answer.Value is { } sources)
+        {
+            connectorSources = sources;
+            connectorProblem = null;
+            return;
+        }
+
+        connectorProblem = answer.ProblemDetail
+            ?? $"The platform answered {answer.StatusCode} without listing its data sources.";
     }
 }
