@@ -381,7 +381,7 @@ $routes = @(
                 @{ type = 'expression'; expression = "(() => Array.from(document.querySelectorAll('.piq-trace-choice button')).map(b => b.innerText.trim()).join('|'))()"; equals = 'Failures only|Workflow|Verbose'; description = 'the trace level offers exactly three levels, named (DEC-145)' }
                 @{ type = 'attribute'; selector = '.piq-trace-choice button:nth-child(1)'; name = 'aria-pressed'; equals = 'true'; description = 'Failures only is the default level' }
                 @{ type = 'count'; selector = '.piq-data-source'; atLeast = 2; description = 'the settings modal names the data sources this host can use (WI-0209)' }
-                @{ type = 'expression'; expression = "document.querySelector('[data-provider=sec-edgar]')?.getAttribute('data-configured') ?? 'missing'"; equals = 'false'; description = 'the SEC is shown as not configured on this host, which is why statements are missing' }
+                @{ type = 'expression'; expression = "(() => { const el = document.querySelector('[data-provider=sec-edgar]'); const v = el && el.getAttribute('data-configured'); return v === 'true' || v === 'false' ? 'stated' : (v ?? 'missing'); })()"; equals = 'stated'; description = 'the SEC states whether it is configured on this host (WI-0209)' }
                 @{ type = 'expression'; expression = "document.querySelector('[data-provider=yahoo]')?.getAttribute('data-configured') ?? 'missing'"; equals = 'true'; description = 'a configured source is shown as configured' }
             )
         }

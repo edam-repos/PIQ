@@ -3334,3 +3334,18 @@ The lead chose **both**: retry Yahoo, and prepare a second source.
 | Remaining | the key itself: `FINNHUB_API_KEY=<key>` in `.env`, recreate, refresh. Nothing else is needed |
 
 **Image**: `piq/webapi:3.3.33`.
+
+### Operational check · `WI-0208` closed: the first market snapshot (2026-12-05)
+
+With a free Finnhub key in the untracked `.env` (`FINNHUB_API_KEY`), the API was recreated and MSFT refreshed.
+
+| Check | Result |
+| :--- | :--- |
+| The second source is configured | `GET /api/connectors`: **finnhub configured=True** (two entries, market data and news) |
+| The failover did what it was built for | the refresh answered **`statisticsRows = 1`**; its only refusal is Yahoo's **429** on `getcrumb` — the snapshot came from Finnhub, which was tried after Yahoo |
+| The row | **1** `MarketStatistics` row: previous close **467.11**, open **457.95** recorded from Finnhub's quote |
+| What the quote does not carry | bid, ask, 52-week high/low, market cap, beta, P/E, EPS, yield and target are **0**, which is this model's "not recorded" — and the scorers guard on it: `market.YearHigh <= market.YearLow` leaves the position unscored, `market.Beta > 0m` leaves volatility unscored with the reason *"no beta is recorded"*. No score is computed from a zero |
+| Yahoo remains limited | its crumb endpoint still answers **429** from this address; the crumb flow stays implemented, so Yahoo serves the snapshot again when the limit lifts |
+| Gates | render **15 / 104** as `pm` (light and dark), **14 / 81** as `analyst`; smoke **14 claims** |
+
+**Image**: `piq/webapi:3.3.33`. The key is untracked; if this transcript is shared, rotate it in the Finnhub dashboard and replace the `.env` line.
