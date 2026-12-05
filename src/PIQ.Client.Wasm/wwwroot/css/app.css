@@ -1686,3 +1686,28 @@ code {
     margin-top: 0.6rem;
     align-items: end;
 }
+
+/* WAVE-3.25 (DEC-150): the lifecycle control. A select is a field like any other, so it takes the same border and palette;
+   the transition block sits under the recorded transitions heading it changes. */
+.piq-field select {
+    background: var(--piq-surface);
+    border: 1px solid var(--piq-border);
+    border-radius: 8px;
+    color: var(--piq-text);
+    padding: 0.45rem 0.6rem;
+    font: inherit;
+}
+
+.piq-field select:focus {
+    border-color: var(--piq-accent);
+    outline: 1px solid var(--piq-accent);
+}
+
+.piq-thesis-transition {
+    margin-top: 0.5rem;
+}
+
+.piq-thesis-transition .piq-sample-row {
+    margin-top: 0.5rem;
+    align-items: end;
+}

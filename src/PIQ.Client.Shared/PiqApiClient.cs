@@ -255,6 +255,40 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Moves a thesis through its lifecycle (<c>WAVE-3.25</c>, <c>DEC-150</c>): posts the target state the platform reported
+    /// as available and the reason it requires, and binds the thesis it answers with. A move the sequence forbids arrives as
+    /// the platform's <c>409</c> reason, in the same value shape as every other refusal.
+    /// </summary>
+    /// <param name="thesisId">Thesis to move.</param>
+    /// <param name="targetState">State to move to.</param>
+    /// <param name="reason">Why it is moving; the platform records it with the actor.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The thesis as recorded after the move, or the reason it was refused.</returns>
+    public async Task<PiqResult<RecordedThesis>> TransitionThesisAsync(
+        Guid thesisId,
+        ThesisLifecycleState targetState,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<RecordedThesis>.Failure(0, "Not signed in. Sign in to move a thesis.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/thesis/{thesisId}/transitions");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+        request.Content = JsonContent.Create(
+            new ThesisTransitionSubmission(targetState, reason),
+            options: PiqClientJson.Options);
+
+        return await SendAsync<RecordedThesis, RecordedThesis>(
+                request,
+                (statusCode, body) => PiqResult<RecordedThesis>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
     /// <summary>Reads the recorded expectations of an opportunity and the latest assessment they supported.</summary>    /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The expectation state, or the reason it could not be read.</returns>

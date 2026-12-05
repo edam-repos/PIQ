@@ -1,4 +1,5 @@
 @page "/workbench/thesis/{OpportunityId:guid}"
+@using PIQ.Domain.Models
 @implements IDisposable
 @inject PiqApiClient Api
 @inject PiqSessionState Session
@@ -102,12 +103,62 @@ else
                     are listed below.
                 </p>
             }
+            else if (CanAuthor)
+            {
+                @* WAVE-3.25 (DEC-150): the recorded allowed moves become a control, and the reason the platform requires
+                   travels with it. *@
+                <div class="piq-thesis-transition" data-role="thesis-transition">
+                    <p class="piq-muted">
+                        The platform reports that this thesis may move to
+                        <strong>@string.Join(", ", recordedThesis.AvailableTransitions)</strong> next. A move needs a reason:
+                        it is recorded with your account in the history below.
+                    </p>
+
+                    <div class="piq-sample-row">
+                        <label class="piq-field" for="thesis-transition-target">
+                            <span>Move to</span>
+                            <select id="thesis-transition-target" @bind="draftTargetState">
+                                @foreach (var state in recordedThesis.AvailableTransitions)
+                                {
+                                    <option value="@state">@state</option>
+                                }
+                            </select>
+                        </label>
+
+                        <label class="piq-field" for="thesis-transition-reason">
+                            <span>Reason</span>
+                            <input id="thesis-transition-reason"
+                                   @bind="draftTransitionReason"
+                                   placeholder="Why the thesis is moving"
+                                   autocomplete="off" />
+                        </label>
+
+                        <button type="button"
+                                class="piq-button piq-button-primary"
+                                data-action="transition-thesis"
+                                disabled="@moving"
+                                @onclick="MoveThesisAsync">
+                            @(moving ? "Moving…" : "Move thesis")
+                        </button>
+                    </div>
+
+                    @if (transitionProblem is not null)
+                    {
+                        <p class="piq-absent piq-thesis-problem" role="alert">@transitionProblem</p>
+                    }
+
+                    @if (transitionNote is not null)
+                    {
+                        <p class="piq-muted piq-thesis-moved">@transitionNote</p>
+                    }
+                </div>
+            }
             else
             {
-                <p class="piq-muted">
+                <p class="piq-muted piq-thesis-transition-readonly">
                     The platform reports that this thesis may move to
-                    <strong>@string.Join(", ", recordedThesis.AvailableTransitions)</strong> next. These are the recorded
-                    allowed moves; the controls that take one arrive with this wave's lifecycle item (<code>WI-0202</code>).
+                    <strong>@string.Join(", ", recordedThesis.AvailableTransitions)</strong> next. Your account cannot make
+                    the move: it needs the <code>Thesis.Modify</code> capability.
                 </p>
             }
 
@@ -431,6 +482,12 @@ else
     private string? saveProblem;
     private string? saveNote;
 
+    private ThesisLifecycleState draftTargetState = ThesisLifecycleState.Monitored;
+    private string? draftTransitionReason;
+    private bool moving;
+    private string? transitionProblem;
+    private string? transitionNote;
+
     /// <summary>Canonical opportunity identifier from the route.</summary>
     [Parameter]
     public Guid OpportunityId { get; set; }
@@ -579,9 +636,12 @@ else
         draftStatement = thesis?.ThesisStatement;
         draftConfidence = thesis?.ConfidenceScore ?? 0m;
         draftPredictability = thesis?.PredictabilityScore ?? 0m;
+        draftTargetState = thesis?.AvailableTransitions.FirstOrDefault() ?? thesis?.LifecycleState ?? ThesisLifecycleState.Created;
         draftDirty = false;
         saveProblem = null;
         saveNote = null;
+        transitionProblem = null;
+        transitionNote = null;
     }
 
     /// <summary>Marks the draft as edited, so a reload does not overwrite it.</summary>
@@ -648,6 +708,63 @@ else
         finally
         {
             saving = false;
+        }
+    }
+
+    /// <summary>
+    /// Moves the thesis through its lifecycle (<c>WAVE-3.25</c>, <c>DEC-150</c>): posts the target the platform reported as
+    /// available with the reason it requires, binds the thesis it answers with, and shows the platform's own detail for a
+    /// forbidden move (<c>409</c>) or an unexplained one (<c>400</c>). One user action, one diagnostics group
+    /// (<c>DEC-147</c>).
+    /// </summary>
+    /// <returns>Nothing; the outcome is shown beside the control and in the history below.</returns>
+    private async Task MoveThesisAsync()
+    {
+        if (thesis is not { } recorded)
+        {
+            return;
+        }
+
+        var reason = (draftTransitionReason ?? string.Empty).Trim();
+
+        if (reason.Length == 0)
+        {
+            transitionProblem = "Enter the reason: the platform records it in the history and refuses an unexplained move.";
+            transitionNote = null;
+            return;
+        }
+
+        moving = true;
+        transitionProblem = null;
+        transitionNote = null;
+
+        using var activity = Diagnostics.BeginActivity(
+            $"Move thesis {opportunity?.Symbol ?? "thesis"} to {draftTargetState}");
+
+        try
+        {
+            var answer = await Api.TransitionThesisAsync(recorded.ThesisId, draftTargetState, reason);
+
+            if (!answer.IsSuccess || answer.Value is not { } moved)
+            {
+                transitionProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without moving the thesis.";
+                return;
+            }
+
+            thesis = moved;
+            board = PiqAssumptionBoard.From(thesis);
+            draftTransitionReason = null;
+            draftTargetState = moved.AvailableTransitions.Count > 0 ? moved.AvailableTransitions[0] : moved.LifecycleState;
+            transitionNote = string.Format(
+                CultureInfo.InvariantCulture,
+                "Moved to {0}; the history below records the reason against {1}.",
+                moved.LifecycleState,
+                Session.Credentials.DisplayName ?? "this account");
+        }
+        finally
+        {
+            moving = false;
         }
     }
 }

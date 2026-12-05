@@ -242,3 +242,11 @@ public sealed record ThesisCatalystSubmission(
     string Description,
     DateTime? ExpectedDate,
     string PotentialImpact);
+
+/// <summary>
+/// The body <c>POST /api/thesis/{thesisId}/transitions</c> accepts (<c>WAVE-3.25</c>, <c>DEC-150</c>): the state the reader
+/// wants to move to and the reason, which the platform records in the audit trail and refuses to do without.
+/// </summary>
+/// <param name="TargetState">State to move to; the platform refuses a move its sequence does not allow.</param>
+/// <param name="Reason">Why the thesis is moving; recorded with the actor and the transition.</param>
+public sealed record ThesisTransitionSubmission(ThesisLifecycleState TargetState, string Reason);

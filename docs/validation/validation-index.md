@@ -3109,3 +3109,47 @@ rule, said out loud).
   would need a new capability, which is a security-configuration change and was not taken.
 * **The credential story is unchanged.** The write relies on the browser holding the application token (`DEC-128`), which a
   deployed browser cannot (`WI-0097`); the workbench states the limit rather than hiding it.
+
+## WAVE-3.25 · Work Item `WI-0202` (validated 2026-12-05)
+
+*Session*: `Stage-3-Wave-3.25` — opened on the lead's "work on WI-0202 now". *Scope*: the lifecycle move from the page —
+the recorded available transitions become a control with the reason the platform requires, and the platform's refusals are
+shown as their reasons. **Authorized by `DEC-150`**; no new decision. Split from `WAVE-3.24` at its close, and the
+evidence/expectation surfaces remain `WAVE-3.26`.
+
+### The move (`DEC-150`)
+
+| Claim | Evidence |
+| :--- | :--- |
+| A principal holding `Thesis.Modify` moves a thesis along a recorded transition | host probe: `pm` moved the fixture thesis `Created → Validated` — **200**, `lifecycleState = Validated`, available now `Monitored, Challenged, Retired`, `transitions = 1` |
+| The move is recorded with who, when, from, to and why | probe: `GET …/history` reads `Created -> Validated by Development Portfolio Manager: Every recorded assumption carries evidence.` |
+| A forbidden move shows the platform's own 409 | probe: `Created → Monitored` answered **409** with *"A thesis cannot move from 'Created' to 'Monitored'. Allowed from 'Created': Validated, Retired."* — the control offers only the recorded available states, so this is the path for a stale page |
+| An invalid move shows the platform's own 400 | probe: `Created → Validated` on a thesis with no assumption answered **400**: *"A thesis cannot be validated without at least one explicit assumption."* The form shows that detail; it does not invent a rule |
+| An `analyst` is offered no control and is refused | render check `workbench-thesis` as `analyst`: **0** lifecycle controls, `.piq-thesis-transition-readonly` naming `Thesis.Modify`; the probe's analyst move answered **403** |
+| The control offers only the recorded moves, and the reason is required | `ThesisLifecycleUiTests.ThePageOffersTheMoveOnlyInsideTheCapabilityCheck` (the `<select id="thesis-transition-target">` binds `recordedThesis.AvailableTransitions`; the control sits inside the capability check and the read-only sentence names the capability); `AnUnexplainedMoveIsRefusedBeforeTheCallAndThePlatformsRefusalIsShown` (`Enter the reason`, `transitionProblem = answer.ProblemDetail`) |
+| The target travels as the name the platform speaks | `ThesisLifecycleUiTests.TheTargetStateTravelsAsTheNameThePlatformSpeaks`: `{"targetState":"Validated",…}` through `PiqClientJson.Options`, whose enum converter refuses numbers |
+| The write goes through the one boundary, traced as one action | `TheClientPostsTheMoveToTheTransitionRoute` (`api/thesis/{thesisId}/transitions`, `new ThesisTransitionSubmission(...)`); the page opens one diagnostics activity for the move (`DEC-147`) |
+| The workbench has something to move in any run | `tools/Invoke-ClientRenderCheck.ps1` creates the fixture's thesis once if the store has none, so the route does not depend on an earlier session's probe |
+
+### The gates
+
+| Gate | Result |
+| :--- | :--- |
+| `dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false` | **0 warnings / 0 errors** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Unit` | **760 passed / 0 failed** — 756 plus **4** |
+| `pwsh -File tools/Run-PiqTests.ps1 -Suite Integration` | **165 passed / 0 failed** — unchanged (the route's 200/400/409 facts were already pinned in `ThesisFrameworkTests`) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm` | **14 routes / 95 assertions**, exit 0 (light and dark) |
+| `pwsh -File tools/Invoke-ClientRenderCheck.ps1` (the analyst) | **13 routes / 75 assertions**, exit 0 |
+| `pwsh -File tools/Invoke-HostedSmokeTest.ps1` | **14 claims held**, exit 0 |
+| `pwsh -File tools/Verify-SessionSeam.ps1` | **7 checks passed, exit 0** |
+| Image | **`piq/webapi:3.3.26`**, id `sha256:72b92907580d1b90145400cfbfbe4fead952cff14a6437ed9995c3a1baa1e93f`, **158 142 738 B**, **350 files** |
+
+### Limits
+
+* **Only the moves the platform reports.** The select is built from `AvailableTransitions`; a state the sequence forbids is
+  never offered, and a stale page that asks for one receives the **409** and its detail.
+* **A move is not an assessment.** It records the transition; `POST …/assessments` (`Analytics.Execute`) is what recomputes
+  health, and an analyst may drive that while being unable to move the thesis.
+* **The fixture thesis is now `Validated` with one recorded assumption**, left by the probe; `down -v` deletes it, and the
+  render check recreates a bare one when the store has none.
+* **Assumption evidence and expectations remain `WAVE-3.26`** (`WI-0203` … `WI-0205`), authorized by the same decision.

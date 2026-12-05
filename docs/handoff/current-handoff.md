@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.24` |
-| **Wave range covered** | `WAVE-3.24` — single wave, opened 2026-11-29 by `DEC-150` (accepted) after the lead chose the thesis path from the plan and said "go"; entry item `WI-0201` |
-| **Work-item range** | `WI-0201` (delivered). Last allocated `WI-0205` — `WI-0202` … `WI-0205` are the split `WAVE-3.25`, already authorized by `DEC-150`. `WI-0196` — **purge**, administrator-only and irreversible — remains `PROPOSED` and needs its own Level-1 decision. **37 items remain `PROPOSED`** |
-| **Wave status** | **`DONE`** — `WAVE-3.24` makes the thesis statement authorable from the workbench (`DEC-150`, `WI-0201`): a `pm`/`admin` edits it and every save is a content revision, while an analyst reads it and is told which capability authoring needs (2026-11-29). **`WAVE-3.25` is defined ahead and authorized by the same decision** (`WI-0202` … `WI-0205`, the lifecycle, evidence and expectation surfaces), so the next session opens without a new decision. Stages 1–3 remain closed: **50 waves, 160 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.25` |
+| **Wave range covered** | `WAVE-3.25` — single wave, opened 2026-12-05 on the lead's "work on WI-0202 now"; entry item `WI-0202`, authorized by `DEC-150` |
+| **Work-item range** | `WI-0202` (delivered). Last allocated `WI-0205` — `WI-0203` … `WI-0205` are `WAVE-3.26`, authorized by `DEC-150`. **37 items remain `PROPOSED`** |
+| **Wave status** | **`DONE`** — `WAVE-3.25` makes the thesis lifecycle a control: the recorded available moves plus the reason the platform requires, with its **409**/`400` reasons shown as theirs (2026-12-05). `WAVE-3.26` (assumption evidence, expectations, proof) is defined ahead and authorized by the same decision. Stages 1–3 remain closed: **51 waves, 161 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **A thesis you can state** (`DEC-150`, `WI-0201`): `PiqClientCapabilities.ThesisModify` · `ThesisSubmission.From`/`Draft` (the recorded assumptions, risks and catalysts travel through with their ids) · `PiqApiClient.SaveThesisAsync` over `POST /api/thesis` — the client's third write, through the one boundary · the workbench editor (statement, confidence, predictability, Save/Cancel) gated on `Thesis.Modify`, with `.piq-thesis-readonly` naming the capability for an analyst · a save opens one diagnostics group, reports the revision and shows the platform's refusals · host probe: `pm` saved SMOKE-ZZ's statement (**200**, read back, **1** revision row by *Development Portfolio Manager*), `analyst` **403** · **5 unit facts**, render **14 routes / 92 assertions** as `pm` and **13 / 73** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.25` · the lifecycle, evidence and expectation surfaces were **split into `WAVE-3.25`** at the boundary |
-| **Next work item** | **`WI-0202`** — the thesis moves through its lifecycle from the page — is **`READY`** in `WAVE-3.25` (`WI-0202` … `WI-0205`), authorized by `DEC-150`; seed `docs/handoff/Wave-3-25-Kickoff.md`. The purge (`WI-0196`) remains `PROPOSED` behind `DEC-151` (seed `docs/handoff/Wave-3-26-Kickoff.md`) |
+| **Completed in this session** | **The thesis moves through its lifecycle** (`WI-0202`, `DEC-150`): `ThesisTransitionSubmission` (the state as a name) + `PiqApiClient.TransitionThesisAsync` over `POST /api/thesis/{id}/transitions` · the workbench's transitions block becomes a select of the recorded available moves, a reason field and **Move thesis**, gated on `Thesis.Modify`, with `piq-thesis-transition-readonly` for an analyst · the platform's **409** (forbidden move), **400** (invalid one, e.g. validating with no assumption) and **403** (no capability) are shown as their own reasons · one diagnostics group per move · host probe: `pm` moved `Created → Validated` (**200**), history reads `Created -> Validated by Development Portfolio Manager`; analyst **403** · **4 unit facts**, render **14 / 95** as `pm`, **13 / 75** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.26` |
+| **Next work item** | **`WI-0203`** — an assumption is challenged with recorded evidence — is `READY` in `WAVE-3.26` (`WI-0203` … `WI-0205`), authorized by `DEC-150`; seed `docs/handoff/Wave-3-26-Kickoff.md`. The purge (`WI-0196`) remains `PROPOSED` behind `DEC-151` (seed `docs/handoff/Wave-3-27-Kickoff.md`) |
 
 ---
 
@@ -74,6 +74,7 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0199` | A diagnostic call shows its whole request line, query keys and values included | `DONE` | `DEC-149`: `PiqDiagnosticEntry.Request` (`METHOD path?query`), `PiqApiClient.RequestLine` from `PathAndQuery`, `.piq-diagnostics-request` on its own grid row, `answered 200 in 41 ms` on the line above; the copy prints the same line; no body, header or credential traced; `DEC-145` point 4 and `DEC-147` point 5 amended inline; render `GET /api/opportunities?skip=0&take=50`, `request-separate`, `below\|1\|-1\|method`; image `piq/webapi:3.3.23` |
 | `WI-0200` | Offer Archive/Restore only to an account holding `Opportunity.Update`, and record who archived | `DONE` | `DEC-146` points 1–3, executed: `PiqClientCapabilities` + `CanChangeTracking` gate (an analyst sees **Read only** and the capability named, not a button the server refuses); `Actor(http)` reads `http.User.ToSecurityPrincipal().Name`, so `ArchivedBy` is **Development Portfolio Manager** and onboarding provenance names the account; **3 UI contract facts**; analyst render `opportunities-read-only` at **12 / 71**; integration `ArchivedBy` asserted; image `piq/webapi:3.3.24` |
 | `WI-0201` | The decision, the capability gate, and a thesis statement you can save | `DONE` | `DEC-150`: `PiqClientCapabilities.ThesisModify` · `ThesisSubmission.From`/`Draft` (children travel through with their ids) · `PiqApiClient.SaveThesisAsync` over `POST /api/thesis` (third client write) · the workbench editor gated on `Thesis.Modify`, `.piq-thesis-readonly` for an analyst · **5 unit facts**; render **14 / 92** as `pm`, **13 / 73** as `analyst`; host probe `pm` 200 + 1 revision by *Development Portfolio Manager*, `analyst` 403; image `piq/webapi:3.3.25` |
+| `WI-0202` | The thesis moves through its lifecycle from the page | `DONE` | `DEC-150`: `ThesisTransitionSubmission` (state as a name) + `TransitionThesisAsync`; the workbench's select of the recorded moves, the reason field and **Move thesis**, gated on `Thesis.Modify`; 409/400/403 shown as their reasons; **4 unit facts**; render **14 / 95** as `pm`, **13 / 75** as `analyst`; host probe `Created → Validated` 200 with the history line, analyst 403; image `piq/webapi:3.3.26` |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.20` section is the newest). Wave closure:
 `docs/handoff/Wave-3-20.md`. The client's earlier evidence stays under the sections each wave wrote; decisions
@@ -94,14 +95,14 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false  
 # Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 756 passed / 0 failed → verified 2026-11-29
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 760 passed / 0 failed → verified 2026-12-05
 pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed → verified 2026-11-29
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 13 routes / 73 assertions, exit 0 (light, analyst)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 14 routes / 92 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 14 routes / 92 assertions, exit 0 (dark)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 13 routes / 75 assertions, exit 0 (light, analyst)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 14 routes / 95 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 14 routes / 95 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
 
@@ -123,7 +124,7 @@ pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, e
 
 ```powershell
 pwsh -File tools/Start-HostedGroup.ps1              # the whole check, in order: groups, schema, image, migrations, 9 claims
-pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.25; prints id, size, digest
+pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.26; prints id, size, digest
 docker compose -f compose.hosted.yaml up -d         # system-of-record (1435) + api (5100)
 # the schema is applied by an operator, never at startup:
 $env:PIQ_SQLSERVER_CONNECTION = 'Server=localhost,1435;Database=PIQ_SystemOfRecord;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=True;'
@@ -183,7 +184,7 @@ curl -s -X POST ... /api/analytics/moif/calibration?ids={id},{id}          # rec
 ```
 PIQ.slnx · global.json (SDK 11.0.100 / latestPatch, DEC-077) · Directory.Build.props (C# 13, nullable,
                           warnings-as-errors) · compose.yaml (postgres, catalog-mssql, rabbitmq) ·
-                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.25) · .env.example
+                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.26) · .env.example
 deploy/Dockerfile        the runtime image: aspnet:10.0, API at the root + client under wwwroot, non-root, 8080 (DEC-121, DEC-124)
 tools/Build-PiqImage.ps1 publish + build + digest          tools/Invoke-HostedSmokeTest.ps1  the four facts (DEC-122)
 src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
@@ -213,14 +214,14 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
                          PiqTraceStorage, PiqTracePreference, PiqChartTheme) · wwwroot/js (theme, trace level, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     756 tests      tests/PIQ.IntegrationTests/ 165 tests
+tests/PIQ.UnitTests/     760 tests      tests/PIQ.IntegrationTests/ 165 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
-docs/handoff/            Wave closures … Wave-3-22-Refinement, Wave-3-23, Wave-3-21-Refinement, Wave-3-24 ·
-                         Wave-3-25-Kickoff.md (the next session's seed — the rest of the thesis document) ·
-                         Wave-3-26-Kickoff.md (the seed after it — purge, unauthorized) ·
+docs/handoff/            Wave closures … Wave-3-23, Wave-3-21-Refinement, Wave-3-24, Wave-3-25 ·
+                         Wave-3-26-Kickoff.md (the next session's seed — the rest of the thesis document) ·
+                         Wave-3-27-Kickoff.md (the seed after it — purge, unauthorized) ·
                          UI-Session-2-Kickoff.md (the broader UI track) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
                          decisions-log (DEC-001 … DEC-150)
@@ -297,6 +298,13 @@ docs/handoff/            Wave closures … Wave-3-22-Refinement, Wave-3-23, Wave
   the server will refuse (`WI-0200`). `ArchivedBy` records that account's display name — the endpoint read
   `User.Identity.Name`, which resolved to `unknown` because the development token carries its name as `unique_name`, so
   the fix reads the canonical principal projection.
+- **A thesis can be stated and moved from the workbench** (`WI-0201`, `WI-0202`, `DEC-150`). A principal holding
+  `Thesis.Modify` edits the statement and its two scores, and the recorded available transitions become a select with a
+  required reason; an account without the capability reads both and is told which capability they need. The save posts the
+  whole document — the recorded assumptions, risks and catalysts travel through unchanged — and every change is recorded
+  against the principal (`ThesisContentRevisions` for a save, the transition history for a move). The platform's refusals
+  are shown as theirs: **409** for a forbidden move, **400** for an invalid one, **403** for the capability. Assumption
+  evidence and expectations are `WAVE-3.26`.
 - **The diagnostics panel has an opt-in trace level** (`WI-0194`, `DEC-145`). Settings offers **Failures only** (the
   default), **Workflow** and **Verbose**; the choice is a per-browser display preference under **`piq-trace`**, read
   before the first trace and before the session restore, and applied to the one sink. Workflow records one `Info` entry
@@ -473,6 +481,14 @@ from what is on screen. The bar's button reads **Copy all**; each group header h
 `Copied Archive SMOKE-ZZ.` or the browser's refusal. Evidence: **6 text + 1 contract facts**, render **13 routes / 89
 assertions** per theme as `pm` (11 / 69 as `analyst`), smoke **14 claims**, image `piq/webapi:3.3.22`.
 
+**`WAVE-3.25` makes the thesis lifecycle a control** (`WI-0202`, `DEC-150`). The recorded available transitions are a select
+with the reason the platform requires; the move is recorded against the account and the history reads back *who, when, from,
+to and why*; and the platform's refusals arrive as theirs — **409** for a forbidden move, **400** for one its own rule
+rejects (validating a thesis with no assumption), **403** for an account without `Thesis.Modify`. Host probe: `pm` moved the
+fixture `Created → Validated` — **200**, history `Created -> Validated by Development Portfolio Manager: Every recorded
+assumption carries evidence.`; the analyst's move answered **403**. Evidence: **4 unit facts**, render **14 routes / 95
+assertions** as `pm` and **13 / 75** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.26`.
+
 **`WAVE-3.24` makes a thesis authorable** (`DEC-150`, `WI-0201`). The three theses ingestion created had empty statements and
 no path to change them; the workbench now offers `pm`/`admin` a form for the statement and its two scores, saving through
 `POST /api/thesis`, which records a content revision against that account — the probe left one row, actor *Development
@@ -495,7 +511,7 @@ integration**, analyst render **12 routes / 71 assertions** with the new `opport
 
 **The other half of the "remove" request is still open.** **`WI-0196`** (purge — administrator, irreversible, destroys the
 audit trail) stays `PROPOSED`; it is **two waves**, destructive, needs its own Level-1 decision (proposed `DEC-149`, seed
-`docs/handoff/Wave-3-26-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
+`docs/handoff/Wave-3-27-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
 remains the recommended non-destructive alternative.
 
 **The programme is closed.** Stages 1–3 are delivered, `WAVE-3.5` closed the record on 2026-11-26, and **37 work items
@@ -520,8 +536,10 @@ anything.
 | `Stage-3-Wave-3.23` | UI — the whole request line (`WI-0199`) | **`DONE`** — `DEC-149`; closure `docs/handoff/Wave-3-23.md`; client only, image `piq/webapi:3.3.23` |
 | `Stage-3-Wave-3.21-Refinement` | UI — the archive gate and the actor (`WI-0200`) | **`DONE`** — `DEC-146` executed; record `docs/handoff/Wave-3-21-Refinement.md`; client + endpoint, image `piq/webapi:3.3.24` |
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
-| next session (defined) | UI — the rest of the thesis document (`WI-0202` … `WI-0205`) | **`READY`** — authorized by `DEC-150`; seed `docs/handoff/Wave-3-25-Kickoff.md` |
-| next session (not defined) | UI — purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-149`; seed `docs/handoff/Wave-3-26-Kickoff.md`; two waves. `WI-0112` (thesis write path) is the alternative |
+| `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
+| next session (defined) | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`READY`** — authorized by `DEC-150`; seed `docs/handoff/Wave-3-26-Kickoff.md` |
+| next session (defined) | UI — the rest of the thesis document (`WI-0202` … `WI-0205`) | **`READY`** — authorized by `DEC-150`; seed `docs/handoff/Wave-3-26-Kickoff.md` |
+| next session (not defined) | UI — purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-149`; seed `docs/handoff/Wave-3-27-Kickoff.md`; two waves. `WI-0112` (thesis write path) is the alternative |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the
@@ -591,7 +609,7 @@ first render-check run and fixed).
 `WAVE-3.21` logged **no** new item either: archive/restore was already `WI-0195` and is now `DONE`, and the one discovery it
 made — that the two archive routes need a `pm` session, because an `analyst` holds no `Opportunity.Update` — is a property
 of the capability model, recorded in the render tool rather than logged as work. **`WI-0196`** (purge) remains `PROPOSED`
-with a proposed `DEC-149` recorded only in the seed `docs/handoff/Wave-3-26-Kickoff.md`; it is not authorized. **37 items
+with a proposed `DEC-149` recorded only in the seed `docs/handoff/Wave-3-27-Kickoff.md`; it is not authorized. **37 items
 remain `PROPOSED`**; `docs/backlog/backlog-index.md` is the index of record and `docs/handoff/Programme-Close.md` §3 groups
 them by theme, each with the trigger that would make it worth doing.
 

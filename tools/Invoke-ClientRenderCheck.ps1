@@ -252,6 +252,28 @@ if ($null -eq $recorded) {
 $opportunityId = $recorded.opportunityId
 $symbol = $recorded.symbol
 
+# WAVE-3.25 (DEC-150): the workbench route needs a thesis to author and to move, so the fixture is given one when the store
+# has none. It is created once and never changed here — the check authors nothing else.
+if ($canAuthorThesis) {
+    $fixtureThesis = Invoke-Http -Uri "$ApiBaseUrl/api/thesis/$opportunityId" -Headers $authHeaders
+    if ($fixtureThesis.StatusCode -eq 404) {
+        $fixtureBody = @{
+            opportunityId       = $opportunityId
+            thesisStatement     = 'The render fixture thesis: stated so the workbench has something to author and to move.'
+            confidenceScore     = 40
+            predictabilityScore = 50
+            assumptions         = @()
+            risks               = @()
+            catalysts           = @()
+        }
+
+        $created = Invoke-Http -Method 'Post' -Uri "$ApiBaseUrl/api/thesis" -Headers $authHeaders -Body $fixtureBody
+        if ($created.StatusCode -eq 200) {
+            Write-Host "  fixture  created the workbench thesis for $symbol." -ForegroundColor DarkYellow
+        }
+    }
+}
+
 # WAVE-3.21 (DEC-146): the archive route archives and then restores the fixture, so a run interrupted between the two
 # must never leave SMOKE-ZZ archived — the chart routes need its bars, and a stranded fixture would make the next run
 # fail for a reason that has nothing to do with the page. The fixture is repaired through the API before the run and
@@ -568,11 +590,16 @@ $thesisAssertions = if ($canAuthorThesis) {
         @{ type = 'count'; selector = '[data-role=thesis-editor]'; atLeast = 1; description = 'the workbench offers the thesis editor to a principal holding Thesis.Modify (DEC-150)' }
         @{ type = 'count'; selector = '#thesis-statement'; atLeast = 1; description = 'the statement field is present' }
         @{ type = 'count'; selector = '[data-action=save-thesis]'; atLeast = 1; description = 'the editor offers Save' }
+        @{ type = 'count'; selector = '[data-role=thesis-transition]'; atLeast = 1; description = 'the workbench offers the lifecycle control (DEC-150)' }
+        @{ type = 'count'; selector = '#thesis-transition-reason'; atLeast = 1; description = 'the move requires a reason' }
+        @{ type = 'count'; selector = '[data-action=transition-thesis]'; atLeast = 1; description = 'the move is one control' }
     )
 } else {
     @(
         @{ type = 'expression'; expression = "document.querySelectorAll('[data-role=thesis-editor], [data-action=save-thesis]').length"; equals = 0; description = 'an account without Thesis.Modify is offered no thesis editor (DEC-150)' }
         @{ type = 'text'; selector = '.piq-thesis-readonly'; contains = 'Thesis.Modify'; description = 'the page names the capability authoring needs' }
+        @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=transition-thesis], #thesis-transition-reason').length"; equals = 0; description = 'an account without Thesis.Modify is offered no lifecycle control (DEC-150)' }
+        @{ type = 'text'; selector = '.piq-thesis-transition-readonly'; contains = 'Thesis.Modify'; description = 'the page names the capability the move needs' }
     )
 }
 

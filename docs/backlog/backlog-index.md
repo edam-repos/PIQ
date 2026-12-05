@@ -156,7 +156,8 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.22` | The Diagnostics Group and the Route Row | `EPIC-111` | 1 (+1 refinement) | `DONE` |
 | **Stage 3** | `WAVE-3.23` | The Whole Request Line | `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.24` | A Thesis You Can State | `EPIC-111`, `EPIC-106` | 1 | `DONE` |
-| **Stage 3** | `WAVE-3.25` | The Rest of the Thesis Document | `EPIC-111`, `EPIC-106` | 4 | `PROPOSED` |
+| **Stage 3** | `WAVE-3.25` | The Thesis Moves Through Its Lifecycle | `EPIC-111`, `EPIC-106` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.26` | The Rest of the Thesis Document | `EPIC-111`, `EPIC-106` | 3 | `PROPOSED` |
 
 ---
 
@@ -2559,33 +2560,59 @@ than stretched).
 #### What was split out, and why
 
 The statement, the gate and the client write landed here. The lifecycle, evidence and expectation surfaces need their own
-session, so they are **`WAVE-3.25`** — `AGENTS.md` §7's budget rule, said at the boundary rather than discovered at the end.
-They execute the same `DEC-150` (its point 1 covers every write and its point 3 the whole-document submission), so that
-wave needs no new decision: seed `docs/handoff/Wave-3-25-Kickoff.md`.
+session, so they were split out — `AGENTS.md` §7's budget rule, said at the boundary rather than discovered at the end. They
+execute the same `DEC-150` (its point 1 covers every write, its point 3 the whole-document submission), so neither needs a
+new decision:
+
+* **`WAVE-3.25`** — the lifecycle move (`WI-0202`), taken the same day and closed on its own.
+* **`WAVE-3.26`** — assumption evidence, expectations and the proof pass (`WI-0203` … `WI-0205`), seed
+  `docs/handoff/Wave-3-26-Kickoff.md`.
 
 
 ---
-### WAVE-3.25: The Rest of the Thesis Document (`EPIC-111`, `EPIC-106`)
+### WAVE-3.25: The Thesis Moves Through Its Lifecycle (`EPIC-111`, `EPIC-106`)
 
-*Session Context*: none yet — split out of `WAVE-3.24` at its close (`AGENTS.md` §7, the budget rule). **Authorized by
-`DEC-150`**, whose points 1 and 3 cover every thesis write and the whole-document submission; the session that takes it
-records only the session and the wave section, and needs no new decision.
-*Focus*: the three surfaces the statement wave left — the lifecycle transition controls, assumption evidence, and the
-expectation submit/outcome forms — then the evidence pass for all of them. Same constraints: no new table, migration,
-package, capability or BFF; the client writes through the one boundary; a refusal is shown as its reason.
-*Wave Status*: `PROPOSED` — seed `docs/handoff/Wave-3-25-Kickoff.md`.
+*Session Context*: `Session: Stage-3-Wave-3.25` — single wave, opened 2026-12-05 on the lead's "work on WI-0202 now"; entry
+item `WI-0202`. **Authorized by `DEC-150`**, so the session records its section and needs no new decision.
+*Focus*: the lifecycle transition controls — the available moves become a control with a required reason, the platform's
+**409** for a forbidden move is shown as its reason, and `GET …/history` reads back who, when, from, to and why. Same
+constraints as `WAVE-3.24`: no new table, migration, package, capability or BFF; the client writes through the one boundary.
+*Wave Status*: `DONE` — `WI-0202` complete and validated 2026-12-05 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-25.md`). Release **0 warnings / 0 errors**; unit **760 passed / 0 failed**; integration **165 passed / 0 failed**; render check **14 routes / 95 assertions** in each theme as `pm` (**13 / 75** as `analyst`); image `piq/webapi:3.3.26`; seam **7 checks, exit 0**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0202` | `P2` | The thesis moves through its lifecycle from the page | `PROPOSED` |
+| `WI-0202` | `P2` | The thesis moves through its lifecycle from the page | `DONE` |
+
+#### The lifecycle move (`WI-0202`)
+
+* `WI-0202` | `P2` | **The thesis moves through its lifecycle**
+  * *Description*: `PiqApiClient.TransitionThesisAsync` posts `POST /api/thesis/{thesisId}/transitions` with the target state
+    the platform reports as available and a required reason, and binds the returned thesis. The workbench's transitions
+    block becomes a control for a principal holding `Thesis.Modify` — a select of the recorded available moves, a reason
+    field, and **Move thesis** — and shows the platform's **409** reason for a forbidden move, its **400** for an empty one.
+    The history below the control reads back who, when, from, to and why after the move.
+  * *Acceptance Criteria*: `pm`/`admin` move a thesis along a recorded available transition and the history records it with
+    the actor and reason; a forbidden move shows the platform's 409 detail; an empty reason is refused before the call; an
+    `analyst` is offered no control and is told the capability; the diagnostics group names the move; no new table,
+    migration, package, capability or BFF.
+  * *Status*: `IN PROGRESS` (WAVE-3.25, 2026-12-05)
+  * *Evidence*: recorded in `docs/validation/validation-index.md` § `WAVE-3.25` at closure.
+
+---
+
+### WAVE-3.26: The Rest of the Thesis Document (`EPIC-111`, `EPIC-106`)
+
+*Session Context*: none yet — split out of `WAVE-3.24` and `WAVE-3.25` at their closes. **Authorized by `DEC-150`**, whose
+points 1 and 3 cover every thesis write; the session that takes it records its section and needs no new decision.
+*Focus*: assumption evidence, the expectation submit/outcome forms, and the evidence pass for the whole authoring path.
+*Wave Status*: `PROPOSED` — seed `docs/handoff/Wave-3-26-Kickoff.md`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
 | `WI-0203` | `P2` | An assumption is challenged with recorded evidence | `PROPOSED` |
 | `WI-0204` | `P2` | An expectation is submitted, and its outcome recorded | `PROPOSED` |
 | `WI-0205` | `P2` | Prove the authoring path where it matters, and record it | `PROPOSED` |
 
-#### The remaining writes
-
-* `WI-0202` — the available transitions become controls with a reason over `POST /api/thesis/{id}/transitions`; a forbidden
-  move is the platform's **409**, and `GET …/history` reads back who, when, from, to and why.
 * `WI-0203` — each recorded assumption gains an evidence control (status, confidence, evaluated date) over
   `POST /api/thesis/{id}/assumptions/evidence`; the health meter and the review flag follow the recorded rule.
 * `WI-0204` — the expectation panel gains submit (`POST /api/opportunities/{id}/expectations`) and outcome
@@ -2598,7 +2625,7 @@ package, capability or BFF; the client writes through the one boundary; a refusa
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-26-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-27-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -2708,7 +2735,8 @@ Business Goal (IIM Platform)
       └── WAVE-3.22: The Diagnostics Group and the Route Row (`DEC-147` -> WI-0197; `DEC-148` -> WI-0198)
       └── WAVE-3.23: The Whole Request Line (`DEC-149` -> WI-0199)
       └── WAVE-3.24: A Thesis You Can State (`DEC-150` -> WI-0201; delivers `WI-0112`'s statement path)
-      └── WAVE-3.25: The Rest of the Thesis Document (`DEC-150` -> WI-0202..WI-0205)
+      └── WAVE-3.25: The Thesis Moves Through Its Lifecycle (`DEC-150` -> WI-0202)
+      └── WAVE-3.26: The Rest of the Thesis Document (`DEC-150` -> WI-0203..WI-0205)
 ```
 
 ---
