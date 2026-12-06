@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.39` |
-| **Wave range covered** | `WAVE-3.39` — single wave, opened 2026-12-06 by `DEC-163` (accepted) on the lead's "for collapsible panels - it should be everywere"; entry item `WI-0219` |
-| **Work-item range** | `WI-0219` (delivered). Open set: `WI-0220` (the per-opportunity catalog viewer, seeded at `Wave-3-40-Kickoff.md`) and `WI-0221` (the admin-wide catalog with delete, seeded at `Wave-3-41-Kickoff.md`) — both need their own decisions (`DEC-164`, `DEC-165`) |
-| **Wave status** | **`DONE`** — `WAVE-3.39` makes every panel and zone collapse: one module, open by default, remembered per reader, expanded for print (`DEC-163`, 2026-12-06). **Next: the lead's 2 and 3** — the catalog viewer (`WAVE-3.40`, seeded) and the admin-wide catalog with delete (`WAVE-3.41`, seeded, destructive). Stage 3: **64 waves, 178 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.40` |
+| **Wave range covered** | `WAVE-3.40` — single wave, opened 2026-12-06 by `DEC-164` (accepted) on the lead's "do 2"; entry item `WI-0220` |
+| **Work-item range** | `WI-0220` (delivered). Open set: `WI-0221` (the admin-wide catalog with single-artifact delete, seeded at `Wave-3-41-Kickoff.md`, needs `DEC-165` and sign-off) |
+| **Wave status** | **`DONE`** — `WAVE-3.40` delivers the catalog viewer: a reader lists, previews and downloads what the platform fetched, and the platform serves rather than renders (`DEC-164`, 2026-12-06). **Next: the lead's 3** — the admin-wide catalog with single-artifact delete (`WAVE-3.41`, seeded, destructive). Stage 3: **65 waves, 179 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **Every panel collapses** (`WI-0219`, `DEC-163`): `wwwroot/js/piq-collapse.js` enhances every `section.piq-zone` and `section.piq-panel` with a header toggle (`aria-expanded`, *Expand/Collapse <title>*), remembers the state per identity and page in `localStorage`, keeps the title visible when collapsed, expands everything for print, and re-applies itself after a Blazor render; the shell imports it and restarts it on navigation · **3 unit facts**, unit **802**, integration **184**, render **admin 17 / 113**, `pm` **16 / 110**, `analyst` **15 / 85**, smoke **14 claims**, image `piq/webapi:3.3.50` · no page markup, schema, package or capability change · seeds written for the catalog viewer (`WAVE-3.40`) and the admin catalog + delete (`WAVE-3.41`) |
-| **Next work item** | **`WI-0220`** — the per-opportunity catalog viewer (`PROPOSED`, seed `docs/handoff/Wave-3-40-Kickoff.md`); it needs `DEC-164` (enumeration source, the two routes, serve-not-inject). Then `WI-0221` (admin-wide catalog + delete, `DEC-165`, sign-off required) |
+| **Completed in this session** | **The catalog viewer** (`WI-0220`, `DEC-164`): `IContentCatalog.ListAsync` enumerates the artifact metadata the adapter already held (no schema change); `GET …/artifacts` lists and `GET …/artifacts/{category}/{fileName}` serves bytes as an attachment under `Opportunity.Read`; the client adds **Sources & artifacts** (collapsible) with a text preview (32 KB cap), a browser download (`piq-download.js`) and a 25 MB read cap · **1 unit + 4 integration facts**, unit **803**, integration **188**, render **16 / 111** as `pm`, **17 / 114** as `admin`, **15 / 85** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.52` · probe: MSFT lists **6 artifacts**, first download **200 / 185 698 B / `application/json`** · no table, migration, package or capability change |
+| **Next work item** | **`WI-0221`** — the admin-wide catalog with single-artifact delete (`PROPOSED`, seed `docs/handoff/Wave-3-41-Kickoff.md`); it needs `DEC-165` and your explicit sign-off, because it deletes |
 
 ---
 
@@ -106,8 +106,8 @@ pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed �
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
 pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 15 routes / 85 assertions, exit 0 (light, analyst)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 16 routes / 110 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 17 routes / 113 assertions, exit 0 (the erasure icon expands)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 16 routes / 111 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 17 routes / 114 assertions, exit 0 (the erasure icon expands)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 107 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.40` | Data — the catalog viewer (`WI-0220`) | **`DONE`** — `DEC-164`; closure `docs/handoff/Wave-3-40.md`; list + preview + download, image `piq/webapi:3.3.52` |
 | `Stage-3-Wave-3.39` | UI — every panel collapses (`WI-0219`) | **`DONE`** — `DEC-163`; closure `docs/handoff/Wave-3-39.md`; one behaviour for every zone and panel, image `piq/webapi:3.3.50` |
 | `Stage-3-Wave-3.37-Refinement` | UI — the erasure act is an icon that expands (`WI-0218`) | **`DONE`** — record `docs/handoff/Wave-3-37-Refinement.md`; image `piq/webapi:3.3.49` |
 | `Stage-3-Wave-3.38` | Platform — a complete erasure (`WI-0072`) | **`DONE`** — `DEC-162`; closure `docs/handoff/Wave-3-38.md`; memory purge, image `piq/webapi:3.3.48` |

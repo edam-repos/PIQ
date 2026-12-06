@@ -173,6 +173,92 @@ public static class OpportunityEndpoints
                 "Reads years of daily history for one tracked ticker from the provider that declares a backfill capability, " +
                 "one calendar year at a time, and reports the rows each year wrote. A refused year is reported rather than " +
                 "failing the others. Requires the Opportunity.Update capability.");
+        // WAVE-3.40 (WI-0220, DEC-164): the catalog viewer's two reads. The list enumerates what the catalog recorded for the
+        // opportunity; the bytes are served as an attachment, never rendered in the platform's origin.
+        opportunities.MapGet("/{opportunityId:guid}/artifacts", async (
+                Guid opportunityId,
+                HttpContext http,
+                IOpportunityRepository opportunitiesRead,
+                IContentCatalog catalog,
+                CancellationToken cancellationToken) =>
+            {
+                if (await opportunitiesRead.FindByIdAsync(opportunityId, cancellationToken).ConfigureAwait(false) is null)
+                {
+                    return OpportunityNotFound(opportunityId);
+                }
+
+                var artifacts = await catalog.ListAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+                return Results.Ok(artifacts
+                    .Select(artifact => new OpportunityArtifactModel(
+                        artifact.Category.ToString(),
+                        artifact.FileName,
+                        artifact.ContentType,
+                        artifact.SizeBytes,
+                        artifact.Sha256,
+                        artifact.StoredAt,
+                        artifact.CatalogPath))
+                    .ToArray());
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("ListOpportunityArtifacts")
+            .WithSummary(
+                "Lists the raw artifacts the content catalog recorded for one opportunity — category, file name, media type, size, " +
+                "SHA-256, stored instant — newest first. Requires the Opportunity.Read capability.");
+
+        opportunities.MapGet("/{opportunityId:guid}/artifacts/{category}/{fileName}", async (
+                Guid opportunityId,
+                string category,
+                string fileName,
+                IOpportunityRepository opportunitiesRead,
+                IContentCatalog catalog,
+                CancellationToken cancellationToken) =>
+            {
+                if (!Enum.TryParse<Domain.Content.ContentArtifactCategory>(category, ignoreCase: true, out var artifactCategory))
+                {
+                    return Results.Problem(
+                        title: "Unknown artifact category.",
+                        detail: $"'{category}' is not an artifact category.",
+                        statusCode: StatusCodes.Status404NotFound);
+                }
+
+                if (await opportunitiesRead.FindByIdAsync(opportunityId, cancellationToken).ConfigureAwait(false) is null)
+                {
+                    return OpportunityNotFound(opportunityId);
+                }
+
+                var info = await catalog
+                    .GetInfoAsync(opportunityId, artifactCategory, fileName, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (info is null)
+                {
+                    return Results.Problem(
+                        title: "No such artifact.",
+                        detail: $"The catalog holds no '{fileName}' in {artifactCategory} for this opportunity.",
+                        statusCode: StatusCodes.Status404NotFound);
+                }
+
+                var stream = await catalog
+                    .OpenReadAsync(opportunityId, artifactCategory, fileName, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (stream is null)
+                {
+                    return Results.Problem(
+                        title: "The artifact payload is missing.",
+                        detail: $"The catalog knows '{fileName}' but its bytes could not be opened.",
+                        statusCode: StatusCodes.Status404NotFound);
+                }
+
+                // Served as an attachment: the platform never renders a vendor's document in its own origin.
+                return Results.File(stream, info.ContentType, fileDownloadName: info.FileName);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("ReadOpportunityArtifact")
+            .WithSummary(
+                "Serves one recorded artifact as an attachment with its media type. Requires the Opportunity.Read capability; an " +
+                "unknown category or artifact is 404.");
         // WAVE-3.37 (WI-0196, DEC-153): the administrator's erasure act. It exists beside archive and is reachable only with
         // Administration.Manage; the typed ticker is the confirmation, and a mismatch destroys nothing.
         opportunities.MapDelete("/{opportunityId:guid}", async (

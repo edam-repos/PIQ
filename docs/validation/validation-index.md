@@ -3652,3 +3652,24 @@ digital-memory records with it. **No table, migration, package or capability cha
 * **State is per browser**: clearing site data reopens everything, which is the least surprising default.
 * **A section whose header is rewritten by a page** is re-enhanced by the observer, but its state is keyed by title — renaming a section
   forgets its collapse.
+
+## WAVE-3.40 · Work Item `WI-0220` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.40` — opened by `DEC-164` (accepted) on the lead's "do 2".
+
+| Claim | Evidence |
+| :--- | :--- |
+| A reader sees every artifact the catalog recorded | probe: MSFT lists **6** — SEC filings JSON 185 698 B, segments XML 7 251 916 B, companyfacts JSON 4 938 072 B, Yahoo chart JSON 3 365 B, … newest first |
+| One artifact's bytes match its record | the first downloads **200**, **185 698 B**, `application/json` — the size the list stated |
+| "None recorded" is an array, not a failure | `ArtifactViewerRouteTests`: a known opportunity answers **`[`**-prefixed JSON |
+| The refusals | **401** anonymous, **404** unknown opportunity, **404** unknown category (integration **188**) |
+| Nothing is rendered inline | the byte route sets `Content-Disposition: attachment`; the client previews text as `<pre>` under **32 KB** and caps a single read at **25 MB** |
+| The panel exists for a reader | render **16 / 111** as `pm` (asserts `data-action=artifacts-panel`), **17 / 114** as `admin`, **15 / 85** as `analyst` |
+| Gates | unit **803 / 0**, integration **188 / 0**, smoke **14 claims**, seam **7** |
+
+### Limits
+
+* **A read is capped at 25 MB**: larger payloads are refused with the size, rather than pulled into the browser.
+* **Previews are text only** (JSON/XML/text/CSV), truncated at 32 KB with the truncation stated; binary artifacts are downloads.
+* **No delete here**: removing one artifact is `WAVE-3.41` (`DEC-165`), destructive and separately authorised.
+* **The list is the catalog's**, not a projection: an artifact the catalog no longer holds cannot appear.

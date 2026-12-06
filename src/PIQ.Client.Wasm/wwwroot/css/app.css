@@ -1763,3 +1763,71 @@ section.piq-panel[data-piq-collapsed="true"] > :not(h2):not(.piq-collapse-toggle
         display: none;
     }
 }
+/* WAVE-3.40 (DEC-164): the catalog viewer's list and preview. The list shows what was fetched; the preview shows text under a cap. */
+.piq-artifact-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.piq-artifact-table th,
+.piq-artifact-table td {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--piq-border, #3a3a3a);
+    text-align: left;
+    vertical-align: top;
+}
+
+.piq-artifact-name {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    word-break: break-all;
+}
+
+.piq-artifact-actions {
+    display: flex;
+    gap: 0.35rem;
+    justify-content: flex-end;
+}
+
+.piq-button-quiet {
+    padding: 0.2rem 0.5rem;
+    font-size: 0.8rem;
+    background: transparent;
+    border: 1px solid var(--piq-border, #3a3a3a);
+}
+
+.piq-artifact-preview {
+    margin-top: 0.75rem;
+    border: 1px solid var(--piq-border, #3a3a3a);
+    border-radius: 0.5rem;
+    padding: 0.5rem;
+}
+
+.piq-artifact-preview-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.piq-artifact-preview pre {
+    max-height: 24rem;
+    overflow: auto;
+    margin: 0;
+    padding: 0.5rem;
+    background: rgba(0, 0, 0, 0.25);
+    border-radius: 0.35rem;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.piq-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}

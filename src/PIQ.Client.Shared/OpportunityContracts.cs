@@ -240,3 +240,28 @@ public sealed record OpportunityPurge(
     int DocumentsDeleted,
     int CatalogArtifactsPurged,
     int MemoryRecordsDeleted);
+
+/// <summary>
+/// One raw artifact recorded in the content catalog (<c>WAVE-3.40</c>, <c>WI-0220</c>, <c>DEC-164</c>): what the platform actually
+/// fetched, as the viewer lists it.
+/// </summary>
+/// <param name="Category">Artifact class.</param>
+/// <param name="FileName">File name within the class.</param>
+/// <param name="ContentType">Media type of the payload.</param>
+/// <param name="SizeBytes">Payload size in bytes.</param>
+/// <param name="Sha256">SHA-256 of the payload.</param>
+/// <param name="StoredAt">Instant the artifact was catalogued.</param>
+/// <param name="CatalogPath">Container-relative catalog path.</param>
+public sealed record OpportunityArtifact(
+    string Category,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    string Sha256,
+    DateTimeOffset StoredAt,
+    string CatalogPath);
+
+/// <summary>One artifact's bytes and media type, as the viewer previews or downloads them.</summary>
+/// <param name="ContentType">Media type the catalog recorded.</param>
+/// <param name="Bytes">The payload.</param>
+public sealed record OpportunityArtifactContent(string ContentType, byte[] Bytes);

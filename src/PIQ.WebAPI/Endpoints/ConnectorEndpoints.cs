@@ -54,3 +54,20 @@ public sealed record ConnectorAvailabilityModel(
     IReadOnlyList<string> Categories,
     bool IsConfigured,
     string Feed);
+
+/// <summary>One recorded artifact as the client reads it (<c>WAVE-3.40</c>, <c>DEC-164</c>).</summary>
+/// <param name="Category">Artifact class.</param>
+/// <param name="FileName">File name within the class.</param>
+/// <param name="ContentType">Media type of the payload.</param>
+/// <param name="SizeBytes">Payload size in bytes.</param>
+/// <param name="Sha256">SHA-256 of the payload.</param>
+/// <param name="StoredAt">Instant the artifact was catalogued.</param>
+/// <param name="CatalogPath">Container-relative catalog path.</param>
+public sealed record OpportunityArtifactModel(
+    string Category,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    string Sha256,
+    DateTimeOffset StoredAt,
+    string CatalogPath);

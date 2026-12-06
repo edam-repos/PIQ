@@ -256,6 +256,76 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
     /// <summary>
+    /// Lists what the content catalog recorded for one opportunity (<c>WAVE-3.40</c>, <c>DEC-164</c>).
+    /// </summary>
+    /// <param name="opportunityId">The opportunity whose artifacts are listed.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The artifacts, newest first, or the reason they could not be read.</returns>
+    public Task<PiqResult<IReadOnlyList<OpportunityArtifact>>> GetOpportunityArtifactsAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<IReadOnlyList<OpportunityArtifact>>(
+            $"api/opportunities/{opportunityId}/artifacts",
+            cancellationToken);
+
+    /// <summary>
+    /// Reads one artifact's bytes (<c>WAVE-3.40</c>, <c>DEC-164</c>): the viewer previews text and downloads the rest. The payload is
+    /// capped so a reader cannot pull an unbounded document into the browser by accident.
+    /// </summary>
+    /// <param name="opportunityId">The opportunity the artifact belongs to.</param>
+    /// <param name="category">Artifact class.</param>
+    /// <param name="fileName">File name within the class.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The bytes and media type, or the reason they could not be read.</returns>
+    public async Task<PiqResult<OpportunityArtifactContent>> GetArtifactAsync(
+        Guid opportunityId,
+        string category,
+        string fileName,
+        CancellationToken cancellationToken = default)
+    {
+        // The largest filing the SEC serves is a few megabytes; the cap keeps a stray document from exhausting the browser, and the
+        // server streams the bytes rather than rendering them (DEC-164).
+        const int maximumBytes = 25 * 1024 * 1024;
+
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<OpportunityArtifactContent>.Failure(0, "Not signed in. Sign in to read an artifact.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"api/opportunities/{opportunityId}/artifacts/{Uri.EscapeDataString(category)}/{Uri.EscapeDataString(fileName)}");
+
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var problem = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return PiqResult<OpportunityArtifactContent>.Failure((int)response.StatusCode, ReadProblem(problem));
+        }
+
+        var length = response.Content.Headers.ContentLength;
+
+        if (length is > maximumBytes)
+        {
+            return PiqResult<OpportunityArtifactContent>.Failure(
+                (int)response.StatusCode,
+                $"The artifact is {length:N0} bytes; the viewer reads at most {maximumBytes:N0}.");
+        }
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+
+        return bytes.Length > maximumBytes
+            ? PiqResult<OpportunityArtifactContent>.Failure((int)response.StatusCode, $"The artifact is too large to read.")
+            : PiqResult<OpportunityArtifactContent>.Success(
+                new OpportunityArtifactContent(response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream", bytes),
+                (int)response.StatusCode);
+    }
+    /// <summary>
     /// Reads which data sources this host can use (<c>WAVE-3.27</c> refinement, <c>WI-0209</c>): provider, categories, whether
     /// its configuration is present and the provenance feed. No credential is exposed.
     /// </summary>

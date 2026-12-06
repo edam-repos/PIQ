@@ -148,6 +148,49 @@ public sealed class EdamContentCatalog : IContentCatalog
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ContentArtifactInfo>> ListAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default)
+    {
+        if (opportunityId == Guid.Empty)
+        {
+            throw new ArgumentException("An opportunity id is required.", nameof(opportunityId));
+        }
+
+        var artifacts = new List<ContentArtifactInfo>();
+
+        foreach (var category in Enum.GetValues<ContentArtifactCategory>())
+        {
+            var branch = await FindBranchAsync(opportunityId, category, cancellationToken).ConfigureAwait(false);
+
+            if (branch is null)
+            {
+                continue;
+            }
+
+            var leaves = await _store.GetItemDataAsync(branch.Id, cancellationToken).ConfigureAwait(false);
+
+            foreach (var leaf in leaves)
+            {
+                if (string.IsNullOrWhiteSpace(leaf.Value))
+                {
+                    continue;
+                }
+
+                var info = JsonSerializer.Deserialize<ContentArtifactInfo>(leaf.Value, MetadataSerializerOptions);
+
+                if (info is not null)
+                {
+                    artifacts.Add(info);
+                }
+            }
+        }
+
+        return artifacts
+            .OrderByDescending(artifact => artifact.StoredAt)
+            .ToArray();
+    }
+    /// <inheritdoc />
     public Task<Stream?> OpenReadAsync(
         Guid opportunityId,
         ContentArtifactCategory category,

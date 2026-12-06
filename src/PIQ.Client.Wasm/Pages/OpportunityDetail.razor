@@ -4,6 +4,7 @@
 @inject PiqSessionState Session
 @inject PiqDiagnostics Diagnostics
 @inject NavigationManager Navigation
+@inject IJSRuntime Javascript
 
 <PageTitle>@(item is null ? "PIQ · Opportunity" : $"PIQ · {item.Symbol}")</PageTitle>
 
@@ -146,6 +147,86 @@ else if (item is { } opportunity)
         </section>
     }
 
+    @* WAVE-3.40 (WI-0220, DEC-164): the catalog viewer — what the platform actually fetched for this ticker. Collapsible like every
+       panel (DEC-163); the bytes are previewed as text or downloaded, never rendered in the platform's origin. *@
+    <section class="piq-panel" data-action="artifacts-panel">
+        <h2>Sources &amp; artifacts</h2>
+
+        @if (artifactProblem is not null)
+        {
+            <p class="piq-absent">@artifactProblem</p>
+        }
+        else if (artifacts is null)
+        {
+            <p class="piq-muted">Reading what the catalog recorded…</p>
+        }
+        else if (artifacts.Count == 0)
+        {
+            <p class="piq-absent">
+                No raw artifacts have been recorded for this opportunity yet. A refresh or an onboarding run that fetches from a
+                provider stores them here.
+            </p>
+        }
+        else
+        {
+            <table class="piq-artifact-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Category</th>
+                        <th scope="col">File</th>
+                        <th scope="col">Size</th>
+                        <th scope="col">Recorded</th>
+                        <th scope="col"><span class="piq-visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var artifact in artifacts)
+                    {
+                        <tr data-artifact="@artifact.FileName">
+                            <td>@artifact.Category</td>
+                            <td class="piq-artifact-name" title="@artifact.CatalogPath">@artifact.FileName</td>
+                            <td>@FormatSize(artifact.SizeBytes)</td>
+                            <td>@artifact.StoredAt.ToString("u", CultureInfo.InvariantCulture)</td>
+                            <td class="piq-artifact-actions">
+                                @if (IsPreviewable(artifact.ContentType))
+                                {
+                                    <button type="button"
+                                            class="piq-button piq-button-quiet"
+                                            data-action="artifact-preview"
+                                            @onclick="() => PreviewAsync(artifact)">
+                                        Preview
+                                    </button>
+                                }
+                                <button type="button"
+                                        class="piq-button piq-button-quiet"
+                                        data-action="artifact-download"
+                                        @onclick="() => DownloadAsync(artifact)">
+                                    Download
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @if (previewName is not null && previewText is not null)
+            {
+                <div class="piq-artifact-preview" data-action="artifact-preview-body">
+                    <div class="piq-artifact-preview-heading">
+                        <strong>@previewName</strong>
+                        <button type="button" class="piq-icon-button" aria-label="Close the preview" title="Close"
+                                @onclick="() => { previewName = null; previewText = null; }">
+                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+                                <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
+                            </svg>
+                        </button>
+                    </div>
+                    <pre>@previewText</pre>
+                </div>
+            }
+        }
+    </section>
+
     <section class="piq-panel">
         <h2>Living thesis</h2>
         <p class="piq-thesis">@opportunity.Thesis.ThesisStatement</p>
@@ -183,6 +264,10 @@ else if (item is { } opportunity)
     private OpportunitySummary? item;
     private string? problem;
     private bool loading;
+    private IReadOnlyList<OpportunityArtifact>? artifacts;
+    private string? artifactProblem;
+    private string? previewName;
+    private string? previewText;
 
     private bool refreshing;
     private string? refreshProblem;
@@ -251,6 +336,9 @@ else if (item is { } opportunity)
                 item = recorded;
                 problem = null;
                 Session.SelectOpportunity(recorded.OpportunityId, recorded.Symbol);
+
+                // WAVE-3.40 (DEC-164): the catalog viewer lists what the platform actually fetched for this ticker.
+                await LoadArtifactsAsync();
             }
             else
             {
@@ -382,4 +470,86 @@ else if (item is { } opportunity)
             purging = false;
         }
     }
+
+    /// <summary>
+    /// Reads the artifacts the catalog recorded for this opportunity (<c>WAVE-3.40</c>, <c>DEC-164</c>). A reader sees what was fetched;
+    /// the list never contains the bytes.
+    /// </summary>
+    /// <returns>The task.</returns>
+    private async Task LoadArtifactsAsync()
+    {
+        var answer = await Api.GetOpportunityArtifactsAsync(OpportunityId);
+
+        if (answer.IsSuccess && answer.Value is { } listed)
+        {
+            artifacts = listed;
+            artifactProblem = null;
+            return;
+        }
+
+        artifacts = [];
+        artifactProblem = answer.ProblemDetail
+            ?? $"The platform answered {answer.StatusCode} without listing the artifacts.";
+    }
+
+    /// <summary>Whether an artifact can be previewed as text in the page.</summary>
+    private static bool IsPreviewable(string contentType) =>
+        contentType.Contains("json", StringComparison.OrdinalIgnoreCase)
+        || contentType.Contains("xml", StringComparison.OrdinalIgnoreCase)
+        || contentType.Contains("text", StringComparison.OrdinalIgnoreCase)
+        || contentType.Contains("csv", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Reads a text artifact and shows it, truncated, in the panel.</summary>
+    private async Task PreviewAsync(OpportunityArtifact artifact)
+    {
+        var answer = await Api.GetArtifactAsync(OpportunityId, artifact.Category, artifact.FileName);
+
+        if (!answer.IsSuccess || answer.Value is not { } content)
+        {
+            artifactProblem = answer.ProblemDetail ?? "The artifact could not be read.";
+            return;
+        }
+
+        const int previewCharacters = 32_768;
+        var text = System.Text.Encoding.UTF8.GetString(content.Bytes);
+
+        previewText = text.Length <= previewCharacters
+            ? text
+            : text[..previewCharacters] + Environment.NewLine + $"… truncated at {previewCharacters:N0} characters of {text.Length:N0}.";
+        previewName = artifact.FileName;
+        artifactProblem = null;
+    }
+
+    /// <summary>Reads an artifact and saves it through the browser, as the catalog served it.</summary>
+    private async Task DownloadAsync(OpportunityArtifact artifact)
+    {
+        var answer = await Api.GetArtifactAsync(OpportunityId, artifact.Category, artifact.FileName);
+
+        if (!answer.IsSuccess || answer.Value is not { } content)
+        {
+            artifactProblem = answer.ProblemDetail ?? "The artifact could not be read.";
+            return;
+        }
+
+        try
+        {
+            await Javascript.InvokeVoidAsync(
+                "piqDownload.save",
+                artifact.FileName,
+                Convert.ToBase64String(content.Bytes),
+                content.ContentType);
+        }
+        catch (JSException)
+        {
+            artifactProblem = "The browser refused the download.";
+        }
+    }
+
+    /// <summary>Formats a byte count for a reader.</summary>
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        >= 1_048_576 => string.Format(CultureInfo.InvariantCulture, "{0:0.0} MB", bytes / 1_048_576d),
+        >= 1_024 => string.Format(CultureInfo.InvariantCulture, "{0:0.0} KB", bytes / 1_024d),
+        _ => string.Format(CultureInfo.InvariantCulture, "{0} B", bytes),
+    };
 }

@@ -170,6 +170,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.37` | Purge a Tracked Ticker | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.38` | A Complete Erasure | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.39` | Every Panel Collapses | `EPIC-106`, `EPIC-111` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.40` | The Catalog Viewer | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3123,6 +3124,46 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.40: The Catalog Viewer (`EPIC-105`, `EPIC-106`)
+
+*Session Context*: `Session: Stage-3-Wave-3.40` — single wave, opened 2026-12-06 by `DEC-164` (accepted) on the lead's "do 2" (the
+per-opportunity catalog viewer, item 2 of the discussion); entry item `WI-0220`, last allocated `WI-0219`.
+*Focus*: a reader can see **what the platform actually fetched** for an opportunity — the raw artifacts the content catalog recorded — and
+preview or download one, without the platform ever rendering a third party's document. **No table, migration, package or capability
+change.**
+*Wave Status*: `DONE` — `WI-0220` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.40.md`). Release **0 warnings / 0 errors**; unit **803 passed / 0 failed**; integration **188 passed / 0 failed**;
+render **16 routes / 111 assertions** as `pm`, **17 / 114** as `admin`, **15 / 85** as `analyst`; smoke **14 claims**; image
+`piq/webapi:3.3.52`; seam **7 checks, exit 0**. Probe: MSFT lists **6** artifacts; the first downloads at **185 698 B** with
+`application/json`, matching its listed size.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0220` | `P2` | A reader can list, preview and download the raw artifacts of one opportunity | `DONE` |
+
+#### The viewer (`DEC-164`)
+
+* `WI-0220` | `P2` | **List, preview, download**
+  * *Description*: `IContentCatalog.ListAsync(opportunityId)` enumerates the catalog's metadata leaves (no schema change);
+    `GET …/artifacts` lists them and `GET …/artifacts/{category}/{fileName}` serves the bytes as an attachment under
+    `Opportunity.Read`. The client adds a **Sources & artifacts** panel (collapsible, `DEC-163`) with category, file, size, stored
+    instant, a text preview under 32 KB and a browser download; a single read is capped at 25 MB.
+  * *Acceptance Criteria*: a reader sees every artifact the catalog recorded, newest first; the list is an empty array when nothing was
+    recorded; one artifact's bytes match its recorded size and media type; an unknown opportunity or category is 404; anonymous is 401;
+    no HTML is rendered inline; no table, migration, package or capability change.
+  * *Status*: `DONE` (WAVE-3.40, 2026-12-06)
+  * *Evidence*: `ListAsync` on the contract and the Edam adapter; the two routes; `OpportunityArtifact` contracts and client reads; the
+    panel and `piq-download.js`; `ArtifactViewerTests` (1) and `ArtifactViewerRouteTests` (4: 401, 404 unknown, array for a known
+    opportunity, 404 unknown category); probe: **6 artifacts** for MSFT (SEC filings JSON 185 698 B, segments XML 7 251 916 B,
+    companyfacts JSON 4 938 072 B, Yahoo chart 3 365 B, …), first download **200 / 185 698 B / `application/json`**; image
+    `piq/webapi:3.3.52`.
+
+#### Next wave, seeded
+
+`WAVE-3.41` (the admin-wide catalog with single-artifact delete, `WI-0221`, `DEC-165`) keeps its seed at
+`docs/handoff/Wave-3-41-Kickoff.md`; the deletion needs explicit sign-off.
 
 ---
 ### WAVE-3.39: Every Panel Collapses (`EPIC-106`, `EPIC-111`)

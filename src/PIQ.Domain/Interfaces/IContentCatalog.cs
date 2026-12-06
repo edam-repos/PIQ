@@ -42,6 +42,16 @@ public interface IContentCatalog
         string fileName,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Lists every artifact recorded for one opportunity (<c>WAVE-3.40</c>, <c>WI-0220</c>, <c>DEC-164</c>): the catalog already stores
+    /// the metadata as the leaf value, so a viewer can enumerate what exists instead of guessing file names.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The artifacts, newest first; empty when none were recorded.</returns>
+    Task<IReadOnlyList<ContentArtifactInfo>> ListAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default);
     /// <summary>Reports whether the artifact payload exists.</summary>
     /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="category">Artifact class.</param>

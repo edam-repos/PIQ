@@ -3609,3 +3609,38 @@ pages and out of the components, and it is honest about what a collapse is: a vi
 **Consequences.** `piq-collapse.js`, `.piq-collapse-toggle`/`.piq-collapse-header` styles and the shell's host; `CollapsiblePanelsTests`
 pin the selector, the persistence, the ARIA and the print rule; the render check proves the behaviour on the densest page (open by
 default, collapsed by the toggle, `aria-expanded=false`). No page markup changed, no schema, package or capability changed.
+
+### DEC-164 — The catalog viewer lists what the catalog recorded, and serves bytes, never renders them
+
+*Date*: 2026-12-06 (`WAVE-3.40`) · *Status*: Accepted (Level-1 direction, human lead — "do 2" after the discussion list)
+
+**Context.** `IContentCatalog` could store, read, exists-check, delete and purge artifacts, and `ContentArtifactInfo` carried everything a
+browser shows — but there was **no enumeration**, and no page showed what the platform had fetched. The lead asked for the
+per-opportunity catalog viewer (item 2 of the discussion).
+
+**Decision.**
+
+1. **Enumeration lives on the catalog contract**: `ListAsync(opportunityId)` walks the opportunity's category branches and returns the
+   metadata leaves as `ContentArtifactInfo`, newest first. The metadata already existed as the leaf value, so this needed **no schema
+   change, no new table and no new column** — it is a read the adapter was able to answer all along.
+2. **Two routes, under `Opportunity.Read`**: `GET …/artifacts` (the list) and `GET …/artifacts/{category}/{fileName}` (the bytes).
+   The unknown opportunity or category is **404**; the list answers an array even when the catalog holds nothing, so "none recorded" is
+   visible rather than a failure.
+3. **Serve, do not inject**: the byte route answers with the recorded media type and `Content-Disposition: attachment`. The platform never
+   renders a vendor's document in its own origin; the client previews text (JSON/XML/text/CSV) as `<pre>` under a **32 KB** cap and
+   everything else is downloaded through the browser. The client caps a single read at **25 MB**, so a stray document cannot exhaust the
+   tab.
+4. **No new capability**: reading artifacts is part of reading an opportunity. Deletion is **not** in this wave — that is `WAVE-3.41`
+   (`DEC-165`) and needs explicit sign-off.
+5. **The list shows provenance, not a copy**: category, file name, media type, size, SHA-256, stored instant and the catalog path — the
+   artifact remains the vendor's content under the recorded terms version.
+
+**Rationale.** "Catalog viewer" that lists only what a table happens to remember would be a second source of truth; the catalog is the
+store, so it answers what it holds. Serving as an attachment with a preview cap is the only honest way to show third-party documents
+without turning the client into their publisher.
+
+**Consequences.** `IContentCatalog.ListAsync` and its Edam implementation; the two routes and `OpportunityArtifactModel`;
+`OpportunityArtifact`/`OpportunityArtifactContent`, `GetOpportunityArtifactsAsync`/`GetArtifactAsync`, the **Sources & artifacts** panel
+(collapsible like every panel, `DEC-163`) with preview and download, and `piq-download.js`. `ArtifactViewerTests` and
+`ArtifactViewerRouteTests` pin the panel and the refusals; the host probe listed **6** artifacts for MSFT and downloaded the first at
+**185 698 bytes** with `application/json`, matching the listed size.
