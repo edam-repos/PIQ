@@ -25,6 +25,7 @@ public sealed class PiqScheduledJobs
     private readonly ConnectorAuditJob _connectorAudit;
     private readonly MemoryMaintenanceJob _memoryMaintenance;
     private readonly ThesisHealthRecalculationJob _thesisHealth;
+    private readonly TierRefreshJob _tierRefresh;
 
     /// <summary>Creates the entry points.</summary>
     /// <param name="marketData">Hourly market data job.</param>
@@ -33,13 +34,15 @@ public sealed class PiqScheduledJobs
     /// <param name="connectorAudit">Weekly connector audit job.</param>
     /// <param name="memoryMaintenance">Monthly memory maintenance job.</param>
     /// <param name="thesisHealth">Weekly thesis health job.</param>
+    /// <param name="tierRefresh">Scheduled refresh of every tracked ticker (WI-0213).</param>
     public PiqScheduledJobs(
         MarketDataIngestionJob marketData,
         NewsIngestionJob news,
         EndOfDayIndexingJob endOfDay,
         ConnectorAuditJob connectorAudit,
         MemoryMaintenanceJob memoryMaintenance,
-        ThesisHealthRecalculationJob thesisHealth)
+        ThesisHealthRecalculationJob thesisHealth,
+        TierRefreshJob tierRefresh)
     {
         ArgumentNullException.ThrowIfNull(marketData);
         ArgumentNullException.ThrowIfNull(news);
@@ -47,6 +50,7 @@ public sealed class PiqScheduledJobs
         ArgumentNullException.ThrowIfNull(connectorAudit);
         ArgumentNullException.ThrowIfNull(memoryMaintenance);
         ArgumentNullException.ThrowIfNull(thesisHealth);
+        ArgumentNullException.ThrowIfNull(tierRefresh);
 
         _marketData = marketData;
         _news = news;
@@ -54,6 +58,7 @@ public sealed class PiqScheduledJobs
         _connectorAudit = connectorAudit;
         _memoryMaintenance = memoryMaintenance;
         _thesisHealth = thesisHealth;
+        _tierRefresh = tierRefresh;
     }
 
     /// <summary>Runs the hourly market data job.</summary>
@@ -97,4 +102,11 @@ public sealed class PiqScheduledJobs
     [DisableConcurrentExecution(LockTimeoutSeconds)]
     public Task<ThesisRecalculationBatchResult> RunThesisHealthAsync(CancellationToken cancellationToken = default) =>
         _thesisHealth.RunAsync(cancellationToken);
+
+    /// <summary>Runs the scheduled refresh of every tracked ticker (WI-0213).</summary>
+    /// <param name="cancellationToken">Cancellation token supplied by Hangfire.</param>
+    /// <returns>What the run wrote and why it stopped.</returns>
+    [DisableConcurrentExecution(LockTimeoutSeconds)]
+    public Task<TierRefreshBatchResult> RunTierRefreshAsync(CancellationToken cancellationToken = default) =>
+        _tierRefresh.RunAsync(cancellationToken);
 }

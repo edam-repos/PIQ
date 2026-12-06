@@ -96,4 +96,9 @@ public static class PiqRecurringJobIds
     /// assessment, and keeps the human-review flag current (WI-0075).
     /// </summary>
     public const string ThesisHealthWeekly = "piq-thesis-health-weekly";
+
+    /// <summary>
+    /// Scheduled refresh of every tracked ticker on the cadence the subscription prescribes (WI-0213, DEC-156).
+    /// </summary>
+    public const string TierRefresh = "piq-tier-refresh";
 }

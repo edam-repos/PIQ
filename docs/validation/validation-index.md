@@ -3432,3 +3432,25 @@ election, no dedicated worker, no new package, no table change.**
 * **A crashed replica holds the lock until the timeout** (600 s); jobs are idempotent by ingestion fingerprints, so a retry is safe.
 * **The tier cadence is not yet scheduled**: `DEC-154` reports it and `WI-0213` (`PROPOSED`) is the job that would act on it.
 * **The hosted group still runs one replica**; the change removes the *reason* it could not scale, it does not deploy a cluster.
+
+## WAVE-3.31 · Work Item `WI-0213` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.31` — opened by `DEC-156` (accepted) on the lead's "WORK on wi-0213". *Scope*: a recurring job that
+refreshes every tracked ticker on the cadence the subscription prescribes and stops at the tier's budget. **No new table,
+migration, package or capability.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| A cadence becomes a cron | `TierRefreshJobTests`: 24 h ⇒ `0 6 * * *`, 12 h ⇒ `0 */12 * * *`, 6 h ⇒ `0 */6 * * *`, 1 h ⇒ `0 */1 * * *`, 15 min ⇒ `*/15 * * * *`, 1 min ⇒ `*/5 * * * *` (never below five) |
+| The run refreshes every tracked ticker in order and sums the rows | `TierRefreshJobTests`: two tickers, one refresh each, rows summed, every call carrying `JobId = "scheduler:tier-refresh"` |
+| A spent budget stops the run before a provider is asked | `TierRefreshJobTests`: allowance of one ⇒ one refresh performed, the refusal recorded, the second ticker never asked |
+| The schedule follows the tier | probe with `SCHEDULING_ENABLED=true`: free tier registered `piq-tier-refresh` with **`Cron 0 6 * * *`**, `Job {PiqScheduledJobs, RunTierRefreshAsync}`; with `REFRESH_SUBSCRIPTION=Professional` the same hash read **`Cron 0 */1 * * *`** |
+| The host returns to its defaults | recreated with both variables unset: *"Ingestion scheduler disabled …"* and the policy reads the free tier again |
+| The job is actually resolvable by Hangfire | the job types are now registered in `AddPiqScheduling` (`TierRefreshJob`, `TrackedTickerReader`, `PiqScheduledJobs`) — previously they were resolved but never registered |
+
+### Limits
+
+* **It only runs where the scheduler runs**: the hosted group keeps the button and the scheduler off (`DEC-155` keeps that safe).
+* **One refresh per ticker per run**, in symbol order; a large watch list spends the budget in order and stops honestly.
+* **A provider failure is recorded, not retried** in the same run — the next cadence tick is the retry.
+* **Cadence changes need a restart**, because the cron is registered at startup.

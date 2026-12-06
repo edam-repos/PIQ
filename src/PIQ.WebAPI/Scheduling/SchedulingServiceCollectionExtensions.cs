@@ -2,6 +2,7 @@ using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.SqlServer;
 using PIQ.Application.Scheduling;
+using PIQ.Domain.Interfaces;
 using PIQ.Domain.Security;
 using PIQ.Infrastructure.Persistence;
 
@@ -87,6 +88,9 @@ public static class SchedulingServiceCollectionExtensions
         services.AddScoped<MemoryMaintenanceJob>();
         services.AddScoped<ThesisHealthRecalculationJob>();
         services.AddScoped<ITrackedOpportunityReader, TrackedOpportunityReader>();
+        services.AddScoped<ITrackedTickerReader, TrackedTickerReader>();
+        services.AddScoped<TierRefreshJob>();
+        services.AddScoped<PiqScheduledJobs>();
 
         return services;
     }
@@ -170,6 +174,19 @@ public static class SchedulingServiceCollectionExtensions
             job => job.RunThesisHealthAsync(CancellationToken.None),
             Cron.Weekly(DayOfWeek.Sunday, 4),
             options);
+
+        // WAVE-3.31 (WI-0213, DEC-156): the scheduled refresh runs on the cadence the subscription prescribes, so the tier and
+        // the schedule cannot disagree. The budget still decides how many calls leave the host.
+        using (var scope = services.CreateScope())
+        {
+            var cadence = scope.ServiceProvider.GetRequiredService<IRefreshPolicy>().Current.Cadence;
+
+            manager.AddOrUpdate<PiqScheduledJobs>(
+                PiqRecurringJobIds.TierRefresh,
+                job => job.RunTierRefreshAsync(CancellationToken.None),
+                RefreshCadence.Cron(cadence),
+                options);
+        }
     }
 
     /// <summary>

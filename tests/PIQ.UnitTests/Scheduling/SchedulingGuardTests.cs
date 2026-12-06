@@ -20,7 +20,7 @@ public sealed class SchedulingGuardTests
             .Where(method => method.Name.StartsWith("Run", StringComparison.Ordinal))
             .ToArray();
 
-        Assert.Equal(6, methods.Length);
+        Assert.Equal(7, methods.Length);
 
         foreach (var method in methods)
         {

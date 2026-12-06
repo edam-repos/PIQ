@@ -323,6 +323,7 @@ if (schedulingOptions.Enabled)
             PiqRecurringJobIds.EndOfDayIndexing,
             PiqRecurringJobIds.ConnectorAuditWeekly,
             PiqRecurringJobIds.MemoryMaintenanceMonthly,
+            PiqRecurringJobIds.TierRefresh,
         }));
 }
 else

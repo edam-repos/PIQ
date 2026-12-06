@@ -3428,3 +3428,21 @@ limitation without adding an election service, and it keeps the "off by default"
 `SchedulingGuardTests` proves every entry point carries the guard and that the six ids are distinct. The cadence a tier
 prescribes (`DEC-154`) is still reported and not yet scheduled — a policy-driven refresh job is the follow-on (`WI-0213`).
 No table, migration, package or capability changes.
+
+### DEC-156 — The scheduled refresh runs on the tier's cadence and spends the tier's budget
+
+*Date*: 2026-12-06 (`WAVE-3.31`) · *Status*: Accepted (Level-1 direction, human lead — "WORK on wi-0213")
+
+**Context.** `DEC-154` gave the refresh a budget and a cadence; nothing acted on the cadence, because the hosted group runs no scheduler and the refresh was only ever pressed by hand. The scheduler itself became safe to enable on every replica in `DEC-155` (`WAVE-3.30`). What was missing is the job that closes the loop: a refresh that runs when the tier says so and stops when the tier's budget is spent.
+
+**Decision.**
+
+1. **One recurring job, `piq-tier-refresh`**, refreshes every **tracked** ticker once, in symbol order, through `IOpportunityRefreshService` — the same path the button and the route use, so provenance and idempotency are unchanged.
+2. **Its cron is derived from the policy's cadence**, not configured separately (`0 6 * * *` for a day or more, `0 */N * * *` for N hours, `*/M * * * *` for M minutes, never below five), so the tier and the schedule cannot disagree. It is guarded like every other job (`DEC-155`).
+3. **The budget still governs the run**: the job asks the policy before each ticker and stops at the first refusal, recording the reason; a provider failure on one ticker does not stop the others.
+4. **It is off unless the scheduler is on** (`PIQ:Scheduling:Enabled`, default false): the hosted group keeps the button, a deployment that runs the scheduler gets an unattended refresh at the cadence it is paying for.
+5. **No new table, migration, package or capability**; the job adds one id to the scheduler and one entry point to the guarded class.
+
+**Rationale.** The lead's request two waves ago was that the cadence follow the subscription. `DEC-154` made the cadence a fact and `DEC-155` made the scheduler safe; this decision makes the platform act on it, so "the free tier refreshes daily" is a behaviour rather than a sentence in a document.
+
+**Consequences.** `TierRefreshJob`/`TierRefreshBatchResult`, `ITrackedTickerReader`/`TrackedTickerReader` and `RefreshCadence` join `PIQ.Application.Scheduling`; `PiqRecurringJobIds.TierRefresh` and the guarded `RunTierRefreshAsync` entry point join the scheduler; the job types are registered in `AddPiqScheduling` (they were resolved by Hangfire but never registered, which the first enabled probe would have exposed). Unit facts pin the cron mapping, the fan-out and the budget stop; the host probe proves the cron changes with the tier.

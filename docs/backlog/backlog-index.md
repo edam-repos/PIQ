@@ -162,6 +162,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.28` | Bulk History Through the Provider Already Held | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.29` | The Refresh Budget Follows the Subscription | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.30` | One Scheduler Across Replicas | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.31` | The Scheduled Refresh Follows the Tier Cadence | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
 
 ---
 
@@ -2866,11 +2867,46 @@ with `SCHEDULING_ENABLED=true`, all six recurring jobs appeared in `HangFire.Set
   refresh a day at 06:00" without a human pressing the button. Trigger: the first host that enables the scheduler for good.
 
 ---
+### WAVE-3.31: The Scheduled Refresh Follows the Tier Cadence (`EPIC-111`, `EPIC-103`)
+
+*Session Context*: `Session: Stage-3-Wave-3.31` — single wave, opened 2026-12-06 by `DEC-156` (accepted) on the lead's
+"WORK on wi-0213"; entry item `WI-0213`, last allocated `WI-0213`.
+*Focus*: a recurring job that refreshes every tracked ticker on the **cadence the subscription prescribes** and stops when the
+tier's budget is spent — the link between `DEC-154`'s policy and an unattended platform. **No new table, migration, package or
+capability.**
+*Wave Status*: `DONE` — `WI-0213` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`;
+closure record: `docs/handoff/Wave-3.31.md`). Release **0 warnings / 0 errors**; unit **792 passed / 0 failed**; integration
+**176 passed / 0 failed**; smoke **14 claims**; image `piq/webapi:3.3.38`; seam **7 checks, exit 0**. Probe: with the scheduler
+enabled the free tier registered `piq-tier-refresh` with `Cron 0 6 * * *`; with `Professional` the same job read
+`Cron 0 */1 * * *`; both were restored to their defaults.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0213` | `P2` | The scheduled refresh follows the tier's cadence | `DONE` |
+
+#### The job (`DEC-156`)
+
+* `WI-0213` | `P2` | **A refresh that runs on the cadence and stops at the budget**
+  * *Description*: `TierRefreshJob` reads every tracked ticker (`TrackedTickerReader`, the archive predicate included),
+    refreshes each through `IOpportunityRefreshService` with `JobId = "scheduler:tier-refresh"`, asks the policy before each
+    ticker and stops at the first refusal with the reason. `RefreshCadence.Cron` turns the policy's cadence into the cron the
+    scheduler registers; the entry point is guarded (`DEC-155`) and the scheduler stays opt-in.
+  * *Acceptance Criteria*: the cron follows the cadence (day ⇒ `0 6 * * *`, N hours ⇒ `0 */N * * *`, minutes ⇒ `*/M * * * *`,
+    never below five); every tracked ticker is refreshed in order and the rows summed; a spent budget stops the run before a
+    provider is asked; a provider failure on one ticker does not stop the others; the job is off unless the scheduler is on;
+    no table, migration or package change.
+  * *Status*: `DONE` (WAVE-3.31, 2026-12-06)
+  * *Evidence*: `TierRefreshJob` + `TierRefreshBatchResult` + `RefreshCadence` + `TrackedTickerReader`;
+    `PiqRecurringJobIds.TierRefresh` and the guarded `RunTierRefreshAsync`; the job types now registered in `AddPiqScheduling`
+    (**3 unit facts**: cron mapping, fan-out and row sum, budget stop); probe: free tier `Cron 0 6 * * *`, `Professional`
+    `Cron 0 */1 * * *`, then restored; image `piq/webapi:3.3.38`.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-31-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-32-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -2986,6 +3022,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.28: Bulk History Through the Provider Already Held (`DEC-152` -> WI-0136)
       └── WAVE-3.29: The Refresh Budget Follows the Subscription (`DEC-154` -> WI-0212)
       └── WAVE-3.30: One Scheduler Across Replicas (`DEC-155` -> WI-0160)
+      └── WAVE-3.31: The Scheduled Refresh Follows the Tier Cadence (`DEC-156` -> WI-0213)
 ```
 
 ---

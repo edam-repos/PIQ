@@ -53,4 +53,4 @@ from the provider that declares the capability, one calendar year per request, t
 - **Bars only**: statements, segments and the snapshot stay with the refresh (`DEC-151`).
 - **`WI-0212`** (cadence and budget by subscription, `PROPOSED`) is the follow-on: a backfill is the act a free-tier budget
   must bound, and a ten-year request is ten provider calls.
-- **The purge** (`WI-0196`, `PROPOSED`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-31-Kickoff.md`.
+- **The purge** (`WI-0196`, `PROPOSED`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-32-Kickoff.md`.

@@ -88,4 +88,4 @@ Full evidence: `docs/validation/validation-index.md` § `WAVE-3.22`.
 ## Next
 
 `WI-0196` (purge) remains `PROPOSED` — destructive, administrator-only, two waves, and it needs its own `DEC-149`
-(seed: `docs/handoff/Wave-3-31-Kickoff.md`); `WI-0112` (the thesis write path) is the non-destructive alternative.
+(seed: `docs/handoff/Wave-3-32-Kickoff.md`); `WI-0112` (the thesis write path) is the non-destructive alternative.
