@@ -16,6 +16,7 @@ namespace PIQ.Application.Opportunities;
 /// <param name="BarRows">Rows the daily series contributed.</param>
 /// <param name="StatementRows">Rows the reported statement periods contributed.</param>
 /// <param name="SegmentRows">Rows the segment breakdown contributed.</param>
+/// <param name="NewsRows">Rows the company news contributed (WI-0214).</param>
 /// <param name="Refused">Sources that were not configured or refused, with the provider's reason.</param>
 public sealed record OpportunityRefreshResult(
     Guid OpportunityId,
@@ -25,6 +26,7 @@ public sealed record OpportunityRefreshResult(
     int BarRows,
     int StatementRows,
     int SegmentRows,
+    int NewsRows,
     IReadOnlyList<string> Refused);
 
 /// <summary>
@@ -114,7 +116,7 @@ public sealed class OpportunityRefreshService : IOpportunityRefreshService
 
         if (!decision.Allowed)
         {
-            return new OpportunityRefreshResult(opportunityId, symbol, 0, 0, 0, 0, 0, [decision.Reason ?? "the refresh budget is spent."]);
+            return new OpportunityRefreshResult(opportunityId, symbol, 0, 0, 0, 0, 0, 0, [decision.Reason ?? "the refresh budget is spent."]);
         }
 
         // The provenance names who asked for the record, in the same carrier onboarding uses (DEC-144).
@@ -221,7 +223,29 @@ public sealed class OpportunityRefreshService : IOpportunityRefreshService
                 .ConfigureAwait(false);
         }
 
-        // News is not per-symbol: the RSS request carries no ticker, so the refresh does not claim it (DEC-151 point 2).
+        // Company news is per symbol: the request carries the ticker, so a provider that serves it can be asked, and a
+        // provider that does not (RSS) simply is not resolved (WI-0214, DEC-157).
+        var newsRows = 0;
+        var news = _registry.ResolveAll<INewsProvider>(DataCategory.News).FirstOrDefault();
+
+        if (news is null)
+        {
+            refused.Add("No news provider that serves company news is configured on this host.");
+        }
+        else
+        {
+            newsRows = await IngestAsync(
+                    () => news.GetNewsAsync(
+                        new NewsRequest([symbol], _timeProvider.GetUtcNow().AddDays(-7), 20),
+                        cancellationToken),
+                    opportunityId,
+                    jobId,
+                    refused,
+                    "the company news",
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         return new OpportunityRefreshResult(
             opportunityId,
             symbol,
@@ -230,6 +254,7 @@ public sealed class OpportunityRefreshService : IOpportunityRefreshService
             barRows,
             statementRows,
             segmentRows,
+            newsRows,
             refused);
     }
 

@@ -163,6 +163,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.29` | The Refresh Budget Follows the Subscription | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.30` | One Scheduler Across Replicas | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.31` | The Scheduled Refresh Follows the Tier Cadence | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.32` | Company News Per Ticker | `EPIC-105`, `EPIC-103` | 1 | `DONE` |
 
 ---
 
@@ -2902,11 +2903,48 @@ enabled the free tier registered `piq-tier-refresh` with `Cron 0 6 * * *`; with 
     `Cron 0 */1 * * *`, then restored; image `piq/webapi:3.3.38`.
 
 ---
+### WAVE-3.32: Company News Per Ticker (`EPIC-105`, `EPIC-103`)
+
+*Session Context*: `Session: Stage-3-Wave-3.32` — single wave, opened 2026-12-06 by `DEC-157` (accepted) on the lead's "yes, work on
+#1"; entry item `WI-0214`, last allocated `WI-0213`.
+*Focus*: the refresh asks for the ticker's **company news** and records it against the opportunity, so the news surfaces have something
+to read. The contract, the connector and the reader already existed; nothing supplied a symbol. **No new table, migration, package,
+capability or connector.**
+*Wave Status*: `DONE` — `WI-0214` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.32.md`). Release **0 warnings / 0 errors**; unit **792 passed / 0 failed**; integration **176 passed / 0 failed**;
+render **15 routes / 106 assertions** as `pm` (**14 / 82** as `analyst`); smoke **14 claims**; image `piq/webapi:3.3.39`; seam **7 checks,
+exit 0**. Probe: the refresh wrote **20** company-news rows for MSFT, recorded against the opportunity.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0214` | `P2` | A ticker's company news is read on the refresh and recorded against it | `DONE` |
+
+#### The read (`DEC-157`)
+
+* `WI-0214` | `P2` | **Company news per symbol**
+  * *Description*: `OpportunityRefreshService` resolves `INewsProvider` and asks `GetNewsAsync(new NewsRequest([symbol], now − 7 days, 20))`,
+    ingesting the payload with `JobId = "refresh:{principal}"` so the rows attach to the opportunity. `OpportunityRefreshResult.NewsRows`
+    reports what it wrote; a provider refusal is one more `Refused` line; the detail-page note names the count.
+  * *Acceptance Criteria*: `pm`/`admin` refresh a ticker and the news rows are recorded against it with real headlines; the answer reports
+    `newsRows` beside the other counts; an unconfigured or refusing news provider is a stated absence; the window and cap bound the
+    write; the client binds `newsRows` and the note names it; no new table, package, connector or capability.
+  * *Status*: `DONE` (WAVE-3.32, 2026-12-06)
+  * *Evidence*: the refresh's news step; `OpportunityRefreshResult`/`OpportunityRefresh.NewsRows`; the note text; probe: MSFT refresh
+    answered `newsRows = 20`, the store held **20** `NewsItems` for the opportunity with real headlines; unit facts pin the binding and
+    the note; render and smoke unchanged and green; image `piq/webapi:3.3.39`.
+
+#### The follow-on, registered (`PROPOSED`)
+
+* `WI-0215` | `P2` | **The news job fans out per tracked ticker** — the refresh covers news on demand; `NewsIngestionJob` still asks only
+  for the general feed, so a scheduled host would not collect company news without a human refresh. Trigger: the first host that runs the
+  scheduler for good.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-32-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-33-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -3023,6 +3061,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.29: The Refresh Budget Follows the Subscription (`DEC-154` -> WI-0212)
       └── WAVE-3.30: One Scheduler Across Replicas (`DEC-155` -> WI-0160)
       └── WAVE-3.31: The Scheduled Refresh Follows the Tier Cadence (`DEC-156` -> WI-0213)
+      └── WAVE-3.32: Company News Per Ticker (`DEC-157` -> WI-0214)
 ```
 
 ---

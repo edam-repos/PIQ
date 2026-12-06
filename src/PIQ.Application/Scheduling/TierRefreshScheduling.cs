@@ -191,7 +191,7 @@ public sealed class TierRefreshJob
                 }
 
                 refreshed++;
-                rows += result.ProfileRows + result.StatisticsRows + result.BarRows + result.StatementRows + result.SegmentRows;
+                rows += result.ProfileRows + result.StatisticsRows + result.BarRows + result.StatementRows + result.SegmentRows + result.NewsRows;
 
                 foreach (var refusal in result.Refused)
                 {

@@ -3454,3 +3454,24 @@ migration, package or capability.**
 * **One refresh per ticker per run**, in symbol order; a large watch list spends the budget in order and stops honestly.
 * **A provider failure is recorded, not retried** in the same run — the next cadence tick is the retry.
 * **Cadence changes need a restart**, because the cron is registered at startup.
+
+## WAVE-3.32 · Work Item `WI-0214` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.32` — opened by `DEC-157` (accepted) on the lead's "yes, work on #1". *Scope*: the refresh asks for the
+ticker's company news and records it against the opportunity. **No new table, migration, package, capability or connector.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| The news is read for the ticker and recorded against it | probe: a `pm` refresh of MSFT answered **`newsRows = 20`** with no news refusal; the store held **20** `NewsItems` for that opportunity, e.g. *"Kevin O'Leary Says He 'Got Slaughtered' Before He Capped Eve…"* and *"I Wouldn't Sell Vanguard's Tech ETF Now…"* |
+| The answer reports it beside the other sources | `OpportunityRefreshResult.NewsRows`; `OpportunityRefreshTests` binds `newsRows: 7` and the page note names "*{6} news row(s)*" |
+| A provider that refuses is a stated absence | the same `Refused` vocabulary; the news step is best effort like the others |
+| The window and cap bound the write | the request asks for seven days and twenty items, so one refresh cannot flood the store |
+| The last "no data" surface has data | the news rows are attached to the opportunity and readable by the workbench's news view |
+| Gates | release **0/0**, unit **792 / 0**, integration **176 / 0**, render **15 / 106** as `pm` (**14 / 82** as `analyst`), smoke **14 claims**, seam **7** |
+
+### Limits
+
+* **Seven days and twenty items** per refresh: it is a freshness window, not an archive.
+* **The news job still asks only the general feed** (`WI-0215`): without a refresh or a scheduled fan-out, company news is not collected.
+* **`Sentiment` stays `Unclassified`**: no scoring is claimed for a headline.
+* **A rate-limited provider refuses one source**, not the refresh — Yahoo's 429 for the snapshot was still reported alongside the news success.

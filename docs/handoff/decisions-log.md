@@ -3446,3 +3446,36 @@ No table, migration, package or capability changes.
 **Rationale.** The lead's request two waves ago was that the cadence follow the subscription. `DEC-154` made the cadence a fact and `DEC-155` made the scheduler safe; this decision makes the platform act on it, so "the free tier refreshes daily" is a behaviour rather than a sentence in a document.
 
 **Consequences.** `TierRefreshJob`/`TierRefreshBatchResult`, `ITrackedTickerReader`/`TrackedTickerReader` and `RefreshCadence` join `PIQ.Application.Scheduling`; `PiqRecurringJobIds.TierRefresh` and the guarded `RunTierRefreshAsync` entry point join the scheduler; the job types are registered in `AddPiqScheduling` (they were resolved by Hangfire but never registered, which the first enabled probe would have exposed). Unit facts pin the cron mapping, the fan-out and the budget stop; the host probe proves the cron changes with the tier.
+
+### DEC-157 — Company news is per symbol, read on the refresh and recorded against the opportunity
+
+*Date*: 2026-12-06 (`WAVE-3.32`) · *Status*: Accepted (Level-1 direction, human lead — "yes, work on #1" after the news-per-ticker recommendation)
+
+**Context.** The platform stored general market news but nothing tied to a ticker: the refresh filled bars, statements, segments and the
+snapshot and never asked for news, so every news-analyst surface said "no recorded news for this opportunity". The provider contract
+already carried `NewsRequest.Symbols`, and `FinnhubNewsConnector` already asked `/company-news?symbol=…` when a symbol was supplied —
+the gap was that **nothing supplied one**.
+
+**Decision.**
+
+1. **The refresh asks for the ticker's company news** — after the record's other sources, with `NewsRequest([symbol], now − 7 days, 20)` —
+   and ingests it with the same `JobId = "refresh:{principal}"` and the same canonical path, so each row is recorded **against the
+   opportunity** and attributed to whoever asked.
+2. **It is best effort and counted separately**: a provider that refuses news is one more line in `Refused`; the answer carries
+   `NewsRows` beside the other per-source counts, and the page note names it.
+3. **No new contract, connector, dataset, table or capability**: the request's symbol list, the connector's company-news branch, the
+   market-news reader and the existing `NewsItem` canonical model already existed. A provider that does not serve company news (the
+   RSS feed) is simply not resolved.
+4. **The window is a week and the cap is twenty**, so one refresh cannot flood the store with a decade of articles; the scheduler
+   (`DEC-156`) is what keeps it current.
+5. **News remains event-driven, not a valuation input**: rows carry `Sentiment = "Unclassified"` until an analyst or a scored job says
+   otherwise, which preserves "analytics determine facts; AI explains meaning".
+
+**Rationale.** The last major "no data" surface was news, and the key that unblocks it was already configured. Asking the provider per
+symbol is the smallest honest change: it uses the contract as designed, records the rows where the workbench can read them, and reports
+its own failures instead of claiming a feed it never received.
+
+**Consequences.** `OpportunityRefreshResult`/`OpportunityRefresh` gain `NewsRows`; `OpportunityRefreshService` resolves `INewsProvider`
+and asks once per refresh; the detail-page note names the news rows; unit facts pin the binding and the note, and the host probe recorded
+**20** company-news rows for MSFT with real headlines. Extending `NewsIngestionJob` to fan out per tracked ticker is the follow-on
+(`WI-0215`) and needs no new decision.

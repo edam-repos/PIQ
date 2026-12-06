@@ -59,8 +59,8 @@ public sealed class TierRefreshJobTests
     private static TierRefreshJob CreateJob(ITrackedTickerReader reader, IOpportunityRefreshService refresh, IRefreshPolicy policy) =>
         new(reader, refresh, policy, TimeProvider.System, NullLogger<TierRefreshJob>.Instance);
 
-    private static OpportunityRefreshResult Result(string symbol, int profile = 0, int statistics = 0, int bars = 0, int statements = 0, int segments = 0) =>
-        new(Guid.NewGuid(), symbol, profile, statistics, bars, statements, segments, []);
+    private static OpportunityRefreshResult Result(string symbol, int profile = 0, int statistics = 0, int bars = 0, int statements = 0, int segments = 0, int news = 0) =>
+        new(Guid.NewGuid(), symbol, profile, statistics, bars, statements, segments, news, []);
 
     private sealed class StubTickerReader(params (string Symbol, Guid OpportunityId)[] tickers) : ITrackedTickerReader
     {

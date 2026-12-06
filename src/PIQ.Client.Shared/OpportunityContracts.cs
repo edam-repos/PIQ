@@ -150,6 +150,7 @@ public sealed record ThesisSummary(
 /// <param name="BarRows">Rows the daily series contributed.</param>
 /// <param name="StatementRows">Rows the reported statement periods contributed.</param>
 /// <param name="SegmentRows">Rows the segment breakdown contributed.</param>
+/// <param name="NewsRows">Rows the company news contributed.</param>
 /// <param name="Refused">Sources that were not configured or refused, with the reason.</param>
 public sealed record OpportunityRefresh(
     Guid OpportunityId,
@@ -159,6 +160,7 @@ public sealed record OpportunityRefresh(
     int BarRows,
     int StatementRows,
     int SegmentRows,
+    int NewsRows,
     IReadOnlyList<string> Refused);
 
 /// <summary>

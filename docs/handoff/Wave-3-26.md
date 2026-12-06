@@ -70,5 +70,5 @@ Full evidence: `docs/validation/validation-index.md` § `WAVE-3.26`.
 
 No wave is defined ahead. The thesis authoring path (`WI-0112`) is delivered in four increments — statement, lifecycle,
 evidence, expectations — and the remaining candidates are the purge (`WI-0196`, `PROPOSED`, decision `DEC-151`, seed
-`docs/handoff/Wave-3-32-Kickoff.md`) and the thesis/UI tracks in `docs/handoff/Programme-Close.md` §5. A next session needs
+`docs/handoff/Wave-3-33-Kickoff.md`) and the thesis/UI tracks in `docs/handoff/Programme-Close.md` §5. A next session needs
 its own Level-1 decision.

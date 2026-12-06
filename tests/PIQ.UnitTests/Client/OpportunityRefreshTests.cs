@@ -19,6 +19,7 @@ public sealed class OpportunityRefreshTests
           "barRows": 90,
           "statementRows": 8,
           "segmentRows": 3,
+          "newsRows": 7,
           "refused": []
         }
         """;
@@ -40,6 +41,7 @@ public sealed class OpportunityRefreshTests
         Assert.True(result.IsSuccess);
         Assert.Equal("PIQX", result.Value!.Symbol);
         Assert.Equal(8, result.Value.StatementRows);
+        Assert.Equal(7, result.Value.NewsRows);
         Assert.Empty(result.Value.Refused);
 
         var request = Assert.IsType<HttpRequestMessage>(handler.LastRequest);
@@ -73,7 +75,7 @@ public sealed class OpportunityRefreshTests
 
         // The note reports what each source wrote, and says what was not covered instead of claiming it.
         Assert.Contains("Not covered: ", Page, StringComparison.Ordinal);
-        Assert.Contains("statement and", Page, StringComparison.Ordinal);
+        Assert.Contains("segment and", Page, StringComparison.Ordinal);
 
         // A refusal is the platform's reason, and one action is one diagnostics group.
         Assert.Contains("refreshProblem = answer.ProblemDetail", Page, StringComparison.Ordinal);
