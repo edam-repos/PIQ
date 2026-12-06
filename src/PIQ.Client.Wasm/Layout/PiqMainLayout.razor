@@ -4,6 +4,7 @@
 @inject PiqAgentDrawerState Drawer
 @inject PiqDiagnostics Diagnostics
 @inject NavigationManager Navigation
+@inject IJSRuntime Javascript
 
 <CascadingValue Value="Session" IsFixed="true">
     <div class="piq-shell">
@@ -37,10 +38,54 @@
 </CascadingValue>
 
 @code {
+    private const string CollapseModule = "./js/piq-collapse.js";
+
+    private IJSObjectReference? collapseModule;
     private bool navigationOpen = true;
     private bool settingsOpen;
 
     /// <inheritdoc />
+    /// <summary>
+    /// WAVE-3.39 (DEC-163): every panel and zone collapses. The behaviour lives in one module that enhances the sections the pages
+    /// already mark, so no page carries its own toggle; this host starts it and restarts it when the route changes.
+    /// </summary>
+    /// <param name="firstRender">Whether this is the shell's first render.</param>
+    /// <returns>The task.</returns>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            collapseModule ??= await Javascript.InvokeAsync<IJSObjectReference>("import", CollapseModule);
+            await collapseModule.InvokeVoidAsync("init");
+        }
+        catch (JSDisconnectedException)
+        {
+            // A disconnected circuit keeps the pages readable; the panels simply do not collapse.
+        }
+    }
+
+    private void OnCollapseLocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(async () =>
+    {
+        if (collapseModule is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await collapseModule.InvokeVoidAsync("init");
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    });
+
     protected override void OnInitialized()
     {
         Drawer.Changed += OnDrawerChanged;
@@ -48,6 +93,7 @@
         // WAVE-3.20 (DEC-145): navigation is a Verbose line, recorded where the shell can see every move — including the
         // location this page opened on. It is one subscription, released with the shell.
         Navigation.LocationChanged += OnLocationChanged;
+        Navigation.LocationChanged += OnCollapseLocationChanged;
         Diagnostics.TraceVerbose("Navigation", $"Opened {RelativeLocation(Navigation.Uri)}");
     }
 
@@ -59,6 +105,7 @@
     {
         Drawer.Changed -= OnDrawerChanged;
         Navigation.LocationChanged -= OnLocationChanged;
+        Navigation.LocationChanged -= OnCollapseLocationChanged;
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args) =>

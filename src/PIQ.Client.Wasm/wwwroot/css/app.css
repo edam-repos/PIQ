@@ -1711,3 +1711,55 @@ code {
     margin-top: 0.5rem;
     align-items: end;
 }
+
+/* WAVE-3.39 (DEC-163): every panel and zone collapses. The toggle sits in the section header; the collapsed state hides the body and
+   keeps the title, so a reader always sees what was folded away. */
+.piq-collapse-header {
+    position: relative;
+    padding-right: 2.5rem;
+}
+
+.piq-collapse-toggle {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 1px solid var(--piq-border, #3a3a3a);
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--piq-muted, #9aa0a6);
+    cursor: pointer;
+    transition: transform 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.piq-collapse-toggle:hover,
+.piq-collapse-toggle:focus-visible {
+    color: var(--piq-text, #e8eaed);
+    border-color: var(--piq-accent, #4c8bf5);
+    outline: none;
+}
+
+.piq-collapse-toggle-collapsed svg {
+    transform: rotate(-90deg);
+}
+
+section.piq-zone[data-piq-collapsed="true"] > :not(.piq-zone-header),
+section.piq-panel[data-piq-collapsed="true"] > :not(h2):not(.piq-collapse-toggle) {
+    display: none;
+}
+
+@media print {
+    section.piq-zone[data-piq-collapsed="true"] > *,
+    section.piq-panel[data-piq-collapsed="true"] > * {
+        display: revert !important;
+    }
+
+    .piq-collapse-toggle {
+        display: none;
+    }
+}

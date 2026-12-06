@@ -611,6 +611,25 @@ $routes += @(
         assertions = @($refreshAssertions)
     }
 )
+# WAVE-3.39 (DEC-163): every zone and panel collapses. The dashboard carries the most of them, so it is where the behaviour is proved:
+# open by default, collapsed by the toggle, and the toggle reports the state.
+$routes += @(
+    @{
+        name       = 'dashboard-collapse'
+        path       = '/'
+        waitFor    = '.piq-collapse-toggle'
+        assertions = @(
+            @{ type = 'expression'; expression = "document.querySelectorAll('[data-piq-collapsed=true]').length"; equals = 0; description = 'every zone starts open (DEC-163)' }
+        )
+        then       = @{
+            action     = "(() => { document.querySelector('.piq-collapse-toggle').click(); return true; })()"
+            assertions = @(
+                @{ type = 'expression'; expression = "document.querySelectorAll('[data-piq-collapsed=true]').length > 0 ? 'collapsed' : 'open'"; equals = 'collapsed'; description = 'a zone collapses when its toggle is used' }
+                @{ type = 'attribute'; selector = '.piq-collapse-toggle'; name = 'aria-expanded'; equals = 'false'; description = 'the toggle reports the collapsed state to assistive technology' }
+            )
+        }
+    }
+)
 # WAVE-3.39 (WI-0218): the erasure act is an icon that expands. Only an administration principal sees it, so the route exists only
 # for that identity: collapsed by default, expanded by the icon, and the destructive action lives inside the expanded panel.
 $canPurge = @($issued.capabilities) -contains 'Administration.Manage'

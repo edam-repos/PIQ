@@ -3579,3 +3579,33 @@ deletion of the parts a reader would look at. The memory is the part that rememb
 `OpportunityPurgeResult`/`OpportunityPurge` gain `MemoryRecordsDeleted`; `MemoryPurgeTests` proves the scoped delete (2 removed, none
 left, another opportunity's record intact); the host probe onboarded AMZN, recorded a lesson against it, purged it, and read **404** for
 that memory afterwards. The purge's known limit from `DEC-153` is closed.
+
+### DEC-163 — Every panel and zone collapses, through one behaviour, remembered per reader
+
+*Date*: 2026-12-06 (`WAVE-3.39`) · *Status*: Accepted (Level-1 direction, human lead — "for collapsible panels - it should be everywere")
+
+**Context.** The platform's pages are dense: the dashboard renders four zone sections (with many sub-blocks), the three workbenches
+sixteen `piq-zone` sections, the detail page two panels, the list one, and the components four more. The lead asked that **every** panel
+be able to collapse, not a chosen subset.
+
+**Decision.**
+
+1. **One behaviour, not thirty hand-written toggles**: `wwwroot/js/piq-collapse.js` enhances the sections the pages already mark —
+   `section.piq-zone` and `section.piq-panel` — by adding a toggle to each section's header. A page does not change to become collapsible,
+   and a page added later is collapsible by using the same class.
+2. **Open by default.** Nothing is hidden until the reader asks; the toggle is a small chevron in the header, keyboard-reachable, with
+   `aria-expanded` and a name that says *Expand* or *Collapse* and the section's title.
+3. **The state is remembered in the browser, per identity and page**, keyed by path and section title (`piq.collapse:{path}|{title}`) in
+   `localStorage`. A viewing preference is not a recorded fact and does not belong in the system of record.
+4. **Collapsed never hides the title**: `section.piq-zone[data-piq-collapsed="true"] > :not(.piq-zone-header)` and the panel equivalent
+   keep the heading, so a folded section still says what it is.
+5. **Print opens everything**: a `@media print` rule restores every body and hides the toggles, so an export is never a page of headers.
+6. **It survives re-render**: a `MutationObserver` re-applies the enhancement after a Blazor render, so a page update cannot lose the
+   control. The shell hosts the module and restarts it on navigation.
+
+**Rationale.** "Everywhere" is only maintainable if it lives in one place. Enhancing the existing markup keeps the decision out of thirty
+pages and out of the components, and it is honest about what a collapse is: a view preference, not a fact.
+
+**Consequences.** `piq-collapse.js`, `.piq-collapse-toggle`/`.piq-collapse-header` styles and the shell's host; `CollapsiblePanelsTests`
+pin the selector, the persistence, the ARIA and the print rule; the render check proves the behaviour on the densest page (open by
+default, collapsed by the toggle, `aria-expanded=false`). No page markup changed, no schema, package or capability changed.

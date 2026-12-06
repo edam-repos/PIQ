@@ -3629,3 +3629,26 @@ digital-memory records with it. **No table, migration, package or capability cha
 | The panel can be closed again | a close control (`data-action=purge-collapse`) collapses it |
 | The confirmation and the destructive button are unchanged | `OpportunityPurgeTests`: `PurgeConfirmed`, `PurgeOpportunityAsync`, "It cannot be undone" |
 | Gates | unit **799 / 0**, integration **184 / 0**, render **admin 16 / 110**, `pm` **15 / 107**, `analyst` **14 / 82**, smoke **14 claims**, seam **7** |
+
+## WAVE-3.39 · Work Item `WI-0219` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.39` — opened by `DEC-163` (accepted) on the lead's "for collapsible panels - it should be everywere".
+
+| Claim | Evidence |
+| :--- | :--- |
+| Every zone and panel gets a toggle without page markup changing | the module enhances `section.piq-zone`/`section.piq-panel`; `CollapsiblePanelsTests` pins the selector |
+| Sections start open | render check on the dashboard: `[data-piq-collapsed=true]` count **0** on load |
+| A section collapses when the toggle is used | the same route clicks the first toggle: one section collapsed and `aria-expanded=false` |
+| Collapsed keeps the title | `section.piq-zone[data-piq-collapsed="true"] > :not(.piq-zone-header)` hides the body only; `CollapsiblePanelsTests` pins it |
+| The state is remembered per reader and page | `localStorage` key `piq.collapse:{path}|{title}`; pinned by the module fact |
+| Print opens everything | the `@media print` rule restores bodies and hides toggles; pinned |
+| It survives Blazor re-renders | `MutationObserver` re-applies the enhancement; the shell restarts it on navigation |
+| Gates | unit **802 / 0**, integration **184 / 0**, render **admin 17 / 113**, `pm` **16 / 110**, `analyst` **15 / 85**, smoke **14 claims**, seam **7** |
+
+### Limits
+
+* **The toggle is a small chevron**: the accessible name carries the words; a section without an `h2` is left uncollapsed rather than given a
+  nameless control.
+* **State is per browser**: clearing site data reopens everything, which is the least surprising default.
+* **A section whose header is rewritten by a page** is re-enhanced by the observer, but its state is keyed by title — renaming a section
+  forgets its collapse.

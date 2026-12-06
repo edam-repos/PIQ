@@ -169,6 +169,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.36` | Measuring the Guard | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.37` | Purge a Tracked Ticker | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.38` | A Complete Erasure | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.39` | Every Panel Collapses | `EPIC-106`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3122,6 +3123,44 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.39: Every Panel Collapses (`EPIC-106`, `EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.39` — single wave, opened 2026-12-06 by `DEC-163` (accepted) on the lead's "for collapsible
+panels - it should be everywere"; entry item `WI-0219`, last allocated `WI-0218`.
+*Focus*: every panel and zone collapses, through **one behaviour** rather than thirty hand-written toggles, open by default, remembered
+per reader, expanded for print. **No page markup, schema, package or capability change.**
+*Wave Status*: `DONE` — `WI-0219` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3-39.md`). Release **0 warnings / 0 errors**; unit **802 passed / 0 failed**; integration **184 passed / 0 failed**;
+render **17 routes / 113 assertions** as `admin`, **16 / 110** as `pm`, **15 / 85** as `analyst`; smoke **14 claims**; image
+`piq/webapi:3.3.50`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0219` | `P2` | Every panel and zone collapses, open by default, remembered per reader | `DONE` |
+
+#### The behaviour (`DEC-163`)
+
+* `WI-0219` | `P2` | **One module, every section**
+  * *Description*: `wwwroot/js/piq-collapse.js` enhances `section.piq-zone` and `section.piq-panel` with a header toggle
+    (`aria-expanded`, *Expand/Collapse <title>*), remembers the state per identity and page in `localStorage`, keeps the title visible when
+    collapsed, opens everything for print, and re-applies itself after a Blazor render through a `MutationObserver`. The shell imports it
+    and restarts it on navigation.
+  * *Acceptance Criteria*: every zone and panel on every page gets a toggle without page markup changing; sections start open; the title
+    remains visible when collapsed; the state survives navigation and reload; print shows everything; keyboard and screen readers get the
+    state; no schema, package or capability change.
+  * *Status*: `DONE` (WAVE-3.39, 2026-12-06)
+  * *Evidence*: the module, `.piq-collapse-toggle`/`.piq-collapse-header` styles, the shell host; `CollapsiblePanelsTests` (**3 facts**:
+    selector and persistence, the shell host, the collapsed/print rules); the render check's `dashboard-collapse` route (open by default,
+    collapsed by the toggle, `aria-expanded=false`) — **admin 17 / 113**, `pm` **16 / 110**, `analyst` **15 / 85**; image
+    `piq/webapi:3.3.50`.
+
+#### Next waves, seeded
+
+The lead asked for **2** (the per-opportunity catalog viewer) and **3** (the admin-wide catalog, with delete) after this. Their seeds are
+`docs/handoff/Wave-3-40-Kickoff.md` (catalog viewer) and `docs/handoff/Wave-3-41-Kickoff.md` (admin catalog and delete); each needs its own
+decision (`DEC-164`, `DEC-165`).
 
 ---
 ### WAVE-3.38: A Complete Erasure (`EPIC-111`, `EPIC-104`)
