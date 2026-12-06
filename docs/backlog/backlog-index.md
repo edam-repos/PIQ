@@ -177,6 +177,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.44` | Which Bundle Is This Tab Running | `EPIC-106`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.45` | The Panel That Could Not Open Again | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.46` | The Table That Outgrew Its Panel | `EPIC-106` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.47` | Every Panel in the Chain | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3130,6 +3131,33 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.47: Every Panel in the Chain (`EPIC-106`)
+
+*Session Context*: `Session: Stage-3-Wave-3.47` — a correction to `WAVE-3.46`, opened 2026-12-06 on the lead's clarification that the table
+sits in an **inner panel** contained by the page's form/panel, so stretching only the outer one was the wrong target; entry item
+`WI-0228`, last allocated `WI-0227`.
+*Focus*: a table that overflows stretches **every** panel and zone between it and the page content, so the inner panel takes its parent's
+full width and the parent takes its own. **No schema, package or capability change.**
+*Wave Status*: `DONE` — `WI-0228` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.47.md`). Release **0 warnings / 0 errors**; unit **805 / 0**; integration **193 / 0**; render **20 routes / 125
+assertions** as `admin`, **19 / 119** as `pm`, **18 / 93** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.61`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0228` | `P2` | A long table stretches every panel between it and the page, not only the outer one | `DONE` |
+
+#### The correction
+
+`WAVE-3.46` marked the **section** that contained the table. The lead's structure is *page form/panel → inner panel → table*: the section was
+already full width, and the **inner panel** stayed narrow, so the fix changed nothing visible. `markLongTables()` now walks **up** from the
+table's wrap to the page content, adding `piq-long-table` to every `.piq-panel`/`.piq-zone` it passes — and clears the class from everything
+first, so a table that shrinks does not leave a stretched ancestor behind. The CSS gives each marked panel `width: 100%`,
+`max-width: none`, no side margins and `grid-column: 1 / -1`, with the panel's own padding as the margin.
+
+* *Evidence*: `screening-wide-table` asserts **`marked`**, **`full-width`** and — new — **`stretched`**: every panel between the table and
+  the page reports a parent-width gap of 0–1 px. Render **20 / 125** as `admin`; image `piq/webapi:3.3.61`.
 
 ---
 ### WAVE-3.46: The Table That Outgrew Its Panel (`EPIC-106`)

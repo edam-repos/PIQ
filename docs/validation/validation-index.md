@@ -3785,3 +3785,21 @@ digital-memory records with it. **No table, migration, package or capability cha
 * **A control inside a cell keeps its own width**, so a table with buttons may still need a small horizontal scroll (measured 94 px on the
   screening page) — the panel itself is full width and the cells wrap.
 * **The marker is computed**, not authored: a table that fits gains nothing, which is what keeps compact panels compact.
+
+## WAVE-3.47 · Work Item `WI-0228` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.47` — the lead clarified that the table's containing panel is **inner** to the page's form/panel; `WAVE-3.46` had
+stretched the outer one.
+
+| Claim | Evidence |
+| :--- | :--- |
+| Every panel in the chain is stretched | render `screening-wide-table`: **`stretched`** — each `.piq-panel`/`.piq-zone` between the table and `.piq-content` is within 0–1 px of its parent's width |
+| The table still fits and wraps | the same route: **`full-width`** (table ≤ wrap + 2 px, panel = parent width) |
+| Only overflowing tables are touched | `markLongTables()` clears the class from every element first, then marks the ancestors of a table only when `scrollWidth > clientWidth + 8` |
+| Compact tables are untouched | the same rule: no overflow, no marking |
+| Gates | unit **805 / 0**, integration **193 / 0**, render **admin 20 / 125**, `pm` 19 / 119, `analyst` 18 / 93, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.61` |
+
+### Limits
+
+* **The stretch stops at the page content**: nothing wider than `.piq-content` is forced, so the shell's own columns are respected.
+* **A control inside a cell keeps its width**, so a table with buttons may still scroll a little horizontally.

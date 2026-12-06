@@ -143,16 +143,31 @@ function onClick(event) {
  * overflow receive it, so a narrow table keeps its compact look.
  */
 function markLongTables() {
-    document.querySelectorAll('section.piq-zone, section.piq-panel').forEach((section) => {
-        const wrap = section.querySelector('.piq-table-wrap');
-        const table = wrap?.querySelector('table');
+    // Every panel and zone in the chain is cleared first, so a table that shrank does not leave a stretched ancestor behind.
+    document.querySelectorAll('.piq-long-table').forEach((element) => element.classList.remove('piq-long-table'));
 
-        if (!wrap || !table) {
+    document.querySelectorAll('.piq-table-wrap').forEach((wrap) => {
+        const table = wrap.querySelector('table');
+
+        if (!table) {
             return;
         }
 
-        const overflows = table.scrollWidth > wrap.clientWidth + 8;
-        section.classList.toggle('piq-long-table', overflows);
+        if (table.scrollWidth <= wrap.clientWidth + 8) {
+            return;
+        }
+
+        // The table can sit inside an inner panel that is itself inside the page's zone or form. Stretch every panel and zone between the
+        // table and the content area, so the inner panel uses its parent's full width and the parent uses its own (WAVE-3.47, WI-0228).
+        let node = wrap.parentElement;
+
+        while (node && !node.matches('.piq-content, main')) {
+            if (node.matches('.piq-panel, .piq-zone, .piq-zone-wide')) {
+                node.classList.add('piq-long-table');
+            }
+
+            node = node.parentElement;
+        }
     });
 }
 
