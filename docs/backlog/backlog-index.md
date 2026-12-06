@@ -3049,6 +3049,25 @@ answered. Unit **796 passed / 0 failed**; integration **179 passed / 0 failed**;
   the executing `ServerId` from the succeeded state to see which replica ran which job.
 
 ---
+### WAVE-3.36: Measuring the Guard (`EPIC-104`, `EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.36` — a measurement session on `WI-0217`, opened 2026-12-06 on the lead's "work on wi-0217";
+entry item `WI-0217`.
+*Focus*: answer the open finding from `WAVE-3.35` with measurements instead of theory — is the deployed entry point entering the guard,
+and what does the database lock answer? **No table, migration, package or capability change.**
+*Wave Status*: `IN PROGRESS` — the guard **is** entered on both replicas and the lock call reports *granted* on both (sessions 52 and
+54) while the database holds one row; the next measurement is the full resource name and `DB_NAME()` per call. Unit **796 passed / 0
+failed**; integration **179 passed / 0 failed**; smoke **14 claims**; image `piq/webapi:3.3.44`; seam **7 checks, exit 0** (after this
+section was added).
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0217` | `P2` | A replica guard the probe can see — measurement pass | `IN PROGRESS` |
+
+*Measurement*: see `docs/validation/validation-index.md` § "`WI-0217` measurement, second pass". The host was restored to one replica
+with the scheduler off; **do not run two replicas with the scheduler** until the finding is answered.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
