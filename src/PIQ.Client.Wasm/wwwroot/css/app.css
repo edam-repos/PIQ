@@ -1749,10 +1749,16 @@ section.piq-panel {
     transform: rotate(-90deg);
 }
 
-/* A zone keeps its header (the title and the control); a panel keeps its heading. Everything else folds away. */
-section.piq-zone[data-piq-collapsed="true"] > :not(.piq-zone-header),
-section.piq-panel[data-piq-collapsed="true"] > :not(h2) {
+/* A zone keeps its header (the title and the control); a panel keeps its heading and the control. Everything else folds away — and the
+   toggle is never folded, or a collapsed panel could not be opened again (WAVE-3.45, the regression the lead reported). */
+section.piq-zone[data-piq-collapsed="true"] > :not(.piq-zone-header):not(.piq-collapse-toggle),
+section.piq-panel[data-piq-collapsed="true"] > :not(h2):not(.piq-collapse-toggle) {
     display: none;
+}
+
+section.piq-zone[data-piq-collapsed="true"] > .piq-collapse-toggle,
+section.piq-panel[data-piq-collapsed="true"] > .piq-collapse-toggle {
+    display: inline-flex;
 }
 
 @media print {

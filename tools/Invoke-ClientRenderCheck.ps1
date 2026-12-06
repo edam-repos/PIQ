@@ -612,6 +612,24 @@ $routes += @(
         assertions = @($refreshAssertions)
     }
 )
+# WAVE-3.45 (WI-0226): the regression the lead found — a collapsed panel must keep its control, or it can never be opened again. The route
+# collapses the first section, checks the toggle is still visible, clicks it again, and checks the body is back.
+$routes += @(
+    @{
+        name       = 'dashboard-reopen'
+        path       = '/'
+        waitFor    = '.piq-collapse-toggle'
+        assertions = @(
+            @{ type = 'expression'; expression = "document.querySelectorAll('.piq-collapse-toggle').length > 0 ? 'ready' : 'missing'"; equals = 'ready'; description = 'the collapse control is present (WI-0226)' }
+        )
+        then       = @{
+            action     = "(() => { document.querySelectorAll('section.piq-zone, section.piq-panel').forEach((s) => s.setAttribute('data-piq-collapsed', 'false')); const t = document.querySelector('.piq-collapse-toggle'); const s = t.closest('section'); t.click(); const collapsed = s.getAttribute('data-piq-collapsed') === 'true'; const toggleVisible = getComputedStyle(t).display !== 'none'; t.click(); const reopened = s.getAttribute('data-piq-collapsed') === 'false'; const body = Array.from(s.children).find((c) => !c.classList.contains('piq-zone-header') && !c.classList.contains('piq-collapse-toggle') && c.tagName !== 'H2'); const bodyVisible = body ? getComputedStyle(body).display !== 'none' : true; document.body.dataset.piqReopenCheck = (collapsed && toggleVisible && reopened && bodyVisible) ? 'reopenable' : ('collapsed=' + collapsed + ',toggleVisible=' + toggleVisible + ',reopened=' + reopened + ',bodyVisible=' + bodyVisible); return true; })()"
+            assertions = @(
+                @{ type = 'expression'; expression = "document.body.dataset.piqReopenCheck"; equals = 'reopenable'; description = 'a collapsed panel keeps its control and opens again (WI-0226)' }
+            )
+        }
+    }
+)
 # WAVE-3.41 (DEC-165): the administrator catalog. Only an administration principal sees the list; a reader is told why it is not theirs.
 $canPurge = @($issued.capabilities) -contains 'Administration.Manage'
 $catalogAssertions = if ($canPurge) {

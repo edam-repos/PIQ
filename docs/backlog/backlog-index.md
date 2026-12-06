@@ -175,6 +175,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.42` | The Collapse Control and the Tables | `EPIC-106`, `EPIC-105` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.43` | The Fix That Reached the Browser | `EPIC-106`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.44` | Which Bundle Is This Tab Running | `EPIC-106`, `EPIC-104` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.45` | The Panel That Could Not Open Again | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3128,6 +3129,34 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.45: The Panel That Could Not Open Again (`EPIC-106`)
+
+*Session Context*: `Session: Stage-3-Wave-3.45` — a defect fix opened 2026-12-06 on the lead's report that a collapsed panel could not be
+reopened because the control disappeared; entry item `WI-0226`, last allocated `WI-0225`. It refines `WI-0222`'s collapse behaviour.
+*Focus*: a collapsed panel keeps its control, and the reopen path is pinned by an instrument. **No schema, package or capability change.**
+*Wave Status*: `DONE` — `WI-0226` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.45.md`). Release **0 warnings / 0 errors**; unit **805 / 0**; integration **193 / 0**; render **19 routes / 122
+assertions** as `admin`, **18 / 116** as `pm`, **17 / 90** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.58`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0226` | `P2` | A collapsed panel keeps its control and opens again | `DONE` |
+
+#### The cause and the fix
+
+* `WI-0226` | `P2` | **The hide rule hid the control**
+  * *Cause*: the toggle is a **direct child of the section** (so it can be pinned to the section's corner), and the collapse rule hid
+    `> :not(.piq-zone-header)` for zones and `> :not(h2)` for panels. The toggle matched both, so the moment a section collapsed its own
+    control was hidden with the body — the panel could not be reopened.
+  * *Fix*: both rules exclude `.piq-collapse-toggle`, and an explicit rule keeps it `display: inline-flex` while collapsed. The render
+    check gains a `dashboard-reopen` route: it collapses the first section, asserts the control is still visible, clicks it again, and
+    asserts the section is open and its body visible — the action writes its verdict to `data-piq-reopen-check`, which the assertion reads
+    (it reports `reopenable`).
+  * *Status*: `DONE` (WAVE-3.45, 2026-12-06)
+  * *Evidence*: the two CSS rules; `CollapsiblePanelsTests` asserts the exclusion and the explicit `inline-flex`; the `dashboard-reopen`
+    route (render **19 / 122** as `admin`); image `piq/webapi:3.3.58` (build marker matches).
 
 ---
 ### WAVE-3.44: Which Bundle Is This Tab Running (`EPIC-106`, `EPIC-104`)

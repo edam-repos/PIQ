@@ -33,7 +33,9 @@ public sealed class CollapsiblePanelsTests
     public void TheCollapsedStateHidesTheBodyAndKeepsTheTitle()
     {
         Assert.Contains("section.piq-zone[data-piq-collapsed=\"true\"] > :not(.piq-zone-header)", Styles, StringComparison.Ordinal);
-        Assert.Contains("section.piq-panel[data-piq-collapsed=\"true\"] > :not(h2)", Styles, StringComparison.Ordinal);
+        Assert.Contains("section.piq-panel[data-piq-collapsed=\"true\"] > :not(h2):not(.piq-collapse-toggle)", Styles, StringComparison.Ordinal);
+        Assert.Contains("> .piq-collapse-toggle", Styles, StringComparison.Ordinal);
+        Assert.Contains("could not be opened again", Styles, StringComparison.Ordinal);
         Assert.Contains("position: absolute", Styles, StringComparison.Ordinal);
         Assert.Contains("section.piq-panel table", Styles, StringComparison.Ordinal);
         Assert.Contains("@media print", Styles, StringComparison.Ordinal);

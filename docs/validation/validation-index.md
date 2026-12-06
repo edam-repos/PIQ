@@ -3748,3 +3748,21 @@ digital-memory records with it. **No table, migration, package or capability cha
 * **A stale tab cannot be fixed from the server**: a loaded Blazor WebAssembly app keeps its module until the page reloads. The marker makes
   that visible; it does not force it.
 * **The diagnostic route was temporary** and was removed after its numbers were recorded.
+
+## WAVE-3.45 · Work Item `WI-0226` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.45` — the lead reported that a collapsed panel lost its control, so it could not be reopened.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The control survives a collapse | render `dashboard-reopen`: collapses the first section, then asserts `getComputedStyle(toggle).display !== 'none'` while collapsed |
+| The panel reopens | the same route clicks the control again and asserts `data-piq-collapsed="false"` and the body visible — the action records **`reopenable`** and the assertion reads it |
+| The rule cannot regress silently | `CollapsiblePanelsTests` asserts both hide rules exclude `.piq-collapse-toggle` and that an explicit `inline-flex` rule keeps it visible |
+| The cause is recorded | the toggle is a direct child of the section (needed for corner placement), so a `> :not(...)` hide rule matched it; the rules now exclude it |
+| Gates | unit **805 / 0**, integration **193 / 0**, render **admin 19 / 122**, `pm` 18 / 116, `analyst` 17 / 90, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.58` |
+
+### Limits
+
+* **The reopen check runs on the dashboard** (the densest page); the same rules govern every zone and panel, and the catalog/detail routes
+  exercise their own panels.
+* **The build marker is `3.3.58`** and must equal the image tag for the reader to be sure the tab is current.
