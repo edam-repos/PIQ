@@ -16,6 +16,8 @@ public sealed class CollapsiblePanelsTests
         Assert.Contains("window.localStorage.setItem", Module, StringComparison.Ordinal);
         Assert.Contains("aria-expanded", Module, StringComparison.Ordinal);
         Assert.Contains("new MutationObserver", Module, StringComparison.Ordinal);
+        Assert.Contains("markLongTables", Module, StringComparison.Ordinal);
+        Assert.Contains("piq-long-table", Module, StringComparison.Ordinal);
         Assert.Contains("document.addEventListener('click', onClick, true)", Module, StringComparison.Ordinal);
         Assert.Contains("section.appendChild(button)", Module, StringComparison.Ordinal);
         Assert.Contains("export function expandAll", Module, StringComparison.Ordinal);
@@ -38,6 +40,9 @@ public sealed class CollapsiblePanelsTests
         Assert.Contains("could not be opened again", Styles, StringComparison.Ordinal);
         Assert.Contains("position: absolute", Styles, StringComparison.Ordinal);
         Assert.Contains("section.piq-panel table", Styles, StringComparison.Ordinal);
+        Assert.Contains("section.piq-long-table", Styles, StringComparison.Ordinal);
+        Assert.Contains("table-layout: fixed", Styles, StringComparison.Ordinal);
+        Assert.Contains("overflow-wrap: anywhere", Styles, StringComparison.Ordinal);
         Assert.Contains("@media print", Styles, StringComparison.Ordinal);
         Assert.Contains(".piq-collapse-toggle", Styles, StringComparison.Ordinal);
     }

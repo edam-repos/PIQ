@@ -3766,3 +3766,22 @@ digital-memory records with it. **No table, migration, package or capability cha
 * **The reopen check runs on the dashboard** (the densest page); the same rules govern every zone and panel, and the catalog/detail routes
   exercise their own panels.
 * **The build marker is `3.3.58`** and must equal the image tag for the reader to be sure the tab is current.
+
+## WAVE-3.46 · Work Item `WI-0227` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.46` — the lead reported that a few panels with long tables kept a fixed width.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The overflowing table is recognised | render `screening-wide-table`: the section carries `piq-long-table` — **`marked`** |
+| It uses the panel's full width | the same route: table **860 px** inside a **862 px** wrap, panel **899 px** of a **899 px** parent — **`full-width`** |
+| The margin is the panel's own | the table wrap inherits the panel padding (`1 rem 1.15 rem`), the same on both sides; no extra margin is introduced |
+| Compact tables are untouched | the marker is applied only when `table.scrollWidth > wrap.clientWidth + 8`; nothing else gains the class |
+| A cell can be read | cells wrap (`white-space: normal`, `overflow-wrap: anywhere`) and the table is `table-layout: fixed` at `width: 100%` |
+| Gates | unit **805 / 0**, integration **193 / 0**, render **admin 20 / 124**, `pm` 19 / 118, `analyst` 18 / 92, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.60` |
+
+### Limits
+
+* **A control inside a cell keeps its own width**, so a table with buttons may still need a small horizontal scroll (measured 94 px on the
+  screening page) — the panel itself is full width and the cells wrap.
+* **The marker is computed**, not authored: a table that fits gains nothing, which is what keeps compact panels compact.

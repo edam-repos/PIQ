@@ -137,17 +137,37 @@ function onClick(event) {
     paint(section);
 }
 
+/**
+ * Marks a section whose table is wider than the panel that holds it (WAVE-3.46, WI-0227). A long table must use the panel's full width
+ * and wrap its cells rather than stand at a fixed width and scroll: the CSS keys off `piq-long-table`, and only sections that actually
+ * overflow receive it, so a narrow table keeps its compact look.
+ */
+function markLongTables() {
+    document.querySelectorAll('section.piq-zone, section.piq-panel').forEach((section) => {
+        const wrap = section.querySelector('.piq-table-wrap');
+        const table = wrap?.querySelector('table');
+
+        if (!wrap || !table) {
+            return;
+        }
+
+        const overflows = table.scrollWidth > wrap.clientWidth + 8;
+        section.classList.toggle('piq-long-table', overflows);
+    });
+}
+
 /** Starts the behaviour once per page load and keeps it applied across Blazor renders. */
 export function init() {
     if (!window.__piqCollapseBound) {
         window.__piqCollapseBound = true;
         document.addEventListener('click', onClick, true);
 
-        window.__piqCollapseObserver = new MutationObserver(() => enhanceAll());
+        window.__piqCollapseObserver = new MutationObserver(() => { enhanceAll(); markLongTables(); });
         window.__piqCollapseObserver.observe(document.body, { childList: true, subtree: true });
     }
 
     enhanceAll();
+    markLongTables();
 }
 
 /** Expands every section on the page, so print and export never show a collapsed zone. */

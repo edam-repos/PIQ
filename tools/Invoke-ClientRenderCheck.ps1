@@ -612,6 +612,19 @@ $routes += @(
         assertions = @($refreshAssertions)
     }
 )
+# WAVE-3.46 (WI-0227): a panel whose table is wider than the panel takes the panel's full width and wraps, while a compact table keeps its
+# look. The screening workbench carries the longest table, so it is where the rule is proved.
+$routes += @(
+    @{
+        name       = 'screening-wide-table'
+        path       = '/workbench/screening'
+        waitFor    = '.piq-table'
+        assertions = @(
+            @{ type = 'expression'; expression = "document.querySelector('section.piq-long-table') ? 'marked' : 'unmarked'"; equals = 'marked'; description = 'the table that overflows its panel is marked as long (WI-0227)' }
+            @{ type = 'expression'; expression = "(() => { const s = document.querySelector('section.piq-long-table'); const w = s.querySelector('.piq-table-wrap'); const t = s.querySelector('.piq-table'); const fits = t.clientWidth <= w.clientWidth + 2; const fullWidth = s.getBoundingClientRect().width >= s.parentElement.getBoundingClientRect().width - 1; return (fits && fullWidth) ? 'full-width' : ('fits=' + fits + ',full=' + fullWidth + ',table=' + t.clientWidth + ',wrap=' + w.clientWidth + ',panel=' + Math.round(s.getBoundingClientRect().width) + ',parent=' + Math.round(s.parentElement.getBoundingClientRect().width)); })()"; equals = 'full-width'; description = 'the long table uses the panel full width and wraps instead of standing fixed (WI-0227)' }
+        )
+    }
+)
 # WAVE-3.45 (WI-0226): the regression the lead found — a collapsed panel must keep its control, or it can never be opened again. The route
 # collapses the first section, checks the toggle is still visible, clicks it again, and checks the body is back.
 $routes += @(

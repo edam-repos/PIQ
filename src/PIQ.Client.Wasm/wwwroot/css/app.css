@@ -1882,3 +1882,30 @@ section.piq-panel table tbody tr:hover {
     white-space: pre-wrap;
     word-break: break-word;
 }
+/* WAVE-3.46 (WI-0227): a panel whose table is wider than the panel takes the parent's full width and lets its cells wrap, so a long table
+   reads across the page instead of standing at a fixed width with a scrollbar. The margin is the panel's own padding, the same on both
+   sides. Only overflowing tables are marked (`piq-long-table`), so compact tables keep their look. */
+section.piq-long-table {
+    grid-column: 1 / -1;
+}
+
+section.piq-long-table .piq-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+section.piq-long-table .piq-table,
+section.piq-long-table .piq-artifact-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+section.piq-long-table .piq-table th,
+section.piq-long-table .piq-table td,
+section.piq-long-table .piq-artifact-table th,
+section.piq-long-table .piq-artifact-table td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    hyphens: auto;
+}

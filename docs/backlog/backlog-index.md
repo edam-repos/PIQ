@@ -176,6 +176,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.43` | The Fix That Reached the Browser | `EPIC-106`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.44` | Which Bundle Is This Tab Running | `EPIC-106`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.45` | The Panel That Could Not Open Again | `EPIC-106` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.46` | The Table That Outgrew Its Panel | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3129,6 +3130,37 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.46: The Table That Outgrew Its Panel (`EPIC-106`)
+
+*Session Context*: `Session: Stage-3-Wave-3.46` — a presentation fix opened 2026-12-06 on the lead's report that a few panels with long
+tables kept a fixed width; entry item `WI-0227`, last allocated `WI-0226`.
+*Focus*: a panel whose table is wider than the panel takes the parent's full width and lets its cells wrap, while a compact table keeps its
+look. **Only overflowing tables** are affected. **No schema, package or capability change.**
+*Wave Status*: `DONE` — `WI-0227` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.46.md`). Release **0 warnings / 0 errors**; unit **805 / 0**; integration **193 / 0**; render **20 routes / 124
+assertions** as `admin`, **19 / 118** as `pm`, **18 / 92** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.60`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0227` | `P2` | A panel whose table overflows takes the full width and wraps | `DONE` |
+
+#### The measurement and the fix
+
+Measured on `/workbench/screening`, the panel *"1 Recorded opportunities"*: parent `899 px`, panel `899 px`, table wrap `862 px`, and the
+table itself **2030 px** — the panel was full width, but the table stood far wider than it because every cell was `nowrap`, so it scrolled
+horizontally and read as "fixed width".
+
+* `WI-0227` | `P2` | **Mark, then stretch and wrap**
+  * *Fix*: `piq-collapse.js` gains `markLongTables()` — a section whose table exceeds its wrap by more than 8 px gets `piq-long-table`; the
+    CSS gives that section `grid-column: 1 / -1`, makes its table `table-layout: fixed` at `width: 100%`, and lets cells wrap with
+    `overflow-wrap: anywhere`. Result: table `860 px` inside a `862 px` wrap, panel `899 px` of a `899 px` parent — full width, with the
+    panel's own padding as the margin on both sides. Compact tables are untouched because they are never marked.
+  * *Status*: `DONE` (WAVE-3.46, 2026-12-06)
+  * *Evidence*: the marker in the module; the `piq-long-table` CSS; `CollapsiblePanelsTests` asserts the marker and the rules; the render
+    check's `screening-wide-table` route asserts **`marked`** and **`full-width`** (render **20 / 124** as `admin`); image
+    `piq/webapi:3.3.60` (build marker matches).
 
 ---
 ### WAVE-3.45: The Panel That Could Not Open Again (`EPIC-106`)
