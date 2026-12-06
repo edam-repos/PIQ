@@ -1,0 +1,199 @@
+@page "/catalog"
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+@inject PiqDiagnostics Diagnostics
+
+<PageTitle>PIQ · Catalog</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to read the catalog.</p>
+    </div>
+}
+else if (!CanAdminister)
+{
+    <div class="piq-callout">
+        <p>The catalog is an administrator's view: it lists what every tracked opportunity has fetched.</p>
+        <p class="piq-muted">Your session holds @Capabilities; the page needs Administration.Manage.</p>
+    </div>
+}
+else
+{
+    <section class="piq-panel" data-action="catalog-admin">
+        <h2>Catalog</h2>
+        <p class="piq-muted">
+            Everything the content catalog is holding across the tracked opportunities — what was fetched, from which class, how large,
+            and when. Deleting one artifact is not the purge: it removes a file, not the record.
+        </p>
+
+        @if (problem is not null)
+        {
+            <p class="piq-absent" role="alert">@problem</p>
+        }
+
+        @if (deleteNote is not null)
+        {
+            <p class="piq-muted" data-action="catalog-delete-note">@deleteNote</p>
+        }
+
+        <label class="piq-field">
+            <span>Category</span>
+            <select @bind="categoryFilter" @bind:after="ReloadAsync">
+                <option value="">All categories</option>
+                @foreach (var category in categories)
+                {
+                    <option value="@category">@category</option>
+                }
+            </select>
+        </label>
+
+        @if (artifacts is null)
+        {
+            <p class="piq-muted">Reading the catalog…</p>
+        }
+        else if (artifacts.Count == 0)
+        {
+            <p class="piq-absent">The catalog holds nothing that matches.</p>
+        }
+        else
+        {
+            <table class="piq-artifact-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Ticker</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">File</th>
+                        <th scope="col">Size</th>
+                        <th scope="col">Recorded</th>
+                        <th scope="col">Delete</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var artifact in artifacts)
+                    {
+                        <tr data-artifact="@($"{artifact.Symbol}/{artifact.FileName}")">
+                            <td>@artifact.Symbol</td>
+                            <td>@artifact.Category</td>
+                            <td class="piq-artifact-name">@artifact.FileName</td>
+                            <td>@FormatSize(artifact.SizeBytes)</td>
+                            <td>@artifact.StoredAt.ToString("u", CultureInfo.InvariantCulture)</td>
+                            <td class="piq-artifact-actions">
+                                <input type="text"
+                                       placeholder="type the file name"
+                                       data-action="catalog-confirm"
+                                       value="@Confirmation(artifact)"
+                                       @oninput="args => SetConfirmation(artifact, args.Value?.ToString())" />
+                                <button type="button"
+                                        class="piq-button piq-button-danger"
+                                        data-action="catalog-delete"
+                                        disabled="@(!Confirms(artifact))"
+                                        @onclick="() => DeleteAsync(artifact)">
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<CatalogArtifact>? artifacts;
+    private string? problem;
+    private string? deleteNote;
+    private string categoryFilter = string.Empty;
+
+    private readonly Dictionary<string, string> confirmations = new(StringComparer.Ordinal);
+    private readonly string[] categories =
+    [
+        "Filing", "EarningsTranscript", "AnalystReport", "AgentSummary", "LessonLearned",
+        "MacroSeries", "CorporateAction", "Other", "News", "PriceSeries",
+    ];
+
+    private bool CanAdminister => Session.Credentials.Can(PiqClientCapabilities.AdministrationManage);
+
+    private string Capabilities => Session.Credentials.Capabilities.Count == 0
+        ? "no capabilities"
+        : string.Join(", ", Session.Credentials.Capabilities);
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn && CanAdminister)
+        {
+            await ReloadAsync();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await ReloadAsync();
+        StateHasChanged();
+    });
+
+    private async Task ReloadAsync()
+    {
+        using var activity = Diagnostics.BeginActivity("Read the catalog");
+
+        var answer = await Api.GetCatalogArtifactsAsync(category: string.IsNullOrWhiteSpace(categoryFilter) ? null : categoryFilter);
+
+        if (answer.IsSuccess && answer.Value is { } listed)
+        {
+            artifacts = listed;
+            problem = null;
+            return;
+        }
+
+        artifacts = [];
+        problem = answer.ProblemDetail ?? $"The platform answered {answer.StatusCode} without listing the catalog.";
+    }
+
+    private string Confirmation(CatalogArtifact artifact) =>
+        confirmations.TryGetValue(artifact.FileName, out var typed) ? typed : string.Empty;
+
+    private void SetConfirmation(CatalogArtifact artifact, string? typed)
+    {
+        confirmations[artifact.FileName] = typed ?? string.Empty;
+    }
+
+    private bool Confirms(CatalogArtifact artifact) =>
+        confirmations.TryGetValue(artifact.FileName, out var typed) &&
+        string.Equals(typed?.Trim(), artifact.FileName, StringComparison.OrdinalIgnoreCase);
+
+    private async Task DeleteAsync(CatalogArtifact artifact)
+    {
+        using var activity = Diagnostics.BeginActivity($"Delete {artifact.FileName}");
+
+        var answer = await Api.DeleteCatalogArtifactAsync(
+            artifact.OpportunityId,
+            artifact.Category,
+            artifact.FileName,
+            confirmations.TryGetValue(artifact.FileName, out var typed) ? typed : string.Empty);
+
+        if (!answer.IsSuccess || answer.Value is not { } deletion)
+        {
+            problem = answer.ProblemDetail ?? $"The platform answered {answer.StatusCode} without deleting the artifact.";
+            return;
+        }
+
+        deleteNote = $"Removed {deletion.FileName} ({FormatSize(deletion.SizeBytes)}) for {deletion.Symbol}.";
+        confirmations.Remove(artifact.FileName);
+        problem = null;
+        await ReloadAsync();
+    }
+
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        >= 1_048_576 => string.Format(CultureInfo.InvariantCulture, "{0:0.0} MB", bytes / 1_048_576d),
+        >= 1_024 => string.Format(CultureInfo.InvariantCulture, "{0:0.0} KB", bytes / 1_024d),
+        _ => string.Format(CultureInfo.InvariantCulture, "{0} B", bytes),
+    };
+}

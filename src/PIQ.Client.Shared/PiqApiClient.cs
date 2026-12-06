@@ -326,6 +326,72 @@ public sealed class PiqApiClient
                 (int)response.StatusCode);
     }
     /// <summary>
+    /// Lists the catalog across every tracked opportunity (<c>WAVE-3.41</c>, <c>DEC-165</c>): what the platform is holding, with the owning
+    /// ticker, newest first. Administrator only on the server; the page offers it only to the capability.
+    /// </summary>
+    /// <param name="opportunityId">Optional opportunity filter.</param>
+    /// <param name="category">Optional artifact-category filter.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The artifacts, or the platform's reason.</returns>
+    public Task<PiqResult<IReadOnlyList<CatalogArtifact>>> GetCatalogArtifactsAsync(
+        Guid? opportunityId = null,
+        string? category = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new System.Collections.Generic.List<string>();
+
+        if (opportunityId is { } id)
+        {
+            query.Add($"opportunityId={id}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            query.Add($"category={Uri.EscapeDataString(category)}");
+        }
+
+        var suffix = query.Count == 0 ? string.Empty : "?" + string.Join("&", query);
+
+        return SendSignedInAsync<IReadOnlyList<CatalogArtifact>>($"api/catalog/artifacts{suffix}", cancellationToken);
+    }
+
+    /// <summary>
+    /// Deletes one recorded artifact (<c>WAVE-3.41</c>, <c>DEC-165</c>) after the file name is typed as the confirmation; a mismatch
+    /// deletes nothing. The whole-record act is the purge.
+    /// </summary>
+    /// <param name="opportunityId">The opportunity the artifact belongs to.</param>
+    /// <param name="category">Artifact class.</param>
+    /// <param name="fileName">File name within the class.</param>
+    /// <param name="confirmation">The file name typed by hand.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>What was removed, or the platform's reason.</returns>
+    public async Task<PiqResult<CatalogArtifactDeletion>> DeleteCatalogArtifactAsync(
+        Guid opportunityId,
+        string category,
+        string fileName,
+        string confirmation,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<CatalogArtifactDeletion>.Failure(0, "Not signed in. Sign in to delete an artifact.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Delete,
+            $"api/opportunities/{opportunityId}/artifacts/{Uri.EscapeDataString(category)}/{Uri.EscapeDataString(fileName)}" +
+            $"?confirm={Uri.EscapeDataString(confirmation ?? string.Empty)}");
+
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<CatalogArtifactDeletion, CatalogArtifactDeletion>(
+                request,
+                (statusCode, body) => PiqResult<CatalogArtifactDeletion>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+    /// <summary>
     /// Reads which data sources this host can use (<c>WAVE-3.27</c> refinement, <c>WI-0209</c>): provider, categories, whether
     /// its configuration is present and the provenance feed. No credential is exposed.
     /// </summary>

@@ -149,6 +149,7 @@ app.MapPiqSecurityEndpoints();
 // over the application services.
 app.MapPiqOpportunityEndpoints();
 app.MapPiqConnectorEndpoints();
+app.MapPiqCatalogEndpoints();
 app.MapPiqRefreshPolicyEndpoints();
 app.MapPiqSchedulerEndpoints();
 app.MapPiqThesisEndpoints();

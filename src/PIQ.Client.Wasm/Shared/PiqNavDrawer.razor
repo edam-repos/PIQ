@@ -1,3 +1,4 @@
+@inject PiqSessionState Session
 @*
     WAVE-3.13 (DEC-135): the drawer holds the four pages and, pinned to its bottom, Settings — where a reader looks for it.
     Settings is an action, not a page: it raises OnOpenSettings and the shell opens the modal.
@@ -14,6 +15,14 @@
     <NavLink class="piq-nav-link" href="workbench/memory" @onclick="NotifyNavigated">
         Memory workbench
     </NavLink>
+    @* WAVE-3.41 (DEC-165): the catalog is an administrator's view; a reader is not offered it. *@
+    @if (Session.Credentials.Can(PiqClientCapabilities.AdministrationManage))
+    {
+        <NavLink class="piq-nav-link" href="catalog" @onclick="NotifyNavigated">
+            Catalog
+        </NavLink>
+    }
+
     <NavLink class="piq-nav-link" href="components" @onclick="NotifyNavigated">
         Category B components
     </NavLink>

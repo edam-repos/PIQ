@@ -3644,3 +3644,36 @@ without turning the client into their publisher.
 (collapsible like every panel, `DEC-163`) with preview and download, and `piq-download.js`. `ArtifactViewerTests` and
 `ArtifactViewerRouteTests` pin the panel and the refusals; the host probe listed **6** artifacts for MSFT and downloaded the first at
 **185 698 bytes** with `application/json`, matching the listed size.
+
+### DEC-165 — An administrator may list the catalog across opportunities and delete one artifact, confirmed by its file name
+
+*Date*: 2026-12-06 (`WAVE-3.41`) · *Status*: Accepted (Level-1 direction, human lead — "do 3", after the scope of item 3 was put to the lead as the admin-wide catalog **with single-artifact delete** and the deletion was stated to need sign-off)
+
+**Context.** `DEC-164` gave a reader the artifacts of one opportunity. The platform also needs an administrator's view across
+opportunities — "what have we fetched, from whom, how much" — and a way to remove **one** artifact that should not be kept (a wrong
+file, an oversized payload, a superseded capture) without destroying the whole record. Deleting bytes is destructive, so it is decided
+here, separately, with the confirmation rule the purge uses.
+
+**Decision.**
+
+1. **Two administrator routes under `Administration.Manage`**:
+   - `GET /api/catalog/artifacts?opportunityId=&category=`: the artifacts across every tracked opportunity, newest first, with the same
+     fields the per-opportunity viewer shows and the owning ticker.
+   - `DELETE /api/opportunities/{id}/artifacts/{category}/{fileName}?confirm={fileName}`: **one** artifact. The confirmation is the file
+     name typed by hand; a mismatch is **400** and deletes nothing.
+2. **The catalog is the store, not a projection**: the list walks the tracked opportunities and asks `IContentCatalog.ListAsync` for each,
+   so it shows what the catalog holds — bounded by the ticker count, which is what a development deployment tracks.
+3. **Deletion is one artifact, never the record**: `IContentCatalog.DeleteAsync` removes the payload and its metadata leaf; the purge
+   (`DEC-153`) remains the whole-record act, and the two are never presented as the same button.
+4. **Audited**: one warning statement names the actor, the ticker, the category and the file, so a deletion can be traced after the fact.
+5. **No new table, migration, package or capability**; the client adds an administrator-only **Catalog** page with the cross-opportunity
+   list, filters, and a per-row delete that requires the file name.
+
+**Rationale.** A reader's artifact list answers "what is behind this ticker"; an administrator's answers "what are we holding", and
+sometimes the answer must be "not this one". Confirming by the file name makes a wrong click harmless, which is the same doctrine as
+`DEC-153`'s typed ticker.
+
+**Consequences.** `IContentCatalog.ListAsync` reused; `CatalogEndpoints` (list + delete); `OpportunityArtifact` gains nothing (the list
+carries the ticker in the admin route's model); the client's `/catalog` page is administrator-gated. Integration facts pin 401/403/404 and
+400-and-nothing-deleted; the host probe deletes a throwaway artifact and confirms the rest survive, then removes the throwaway ticker with
+the purge.

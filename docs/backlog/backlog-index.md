@@ -171,6 +171,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.38` | A Complete Erasure | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.39` | Every Panel Collapses | `EPIC-106`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.40` | The Catalog Viewer | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.41` | The Administrator's Catalog | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3124,6 +3125,36 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.41: The Administrator's Catalog (`EPIC-105`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.41` — single wave, opened 2026-12-06 by `DEC-165` (accepted) on the lead's "do 3"; entry item
+`WI-0221`, last allocated `WI-0220`.
+*Focus*: an administrator sees the catalog across every tracked opportunity and can delete **one** artifact, confirmed by its file name,
+audited, never presented as the whole-record purge. **No table, migration, package or capability change.**
+*Wave Status*: `DONE` — `WI-0221` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-41.md`). Release **0 warnings / 0 errors**; unit **805 passed / 0 failed**; integration **193 passed / 0 failed**; render **18 routes / 116 assertions** as `admin`, **17 / 112** as `pm`, **16 / 86** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.54`; seam **7 checks, exit 0**. Probe: a throwaway ticker (TSLA) listed **2** artifacts in the administrator catalog, a wrong confirmation answered **400**, the right one removed **exactly one** (7 861 B) and left the other, and the ticker was purged afterwards.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0221` | `P2` | An administrator lists the catalog across opportunities and deletes one artifact | `DONE` |
+
+#### The administrator's view (`DEC-165`)
+
+* `WI-0221` | `P2` | **Cross-opportunity list and single-artifact delete**
+  * *Description*: `GET /api/catalog/artifacts` under `Administration.Manage` lists every artifact across the tracked opportunities with its
+    ticker, newest first, filterable by opportunity and category; `DELETE …/artifacts/{category}/{fileName}?confirm={fileName}` removes one
+    artifact when the confirmation names its file, audits the act, and answers 400 on a mismatch (nothing deleted) or 404 when the catalog
+    holds no such artifact. The client adds an administrator-only **Catalog** page with the list, filters and a per-row delete.
+  * *Acceptance Criteria*: an administrator sees the artifacts of every tracked opportunity; a wrong confirmation is 400 and deletes
+    nothing; a correct one removes exactly that artifact and leaves the rest; unknown opportunity/category/artifact is 404; `pm` and
+    `analyst` are 403; anonymous 401; the page is never offered to a reader; no table, migration, package or capability change.
+  * *Status*: `DONE` (WAVE-3.41, 2026-12-06)
+  * *Evidence*: `CatalogEndpoints` (`GET /api/catalog/artifacts`, `DELETE …/artifacts/{category}/{fileName}`) under
+    `Administration.Manage`; `CatalogArtifact` contracts, `GetCatalogArtifactsAsync`/`DeleteCatalogArtifactAsync` and the administrator
+    **Catalog** page (nav-gated); **2 unit + 5 integration facts**; render **18 / 116** as `admin`, **17 / 112** as `pm`,
+    **16 / 86** as `analyst`; probe: TSLA → 2 artifacts, wrong confirm **400**, right one removed exactly one (7 861 B), ticker purged;
+    image `piq/webapi:3.3.54`. Full evidence: `docs/validation/validation-index.md` § `WAVE-3.41`.
 
 ---
 ### WAVE-3.40: The Catalog Viewer (`EPIC-105`, `EPIC-106`)

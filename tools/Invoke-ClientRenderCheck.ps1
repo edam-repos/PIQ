@@ -612,6 +612,27 @@ $routes += @(
         assertions = @($refreshAssertions)
     }
 )
+# WAVE-3.41 (DEC-165): the administrator catalog. Only an administration principal sees the list; a reader is told why it is not theirs.
+$canPurge = @($issued.capabilities) -contains 'Administration.Manage'
+$catalogAssertions = if ($canPurge) {
+    @(
+        @{ type = 'count'; selector = '[data-action=catalog-admin]'; atLeast = 1; description = 'the catalog page lists what the platform holds, for an administrator (DEC-165)' }
+        @{ type = 'count'; selector = '[data-action=catalog-delete]'; atLeast = 1; description = 'an administrator can delete one artifact from the row' }
+    )
+} else {
+    @(
+        @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=catalog-admin]').length"; equals = 0; description = 'a reader is not offered the catalog (DEC-165)' }
+    )
+}
+
+$routes += @(
+    @{
+        name       = 'catalog'
+        path       = '/catalog'
+        waitFor    = if ($canPurge) { '[data-action=catalog-delete]' } else { '.piq-callout' }
+        assertions = @($catalogAssertions)
+    }
+)
 # WAVE-3.39 (DEC-163): every zone and panel collapses. The dashboard carries the most of them, so it is where the behaviour is proved:
 # open by default, collapsed by the toggle, and the toggle reports the state.
 $routes += @(

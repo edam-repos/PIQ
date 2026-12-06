@@ -3673,3 +3673,23 @@ digital-memory records with it. **No table, migration, package or capability cha
 * **Previews are text only** (JSON/XML/text/CSV), truncated at 32 KB with the truncation stated; binary artifacts are downloads.
 * **No delete here**: removing one artifact is `WAVE-3.41` (`DEC-165`), destructive and separately authorised.
 * **The list is the catalog's**, not a projection: an artifact the catalog no longer holds cannot appear.
+
+## WAVE-3.41 · Work Item `WI-0221` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.41` — opened by `DEC-165` (accepted) on the lead's "do 3".
+
+| Claim | Evidence |
+| :--- | :--- |
+| An administrator sees the catalog across opportunities | host probe: `GET /api/catalog/artifacts` as `admin` listed **20** entries with their tickers; the throwaway ticker (TSLA) showed **2** |
+| A wrong confirmation deletes nothing | `DELETE …?confirm=WRONG` → **400** |
+| The right confirmation removes exactly one artifact | `DELETE …?confirm=yahoo-chart-TSLA.json` → `removed=True`, **7 861 B**; the opportunity's artifacts went **2 → 1** |
+| Only an administrator may list or delete | **401** anonymous, **403** for `pm` (integration **193**); the nav link and the page are gated on `Administration.Manage`; render as `pm` **17 / 112** and `analyst` **16 / 86** assert the panel is absent |
+| The act is audited | one warning statement names the actor, ticker, category, file and size (`CatalogEndpoints`) |
+| Gates | release **0/0**, unit **805 / 0**, integration **193 / 0**, render **admin 18 / 116**, smoke **14 claims**, seam **7** |
+
+### Limits
+
+* **The list walks the tracked opportunities** and asks the catalog for each: bounded by the ticker count, which is what a development
+  deployment tracks; a large estate would want a catalog-level query.
+* **Deletion is one artifact**; the whole-record act remains the purge (`DEC-153`), and the page says so.
+* **No upload or edit**: the catalog is a record of what was fetched, not a file manager.

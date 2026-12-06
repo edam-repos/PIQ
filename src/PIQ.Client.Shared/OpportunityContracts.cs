@@ -265,3 +265,42 @@ public sealed record OpportunityArtifact(
 /// <param name="ContentType">Media type the catalog recorded.</param>
 /// <param name="Bytes">The payload.</param>
 public sealed record OpportunityArtifactContent(string ContentType, byte[] Bytes);
+
+/// <summary>
+/// One artifact in the administrator's catalog (<c>WAVE-3.41</c>, <c>WI-0221</c>, <c>DEC-165</c>): the per-opportunity artifact plus the
+/// ticker it belongs to, so a cross-opportunity list reads.
+/// </summary>
+/// <param name="OpportunityId">Opportunity the artifact belongs to.</param>
+/// <param name="Symbol">Ticker of that opportunity.</param>
+/// <param name="Category">Artifact class.</param>
+/// <param name="FileName">File name within the class.</param>
+/// <param name="ContentType">Media type of the payload.</param>
+/// <param name="SizeBytes">Payload size in bytes.</param>
+/// <param name="Sha256">SHA-256 of the payload.</param>
+/// <param name="StoredAt">Instant the artifact was catalogued.</param>
+/// <param name="CatalogPath">Container-relative catalog path.</param>
+public sealed record CatalogArtifact(
+    Guid OpportunityId,
+    string Symbol,
+    string Category,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    string Sha256,
+    DateTimeOffset StoredAt,
+    string CatalogPath);
+
+/// <summary>What one artifact deletion removed (<c>DEC-165</c>).</summary>
+/// <param name="OpportunityId">Opportunity the artifact belonged to.</param>
+/// <param name="Symbol">Ticker of that opportunity.</param>
+/// <param name="Category">Artifact class.</param>
+/// <param name="FileName">File that was removed.</param>
+/// <param name="SizeBytes">Payload size that was removed.</param>
+/// <param name="Removed">Whether the catalog confirmed the removal.</param>
+public sealed record CatalogArtifactDeletion(
+    Guid OpportunityId,
+    string Symbol,
+    string Category,
+    string FileName,
+    long SizeBytes,
+    bool Removed);
