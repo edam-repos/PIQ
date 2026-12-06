@@ -8,23 +8,25 @@ namespace PIQ.Infrastructure.Persistence;
 
 /// <summary>
 /// The scheduler's cross-process lock, taken from the system of record (<c>WI-0217</c>, <c>DEC-160</c>): a SQL Server **application
-/// lock** (<c>sp_getapplock</c>, session-scoped) named after the job. A second replica asking for the same name is refused at once,
-/// so it skips the run instead of duplicating it; the lock vanishes with the connection, so a crashed replica cannot hold it for ever.
+/// lock** named after the job, held inside an open transaction for the run's duration. A second replica asking for the same name is
+/// refused at once, so it skips the run instead of duplicating it; a crashed replica's transaction ends and releases the lock.
 /// </summary>
 /// <remarks>
-/// The lock is deliberately not a table: an application lock is what SQL Server provides for exactly this, it needs no schema, and
-/// the probe that falsified the previous guard can verify it by timing two runs.
+/// The lock is transaction-scoped on purpose. Session-scoped locks were granted to two replicas in the probe on <c>WAVE-3.36</c>
+/// (sessions 52 and 54, both answer 0, one row in <c>sys.dm_tran_locks</c>), so the owner is the transaction the holder keeps open —
+/// the pattern SQL Server documents for a lock that must outlive a single statement. The lock is not a table: an application lock
+/// needs no schema and is what the database provides for exactly this.
 /// </remarks>
 public sealed class SqlServerSchedulerJobLock : ISchedulerJobLock
 {
-    private const string AcquireCommand = "sp_getapplock";
+    private const string ResourcePrefix = "piq-scheduler:";
 
     private readonly string _connectionString;
     private readonly ILogger<SqlServerSchedulerJobLock> _logger;
 
     /// <summary>Creates the lock.</summary>
     /// <param name="configuration">Configuration carrying the system-of-record connection string.</param>
-    /// <param name="logger">Logger for a contended lock.</param>
+    /// <param name="logger">Logger for the measurement and a contended lock.</param>
     public SqlServerSchedulerJobLock(
         IConfiguration configuration,
         ILogger<SqlServerSchedulerJobLock> logger)
@@ -45,59 +47,59 @@ public sealed class SqlServerSchedulerJobLock : ISchedulerJobLock
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resource);
 
+        var fullResource = ResourcePrefix + resource;
         var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
+        SqlTransaction? transaction = null;
+
         try
         {
-            await using var command = connection.CreateCommand();
+            transaction = (SqlTransaction)await connection
+                .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
+                .ConfigureAwait(false);
 
-            // The return code is read as a value, not as a ReturnValue parameter: a silently defaulted return value would make
-            // every caller believe it held the lock, which is exactly how a guard fails open (WI-0217).
-            command.CommandType = CommandType.Text;
-            command.CommandText = $"""
-                DECLARE @code int;
-                EXEC @code = {AcquireCommand}
-                    @Resource = @Resource,
-                    @LockMode = 'Exclusive',
-                    @LockOwner = 'Session',
-                    @LockTimeout = 0;
-                SELECT @code;
-                """;
-            command.Parameters.AddWithValue("@Resource", $"piq-scheduler:{resource}");
+            var (returned, database, spid) = await AskAsync(connection, transaction, fullResource, cancellationToken)
+                .ConfigureAwait(false);
 
-            var returned = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-            var granted = returned is int code && code >= 0;
+            var granted = returned >= 0;
 
-            // WAVE-3.36 (WI-0217): the measurement that answers the open finding - which session asked, and what it answered.
-            await using (var probe = connection.CreateCommand())
-            {
-                probe.CommandText = "SELECT @@SPID";
-                var spid = await probe.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-
-                _logger.LogInformation(
-                    "Scheduler lock '{Resource}': session {Spid} asked, answer {Code}, granted {Granted}",
-                    resource,
-                    spid,
-                    returned,
-                    granted);
-            }
+            // The measurement that answers WAVE-3.36's open finding: the full resource, the database it names, the session that
+            // asked, and the answer. Without all four, "granted twice" cannot be told from "two different resources".
+            _logger.LogInformation(
+                "Scheduler lock '{Resource}' ({Length} chars): answer {Code}, granted {Granted}, database {Database}, session {Spid}",
+                fullResource,
+                fullResource.Length,
+                returned,
+                granted,
+                database,
+                spid);
 
             // 0 and 1 mean the lock was granted; -1 is the timeout, -2 a deadlock victim, -3 a parameter error.
             if (granted)
             {
-                return new HeldLock(connection, $"piq-scheduler:{resource}");
+                return new HeldLock(connection, transaction, fullResource, _logger);
             }
 
             _logger.LogInformation(
                 "Scheduler lock '{Resource}' is held by another replica (return {Code}); this replica skips the run",
-                resource,
+                fullResource,
                 returned);
         }
         catch
         {
+            if (transaction is not null)
+            {
+                await transaction.DisposeAsync().ConfigureAwait(false);
+            }
+
             await connection.DisposeAsync().ConfigureAwait(false);
             throw;
+        }
+
+        if (transaction is not null)
+        {
+            await transaction.DisposeAsync().ConfigureAwait(false);
         }
 
         await connection.DisposeAsync().ConfigureAwait(false);
@@ -105,27 +107,77 @@ public sealed class SqlServerSchedulerJobLock : ISchedulerJobLock
         return null;
     }
 
-    /// <summary>Holds the open connection: session-scoped locks end when the connection closes.</summary>
-    private sealed class HeldLock(SqlConnection connection, string resource) : IAsyncDisposable
+    private static async Task<(int Code, string Database, int Spid)> AskAsync(
+        SqlConnection connection,
+        SqlTransaction transaction,
+        string fullResource,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandType = CommandType.Text;
+        command.CommandText = """
+            DECLARE @code int;
+            EXEC @code = sp_getapplock
+                @Resource = @Resource,
+                @LockMode = 'Exclusive',
+                @LockOwner = 'Transaction',
+                @LockTimeout = 0;
+            SELECT @code AS code, DB_NAME() AS database_name, @@SPID AS spid;
+            """;
+        command.Parameters.AddWithValue("@Resource", fullResource);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return (-1, "(none)", 0);
+        }
+
+        // sp_getapplock answers smallint and @@SPID is smallint: read them by value, never by the typed getter.
+        var code = reader.IsDBNull(0) ? -1 : Convert.ToInt32(reader.GetValue(0), System.Globalization.CultureInfo.InvariantCulture);
+        var database = reader.IsDBNull(1) ? "(none)" : reader.GetString(1);
+        var spid = reader.IsDBNull(2) ? 0 : Convert.ToInt32(reader.GetValue(2), System.Globalization.CultureInfo.InvariantCulture);
+
+        return (code, database, spid);
+    }
+
+    /// <summary>Holds the transaction open: a transaction-scoped lock ends when it commits or rolls back.</summary>
+    private sealed class HeldLock(
+        SqlConnection connection,
+        SqlTransaction transaction,
+        string resource,
+        ILogger logger) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {
-            await using var command = connection.CreateCommand();
-            command.CommandText = "sp_releaseapplock";
-            command.CommandType = CommandType.StoredProcedure;
-            command.Parameters.AddWithValue("@LockOwner", "Session");
-            command.Parameters.AddWithValue("@Resource", resource);
-
             try
             {
+                await using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandType = CommandType.StoredProcedure;
+                command.CommandText = "sp_releaseapplock";
+                command.Parameters.AddWithValue("@LockOwner", "Transaction");
+                command.Parameters.AddWithValue("@Resource", resource);
+
+                var released = command.Parameters.Add("@Code", SqlDbType.Int);
+                released.Direction = ParameterDirection.ReturnValue;
+
                 await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+
+                logger.LogInformation(
+                    "Scheduler lock '{Resource}' released with {Code}",
+                    resource,
+                    released.Value);
             }
             catch (SqlException)
             {
-                // The connection closing releases the session lock regardless; a failed release is not a run failure.
+                // Committing the transaction releases the lock regardless; a failed release is not a run failure.
             }
             finally
             {
+                await transaction.CommitAsync().ConfigureAwait(false);
+                await transaction.DisposeAsync().ConfigureAwait(false);
                 await connection.DisposeAsync().ConfigureAwait(false);
             }
         }

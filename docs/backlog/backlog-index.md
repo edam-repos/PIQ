@@ -166,7 +166,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.32` | Company News Per Ticker | `EPIC-105`, `EPIC-103` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.33` | The News Job Fans Out Per Ticker | `EPIC-105`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.34` | Proving the Scale Claim | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
-| **Stage 3** | `WAVE-3.36` | Measuring the Guard | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
+| **Stage 3** | `WAVE-3.36` | Measuring the Guard | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -2989,7 +2989,7 @@ checks, exit 0**. Probe: 2 Hangfire servers, 7 recurring jobs (idempotent regist
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0216` | `P2` | A second replica and an operator trigger, so the scale claim can be observed | `DONE` |
-| `WI-0217` | `P2` | A replica guard the probe can see (database application lock) | `IN PROGRESS` |
+| `WI-0217` | `P2` | A replica guard the probe can see (database application lock) | `DONE` |
 
 #### The harness (`DEC-159`)
 
@@ -3055,17 +3055,16 @@ answered. Unit **796 passed / 0 failed**; integration **179 passed / 0 failed**;
 entry item `WI-0217`.
 *Focus*: answer the open finding from `WAVE-3.35` with measurements instead of theory — is the deployed entry point entering the guard,
 and what does the database lock answer? **No table, migration, package or capability change.**
-*Wave Status*: `IN PROGRESS` — the guard **is** entered on both replicas and the lock call reports *granted* on both (sessions 52 and
-54) while the database holds one row; the next measurement is the full resource name and `DB_NAME()` per call. Unit **796 passed / 0
-failed**; integration **179 passed / 0 failed**; smoke **14 claims**; image `piq/webapi:3.3.44`; seam **7 checks, exit 0** (after this
-section was added).
+*Wave Status*: `DONE` — the lock is transaction-scoped and proven by contention; the guard is entered on both replicas and honours the
+lock; the earlier "overlap" was a `Processing`-timestamp artefact and the runs were sequential (`DEC-161`). Unit **796 passed / 0
+failed**; integration **179 passed / 0 failed**; smoke **14 claims**; image `piq/webapi:3.3.45`; seam **7 checks, exit 0**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0217` | `P2` | A replica guard the probe can see — measurement pass | `IN PROGRESS` |
+| `WI-0217` | `P2` | A replica guard the probe can see — measurement pass | `DONE` |
 
-*Measurement*: see `docs/validation/validation-index.md` § "`WI-0217` measurement, second pass". The host was restored to one replica
-with the scheduler off; **do not run two replicas with the scheduler** until the finding is answered.
+*Measurement*: see `docs/validation/validation-index.md` § "`WI-0217` measurement, third pass". The scheduler may now run on more than one
+replica: the application lock is the enforcement and the skip reason is the observable.
 
 ---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)

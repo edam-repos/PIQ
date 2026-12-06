@@ -3482,7 +3482,7 @@ and asks once per refresh; the detail-page note names the news rows; unit facts 
 
 ### DEC-159 — The scale claim is tested, not asserted: a second replica runs the probe, and the guard is not yet proven
 
-*Date*: 2026-12-06 (`WAVE-3.34`) · *Status*: Accepted as a **finding** (Level-1 direction, human lead — "work on 2" after the second-replica recommendation)
+*Date*: 2026-12-06 (`WAVE-3.34`) · *Status*: **Corrected** by `WAVE-3.36`: the "overlap" that falsified `DEC-155` was a state-timestamp artefact (Hangfire marks a job Processing when a worker picks it up, before the filter runs), and every probe ran the two jobs **sequentially**. The application lock (`DEC-160`) now enforces the guard where contention actually occurs.
 
 **Context.** `DEC-155` claimed that with guarded entry points "one replica runs a job at a time, and the other waits". That was reasoned from Hangfire's distributed lock, and pinned only by a unit fact that the attribute exists. The lead asked to prove it with a second replica. The probe did the opposite: it **falsified** the claim.
 
@@ -3508,7 +3508,7 @@ The executions **overlapped for ~1.5 s**. `[DisableConcurrentExecution]` did not
 
 ### DEC-160 — The scheduled jobs take a database application lock; the probe still shows an overlap, so the guard is not closed
 
-*Date*: 2026-12-06 (`WAVE-3.35`) · *Status*: Accepted as a **direction with an open finding** (Level-1 direction, human lead — "work on wi-0217")
+*Date*: 2026-12-06 (`WAVE-3.35`) · *Status*: **Closed** by `WAVE-3.36`: the lock is transaction-scoped, proven by contention (`SchedulerJobLockTests`), and the guard is observed entering it on both replicas and honouring its answer. The skip path is pinned by unit and integration facts; genuine contention was not reproducible because the scheduler queues the two runs sequentially.
 
 **Context.** `WAVE-3.34` falsified `DEC-155`: two replicas executing `piq-eod-indexing-daily` overlapped by ~1.5 s although the entry point carried `[DisableConcurrentExecution]`. `WI-0217` is to make the guard real.
 

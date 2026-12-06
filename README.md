@@ -5,7 +5,7 @@ memory across the opportunity lifecycle. It is **not** a trading bot, prediction
 standing guardrail is *"analytics determine facts; AI explains meaning"*, and the platform never fabricates a price
 target or a data point.
 
-**Delivery state.** Stages 1, 2 and 3 are closed; the latest wave is `WAVE-3.35` (a guard the probe can see — `WI-0217` in progress, 2026-12-06).
+**Delivery state.** Stages 1, 2 and 3 are closed; the latest closed wave is `WAVE-3.36` (measuring the guard, `WI-0217` closed, 2026-12-06).
 What was delivered, what is deferred and why is in `docs/handoff/Programme-Close.md`; the resume point is
 `docs/handoff/current-handoff.md` and the roadmap's single source of truth is the wave table in
 `docs/backlog/backlog-index.md`. This paragraph deliberately does not enumerate waves — it did once and drifted by

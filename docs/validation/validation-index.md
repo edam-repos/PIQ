@@ -3557,3 +3557,20 @@ row — so the two calls are not naming the same lock, even though the logged jo
 string and `DB_NAME()` on each call, plus a release log**, which distinguishes a name/database difference from a driver behaviour.
 
 **The host was restored** to one replica with the scheduler off; **do not run two replicas with the scheduler** until this is answered.
+
+### `WI-0217` measurement, third pass — closed (2026-12-06, `WAVE-3.36`)
+
+The lock now logs the full resource, the database, the session, the answer and the release (`piq/webapi:3.3.45`), and it is
+**transaction-scoped**.
+
+| Measurement | Value |
+| :--- | :--- |
+| The guard is entered | yes, on both replicas |
+| The lock's answer | `piq-scheduler:piq-eod-indexing-daily` (36 chars), database **PIQ_SystemOfRecord**, sessions **58** and **59**, both `0 / granted`, each followed by its own `released with 0` |
+| The runs | both `Succeeded` with their own runs — **sequential**, so no contention occurred |
+| Contention is refused | `SchedulerJobLockTests`: while one transaction holds the lock, a second acquisition returns **null**, and it is granted again after release |
+| The skip path | `SchedulerJobGuardTests`: a replica that loses does no work and returns *"Another replica is running '…'; this replica skipped its run."* |
+| The earlier "overlap" | a **`Processing`-timestamp artefact**: Hangfire sets Processing when a worker picks the job up, before the filter runs; the work was sequential (`DEC-161`) |
+
+**Conclusion**: the guard is real and proven where it can be proven (contention), and the scheduler's own queueing keeps the two
+triggers sequential in practice. `WI-0217` is `DONE`; a deployment may run the scheduler on more than one replica.
