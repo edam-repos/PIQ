@@ -1915,3 +1915,9 @@ section.piq-long-table .piq-artifact-table td {
     word-break: normal;
     hyphens: auto;
 }
+/* WAVE-3.48 (WI-0229): a page carrying a long table may use the whole main column. `.piq-content` caps the reading measure at 78rem, which
+   is right for prose and wrong for a table: on a wide window the panel stopped at the measure and left the available width unused. The rule
+   applies only when the page actually marks a long table (`piq-content-wide`), so a page of text keeps its measure. */
+article.piq-content.piq-content-wide {
+    max-width: none;
+}

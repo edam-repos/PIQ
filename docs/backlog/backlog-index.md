@@ -178,6 +178,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.45` | The Panel That Could Not Open Again | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.46` | The Table That Outgrew Its Panel | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.47` | Every Panel in the Chain | `EPIC-106` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.48` | The Measure That Capped the Table | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3131,6 +3132,38 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.48: The Measure That Capped the Table (`EPIC-106`)
+
+*Session Context*: `Session: Stage-3-Wave-3.48` — opened 2026-12-06 on the lead's clarification that the *"1 Recorded opportunities"* panel on the
+Screening workbench should use **all available width** and is "not taking the opportunity of the available main panel width"; entry item
+`WI-0229`, last allocated `WI-0228`.
+*Focus*: a page carrying a long table may use the whole main column, not the reading measure that suits prose. **No schema, package or
+capability change.**
+*Wave Status*: `DONE` — `WI-0229` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.48.md`). Release **0 warnings / 0 errors**; unit **805 / 0**; integration **193 / 0**; render **20 routes / 126
+assertions** as `admin`, **19 / 120** as `pm`, **18 / 94** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.63`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0229` | `P2` | A page with a long table uses the whole main column, not the reading measure | `DONE` |
+
+#### The cap nobody could see
+
+`PiqMainLayout.razor.css` declares `.piq-content { max-width: 78rem }` (1248 px). At the render check's 1280 px window the content measured
+899 px, so the cap was not binding; on the lead's wider window it **is** — the panel stopped at the reading measure and left the available
+width unused, which is exactly what "not taking the opportunity of the available main panel width" describes.
+
+* `WI-0229` | `P2` | **Lift the measure only where a table needs it**
+  * *Fix*: `markLongTables()` also toggles `piq-content-wide` on `.piq-content` when any table on the page overflows, and
+    `article.piq-content.piq-content-wide { max-width: none }` lifts the measure for that page. A page of prose keeps 78rem. `:has()` was the
+    first attempt and lost to the scoped stylesheet's `.piq-content[b-…]` rule in the check's browser; a class plus an element selector wins
+    on every browser.
+  * *Status*: `DONE` (WAVE-3.48, 2026-12-06)
+  * *Evidence*: the marker and the rule; the render check's `screening-wide-table` route now asserts **`unbounded`** (the content carries
+    `piq-content-wide` and its computed `max-width` is `none`) beside `marked`, `full-width` and `stretched` — render **20 / 126** as
+    `admin`; image `piq/webapi:3.3.63`.
 
 ---
 ### WAVE-3.47: Every Panel in the Chain (`EPIC-106`)

@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.47` |
-| **Wave range covered** | `WAVE-3.47` — a correction to `WAVE-3.46` opened 2026-12-06 on the lead's clarification that the table's containing panel is inner to the page's form/panel; item `WI-0228` |
-| **Work-item range** | `WI-0228` (delivered). **No work item is open** |
-| **Wave status** | **`DONE`** — a long table now stretches **every** panel between it and the page content (inner and outer), and the render check proves it with **`stretched`** (`WI-0228`, 2026-12-06). Build marker **`3.3.61`**. Nothing is open. Stage 3: **72 waves, 187 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.48` |
+| **Wave range covered** | `WAVE-3.48` — opened 2026-12-06 on the lead's clarification that the screening panel must use **all available width**; item `WI-0229` |
+| **Work-item range** | `WI-0229` (delivered). **No work item is open** |
+| **Wave status** | **`DONE`** — a page carrying a long table lifts the reading measure (`.piq-content { max-width: 78rem }`) and uses the whole main column; prose keeps its measure (`WI-0229`, 2026-12-06). Build marker **`3.3.63`**. Nothing is open. Stage 3: **73 waves, 188 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **Every panel in the chain** (`WI-0228`, correcting `WI-0227`): `WAVE-3.46` stretched the outer section, which was already full width; the **inner** panel holding the table stayed narrow. `markLongTables()` now clears the class from everything and walks **up** from each overflowing table's wrap to `.piq-content`, marking every `.piq-panel`/`.piq-zone`; the CSS gives a marked panel `width: 100%`, `max-width: none`, no side margins and `grid-column: 1 / -1` · render `screening-wide-table` asserts **`marked`**, **`full-width`** and **`stretched`** (each panel within 0–1 px of its parent) · unit **805**, integration **193**, render **admin 20 / 125**, `pm` 19 / 119, `analyst` 18 / 93, smoke **14 claims**, image `piq/webapi:3.3.61` |
-| **Next work item** | **None is open.** If a UI defect appears, read **Settings → About → Bundle build** first — it must equal the image tag (`3.3.61`) |
+| **Completed in this session** | **The measure that capped the table** (`WI-0229`): the layout caps `.piq-content` at **78rem** (1248 px) — invisible at the check's 1280 px window, binding on a wide one, which is the "available width" the lead meant. `markLongTables()` now also toggles **`piq-content-wide`** on `.piq-content` when a table overflows, and `article.piq-content.piq-content-wide { max-width: none }` lifts the measure for that page only (`:has()` lost to the scoped stylesheet, so a class + element selector wins everywhere) · render `screening-wide-table` asserts **`marked`**, **`full-width`**, **`unbounded`** and **`stretched`** · unit **805**, integration **193**, render **admin 20 / 126**, `pm` 19 / 120, `analyst` 18 / 94, smoke **14 claims**, image `piq/webapi:3.3.63` |
+| **Next work item** | **None is open.** If a UI defect appears, read **Settings → About → Bundle build** first — it must equal the image tag (`3.3.63`) |
 
 ---
 
@@ -105,9 +105,9 @@ pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed �
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 18 routes / 93 assertions, exit 0 (light, analyst)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 18 routes / 94 assertions, exit 0 (light, analyst)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 17 routes / 114 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 20 routes / 125 assertions, exit 0 (catalog, erasure icon, table styles, reopen, long table chain)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 20 routes / 126 assertions, exit 0 (catalog, erasure icon, table styles, reopen, long table chain, measure)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 107 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.48` | UI — the measure that capped the table (`WI-0229`) | **`DONE`** — long-table pages use the whole main column, record `docs/handoff/Wave-3-48.md`, image `piq/webapi:3.3.63` |
 | `Stage-3-Wave-3.47` | UI — every panel in the chain (`WI-0228`) | **`DONE`** — long tables stretch the inner and outer panels, record `docs/handoff/Wave-3-47.md`, image `piq/webapi:3.3.61` |
 | `Stage-3-Wave-3.46` | UI — the table that outgrew its panel (`WI-0227`) | **`DONE`** — long tables take the panel's full width, record `docs/handoff/Wave-3.46.md`, image `piq/webapi:3.3.60` |
 | `Stage-3-Wave-3.45` | UI — the panel that could not open again (`WI-0226`) | **`DONE`** — record `docs/handoff/Wave-3-45.md`; the control survives a collapse, image `piq/webapi:3.3.58` |

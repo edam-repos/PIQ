@@ -3803,3 +3803,21 @@ stretched the outer one.
 
 * **The stretch stops at the page content**: nothing wider than `.piq-content` is forced, so the shell's own columns are respected.
 * **A control inside a cell keeps its width**, so a table with buttons may still scroll a little horizontally.
+
+## WAVE-3.48 · Work Item `WI-0229` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.48` — the lead: the screening panel should use **all available width**; it was not.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A long-table page is no longer capped at the reading measure | render `screening-wide-table`: **`unbounded`** — `.piq-content` carries `piq-content-wide` and its computed `max-width` is `none` |
+| The panel and the table reach that width | the same route: **`full-width`** (table ≤ wrap + 2 px, panel = parent width) and **`stretched`** (every panel in the chain within 0–1 px of its parent) |
+| A page of prose keeps its measure | the class is toggled only when a table overflows (`table.scrollWidth > wrap.clientWidth + 8`) |
+| Why not `:has()` | the layout's `max-width` lives in `PiqMainLayout.razor.css` as `.piq-content[b-…]`; the first rule lost in the check's browser and was replaced by a class + element selector, which wins on every browser |
+| Gates | unit **805 / 0**, integration **193 / 0**, render **admin 20 / 126**, `pm` 19 / 120, `analyst` 18 / 94, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.63` |
+
+### Limits
+
+* **The cap is only lifted where a table overflows**: the reading measure still governs pages that are mostly text, which is its purpose.
+* **The check's window is 1280 px**, where 78rem was not binding; the assertion proves the **rule** (computed `max-width: none`), and the lead's
+  wider window is where the extra space appears.

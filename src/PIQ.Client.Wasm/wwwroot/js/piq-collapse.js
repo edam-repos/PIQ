@@ -146,6 +146,9 @@ function markLongTables() {
     // Every panel and zone in the chain is cleared first, so a table that shrank does not leave a stretched ancestor behind.
     document.querySelectorAll('.piq-long-table').forEach((element) => element.classList.remove('piq-long-table'));
 
+    const content = document.querySelector('.piq-content');
+    let markedAny = false;
+
     document.querySelectorAll('.piq-table-wrap').forEach((wrap) => {
         const table = wrap.querySelector('table');
 
@@ -156,6 +159,8 @@ function markLongTables() {
         if (table.scrollWidth <= wrap.clientWidth + 8) {
             return;
         }
+
+        markedAny = true;
 
         // The table can sit inside an inner panel that is itself inside the page's zone or form. Stretch every panel and zone between the
         // table and the content area, so the inner panel uses its parent's full width and the parent uses its own (WAVE-3.47, WI-0228).
@@ -169,6 +174,10 @@ function markLongTables() {
             node = node.parentElement;
         }
     });
+
+    // WAVE-3.48 (WI-0229): a page with a long table may use the whole main column; the reading measure is for prose. A class rather than
+    // `:has()` because the layout's measure is declared in a scoped stylesheet and the marker must win on every browser.
+    content?.classList.toggle('piq-content-wide', markedAny);
 }
 
 /** Starts the behaviour once per page load and keeps it applied across Blazor renders. */
