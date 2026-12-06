@@ -611,6 +611,27 @@ $routes += @(
         assertions = @($refreshAssertions)
     }
 )
+# WAVE-3.39 (WI-0218): the erasure act is an icon that expands. Only an administration principal sees it, so the route exists only
+# for that identity: collapsed by default, expanded by the icon, and the destructive action lives inside the expanded panel.
+$canPurge = @($issued.capabilities) -contains 'Administration.Manage'
+
+if ($canPurge) {
+    $routes += @{
+        name       = 'detail-purge'
+        path       = "/opportunities/$opportunityId"
+        waitFor    = '[data-action=purge-toggle]'
+        assertions = @(
+            @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=purge-panel]').length"; equals = 0; description = 'the purge panel stays collapsed until the icon is used (WI-0218)' }
+        )
+        then       = @{
+            action     = "(() => { document.querySelector('[data-action=purge-toggle]').click(); return true; })()"
+            assertions = @(
+                @{ type = 'count'; selector = '[data-action=purge-panel]'; atLeast = 1; description = 'the icon expands the purge panel' }
+                @{ type = 'count'; selector = '[data-action=purge-ticker]'; atLeast = 1; description = 'the expanded panel carries the destructive action' }
+            )
+        }
+    }
+}
 $thesisAssertions = if ($canAuthorThesis) {
     @(
         @{ type = 'count'; selector = '[data-role=thesis-editor]'; atLeast = 1; description = 'the workbench offers the thesis editor to a principal holding Thesis.Modify (DEC-150)' }

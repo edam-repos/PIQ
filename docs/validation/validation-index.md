@@ -3616,3 +3616,16 @@ digital-memory records with it. **No table, migration, package or capability cha
 * **The deletion is by opportunity**, not by symbol: a memory that named only a ticker string is not matched — the attachment is the
   identity the purge can trust.
 * **No undo**, as with the purge itself.
+
+## WAVE-3.37 refinement · Work Item `WI-0218` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.37-Refinement` — opened on the lead's request to make the purge an icon that expands the panel.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The panel is collapsed by default | render check as `admin`: `[data-action=purge-panel]` count **0** on load |
+| The icon expands it | the same route clicks `[data-action=purge-toggle]` and then asserts the panel and its destructive button exist |
+| Only an administrator sees the icon | render as `pm` **15 / 107** and `analyst` **14 / 82** carry no icon and no panel; the page gates on `Administration.Manage` |
+| The panel can be closed again | a close control (`data-action=purge-collapse`) collapses it |
+| The confirmation and the destructive button are unchanged | `OpportunityPurgeTests`: `PurgeConfirmed`, `PurgeOpportunityAsync`, "It cannot be undone" |
+| Gates | unit **799 / 0**, integration **184 / 0**, render **admin 16 / 110**, `pm` **15 / 107**, `analyst` **14 / 82**, smoke **14 claims**, seam **7** |

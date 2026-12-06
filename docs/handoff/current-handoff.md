@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.38` |
-| **Wave range covered** | `WAVE-3.38` — single wave, opened 2026-12-06 by `DEC-162` (accepted) on the lead's "work on wi-0072"; entry item `WI-0072` |
-| **Work-item range** | `WI-0072` (delivered). **No work item is open**: nothing is `PROPOSED` that blocks a delivered capability |
-| **Wave status** | **`DONE`** — `WAVE-3.38` makes the purge complete: the memory records go with the ticker (`DEC-162`, 2026-12-06). **Stage 3 is complete and nothing is open**: 63 waves, 176 work items `DONE` |
+| **Session** | `Session: Stage-3-Wave-3.37-Refinement` |
+| **Wave range covered** | `WAVE-3.37` refinement — opened 2026-12-06 on the lead's request to make the purge an icon that expands; item `WI-0218` |
+| **Work-item range** | `WI-0218` (delivered). **No work item is open** |
+| **Wave status** | **`DONE`** — the purge is an icon that expands, collapsed by default, administrator-only (`WI-0218`). Stage 3 remains complete and nothing is open: 63 waves, 177 work items `DONE` |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **A complete erasure** (`WI-0072`, `DEC-162`): `IMemoryRepository.DeleteByOpportunityAsync` removes every `MemoryRecord` attached to one opportunity (scoped, never a truncation) and the purge calls it with the search and catalog deletions before the aggregate, so a failure still leaves the record readable; `MemoryRecordsDeleted` joins the purge result and its audit statement · **`MemoryPurgeTests`** (2 removed, 0 on a second call, another opportunity's record intact), unit **799**, integration **184**, render **15 / 107** as `pm` and **14 / 82** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.48` · probe: AMZN onboarded, a lesson recorded, purged → **`memoryRecordsDeleted = 1`**, memory read **404** · no table, migration, package or capability change |
-| **Next work item** | **None is open.** Stage 3 is complete and every gate is green; a next wave needs its own Level-1 decision and a kickoff seed (`docs/handoff/Wave-3-39-Kickoff.md`, not written — there is nothing to seed yet) |
+| **Completed in this session** | **The erasure act is an icon that expands** (`WI-0218`): the detail header carries a trash glyph (`data-action="purge-toggle"`, `aria-expanded`, `title`) for `Administration.Manage`; the purge panel renders only when expanded (`CanPurge && purgeOpen`), has a close control, and keeps the typed-ticker confirmation and the destructive button inside; `.piq-icon-button`/`.piq-icon-danger` styles; the render check gains an **admin** run · unit **799**, integration **184**, render **admin 16 / 110**, `pm` **15 / 107**, `analyst` **14 / 82**, smoke **14 claims**, seam **7**, image `piq/webapi:3.3.49` · screenshot at `artifacts/render-check/light/detail-purge.png` |
+| **Next work item** | **None is open.** The refinement closes the last request; a next wave needs its own Level-1 decision and seed |
 
 ---
 
@@ -107,6 +107,7 @@ pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed �
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
 pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 14 routes / 82 assertions, exit 0 (light, analyst)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 15 routes / 107 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 16 routes / 110 assertions, exit 0 (the erasure icon expands)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 107 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
@@ -591,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.37-Refinement` | UI — the erasure act is an icon that expands (`WI-0218`) | **`DONE`** — record `docs/handoff/Wave-3-37-Refinement.md`; image `piq/webapi:3.3.49` |
 | `Stage-3-Wave-3.38` | Platform — a complete erasure (`WI-0072`) | **`DONE`** — `DEC-162`; closure `docs/handoff/Wave-3-38.md`; memory purge, image `piq/webapi:3.3.48` |
 | `Stage-3-Wave-3.37` | Platform — purge a tracked ticker (`WI-0196`) | **`DONE`** — `DEC-153`; closure `docs/handoff/Wave-3-37.md`; route + panel, image `piq/webapi:3.3.47` |
 | `Stage-3-Wave-3.36` | Platform — measuring the guard, `WI-0217` closed (`DEC-161`) | **`DONE`** — closure `docs/handoff/Wave-3-36.md`; transaction-scoped lock, image `piq/webapi:3.3.45` |

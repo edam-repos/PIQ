@@ -67,9 +67,12 @@ public sealed class OpportunityPurgeTests
     public void ThePageOffersThePurgeOnlyToAnAdministratorAndRequiresTheTicker()
     {
         Assert.Contains("data-action=\"purge-panel\"", Page, StringComparison.Ordinal);
+        Assert.Contains("data-action=\"purge-toggle\"", Page, StringComparison.Ordinal);
+        Assert.Contains("CanPurge && purgeOpen", Page, StringComparison.Ordinal);
         Assert.Contains("data-action=\"purge-ticker\"", Page, StringComparison.Ordinal);
         Assert.Contains("Session.Credentials.Can(PiqClientCapabilities.AdministrationManage)", Page, StringComparison.Ordinal);
         Assert.Contains("PurgeConfirmed", Page, StringComparison.Ordinal);
+        Assert.Contains("aria-expanded=\"@purgeOpen\"", Page, StringComparison.Ordinal);
         Assert.Contains("It cannot be undone", Page, StringComparison.Ordinal);
         Assert.Contains("PurgeOpportunityAsync(OpportunityId, purgeConfirmation)", Page, StringComparison.Ordinal);
     }

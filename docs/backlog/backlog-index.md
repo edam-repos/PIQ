@@ -3104,6 +3104,26 @@ exit 0**. Probe: AAPL onboarded, then purged as administrator — `Purged`, **40
   * *Known limit*: memory records have no delete-by-opportunity (`WI-0072`), so the memory projection may retain summaries until it lands.
 
 ---
+#### Refinement · The erasure act is an icon that expands (`WI-0218`, `WAVE-3.37` refinement)
+
+*Session Context*: `Session: Stage-3-Wave-3.37-Refinement` — opened 2026-12-06 on the lead's "put the purge as an icon option that will
+expand the panel instead of having it always opened". It refines the delivered purge (`DEC-153`) without reopening it.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0218` | `P2` | The purge is an icon that expands the panel, collapsed by default | `DONE` |
+
+* `WI-0218` | `P2` | **An icon, not a panel**
+  * *Description*: the detail page offers a trash glyph (`data-action="purge-toggle"`, `aria-expanded`, `title="Purge this ticker"`) in
+    the header for a principal holding `Administration.Manage`; the panel renders only when expanded (`CanPurge && purgeOpen`), carries a
+    close control (`data-action="purge-collapse"`), and keeps the typed-ticker confirmation and the destructive button inside it.
+  * *Status*: `DONE` (WAVE-3.37 refinement, 2026-12-06)
+  * *Evidence*: `OpportunityDetail.razor` toggle + panel; `.piq-icon-button` styles; `OpportunityPurgeTests` markup facts (toggle, collapsed
+    gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
+    collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
+    image `piq/webapi:3.3.49`.
+
+---
 ### WAVE-3.38: A Complete Erasure (`EPIC-111`, `EPIC-104`)
 
 *Session Context*: `Session: Stage-3-Wave-3.38` — single wave, opened 2026-12-06 by `DEC-162` (accepted) on the lead's "work on
