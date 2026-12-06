@@ -3,6 +3,7 @@
 @inject PiqApiClient Api
 @inject PiqSessionState Session
 @inject PiqDiagnostics Diagnostics
+@inject NavigationManager Navigation
 
 <PageTitle>@(item is null ? "PIQ · Opportunity" : $"PIQ · {item.Symbol}")</PageTitle>
 
@@ -87,6 +88,34 @@ else if (item is { } opportunity)
         <p class="piq-muted piq-backfill-note">@backfillNote</p>
     }
 
+    @* WAVE-3.37 (WI-0196, DEC-153): the administrator erasure act. It is not archive: nothing here is restorable. *@
+    @if (CanPurge)
+    {
+        <section class="piq-panel piq-purge" data-action="purge-panel">
+            <h2>Purge this ticker</h2>
+            <p class="piq-absent">
+                This destroys the ticker and everything recorded about it — the thesis and its audit, ingestion provenance,
+                statements, segments, bars, news, the search projection and the catalog payloads. It cannot be undone; archive
+                keeps the record and is the reversible act.
+            </p>
+            <label class="piq-purge-confirm">
+                <span>Type @opportunity.Symbol to confirm</span>
+                <input type="text" data-action="purge-confirm" @bind="purgeConfirmation" disabled="@purging" />
+            </label>
+            <button type="button"
+                    class="piq-button piq-button-danger"
+                    data-action="purge-ticker"
+                    disabled="@(purging || !PurgeConfirmed)"
+                    @onclick="PurgeAsync">
+                @(purging ? "Purging…" : "Purge ticker")
+            </button>
+            @if (purgeProblem is not null)
+            {
+                <p class="piq-absent" role="alert">@purgeProblem</p>
+            }
+        </section>
+    }
+
     <section class="piq-panel">
         <h2>Living thesis</h2>
         <p class="piq-thesis">@opportunity.Thesis.ThesisStatement</p>
@@ -134,6 +163,10 @@ else if (item is { } opportunity)
     private string? backfillProblem;
     private string? backfillNote;
 
+    private bool purging;
+    private string purgeConfirmation = string.Empty;
+    private string? purgeProblem;
+
     /// <summary>Canonical opportunity identifier from the route.</summary>
     [Parameter]
     public Guid OpportunityId { get; set; }
@@ -143,6 +176,16 @@ else if (item is { } opportunity)
     /// capability, the server enforces it, and the page offers the action only when it holds it.
     /// </summary>
     private bool CanRefresh => Session.Credentials.Can(PiqClientCapabilities.OpportunityUpdate);
+
+    /// <summary>
+    /// Whether this principal may destroy the record (<c>Administration.Manage</c>, <c>DEC-153</c>). The server enforces it; the page
+    /// offers the act only when it holds it, and never presents it to an analyst.
+    /// </summary>
+    private bool CanPurge => Session.Credentials.Can(PiqClientCapabilities.AdministrationManage);
+
+    /// <summary>Whether the typed confirmation names this ticker, case-insensitively.</summary>
+    private bool PurgeConfirmed =>
+        item is { } current && string.Equals(purgeConfirmation.Trim(), current.Symbol, StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
@@ -274,6 +317,38 @@ else if (item is { } opportunity)
         finally
         {
             backfilling = false;
+        }
+    }
+
+    /// <summary>
+    /// Purges this ticker (<c>WAVE-3.37</c>, <c>DEC-153</c>) after the typed confirmation, then leaves the page: the record it was
+    /// showing no longer exists. A refusal is the platform's reason and destroys nothing.
+    /// </summary>
+    /// <returns>Nothing; the outcome is a navigation or the reason beneath the panel.</returns>
+    private async Task PurgeAsync()
+    {
+        purging = true;
+        purgeProblem = null;
+
+        using var activity = Diagnostics.BeginActivity($"Purge {item?.Symbol ?? "ticker"}");
+
+        try
+        {
+            var answer = await Api.PurgeOpportunityAsync(OpportunityId, purgeConfirmation);
+
+            if (!answer.IsSuccess || answer.Value is not { } purge || !string.Equals(purge.Outcome, "Purged", StringComparison.Ordinal))
+            {
+                purgeProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without purging the ticker.";
+                return;
+            }
+
+            Session.SelectOpportunity(Guid.Empty, string.Empty);
+            Navigation.NavigateTo("opportunities");
+        }
+        finally
+        {
+            purging = false;
         }
     }
 }

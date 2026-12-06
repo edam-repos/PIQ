@@ -167,6 +167,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.33` | The News Job Fans Out Per Ticker | `EPIC-105`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.34` | Proving the Scale Claim | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.36` | Measuring the Guard | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.37` | Purge a Tracked Ticker | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -2355,7 +2356,7 @@ exit 0**.
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0195` | `P2` | Archive and restore a tracked ticker (the "remove" that keeps the record) | `DONE` |
-| `WI-0196` | `P2` | Purge a tracked ticker and its dependent rows (administrator, irreversible) | `PROPOSED` |
+| `WI-0196` | `P2` | Purge a tracked ticker and its dependent rows (administrator, irreversible) | `DONE` |
 
 #### The archive lifecycle (`DEC-146`)
 
@@ -3067,7 +3068,42 @@ failed**; integration **179 passed / 0 failed**; smoke **14 claims**; image `piq
 replica: the application lock is the enforcement and the skip reason is the observable.
 
 ---
-### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
+### WAVE-3.37: Purge a Tracked Ticker (`EPIC-111`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.37` — single wave, opened 2026-12-06 by `DEC-153` (accepted) on the lead's "work on
+wi-0196, dec-153"; entry item `WI-0196`, last allocated `WI-0217`.
+*Focus*: the administrator's erasure act — one ticker, its dependent rows, its search documents and its catalog payloads — confirmed by
+the ticker typed by hand, cascaded across the three stores, and audited with one statement. **No new table, package or
+security-configuration change.**
+*Wave Status*: `DONE` — `WI-0196` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3-37.md`). Release **0 warnings / 0 errors**; unit **799 passed / 0 failed**; integration **183 passed / 0 failed**;
+render **15 routes / 107 assertions** as `pm` (**14 / 82** as `analyst`); smoke **14 claims**; image `piq/webapi:3.3.47`; seam **7 checks,
+exit 0**. Probe: AAPL onboarded, then purged as administrator — `Purged`, **404** afterwards, and **0** rows in `Opportunities`,
+`TradeBars` and `SecurityIdentities`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0196` | `P2` | Purge a tracked ticker and its dependent rows (administrator, irreversible) | `DONE` |
+
+#### The erasure (`DEC-153`)
+
+* `WI-0196` | `P2` | **Purge, across the three stores, confirmed by the ticker**
+  * *Description*: `DELETE /api/opportunities/{id}?confirm=SYMBOL` under `Administration.Manage`; a confirmation that does not name the
+    ticker is **400** and destroys nothing; the service removes the PostgreSQL documents, purges the catalog payloads and then deletes
+    the relational aggregate (cascades), auditing the act with one statement. The client shows a **Purge this ticker** panel only to
+    `Administration.Manage`, requires the ticker typed, and leaves the page on success.
+  * *Acceptance Criteria*: an administrator purges a ticker and the answer reports `Purged` with counts; the record is gone from all three
+    stores; a wrong confirmation is 400 and the record survives; unknown id 404; anonymous 401; `pm` 403 (archive is theirs); the client
+    never offers purge to `pm`/`analyst`; no new table, package or security-configuration change.
+  * *Status*: `DONE` (WAVE-3.37, 2026-12-06)
+  * *Evidence*: `IOpportunityPurgeService`/`OpportunityPurgeService` (documents → catalog → cascade, one audit statement); the route;
+    `PurgeOpportunityAsync` + the gated panel; **3 unit + 4 integration facts** (delete path, unsigned refusal, panel capability,
+    401/403/404/400-and-nothing-destroyed); render **15 / 107** as `pm` (no purge panel) and **14 / 82** as `analyst`; probe: AAPL
+    purged — `documents=0`, `artifacts=2`, then **404** and **0** rows in all three tables; image `piq/webapi:3.3.47`.
+  * *Known limit*: memory records have no delete-by-opportunity (`WI-0072`), so the memory projection may retain summaries until it lands.
+
+---
+### The Remaining "Remove" Request: Purge (`WI-0196`, delivered)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
@@ -3076,7 +3112,7 @@ is awaiting a separate Level-1 decision, because it is destructive and irreversi
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0195` | `P2` | Archive and restore a tracked ticker (the "remove" that keeps the record) | `DONE` |
-| `WI-0196` | `P2` | Purge a tracked ticker and its dependent rows (administrator, irreversible) | `PROPOSED` |
+| `WI-0196` | `P2` | Purge a tracked ticker and its dependent rows (administrator, irreversible) | `DONE` |
 
 #### Why "remove" is two different acts
 

@@ -77,6 +77,8 @@ public class PiqWebApplicationFactory : WebApplicationFactory<Program>
 
                 ["PIQ:Security:Default:Users:1:UserName"] = PortfolioManagerUserName,
                 ["PIQ:Security:Default:Users:1:Password"] = PortfolioManagerPassword,
+            ["PIQ:Security:Default:Users:2:UserName"] = "admin",
+            ["PIQ:Security:Default:Users:2:Password"] = "piq-test-admin-password",
                 ["PIQ:Security:Default:Users:1:DisplayName"] = PortfolioManagerDisplayName,
                 ["PIQ:Security:Default:Users:1:Capabilities:0"] = PiqCapabilities.OpportunityRead,
                 ["PIQ:Security:Default:Users:1:Capabilities:1"] = PiqCapabilities.OpportunityUpdate,

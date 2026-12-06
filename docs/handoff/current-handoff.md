@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.36` |
-| **Wave range covered** | `WAVE-3.36` — a measurement session on `WI-0217`, opened 2026-12-06 on the lead's "work on wi-0217" |
-| **Work-item range** | `WI-0217` (delivered). Open set: the purge (`WI-0196`, `DEC-153`, seed `Wave-3-36-Kickoff.md`) and the `PROPOSED` carry-overs |
-| **Wave status** | **`DONE`** — `WAVE-3.36` closed `WI-0217`: the lock is transaction-scoped and refused under contention, the guard is entered and honours it, and the earlier "overlap" was a `Processing`-timestamp artefact (`DEC-161`). **The scheduler may run on more than one replica.** Stages 1–3 otherwise remain closed: **61 waves, 174 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.37` |
+| **Wave range covered** | `WAVE-3.37` — single wave, opened 2026-12-06 by `DEC-153` (accepted) on the lead's "work on wi-0196, dec-153"; entry item `WI-0196` |
+| **Work-item range** | `WI-0196` (delivered). **No open item remains**; `WI-0072` (memory-record purge) is a dependency of a complete erasure and stays `PROPOSED` |
+| **Wave status** | **`DONE`** — `WAVE-3.37` delivers the administrator's erasure act: confirmed by the ticker, cascaded across the three stores, audited (`DEC-153`, 2026-12-06). **Stage 3 is complete**: 62 waves, 175 work items `DONE`, with `WI-0072` the only `PROPOSED` dependency of a complete erasure |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **Measuring the guard and closing `WI-0217`** (`DEC-161`): the lock is now **transaction-scoped** (`sp_getapplock`, `@LockOwner=Transaction`, held for the run) and logs the full resource, `DB_NAME()`, session, answer and release; the guard logs its entry. Probe: guard entered on both replicas, `piq-scheduler:piq-eod-indexing-daily` (36 chars) on **PIQ_SystemOfRecord**, sessions 58/59, each granted then released, runs **sequential** · **correction**: the "overlap" that falsified `DEC-155` was a `Processing`-timestamp artefact (Hangfire marks Processing before the filter runs) — `DEC-155`/`DEC-159` corrected in place · `SchedulerJobLockTests` proves contention is refused; `SchedulerJobGuardTests` proves a loser does no work and says so · unit **796**, integration **179**, smoke **14 claims**, image `piq/webapi:3.3.45` · host restored to one replica, scheduler off (now optional) |
-| **Next work item** | **The purge (`WI-0196`, `PROPOSED`, `DEC-153`)** is the only open item and needs your `Administration.Manage` sign-off; seed `docs/handoff/Wave-3-36-Kickoff.md`. Everything else in Stage 3 is delivered |
+| **Completed in this session** | **Purge a tracked ticker** (`WI-0196`, `DEC-153`): `DELETE /api/opportunities/{id}?confirm=SYMBOL` under `Administration.Manage`; the confirmation must name the ticker (**400** otherwise, nothing destroyed), the service removes the PostgreSQL documents, purges the catalog payloads, then deletes the aggregate (twenty cascades do the children) and audits the act with one statement; the client shows a **Purge this ticker** panel only to an administrator, requires the ticker typed and leaves the page on success · **3 unit + 4 integration facts**, unit **799**, integration **183**, render **15 / 107** as `pm` and **14 / 82** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.47` · probe: AAPL onboarded then purged as `admin` → **200 Purged**, `artifacts=2`, then **404** and **0** rows in `Opportunities`, `TradeBars`, `SecurityIdentities` · no new table, package or security-configuration change · known limit: memory records (`WI-0072`) |
+| **Next work item** | **None is open.** `WI-0072` (a purge of the memory projection, so an erasure is complete) is the only `PROPOSED` dependency and needs its own decision. Everything else in Stage 3 is delivered and green |
 
 ---
 
@@ -106,8 +106,8 @@ pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed �
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
 pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 14 routes / 82 assertions, exit 0 (light, analyst)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 15 routes / 106 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 106 assertions, exit 0 (dark)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 15 routes / 107 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 107 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
 
@@ -591,6 +591,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.37` | Platform — purge a tracked ticker (`WI-0196`) | **`DONE`** — `DEC-153`; closure `docs/handoff/Wave-3-37.md`; route + panel, image `piq/webapi:3.3.47` |
 | `Stage-3-Wave-3.36` | Platform — measuring the guard, `WI-0217` closed (`DEC-161`) | **`DONE`** — closure `docs/handoff/Wave-3-36.md`; transaction-scoped lock, image `piq/webapi:3.3.45` |
 | `Stage-3-Wave-3.35` | Platform — a guard the probe can see (`WI-0217`) | **`IN PROGRESS`** — `DEC-160`; record `docs/handoff/Wave-3-35.md`; lock + guard delivered, end-to-end unproven, image `piq/webapi:3.3.43` |
 | `Stage-3-Wave-3.34` | Platform — proving the scale claim (`WI-0216`, `WI-0217`) | **`DONE`** — `DEC-159`; closure `docs/handoff/Wave-3-34.md`; **claim falsified**, `WI-0217` `PROPOSED`, image `piq/webapi:3.3.41` |

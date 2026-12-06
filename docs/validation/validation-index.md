@@ -3574,3 +3574,25 @@ The lock now logs the full resource, the database, the session, the answer and t
 
 **Conclusion**: the guard is real and proven where it can be proven (contention), and the scheduler's own queueing keeps the two
 triggers sequential in practice. `WI-0217` is `DONE`; a deployment may run the scheduler on more than one replica.
+
+## WAVE-3.37 · Work Item `WI-0196` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.37` — opened by `DEC-153` (accepted) on the lead's "work on wi-0196, dec-153". *Scope*: the administrator's
+erasure act across the three stores, confirmed by the ticker. **No new table, package or security-configuration change.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| An administrator purges a ticker and sees what was destroyed | host probe: AAPL onboarded (63 bars), then `DELETE …?confirm=AAPL` as `admin` → **200 `Purged`**, `catalogArtifactsPurged = 2` |
+| The record is gone from every store | afterwards `GET /api/opportunities/{id}` → **404**, and **0** rows in `Opportunities`, `TradeBars` and `SecurityIdentities` for the ticker |
+| A wrong confirmation destroys nothing | `OpportunityPurgeRouteTests`: `?confirm=NOT-THE-TICKER` → **400**, and the record still reads **200** afterwards |
+| Only an administrator may erase | **401** anonymous, **403** for `pm` (archive is the portfolio manager's reversible act); the client's panel is gated on `Administration.Manage` and the render check asserts it is **absent** for `pm` |
+| The client sends the typed ticker | `OpportunityPurgeTests`: `DELETE /api/opportunities/{id}?confirm=PIQX`, no body; an unsigned client is refused before the call |
+| The act is audited | one warning statement naming actor, ticker, identifier and counts (`OpportunityPurgeService`) |
+| Gates | release **0/0**, unit **799 / 0**, integration **183 / 0**, render **15 / 107** as `pm` (**14 / 82** as `analyst`), smoke **14 claims**, seam **7** |
+
+### Limits
+
+* **The memory projection is not purged**: memory records have no delete-by-opportunity (`WI-0072`), so summaries may outlive the row.
+* **No undo**: the answer distinguishes `Purged`, `NotFound` and `ConfirmationMismatch`; there is no restore-from-purge.
+* **Cascades do the child work**: the twenty `OnDelete(Cascade)` configurations remove the aggregate's children, and
+  `ConnectorIngestionRun` keeps its deliberate `SetNull`, so run provenance outlives the opportunity by design.

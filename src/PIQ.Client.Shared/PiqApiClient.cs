@@ -225,6 +225,37 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
     /// <summary>
+    /// Purges one ticker (<c>WAVE-3.37</c>, <c>WI-0196</c>, <c>DEC-153</c>): sends the ticker typed by hand as the confirmation to
+    /// <c>DELETE /api/opportunities/{id}?confirm=…</c>. Irreversible; a mismatch is refused by the platform and destroys nothing.
+    /// </summary>
+    /// <param name="opportunityId">The tracked ticker to destroy.</param>
+    /// <param name="confirmation">The ticker typed by hand.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>What was destroyed, or the platform's reason.</returns>
+    public async Task<PiqResult<OpportunityPurge>> PurgeOpportunityAsync(
+        Guid opportunityId,
+        string confirmation,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<OpportunityPurge>.Failure(0, "Not signed in. Sign in to purge a ticker.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Delete,
+            $"api/opportunities/{opportunityId}?confirm={Uri.EscapeDataString(confirmation ?? string.Empty)}");
+
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<OpportunityPurge, OpportunityPurge>(
+                request,
+                (statusCode, body) => PiqResult<OpportunityPurge>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+    /// <summary>
     /// Reads which data sources this host can use (<c>WAVE-3.27</c> refinement, <c>WI-0209</c>): provider, categories, whether
     /// its configuration is present and the provenance feed. No credential is exposed.
     /// </summary>

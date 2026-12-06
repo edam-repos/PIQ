@@ -18,4 +18,7 @@ public static class PiqClientCapabilities
 
     /// <summary>Author a thesis: state it, move it, and record the evidence behind it.</summary>
     public const string ThesisModify = "Thesis.Modify";
+
+    /// <summary>Administer the platform: destroy a record, trigger a scheduled job (<c>DEC-153</c>).</summary>
+    public const string AdministrationManage = "Administration.Manage";
 }

@@ -173,6 +173,35 @@ public static class OpportunityEndpoints
                 "Reads years of daily history for one tracked ticker from the provider that declares a backfill capability, " +
                 "one calendar year at a time, and reports the rows each year wrote. A refused year is reported rather than " +
                 "failing the others. Requires the Opportunity.Update capability.");
+        // WAVE-3.37 (WI-0196, DEC-153): the administrator's erasure act. It exists beside archive and is reachable only with
+        // Administration.Manage; the typed ticker is the confirmation, and a mismatch destroys nothing.
+        opportunities.MapDelete("/{opportunityId:guid}", async (
+                Guid opportunityId,
+                string? confirm,
+                HttpContext http,
+                IOpportunityPurgeService purge,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await purge
+                    .PurgeAsync(opportunityId, confirm, Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.Outcome switch
+                {
+                    Domain.Interfaces.OpportunityPurgeOutcome.NotFound => OpportunityNotFound(opportunityId),
+                    Domain.Interfaces.OpportunityPurgeOutcome.ConfirmationMismatch => Results.Problem(
+                        title: "The confirmation does not name the ticker.",
+                        detail: $"Type '{result.Symbol}' to confirm the purge; nothing was destroyed.",
+                        statusCode: StatusCodes.Status400BadRequest),
+                    _ => Results.Ok(result),
+                };
+            })
+            .RequireAuthorization(PiqCapabilities.AdministrationManage)
+            .WithName("PurgeOpportunity")
+            .WithSummary(
+                "Destroys a tracked ticker and everything recorded about it — the relational aggregate by cascade, the search " +
+                "projection and the catalog payloads — when the confirmation names the ticker. Irreversible; archive is the " +
+                "reversible act (DEC-146). Requires the Administration.Manage capability.");
         // WAVE-3.27 (DEC-151): the hosted group runs no scheduler and onboarding reads only the identity and the bars, so a
         // ticker would stay a bare quote. This route fills its record through the same connectors and the same single
         // ingestion path the scheduled jobs use, one ticker at a time, and reports what each source wrote.

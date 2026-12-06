@@ -3522,3 +3522,33 @@ The executions **overlapped for ~1.5 s**. `[DisableConcurrentExecution]` did not
 **Open finding.** The two-replica probe **still** showed two overlapping executions (`10006` Processing 11:55:20.380–11:55:24.287; `10007` 11:55:20.670–11:55:28.317), and **neither replica logged the skip line**. The lock itself is proven correct in isolation, so the next diagnostic is whether the guard is entered at all inside the deployed entry point — a start-of-run log line on the guarded path, and the executing `ServerId` from the succeeded state. Until that is answered, `WI-0217` stays `IN PROGRESS` and **a deployment must not run two replicas with the scheduler enabled**.
 
 **Rationale.** The lock is the right mechanism and it is tested; the end-to-end path is not yet observed to use it. Recording both facts separately is what keeps the next session from mistaking "the lock works" for "the guard works".
+
+### DEC-153 — Purge is an administrator's erasure act, confirmed by the ticker and cascaded across the three stores
+
+*Date*: 2026-12-06 (`WAVE-3.37`) · *Status*: Accepted (Level-1 direction, human lead — "work on wi-0196, dec-153", after the seed was offered and `AGENTS.md` §4 named data deletion as requiring explicit sign-off)
+
+**Context.** `DEC-146` made archive the reversible "remove": the ticker leaves the list, ingestion stops, the history stays. `WI-0196`
+is the other half of the lead's original request — an administrator's erasure — deferred since 2026-11-29 because it destroys the record
+the platform exists to keep. The seed (`docs/handoff/Wave-3-36-Kickoff.md`) fixed the constraints; this decision accepts them.
+
+**Decision.**
+
+1. **Purge is its own act and never offered as archive.** `DELETE /api/opportunities/{id}` under **`Administration.Manage`**, beside the
+   archive/restore pair (`Opportunity.Update`). The client shows the panel only to a principal holding the capability; a portfolio
+   manager is offered archive, never purge.
+2. **The confirmation is the ticker typed by hand.** A mismatch is **400** and destroys nothing — a wrong click cannot erase a record.
+   The panel states in words what is destroyed.
+3. **All three stores are cleaned, in an order that fails readable**: PostgreSQL documents (`DeleteByOpportunityAsync`), the content
+   catalog (`PurgeAsync`), then the relational aggregate — whose twenty cascade configurations remove the children.
+   `ConnectorIngestionRun` keeps its deliberate `SetNull`.
+4. **One audit statement** names the actor, the ticker, the identifier and the counts, at warning level; there is no new audit table
+   (`DEC-094`'s projection is the search store, and the run rows that survive keep the provenance of what was collected).
+5. **No new table, package or security-configuration change**, and **no undo**: the answer reports `Purged`, `NotFound` or
+   `ConfirmationMismatch`, so a caller never mistakes a refusal for an erasure.
+
+**Known gap, recorded not hidden.** Memory records have no delete-by-opportunity (`WI-0072`); the platform's memory projection may retain
+summaries of a purged ticker until that item lands. This is stated in the route's limits rather than papered over.
+
+**Consequences.** `IOpportunityPurgeService`/`OpportunityPurgeService` join Domain/Infrastructure; the route and the client panel exist;
+unit and integration facts pin the confirmation, the capability and the refusals; the host probe removed a ticker created for the test
+(AAPL: 63 bars, 2 catalog artifacts) and left no row behind. The purge is available to administrators from today.

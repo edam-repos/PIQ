@@ -220,3 +220,21 @@ public sealed record RefreshPolicyState(
     DateTimeOffset MonthRenewsAt,
     bool Allowed,
     string? Reason);
+
+/// <summary>
+/// What a purge destroyed (<c>WAVE-3.37</c>, <c>WI-0196</c>, <c>DEC-153</c>): the outcome, the ticker and the counts. A refusal
+/// carries its reason in <see cref="Outcome"/> so a caller never mistakes "nothing was destroyed" for "purged".
+/// </summary>
+/// <param name="Outcome">Purged, NotFound or ConfirmationMismatch.</param>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Ticker the purge named.</param>
+/// <param name="Confirmation">The confirmation typed by the caller.</param>
+/// <param name="DocumentsDeleted">Search documents removed.</param>
+/// <param name="CatalogArtifactsPurged">Catalog payloads removed.</param>
+public sealed record OpportunityPurge(
+    string Outcome,
+    Guid OpportunityId,
+    string? Symbol,
+    string? Confirmation,
+    int DocumentsDeleted,
+    int CatalogArtifactsPurged);
