@@ -226,7 +226,7 @@ tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
 docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave-3-27 ·
                          Wave-3-26-Kickoff.md (the next session's seed — the rest of the thesis document) ·
-                         Wave-3-28-Kickoff.md (the seed after it — purge, unauthorized) ·
+                         Wave-3-29-Kickoff.md (the seed after it — purge, unauthorized) ·
                          UI-Session-2-Kickoff.md (the broader UI track) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
                          decisions-log (DEC-001 … DEC-150)
@@ -553,7 +553,7 @@ integration**, analyst render **12 routes / 71 assertions** with the new `opport
 
 **The other half of the "remove" request is still open.** **`WI-0196`** (purge — administrator, irreversible, destroys the
 audit trail) stays `PROPOSED`; it is **two waves**, destructive, needs its own Level-1 decision (proposed `DEC-149`, seed
-`docs/handoff/Wave-3-28-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
+`docs/handoff/Wave-3-29-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
 remains the recommended non-destructive alternative.
 
 **`WI-0207` and `WI-0210` are delivered (2026-12-05).** `SEC_USER_AGENT` is set to the operator's own contact identity from this
@@ -593,7 +593,7 @@ anything.
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
 | `Stage-3-Wave-3.27-Refinement` | Data — the host names its data sources (`WI-0209`) | **`DONE`** — `DEC-151` executed; record `docs/handoff/Wave-3-27-Refinement.md`; API + Settings, image `piq/webapi:3.3.29` |
 | `Stage-3-Wave-3.27` | Data — a tracked ticker can be refreshed (`WI-0206`) | **`DONE`** — `DEC-151`; closure `docs/handoff/Wave-3-27.md`; API + page, image `piq/webapi:3.3.28` |
-| next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-152`; seed `docs/handoff/Wave-3-28-Kickoff.md` |
+| next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-29-Kickoff.md` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the
@@ -663,7 +663,7 @@ first render-check run and fixed).
 `WAVE-3.21` logged **no** new item either: archive/restore was already `WI-0195` and is now `DONE`, and the one discovery it
 made — that the two archive routes need a `pm` session, because an `analyst` holds no `Opportunity.Update` — is a property
 of the capability model, recorded in the render tool rather than logged as work. **`WI-0196`** (purge) remains `PROPOSED`
-with a proposed `DEC-149` recorded only in the seed `docs/handoff/Wave-3-28-Kickoff.md`; it is not authorized. **37 items
+with a proposed `DEC-149` recorded only in the seed `docs/handoff/Wave-3-29-Kickoff.md`; it is not authorized. **37 items
 remain `PROPOSED`**; `docs/backlog/backlog-index.md` is the index of record and `docs/handoff/Programme-Close.md` §3 groups
 them by theme, each with the trigger that would make it worth doing.
 

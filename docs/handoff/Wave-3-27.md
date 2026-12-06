@@ -72,5 +72,5 @@ Full evidence: `docs/validation/validation-index.md` § `WAVE-3.27`.
 ## Next
 
 No wave is defined ahead. Candidates: `WI-0207` (configure the statement provider), `WI-0208` (a working quote source),
-`WI-0136` (bulk historical EOD), and the purge (`WI-0196`, `PROPOSED`, `DEC-152`, seed
-`docs/handoff/Wave-3-28-Kickoff.md`). A next session needs its own Level-1 decision.
+`WI-0136` (bulk historical EOD), and the purge (`WI-0196`, `PROPOSED`, `DEC-153`, seed
+`docs/handoff/Wave-3-29-Kickoff.md`). A next session needs its own Level-1 decision.

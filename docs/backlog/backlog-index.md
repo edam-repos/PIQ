@@ -2725,11 +2725,37 @@ was fetched and parsed but mapped nothing.
     33 165 000 000); unit **778**, integration **170**, smoke **14**; image `piq/webapi:3.3.34`.
 
 ---
+#### The refresh cadence follows the subscription (`WI-0212`, registered 2026-12-06)
+
+*Request (lead, 2026-12-06):* "configure the data refresh from any source to be dependent on the type of subscription starting
+on the free tier that may limit the number of times we do so per day or month and then set the cadence of refresh based on a
+safe cycle. once the subscription is updated more capabilities then the cadence gets updated accordingly. This behaviour
+should be configurable and if no info is given the free tier is used as the base for the initial default configuration."
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0212` | `P2` | A refresh cadence and budget that follow the subscription, free tier by default | `PROPOSED` |
+
+* `WI-0212` | `P2` | **Tier → cadence → budget, in configuration**
+  * *Analysis (not yet authorized)*: the pieces exist — `SubscriptionLevel`, a per-provider `ProviderQuota`, and a
+    `ProviderRequestGate` that enforces a sliding window before a call leaves the process. What is missing is one policy that
+    maps a tier to a per-provider cadence and daily/monthly budget. It belongs in **configuration**, not the database (operator
+    policy, not a recorded fact): `Refresh:Subscription` (default **free**; an unknown value falls back to free) plus
+    per-provider `callsPerDay`/`callsPerMonth`/`cadence`. The effective cadence is the **minimum** of the policy and the
+    provider's declared quota, so a tier can never push past what the vendor allows. The recurring jobs are registered at
+    startup from that cadence (they are hard-coded today), and the manual **Refresh this ticker** checks the budget and refuses
+    with the reason and the next window instead of earning a 429. Budget counting needs no new table: `ConnectorIngestionRuns`
+    already records every call with provider and instant.
+  * *Status*: `PROPOSED` — needs a Level-1 decision and a session; proposed wave the next free one (`WAVE-3.29` would be taken
+    only if the purge seed moves again).
+  * *Trigger*: the first host that runs the scheduler, or the next time the free tier's limits are hit by hand.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-28-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-29-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
