@@ -24,7 +24,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $Tag = 'piq/webapi:3.3.36',
+    [string] $Tag = 'piq/webapi:3.3.37',
     [string] $Configuration = 'Release',
     [string] $RepoRoot = (Split-Path -Parent $PSScriptRoot)
 )

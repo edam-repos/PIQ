@@ -161,6 +161,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.27` | A Tracked Ticker Can Be Refreshed | `EPIC-111`, `EPIC-103`, `EPIC-105` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.28` | Bulk History Through the Provider Already Held | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.29` | The Refresh Budget Follows the Subscription | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.30` | One Scheduler Across Replicas | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
 
 ---
 
@@ -2825,11 +2826,51 @@ backfill after the tier was raised to `Professional`.
     admitted a one-year backfill that wrote **72 rows**; image `piq/webapi:3.3.36`.
 
 ---
+### WAVE-3.30: One Scheduler Across Replicas (`EPIC-111`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.30` — single wave, opened 2026-12-06 by `DEC-155` (accepted) on the lead's
+"work on wi-0160"; entry item `WI-0160`, last allocated `WI-0212`.
+*Focus*: a scaled deployment can run the scheduler on every replica because **the job entry points are guarded**: Hangfire takes
+a distributed lock per job id in the SQL storage, so one replica runs a due job at a time. **No leader election, no dedicated
+worker, no new package, no table change.**
+*Wave Status*: `DONE` — `WI-0160` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`;
+closure record: `docs/handoff/Wave-3.30.md`). Release **0 warnings / 0 errors**; unit **789 passed / 0 failed**; integration
+**176 passed / 0 failed**; smoke **14 claims**; image `piq/webapi:3.3.37`; seam **7 checks, exit 0**. Probe: the scheduler started
+with `SCHEDULING_ENABLED=true`, all six recurring jobs appeared in `HangFire.Set`/`HangFire.Hash` with their cron and the
+`PiqScheduledJobs` entry point, and the host was returned to disabled.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0160` | `P3` | One scheduler in a multi-replica deployment | `DONE` |
+
+#### The guard (`DEC-155`)
+
+* `WI-0160` | `P3` | **The concurrent-execution guard**
+  * *Description*: `PiqScheduledJobs` (WebAPI) carries one entry point per recurring job, each annotated
+    `[DisableConcurrentExecution(600)]`, delegating to the application job with its id; the registration targets those methods
+    with the same six ids. Hangfire's SQL Server storage takes the distributed lock per job id, so N replicas cannot run one due
+    job twice. `PIQ:Scheduling:Enabled` stays opt-in and is now `${SCHEDULING_ENABLED:-false}` in compose.
+  * *Acceptance Criteria*: every scheduled entry point carries the guard; the six recurring ids are distinct and registration is
+    `AddOrUpdate` (idempotent); the scheduler starts when enabled and registers all six jobs with cron and UTC time zone; the
+    host returns to disabled by default; `PIQ.Application` gains no Hangfire reference; no table, migration or package change.
+  * *Status*: `DONE` (WAVE-3.30, 2026-12-06)
+  * *Evidence*: `PiqScheduledJobs` + rewired registration; `SchedulingGuardTests` (**2 facts**: guard on all six, ids distinct);
+    probe: with `SCHEDULING_ENABLED=true` the log names the six jobs, `HangFire.Set` holds them under `recurring-jobs` and
+    `HangFire.Hash` shows `Cron 30 22 * * *`, `Job {PiqScheduledJobs, RunEndOfDayAsync}`, `TimeZoneId UTC` for the EOD job;
+    restored to disabled (`"Ingestion scheduler disabled"`); image `piq/webapi:3.3.37`.
+
+#### The follow-on, registered (`PROPOSED`)
+
+* `WI-0213` | `P2` | **A scheduled refresh that follows the tier's cadence** — `DEC-154` reports a cadence and nothing acts on it;
+  a recurring job registered from `IRefreshPolicy.Current.Cadence` (and consulting the budget) would make "10 a day" mean "one
+  refresh a day at 06:00" without a human pressing the button. Trigger: the first host that enables the scheduler for good.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-30-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-31-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -2944,6 +2985,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.27: A Tracked Ticker Can Be Refreshed (`DEC-151` -> WI-0206)
       └── WAVE-3.28: Bulk History Through the Provider Already Held (`DEC-152` -> WI-0136)
       └── WAVE-3.29: The Refresh Budget Follows the Subscription (`DEC-154` -> WI-0212)
+      └── WAVE-3.30: One Scheduler Across Replicas (`DEC-155` -> WI-0160)
 ```
 
 ---

@@ -5,7 +5,7 @@
 # network, so the two compose projects behave as one solution without merging their lifecycles.
 #
 #   docker compose up -d                                   # the development group first: postgres, catalog, rabbitmq
-#   pwsh -File tools/Build-PiqImage.ps1                    # publish + build piq/webapi:3.3.36
+#   pwsh -File tools/Build-PiqImage.ps1                    # publish + build piq/webapi:3.3.37
 #   docker compose -f compose.hosted.yaml up -d            # the system of record + the API
 #   pwsh -File tools/Invoke-HostedSmokeTest.ps1            # the four facts `DEC-122` fixed, as numbers
 #
@@ -56,7 +56,7 @@ services:
     build:
       context: .artifacts/publish/webapi
       dockerfile: ../../deploy/Dockerfile
-    image: piq/webapi:3.3.36
+    image: piq/webapi:3.3.37
     container_name: piq-hosted-api
     restart: unless-stopped
     depends_on:
@@ -103,7 +103,9 @@ services:
 
       # One replica, no scheduler: Hangfire writes to the system of record and N replicas would enqueue the
       # same jobs N times. A scaled deployment needs `WI-0160`, not a second cron.
-      PIQ__Scheduling__Enabled: "false"
+      # WAVE-3.30 (DEC-155): the scheduler is opt-in; a single host runs it, and the jobs themselves are guarded so a
+      # scaled deployment cannot run one twice. Empty/unset means off.
+      PIQ__Scheduling__Enabled: ${SCHEDULING_ENABLED:-false}
 
     networks:
       - piq

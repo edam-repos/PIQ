@@ -131,41 +131,43 @@ public static class SchedulingServiceCollectionExtensions
         var manager = services.GetRequiredService<IRecurringJobManager>();
         var options = new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc };
 
-        manager.AddOrUpdate<MarketDataIngestionJob>(
+        // WAVE-3.30 (WI-0160, DEC-155): the entry points carry the multi-replica guard, so the registration stays a plain
+        // AddOrUpdate of six ids (idempotent across replicas) while execution is serialised by Hangfire SQL storage.
+        manager.AddOrUpdate<PiqScheduledJobs>(
             PiqRecurringJobIds.MarketDataHourly,
-            job => job.RunAsync(PiqRecurringJobIds.MarketDataHourly, CancellationToken.None),
+            job => job.RunMarketDataAsync(CancellationToken.None),
             Cron.Hourly(),
             options);
 
-        manager.AddOrUpdate<NewsIngestionJob>(
+        manager.AddOrUpdate<PiqScheduledJobs>(
             PiqRecurringJobIds.NewsHourly,
-            job => job.RunAsync(PiqRecurringJobIds.NewsHourly, CancellationToken.None),
+            job => job.RunNewsAsync(CancellationToken.None),
             Cron.Hourly(15),
             options);
 
         // After the US close, so the day's bars exist before they are indexed.
-        manager.AddOrUpdate<EndOfDayIndexingJob>(
+        manager.AddOrUpdate<PiqScheduledJobs>(
             PiqRecurringJobIds.EndOfDayIndexing,
-            job => job.RunAsync(PiqRecurringJobIds.EndOfDayIndexing, CancellationToken.None),
+            job => job.RunEndOfDayAsync(CancellationToken.None),
             Cron.Daily(22, 30),
             options);
 
-        manager.AddOrUpdate<ConnectorAuditJob>(
+        manager.AddOrUpdate<PiqScheduledJobs>(
             PiqRecurringJobIds.ConnectorAuditWeekly,
-            job => job.RunAsync(PiqRecurringJobIds.ConnectorAuditWeekly, CancellationToken.None),
+            job => job.RunConnectorAuditAsync(CancellationToken.None),
             Cron.Weekly(DayOfWeek.Monday, 6),
             options);
 
-        manager.AddOrUpdate<MemoryMaintenanceJob>(
+        manager.AddOrUpdate<PiqScheduledJobs>(
             PiqRecurringJobIds.MemoryMaintenanceMonthly,
-            job => job.RunAsync(CancellationToken.None),
+            job => job.RunMemoryMaintenanceAsync(CancellationToken.None),
             Cron.Monthly(1, 3),
             options);
 
         // Sunday before the market week: the review queue is current before anyone reads it (WI-0075).
-        manager.AddOrUpdate<ThesisHealthRecalculationJob>(
+        manager.AddOrUpdate<PiqScheduledJobs>(
             PiqRecurringJobIds.ThesisHealthWeekly,
-            job => job.RunAsync(CancellationToken.None),
+            job => job.RunThesisHealthAsync(CancellationToken.None),
             Cron.Weekly(DayOfWeek.Sunday, 4),
             options);
     }

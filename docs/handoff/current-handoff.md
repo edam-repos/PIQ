@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.29` |
-| **Wave range covered** | `WAVE-3.29` — single wave, opened 2026-12-06 by `DEC-154` (accepted) on the lead's "work on wi-0212"; entry item `WI-0212` |
-| **Work-item range** | `WI-0212` (delivered). Open set: `WI-0196` (purge, `DEC-153`, seed `Wave-3-30-Kickoff.md`) and the `PROPOSED` carry-overs |
-| **Wave status** | **`DONE`** — `WAVE-3.29` gives the refresh a budget that follows the subscription, free tier by default, enforced before a provider is contacted and reported in the app (`DEC-154`, 2026-12-06). **No wave is defined ahead**: `WI-0160` (a scheduler that would use the cadence) and the purge (`WI-0196`, `DEC-153`) need their own decisions. Stages 1–3 remain closed: **55 waves, 168 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.30` |
+| **Wave range covered** | `WAVE-3.30` — single wave, opened 2026-12-06 by `DEC-155` (accepted) on the lead's "work on wi-0160"; entry item `WI-0160` |
+| **Work-item range** | `WI-0160` (delivered). Open set: `WI-0213` (a scheduled refresh on the tier cadence, `PROPOSED`) and the purge (`WI-0196`, `DEC-153`, seed `Wave-3-31-Kickoff.md`) |
+| **Wave status** | **`DONE`** — `WAVE-3.30` makes the scheduler safe on every replica: six guarded entry points, idempotent registration, still opt-in (`DEC-155`, 2026-12-06). **No wave is defined ahead**: `WI-0213` (the scheduled refresh on the tier cadence) and the purge (`WI-0196`, `DEC-153`) need their own decisions. Stages 1–3 remain closed: **56 waves, 169 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **The refresh budget follows the subscription** (`WI-0212`, `DEC-154`): one `IRefreshPolicy` reads `Refresh:Subscription` (absent or unknown ⇒ **free**, `Developer`: 10 calls a day, 100 a month, daily cadence; `Professional`: 500/5 000, 1 h; `Enterprise`: unlimited, 15 min), accepts per-tier overrides, and counts usage from `ConnectorIngestionRuns`. The refresh asks for one call and the backfill for one per calendar year **before** any provider is contacted, and a refusal names the tier, the ceiling, the calls recorded and the renewal instant; `GET /api/refresh/policy` and the Settings **Data sources** dialog report tier, defaulted flag, budget and cadence; `REFRESH_SUBSCRIPTION` reaches the hosted group through compose · **5 unit + 2 integration facts**, render **15 routes / 106 assertions** as `pm` and **14 / 82** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.36` · probes: free tier refused a ten-year backfill and a one-year one on a spent budget; `Professional` admitted it and wrote **72 rows**; the host was restored to the free default |
-| **Next work item** | **`WI-0160`** — a scheduler that would turn the policy's `Cadence` into actual recurring jobs (the hosted group runs none, so the cadence is reported and not yet acted on). Alternative: the purge (`WI-0196`, `DEC-153`) when a deletion path is wanted |
+| **Completed in this session** | **One scheduler across replicas** (`WI-0160`, `DEC-155`): Hangfire now invokes six guarded entry points (`PiqScheduledJobs`, each `[DisableConcurrentExecution(600)]`) that delegate to the application jobs, so the SQL storage takes a distributed lock per job id and two replicas cannot run the same due job; registration stays `AddOrUpdate` of six fixed ids (idempotent), the scheduler stays opt-in with `PIQ__Scheduling__Enabled: ${SCHEDULING_ENABLED:-false}`, and `PIQ.Application` gained no Hangfire reference · **2 unit facts**, integration **176**, smoke **14 claims**, image `piq/webapi:3.3.37` · probe: enabled → six jobs stored in `HangFire.Set`/`HangFire.Hash` with `Cron 30 22 * * *` and `Job {PiqScheduledJobs, RunEndOfDayAsync}`; disabled again on recreate · `WI-0213` registered `PROPOSED` |
+| **Next work item** | **`WI-0213`** — a scheduled refresh that follows the tier cadence (`DEC-154` reports it; nothing acts on it). It is the last link between the subscription policy and an unattended platform. Alternative: the purge (`WI-0196`, `DEC-153`) |
 
 ---
 
@@ -226,7 +226,7 @@ tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
 docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave-3-27 ·
                          Wave-3-26-Kickoff.md (the next session's seed — the rest of the thesis document) ·
-                         Wave-3-30-Kickoff.md (the seed after it — purge, unauthorized) ·
+                         Wave-3-31-Kickoff.md (the seed after it — purge, unauthorized) ·
                          UI-Session-2-Kickoff.md (the broader UI track) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
                          decisions-log (DEC-001 … DEC-150)
@@ -553,7 +553,7 @@ integration**, analyst render **12 routes / 71 assertions** with the new `opport
 
 **The other half of the "remove" request is still open.** **`WI-0196`** (purge — administrator, irreversible, destroys the
 audit trail) stays `PROPOSED`; it is **two waves**, destructive, needs its own Level-1 decision (proposed `DEC-149`, seed
-`docs/handoff/Wave-3-30-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
+`docs/handoff/Wave-3-31-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
 remains the recommended non-destructive alternative.
 
 **`WI-0207` and `WI-0210` are delivered (2026-12-05).** `SEC_USER_AGENT` is set to the operator's own contact identity from this
@@ -591,11 +591,12 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.30` | Platform — one scheduler across replicas (`WI-0160`) | **`DONE`** — `DEC-155`; closure `docs/handoff/Wave-3-30.md`; guarded entry points, image `piq/webapi:3.3.37` |
 | `Stage-3-Wave-3.29` | Data — the refresh budget follows the subscription (`WI-0212`) | **`DONE`** — `DEC-154`; closure `docs/handoff/Wave-3-29.md`; API + Settings, image `piq/webapi:3.3.36` |
 | `Stage-3-Wave-3.28` | Data — bulk history through the provider already held (`WI-0136`) | **`DONE`** — `DEC-152`; closure `docs/handoff/Wave-3-28.md`; API + page, image `piq/webapi:3.3.35` |
 | `Stage-3-Wave-3.27-Refinement` | Data — the host names its data sources (`WI-0209`) | **`DONE`** — `DEC-151` executed; record `docs/handoff/Wave-3-27-Refinement.md`; API + Settings, image `piq/webapi:3.3.29` |
 | `Stage-3-Wave-3.27` | Data — a tracked ticker can be refreshed (`WI-0206`) | **`DONE`** — `DEC-151`; closure `docs/handoff/Wave-3-27.md`; API + page, image `piq/webapi:3.3.28` |
-| next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-30-Kickoff.md` |
+| next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-31-Kickoff.md` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the
@@ -665,7 +666,7 @@ first render-check run and fixed).
 `WAVE-3.21` logged **no** new item either: archive/restore was already `WI-0195` and is now `DONE`, and the one discovery it
 made — that the two archive routes need a `pm` session, because an `analyst` holds no `Opportunity.Update` — is a property
 of the capability model, recorded in the render tool rather than logged as work. **`WI-0196`** (purge) remains `PROPOSED`
-with a proposed `DEC-149` recorded only in the seed `docs/handoff/Wave-3-30-Kickoff.md`; it is not authorized. **37 items
+with a proposed `DEC-149` recorded only in the seed `docs/handoff/Wave-3-31-Kickoff.md`; it is not authorized. **37 items
 remain `PROPOSED`**; `docs/backlog/backlog-index.md` is the index of record and `docs/handoff/Programme-Close.md` §3 groups
 them by theme, each with the trigger that would make it worth doing.
 

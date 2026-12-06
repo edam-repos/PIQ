@@ -3396,3 +3396,35 @@ The shell's reserved width moves from `padding-right` on the shell to `padding-r
 **Rationale.** The lead asked for a cadence that follows the subscription and for the free tier to be the initial default. Both are satisfied by one readable policy object that the act consults, with the limits written down where an operator can find them — instead of an error message from a vendor.
 
 **Consequences.** `IRefreshPolicy`/`RefreshPolicy`/`RefreshBudget`/`RefreshDecision` join `PIQ.Domain.Interfaces`; `RefreshPolicyService` implements them over configuration and the recorded runs; the refresh and the backfill consult it and report the refusal as their own refusal (so the answer vocabulary does not grow); `Refresh:Subscription` reaches the hosted group through `REFRESH_SUBSCRIPTION` in `compose.hosted.yaml` (empty means free). No table, migration, package or capability. Scheduling a refresh at the tier's cadence remains the scheduler's job (`WI-0160`) and is the natural follow-on.
+
+### DEC-155 — One scheduler across replicas: the concurrent-execution guard, not a leader election
+
+*Date*: 2026-12-06 (`WAVE-3.30`) · *Status*: Accepted (Level-1 direction, human lead — "work on wi-0160")
+
+**Context.** Hangfire runs inside the API host and writes to the system of record. Recurring jobs are stored by **id**, so N
+replicas registering them write the same six records — registration is idempotent. Execution is what duplicates: with N job
+servers, the same due job can be picked up by more than one, and the run's provider calls and canonical writes happen twice. The
+hosted group sidestepped this by disabling the scheduler, which is honest for one replica and false for a scaled one.
+
+**Decision.**
+
+1. **Guard the entry point, not the job.** A thin `PiqScheduledJobs` class in `PIQ.WebAPI.Scheduling` carries one method per
+   recurring job, each annotated `[DisableConcurrentExecution(600)]`, and delegates to the application's job. Hangfire takes a
+   **distributed lock in the SQL Server storage** for the job id, so one replica runs it at a time and the other waits; the lock
+   expires only after the timeout, never while a run holds it. The application's jobs stay unaware of the host that runs them —
+   no Hangfire reference is added to `PIQ.Application`.
+2. **No leader election, no dedicated worker role, no new package.** Hangfire's own storage is the coordination point the
+   platform already has; a leader-election mechanism would duplicate that with more moving parts.
+3. **Registration stays `AddOrUpdate` of six fixed ids**, so a replica joining or leaving neither duplicates a job nor removes
+   one; the ids are pinned by a fact so a rename cannot silently orphan a schedule.
+4. **The scheduler stays opt-in** (`PIQ:Scheduling:Enabled`, now `${SCHEDULING_ENABLED:-false}` in compose): one host runs it by
+   default, and a scaled deployment may enable it on every replica because the guard makes that safe.
+
+**Rationale.** `WI-0160` asked for one scheduler in a multi-replica deployment. The cheapest honest answer is the one the
+scheduler already supports: an idempotent registration plus a per-job distributed lock. It removes the single-replica
+limitation without adding an election service, and it keeps the "off by default" posture the hosted group relies on.
+
+**Consequences.** `PiqScheduledJobs` is the only type Hangfire invokes; `SchedulingServiceCollectionExtensions` targets it;
+`SchedulingGuardTests` proves every entry point carries the guard and that the six ids are distinct. The cadence a tier
+prescribes (`DEC-154`) is still reported and not yet scheduled — a policy-driven refresh job is the follow-on (`WI-0213`).
+No table, migration, package or capability changes.

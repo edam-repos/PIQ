@@ -3411,3 +3411,24 @@ a provider is contacted and reported in the app. **No new table, migration, pack
 * **The budget counts provider calls, not refresh acts**: a backfill of five years spends five.
 * **A tier change needs a restart** — configuration, not a live toggle.
 * **The free tier is `Developer`** (the lowest level): a host that says nothing behaves like it, deliberately.
+
+## WAVE-3.30 · Work Item `WI-0160` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.30` — opened by `DEC-155` (accepted) on the lead's "work on wi-0160". *Scope*: a scaled deployment
+may run the scheduler on every replica because the job entry points are guarded; the scheduler stays opt-in. **No leader
+election, no dedicated worker, no new package, no table change.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| Every scheduled entry point carries the guard | `SchedulingGuardTests`: **6** public `Run*` methods on `PiqScheduledJobs`, each with `[DisableConcurrentExecution]` — so Hangfire's SQL storage admits one run per job id across replicas |
+| Registration is idempotent | the six ids are distinct (`SchedulingGuardTests`) and registered with `AddOrUpdate`, so a replica joining writes the same records rather than adding jobs |
+| The scheduler still starts and registers everything | probe with `SCHEDULING_ENABLED=true`: log *"Ingestion scheduler enabled: dashboard at /hangfire, recurring jobs …"*; `HangFire.Set` holds the six ids under `recurring-jobs`; `HangFire.Hash` for the EOD job reads `Cron 30 22 * * *`, `Job {"t":"PIQ.WebAPI.Scheduling.PiqScheduledJobs","m":"RunEndOfDayAsync"}`, `TimeZoneId UTC`, `Queue default`, and a `NextExecution` |
+| The host returns to its documented posture | recreated with the variable unset: *"Ingestion scheduler disabled (PIQ:Scheduling:Enabled=false); no jobs will be enqueued by this host"* |
+| The application layer stays scheduler-agnostic | no Hangfire reference added to `PIQ.Application`; the guard lives in `PIQ.WebAPI.Scheduling` |
+
+### Limits
+
+* **The lock is per job id**, so two *different* jobs can still run at once — which is intended.
+* **A crashed replica holds the lock until the timeout** (600 s); jobs are idempotent by ingestion fingerprints, so a retry is safe.
+* **The tier cadence is not yet scheduled**: `DEC-154` reports it and `WI-0213` (`PROPOSED`) is the job that would act on it.
+* **The hosted group still runs one replica**; the change removes the *reason* it could not scale, it does not deploy a cluster.
