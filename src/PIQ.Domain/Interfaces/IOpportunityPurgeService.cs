@@ -23,13 +23,15 @@ public enum OpportunityPurgeOutcome
 /// <param name="Confirmation">The confirmation the caller typed.</param>
 /// <param name="DocumentsDeleted">PostgreSQL documents removed.</param>
 /// <param name="CatalogArtifactsPurged">Content-catalog artifacts removed.</param>
+/// <param name="MemoryRecordsDeleted">Digital-memory records removed (<c>WI-0072</c>).</param>
 public sealed record OpportunityPurgeResult(
     OpportunityPurgeOutcome Outcome,
     Guid OpportunityId,
     string? Symbol,
     string? Confirmation,
     int DocumentsDeleted,
-    int CatalogArtifactsPurged)
+    int CatalogArtifactsPurged,
+    int MemoryRecordsDeleted)
 {
     /// <summary>Whether the record was destroyed.</summary>
     public bool Purged => Outcome == OpportunityPurgeOutcome.Purged;

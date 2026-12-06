@@ -3596,3 +3596,23 @@ erasure act across the three stores, confirmed by the ticker. **No new table, pa
 * **No undo**: the answer distinguishes `Purged`, `NotFound` and `ConfirmationMismatch`; there is no restore-from-purge.
 * **Cascades do the child work**: the twenty `OnDelete(Cascade)` configurations remove the aggregate's children, and
   `ConnectorIngestionRun` keeps its deliberate `SetNull`, so run provenance outlives the opportunity by design.
+
+## WAVE-3.38 · Work Item `WI-0072` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.38` — opened by `DEC-162` (accepted) on the lead's "work on wi-0072". *Scope*: the purge takes the
+digital-memory records with it. **No table, migration, package or capability change.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| The memory records of one opportunity are deleted | `MemoryPurgeTests`: two records added against one opportunity → **2** deleted, then **0** on a second call |
+| No other opportunity's records are touched | the same fact: a third record against another opportunity is still there and is deleted by its own call |
+| The purge reports and audits the count | probe: AMZN onboarded, a lesson recorded, `DELETE …?confirm=AMZN` → **`memoryRecordsDeleted = 1`**, and the memory read returned **404** afterwards |
+| The purge still takes the other stores | the same probe answered `catalogArtifactsPurged = 2` and the opportunity read **404** |
+| Gates | release **0/0**, unit **799 / 0**, integration **184 / 0**, render **15 / 107** as `pm` (**14 / 82** as `analyst`), smoke **14 claims**, seam **7** |
+
+### Limits
+
+* **Records with no opportunity attachment are not deleted**: the field is nullable and such a record is not this opportunity's.
+* **The deletion is by opportunity**, not by symbol: a memory that named only a ticker string is not matched — the attachment is the
+  identity the purge can trust.
+* **No undo**, as with the purge itself.

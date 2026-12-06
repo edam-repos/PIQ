@@ -231,10 +231,12 @@ public sealed record RefreshPolicyState(
 /// <param name="Confirmation">The confirmation typed by the caller.</param>
 /// <param name="DocumentsDeleted">Search documents removed.</param>
 /// <param name="CatalogArtifactsPurged">Catalog payloads removed.</param>
+/// <param name="MemoryRecordsDeleted">Digital-memory records removed.</param>
 public sealed record OpportunityPurge(
     string Outcome,
     Guid OpportunityId,
     string? Symbol,
     string? Confirmation,
     int DocumentsDeleted,
-    int CatalogArtifactsPurged);
+    int CatalogArtifactsPurged,
+    int MemoryRecordsDeleted);

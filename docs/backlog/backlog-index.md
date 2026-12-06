@@ -168,6 +168,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.34` | Proving the Scale Claim | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.36` | Measuring the Guard | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.37` | Purge a Tracked Ticker | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.38` | A Complete Erasure | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3101,6 +3102,37 @@ exit 0**. Probe: AAPL onboarded, then purged as administrator — `Purged`, **40
     401/403/404/400-and-nothing-destroyed); render **15 / 107** as `pm` (no purge panel) and **14 / 82** as `analyst`; probe: AAPL
     purged — `documents=0`, `artifacts=2`, then **404** and **0** rows in all three tables; image `piq/webapi:3.3.47`.
   * *Known limit*: memory records have no delete-by-opportunity (`WI-0072`), so the memory projection may retain summaries until it lands.
+
+---
+### WAVE-3.38: A Complete Erasure (`EPIC-111`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.38` — single wave, opened 2026-12-06 by `DEC-162` (accepted) on the lead's "work on
+wi-0072"; entry item `WI-0072`, last allocated `WI-0217`.
+*Focus*: the purge takes the digital-memory records with it, closing the limit `DEC-153` recorded. **No table, migration, package or
+capability change.**
+*Wave Status*: `DONE` — `WI-0072` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3-38.md`). Release **0 warnings / 0 errors**; unit **799 passed / 0 failed**; integration **184 passed / 0 failed**;
+render **15 routes / 107 assertions** as `pm` (**14 / 82** as `analyst`); smoke **14 claims**; image `piq/webapi:3.3.48`; seam **7 checks,
+exit 0**. Probe: AMZN onboarded, a lesson recorded against it, then purged — `memoryRecordsDeleted = 1` and the memory read returned
+**404** afterwards.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0072` | `P2` | The memory projection is purged with the ticker | `DONE` |
+
+#### The scoped delete (`DEC-162`)
+
+* `WI-0072` | `P2` | **Delete-by-opportunity for memory records**
+  * *Description*: `IMemoryRepository.DeleteByOpportunityAsync(opportunityId)` removes every `MemoryRecord` attached to one opportunity
+    and returns the count; `OpportunityPurgeService` calls it with the search and catalog deletions, before the relational aggregate;
+    `MemoryRecordsDeleted` joins the purge result and its audit statement.
+  * *Acceptance Criteria*: records attached to the opportunity are removed and the count is reported; no other opportunity's records are
+    touched; a second call removes nothing; the purge's answer and audit name the count; no table, migration, package or capability
+    change.
+  * *Status*: `DONE` (WAVE-3.38, 2026-12-06)
+  * *Evidence*: `DeleteByOpportunityAsync` on the contract and the PostgreSQL implementation; the purge call; **`MemoryPurgeTests`**
+    (2 removed, 0 left, another opportunity's record intact); unit **799**, integration **184**; probe: AMZN + a lesson → purge →
+    `memoryRecordsDeleted = 1`, memory read **404**; image `piq/webapi:3.3.48`.
 
 ---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, delivered)

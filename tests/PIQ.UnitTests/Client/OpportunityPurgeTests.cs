@@ -17,7 +17,8 @@ public sealed class OpportunityPurgeTests
           "symbol": "PIQX",
           "confirmation": "PIQX",
           "documentsDeleted": 12,
-          "catalogArtifactsPurged": 3
+          "catalogArtifactsPurged": 3,
+          "memoryRecordsDeleted": 2
         }
         """;
 
@@ -38,6 +39,7 @@ public sealed class OpportunityPurgeTests
         Assert.True(result.IsSuccess);
         Assert.Equal("Purged", result.Value!.Outcome);
         Assert.Equal(12, result.Value.DocumentsDeleted);
+        Assert.Equal(2, result.Value.MemoryRecordsDeleted);
 
         var request = Assert.IsType<HttpRequestMessage>(handler.LastRequest);
         Assert.Equal(HttpMethod.Delete, request.Method);

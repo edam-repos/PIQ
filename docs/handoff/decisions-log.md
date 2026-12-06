@@ -3552,3 +3552,30 @@ summaries of a purged ticker until that item lands. This is stated in the route'
 **Consequences.** `IOpportunityPurgeService`/`OpportunityPurgeService` join Domain/Infrastructure; the route and the client panel exist;
 unit and integration facts pin the confirmation, the capability and the refusals; the host probe removed a ticker created for the test
 (AAPL: 63 bars, 2 catalog artifacts) and left no row behind. The purge is available to administrators from today.
+
+### DEC-162 — The purge takes the memory projection with it, so an erasure is complete
+
+*Date*: 2026-12-06 (`WAVE-3.38`) · *Status*: Accepted (Level-1 direction, human lead — "work on wi-0072")
+
+**Context.** `DEC-153` purged a ticker across the relational aggregate, the search documents and the catalog — but the digital-memory
+records (post-mortems, lessons, outcome narratives) had **no delete-by-opportunity**, so summaries of a purged ticker could survive in
+PostgreSQL. That gap was recorded rather than hidden; `WI-0072` is the item that closes it.
+
+**Decision.**
+
+1. **The memory repository gains `DeleteByOpportunityAsync`**: it removes every `MemoryRecord` attached to the opportunity and returns
+   the count. It is scoped to one opportunity — never a truncation — and it is the only new write: no schema change, no new package.
+2. **The purge calls it in the same projection phase** as the search documents and the catalog, before the relational aggregate is
+   deleted, so a failure still leaves the record readable.
+3. **The answer and the audit statement name the memory records**: `MemoryRecordsDeleted` joins the purge result, and the one warning
+   statement reports how many memories the actor destroyed.
+4. **Records that never named an opportunity are untouched**: `MemoryRecord.OpportunityId` is nullable, and a record with no attachment
+   is not this opportunity's to delete.
+
+**Rationale.** "Erase the ticker" that leaves the platform's own narrative about the ticker in place is not an erasure; it is a
+deletion of the parts a reader would look at. The memory is the part that remembers, so it must go with the rest.
+
+**Consequences.** `IMemoryRepository.DeleteByOpportunityAsync` and its PostgreSQL implementation; `OpportunityPurgeService` calls it;
+`OpportunityPurgeResult`/`OpportunityPurge` gain `MemoryRecordsDeleted`; `MemoryPurgeTests` proves the scoped delete (2 removed, none
+left, another opportunity's record intact); the host probe onboarded AMZN, recorded a lesson against it, purged it, and read **404** for
+that memory afterwards. The purge's known limit from `DEC-153` is closed.

@@ -37,6 +37,15 @@ public interface IMemoryRepository
     /// <returns>The record, or <c>null</c> when it does not exist.</returns>
     Task<MemoryRecord?> FindAsync(Guid memoryRecordId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Deletes every memory record attached to an opportunity (<c>WI-0072</c>, <c>DEC-162</c>): the purge needs the memory projection
+    /// to disappear with the record it remembers, or an erasure leaves summaries behind.
+    /// </summary>
+    /// <param name="opportunityId">Opportunity whose memory records are removed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of records removed.</returns>
+    Task<int> DeleteByOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default);
+
     /// <summary>Searches memory records and indexed facts through the <c>tsvector</c> ranking.</summary>
     /// <param name="query">Search parameters.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

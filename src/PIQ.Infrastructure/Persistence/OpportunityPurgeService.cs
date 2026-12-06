@@ -13,27 +13,32 @@ public sealed class OpportunityPurgeService : IOpportunityPurgeService
 {
     private readonly SqlServerDbContext _db;
     private readonly IKnowledgeSearchRepository _search;
+    private readonly IMemoryRepository _memory;
     private readonly IContentCatalog _catalog;
     private readonly ILogger<OpportunityPurgeService> _logger;
 
     /// <summary>Creates the service.</summary>
     /// <param name="db">Relational system of record.</param>
     /// <param name="search">PostgreSQL projection.</param>
+    /// <param name="memory">Digital-memory records attached to the opportunity (WI-0072).</param>
     /// <param name="catalog">Unstructured content catalog.</param>
     /// <param name="logger">Logger for the audit statement.</param>
     public OpportunityPurgeService(
         SqlServerDbContext db,
         IKnowledgeSearchRepository search,
+        IMemoryRepository memory,
         IContentCatalog catalog,
         ILogger<OpportunityPurgeService> logger)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(search);
+        ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(logger);
 
         _db = db;
         _search = search;
+        _memory = memory;
         _catalog = catalog;
         _logger = logger;
     }
@@ -51,7 +56,7 @@ public sealed class OpportunityPurgeService : IOpportunityPurgeService
 
         if (opportunity is null)
         {
-            return new OpportunityPurgeResult(OpportunityPurgeOutcome.NotFound, opportunityId, null, confirmation, 0, 0);
+            return new OpportunityPurgeResult(OpportunityPurgeOutcome.NotFound, opportunityId, null, confirmation, 0, 0, 0);
         }
 
         var symbol = opportunity.Identity.Symbol;
@@ -71,22 +76,25 @@ public sealed class OpportunityPurgeService : IOpportunityPurgeService
                 symbol,
                 confirmation,
                 0,
+                0,
                 0);
         }
 
         // The projections go first: a later failure leaves the record readable instead of half-erased (DEC-153 point 3).
         var documents = await _search.DeleteByOpportunityAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+        var memoryRecords = await _memory.DeleteByOpportunityAsync(opportunityId, cancellationToken).ConfigureAwait(false);
         var catalog = await _catalog.PurgeAsync(opportunityId, cancellationToken).ConfigureAwait(false);
 
         _db.Opportunities.Remove(opportunity);
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         _logger.LogWarning(
-            "PURGE: {Actor} destroyed ticker {Symbol} ({OpportunityId}) — {Documents} search documents, {Artifacts} catalog artifacts, and the relational aggregate by cascade (WI-0196, DEC-153)",
+            "PURGE: {Actor} destroyed ticker {Symbol} ({OpportunityId}) — {Documents} search documents, {MemoryRecords} memory records, {Artifacts} catalog artifacts, and the relational aggregate by cascade (WI-0196, DEC-153, WI-0072)",
             actor,
             symbol,
             opportunityId,
             documents,
+            memoryRecords,
             catalog.PayloadsDeleted);
 
         return new OpportunityPurgeResult(
@@ -95,6 +103,7 @@ public sealed class OpportunityPurgeService : IOpportunityPurgeService
             symbol,
             confirmation,
             documents,
-            catalog.PayloadsDeleted);
+            catalog.PayloadsDeleted,
+            memoryRecords);
     }
 }

@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.37` |
-| **Wave range covered** | `WAVE-3.37` — single wave, opened 2026-12-06 by `DEC-153` (accepted) on the lead's "work on wi-0196, dec-153"; entry item `WI-0196` |
-| **Work-item range** | `WI-0196` (delivered). **No open item remains**; `WI-0072` (memory-record purge) is a dependency of a complete erasure and stays `PROPOSED` |
-| **Wave status** | **`DONE`** — `WAVE-3.37` delivers the administrator's erasure act: confirmed by the ticker, cascaded across the three stores, audited (`DEC-153`, 2026-12-06). **Stage 3 is complete**: 62 waves, 175 work items `DONE`, with `WI-0072` the only `PROPOSED` dependency of a complete erasure |
+| **Session** | `Session: Stage-3-Wave-3.38` |
+| **Wave range covered** | `WAVE-3.38` — single wave, opened 2026-12-06 by `DEC-162` (accepted) on the lead's "work on wi-0072"; entry item `WI-0072` |
+| **Work-item range** | `WI-0072` (delivered). **No work item is open**: nothing is `PROPOSED` that blocks a delivered capability |
+| **Wave status** | **`DONE`** — `WAVE-3.38` makes the purge complete: the memory records go with the ticker (`DEC-162`, 2026-12-06). **Stage 3 is complete and nothing is open**: 63 waves, 176 work items `DONE` |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **Purge a tracked ticker** (`WI-0196`, `DEC-153`): `DELETE /api/opportunities/{id}?confirm=SYMBOL` under `Administration.Manage`; the confirmation must name the ticker (**400** otherwise, nothing destroyed), the service removes the PostgreSQL documents, purges the catalog payloads, then deletes the aggregate (twenty cascades do the children) and audits the act with one statement; the client shows a **Purge this ticker** panel only to an administrator, requires the ticker typed and leaves the page on success · **3 unit + 4 integration facts**, unit **799**, integration **183**, render **15 / 107** as `pm` and **14 / 82** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.47` · probe: AAPL onboarded then purged as `admin` → **200 Purged**, `artifacts=2`, then **404** and **0** rows in `Opportunities`, `TradeBars`, `SecurityIdentities` · no new table, package or security-configuration change · known limit: memory records (`WI-0072`) |
-| **Next work item** | **None is open.** `WI-0072` (a purge of the memory projection, so an erasure is complete) is the only `PROPOSED` dependency and needs its own decision. Everything else in Stage 3 is delivered and green |
+| **Completed in this session** | **A complete erasure** (`WI-0072`, `DEC-162`): `IMemoryRepository.DeleteByOpportunityAsync` removes every `MemoryRecord` attached to one opportunity (scoped, never a truncation) and the purge calls it with the search and catalog deletions before the aggregate, so a failure still leaves the record readable; `MemoryRecordsDeleted` joins the purge result and its audit statement · **`MemoryPurgeTests`** (2 removed, 0 on a second call, another opportunity's record intact), unit **799**, integration **184**, render **15 / 107** as `pm` and **14 / 82** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.48` · probe: AMZN onboarded, a lesson recorded, purged → **`memoryRecordsDeleted = 1`**, memory read **404** · no table, migration, package or capability change |
+| **Next work item** | **None is open.** Stage 3 is complete and every gate is green; a next wave needs its own Level-1 decision and a kickoff seed (`docs/handoff/Wave-3-39-Kickoff.md`, not written — there is nothing to seed yet) |
 
 ---
 
@@ -591,6 +591,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.38` | Platform — a complete erasure (`WI-0072`) | **`DONE`** — `DEC-162`; closure `docs/handoff/Wave-3-38.md`; memory purge, image `piq/webapi:3.3.48` |
 | `Stage-3-Wave-3.37` | Platform — purge a tracked ticker (`WI-0196`) | **`DONE`** — `DEC-153`; closure `docs/handoff/Wave-3-37.md`; route + panel, image `piq/webapi:3.3.47` |
 | `Stage-3-Wave-3.36` | Platform — measuring the guard, `WI-0217` closed (`DEC-161`) | **`DONE`** — closure `docs/handoff/Wave-3-36.md`; transaction-scoped lock, image `piq/webapi:3.3.45` |
 | `Stage-3-Wave-3.35` | Platform — a guard the probe can see (`WI-0217`) | **`IN PROGRESS`** — `DEC-160`; record `docs/handoff/Wave-3-35.md`; lock + guard delivered, end-to-end unproven, image `piq/webapi:3.3.43` |

@@ -50,6 +50,25 @@ public sealed class PostgreSqlMemoryRepository : IMemoryRepository
             .ConfigureAwait(false);
 
     /// <inheritdoc />
+    public async Task<int> DeleteByOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default)
+    {
+        var records = await _context.MemoryRecords
+            .Where(record => record.OpportunityId == opportunityId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (records.Count == 0)
+        {
+            return 0;
+        }
+
+        _context.MemoryRecords.RemoveRange(records);
+        await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return records.Count;
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<MemorySearchResult>> SearchAsync(
         MemorySearchQuery query,
         CancellationToken cancellationToken = default)
