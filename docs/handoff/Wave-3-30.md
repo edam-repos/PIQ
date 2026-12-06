@@ -46,4 +46,4 @@ again.
 - **The lock is per job id** — different jobs may run concurrently, by design.
 - **A crashed replica holds its lock until the timeout** (600 s); the jobs are idempotent, so a retry is safe.
 - **The tier cadence is not yet scheduled** (`WI-0213`, `PROPOSED`): `DEC-154` reports it, nothing acts on it yet.
-- **Purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-34-Kickoff.md`.
+- **Purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-35-Kickoff.md`.

@@ -3497,3 +3497,24 @@ news refresh fans out per tracked ticker through symbol-scoped providers. **No n
   hosted group keeps the scheduler off.
 * **One call per ticker per run**, so a large watch list spends the tier's budget in order and stops honestly.
 * **`Sentiment` stays `Unclassified`** — a headline is recorded, not scored.
+
+## WAVE-3.34 · Work Items `WI-0216` / `WI-0217` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.34` — opened on the lead's "work on 2". *Scope*: a second replica and an operator trigger, then the
+observation. **The claim was falsified**; the harness and the finding are the deliverables. No table, migration, package or
+capability changes.
+
+| Claim | Evidence |
+| :--- | :--- |
+| Two replicas run and register **two** Hangfire servers | `api` on 5100 and `api-b` on 5101 both answered `/health` **200**; `[HangFire].[Server]` held **2** rows |
+| Registration stays idempotent | the recurring set held **7** ids, not 14 |
+| The trigger is an administration act | `SchedulerTriggerRouteTests`: **401** anonymous, **403** for the portfolio manager (integration **178**) |
+| **Two replicas do not serialise the same job** | `piq-eod-indexing-daily` triggered on both: `10004` Processing 11:41:51.307 → 11:41:53.057 and `10005` Processing 11:41:51.520 → 11:41:54.410 — an **overlap of ~1.5 s**, so `[DisableConcurrentExecution]` did not take effect across replicas |
+| The finding is recorded, not hidden | `DEC-155` is marked falsified in that respect; `DEC-159` records the finding; `WI-0217` is `PROPOSED` with the timeline as its acceptance evidence |
+| The host was restored | one replica, scheduler disabled (`"Ingestion scheduler disabled …"`), smoke **14 claims** |
+
+### Limits
+
+* **The probe proves a negative**: the guard did not serialise in this configuration; why is `WI-0217`'s first step.
+* **The overlap was ~1.5 s** because the job is short; a longer job gives a wider window and the same result.
+* **The harness is opt-in**: `up -d api` starts one replica, `up -d api api-b` starts two.

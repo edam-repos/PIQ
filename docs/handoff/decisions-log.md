@@ -3399,7 +3399,7 @@ The shell's reserved width moves from `padding-right` on the shell to `padding-r
 
 ### DEC-155 — One scheduler across replicas: the concurrent-execution guard, not a leader election
 
-*Date*: 2026-12-06 (`WAVE-3.30`) · *Status*: Accepted (Level-1 direction, human lead — "work on wi-0160")
+*Date*: 2026-12-06 (`WAVE-3.30`) · *Status*: **Claim falsified** by the two-replica probe in `WAVE-3.34` — two concurrent triggers of one job ran at the same time (`10004` Processing 11:41:51.307–11:41:53.057, `10005` Processing 11:41:51.520–11:41:54.410). The decision's reasoning about registration is sound; its claim about serialisation is not, and a working guard is `WI-0217`. Superseded in that respect by `DEC-159`.
 
 **Context.** Hangfire runs inside the API host and writes to the system of record. Recurring jobs are stored by **id**, so N
 replicas registering them write the same six records — registration is idempotent. Execution is what duplicates: with N job
@@ -3479,3 +3479,29 @@ its own failures instead of claiming a feed it never received.
 and asks once per refresh; the detail-page note names the news rows; unit facts pin the binding and the note, and the host probe recorded
 **20** company-news rows for MSFT with real headlines. Extending `NewsIngestionJob` to fan out per tracked ticker is the follow-on
 (`WI-0215`) and needs no new decision.
+
+### DEC-159 — The scale claim is tested, not asserted: a second replica runs the probe, and the guard is not yet proven
+
+*Date*: 2026-12-06 (`WAVE-3.34`) · *Status*: Accepted as a **finding** (Level-1 direction, human lead — "work on 2" after the second-replica recommendation)
+
+**Context.** `DEC-155` claimed that with guarded entry points "one replica runs a job at a time, and the other waits". That was reasoned from Hangfire's distributed lock, and pinned only by a unit fact that the attribute exists. The lead asked to prove it with a second replica. The probe did the opposite: it **falsified** the claim.
+
+**What was observed.** Two replicas (`api` on 5100, `api-b` on 5101), the scheduler enabled on both, **2** Hangfire servers and **7** recurring jobs (registration was idempotent, as claimed). Triggering `piq-eod-indexing-daily` on both at once produced:
+
+| Job | State | Started | Ended |
+| :--- | :--- | :--- | :--- |
+| `10004` | Processing → Succeeded | 11:41:51.307 | 11:41:53.057 |
+| `10005` | Processing → Succeeded | 11:41:51.520 | 11:41:54.410 |
+
+The executions **overlapped for ~1.5 s**. `[DisableConcurrentExecution]` did not serialise them.
+
+**Decision.**
+
+1. **Record the falsification** and amend `DEC-155`: the guarded entry points and the idempotent registration stand, but the serialisation claim does not.
+2. **Keep the harness**: the second replica (`api-b`, `extends: api`, `ports: !override`) and the operator trigger (`POST /api/scheduler/trigger/{jobId}`, `Administration.Manage`, known ids only) are the instruments that made the observation possible, and are useful on their own.
+3. **Do not ship a claim the probe refuted.** The working guard is `WI-0217`: its first step is to establish why the attribute did not hold — whether the filter is applied to the invoked method, whether the lock resource differs per job, or whether the SQL storage's distributed lock is reached at all (the `HangFire.Lock` table was never observed holding a row) — then replace it with a mechanism the probe can prove.
+4. **The probe itself is the deliverable**: a documented, repeatable observation (`docker compose up -d api api-b`, `SCHEDULING_ENABLED=true`, two triggers, `HangFire.State` timeline) that any later guard must pass.
+
+**Rationale.** A governance-heavy platform is better served by an observed failure than by an unobserved claim. The probe cost one wave and bought the truth plus the instruments to verify the fix.
+
+**Consequences.** `SchedulerEndpoints` and `api-b` remain; `DEC-155` is marked falsified in that respect; `WI-0216` (the harness and the observation) is `DONE`; `WI-0217` (a guard that serialises) is `PROPOSED` with the timeline as its acceptance evidence. No table, migration, package or capability change.

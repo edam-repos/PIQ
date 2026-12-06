@@ -150,6 +150,7 @@ app.MapPiqSecurityEndpoints();
 app.MapPiqOpportunityEndpoints();
 app.MapPiqConnectorEndpoints();
 app.MapPiqRefreshPolicyEndpoints();
+app.MapPiqSchedulerEndpoints();
 app.MapPiqThesisEndpoints();
 app.MapPiqAnalyticsEndpoints();
 app.MapPiqAttributionEndpoints();

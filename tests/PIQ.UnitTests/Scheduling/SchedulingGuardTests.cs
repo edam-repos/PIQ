@@ -35,17 +35,10 @@ public sealed class SchedulingGuardTests
     [Fact]
     public void TheRecurringJobIdsAreDistinctSoRegistrationIsIdempotent()
     {
-        var ids = new[]
-        {
-            PiqRecurringJobIds.MarketDataHourly,
-            PiqRecurringJobIds.NewsHourly,
-            PiqRecurringJobIds.EndOfDayIndexing,
-            PiqRecurringJobIds.ConnectorAuditWeekly,
-            PiqRecurringJobIds.MemoryMaintenanceMonthly,
-            PiqRecurringJobIds.ThesisHealthWeekly,
-        };
+        var ids = PiqRecurringJobIds.All;
 
-        Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(7, ids.Count);
+        Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
         Assert.All(ids, id => Assert.Contains("piq-", id, StringComparison.Ordinal));
     }
 }

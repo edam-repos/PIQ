@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.33` |
-| **Wave range covered** | `WAVE-3.33` — single wave, opened 2026-12-06 on the lead's "work on wi-0215"; entry item `WI-0215` |
-| **Work-item range** | `WI-0215` (delivered). Open set: the purge (`WI-0196`, `DEC-153`, seed `Wave-3-34-Kickoff.md`) and the `PROPOSED` carry-overs |
-| **Wave status** | **`DONE`** — `WAVE-3.33` makes the news refresh per ticker on the schedule, so an unattended host records company news against the opportunity (`DEC-157` follow-on, 2026-12-06). **No wave is defined ahead**: the purge (`WI-0196`, `DEC-153`) needs sign-off. Stages 1–3 remain closed: **59 waves, 172 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.34` |
+| **Wave range covered** | `WAVE-3.34` — single wave, opened 2026-12-06 on the lead's "work on 2"; entry items `WI-0216`/`WI-0217` |
+| **Work-item range** | `WI-0216` (delivered), `WI-0217` (`PROPOSED`). Open set: `WI-0217`, the purge (`WI-0196`, `DEC-153`, seed `Wave-3-35-Kickoff.md`) |
+| **Wave status** | **`DONE`** — `WAVE-3.34` built a second replica and an operator trigger and **falsified** `DEC-155`'s serialisation claim: two triggers of one job overlapped for ~1.5 s (`DEC-159`). **Do not run two replicas with the scheduler until `WI-0217` lands.** Stages 1–3 remain closed: **60 waves, 173 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **The news job fans out per tracked ticker** (`WI-0215`, `DEC-157` follow-on): `ICompanyNewsProvider` marks a provider that can be asked about one symbol (Finnhub implements it), and `NewsIngestionJob` keeps its market-wide pass then asks each such provider once per tracked ticker, ingesting against the ticker's opportunity id and stopping when the tier budget refuses; a general-feed-only provider is skipped rather than asked twice · **2 unit facts**, unit **794**, integration **176**, smoke **14 claims**, image `piq/webapi:3.3.40` · no new vendor, table, migration, package or capability |
-| **Next work item** | **The purge (`WI-0196`, `PROPOSED`, `DEC-153`)** — the only destructive item left, awaiting your `Administration.Manage` sign-off; seed `docs/handoff/Wave-3-34-Kickoff.md`. Everything else in Stage 3 is delivered |
+| **Completed in this session** | **Proving the scale claim** (`WI-0216`, `WI-0217`, `DEC-159`): `compose.hosted.yaml` gains `api-b` (`extends: api`, `ports: !override ["5101:8080"]`) and `POST /api/scheduler/trigger/{jobId}` (`Administration.Manage`, known ids only) enqueues a recurring job now; with two replicas and the scheduler enabled the probe found **2 Hangfire servers, 7 recurring jobs** (idempotent registration) but **two overlapping executions** of `piq-eod-indexing-daily` (10004 11:41:51.307–11:41:53.057 vs 10005 11:41:51.520–11:41:54.410) — `[DisableConcurrentExecution]` did **not** serialise them, so `DEC-155`'s claim is marked falsified and `WI-0217` is `PROPOSED` with the timeline as its evidence · **2 integration facts** (401/403), unit **794**, integration **178**, smoke **14 claims**, image `piq/webapi:3.3.41` · host restored to one replica, scheduler disabled |
+| **Next work item** | **`WI-0217`** — the concurrency guard does not serialise two replicas; the evidence and the first diagnostic steps are in the backlog. It blocks any deployment with more than one replica. Alternative: the purge (`WI-0196`, `DEC-153`) |
 
 ---
 
@@ -226,7 +226,7 @@ tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
 docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave-3-27 ·
                          Wave-3-26-Kickoff.md (the next session's seed — the rest of the thesis document) ·
-                         Wave-3-34-Kickoff.md (the seed after it — purge, unauthorized) ·
+                         Wave-3-35-Kickoff.md (the seed after it — purge, unauthorized) ·
                          UI-Session-2-Kickoff.md (the broader UI track) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
                          decisions-log (DEC-001 … DEC-150)
@@ -553,7 +553,7 @@ integration**, analyst render **12 routes / 71 assertions** with the new `opport
 
 **The other half of the "remove" request is still open.** **`WI-0196`** (purge — administrator, irreversible, destroys the
 audit trail) stays `PROPOSED`; it is **two waves**, destructive, needs its own Level-1 decision (proposed `DEC-149`, seed
-`docs/handoff/Wave-3-34-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
+`docs/handoff/Wave-3-35-Kickoff.md`) and depends on `WI-0072`'s cross-store consistency. `WI-0112` (the thesis write path)
 remains the recommended non-destructive alternative.
 
 **`WI-0207` and `WI-0210` are delivered (2026-12-05).** `SEC_USER_AGENT` is set to the operator's own contact identity from this
@@ -591,6 +591,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.34` | Platform — proving the scale claim (`WI-0216`, `WI-0217`) | **`DONE`** — `DEC-159`; closure `docs/handoff/Wave-3-34.md`; **claim falsified**, `WI-0217` `PROPOSED`, image `piq/webapi:3.3.41` |
 | `Stage-3-Wave-3.33` | Data — the news job fans out per ticker (`WI-0215`) | **`DONE`** — `DEC-157` follow-on; closure `docs/handoff/Wave-3-33.md`; job + marker interface, image `piq/webapi:3.3.40` |
 | `Stage-3-Wave-3.32` | Data — company news per ticker (`WI-0214`) | **`DONE`** — `DEC-157`; closure `docs/handoff/Wave-3-32.md`; refresh + page, image `piq/webapi:3.3.39` |
 | `Stage-3-Wave-3.31` | Platform — the scheduled refresh follows the tier cadence (`WI-0213`) | **`DONE`** — `DEC-156`; closure `docs/handoff/Wave-3-31.md`; scheduler job, image `piq/webapi:3.3.38` |
@@ -599,7 +600,7 @@ anything.
 | `Stage-3-Wave-3.28` | Data — bulk history through the provider already held (`WI-0136`) | **`DONE`** — `DEC-152`; closure `docs/handoff/Wave-3-28.md`; API + page, image `piq/webapi:3.3.35` |
 | `Stage-3-Wave-3.27-Refinement` | Data — the host names its data sources (`WI-0209`) | **`DONE`** — `DEC-151` executed; record `docs/handoff/Wave-3-27-Refinement.md`; API + Settings, image `piq/webapi:3.3.29` |
 | `Stage-3-Wave-3.27` | Data — a tracked ticker can be refreshed (`WI-0206`) | **`DONE`** — `DEC-151`; closure `docs/handoff/Wave-3-27.md`; API + page, image `piq/webapi:3.3.28` |
-| next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-34-Kickoff.md` |
+| next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-35-Kickoff.md` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
 `WI-0160` (one scheduler across replicas), `WI-0149` (the
@@ -669,7 +670,7 @@ first render-check run and fixed).
 `WAVE-3.21` logged **no** new item either: archive/restore was already `WI-0195` and is now `DONE`, and the one discovery it
 made — that the two archive routes need a `pm` session, because an `analyst` holds no `Opportunity.Update` — is a property
 of the capability model, recorded in the render tool rather than logged as work. **`WI-0196`** (purge) remains `PROPOSED`
-with a proposed `DEC-149` recorded only in the seed `docs/handoff/Wave-3-34-Kickoff.md`; it is not authorized. **37 items
+with a proposed `DEC-149` recorded only in the seed `docs/handoff/Wave-3-35-Kickoff.md`; it is not authorized. **37 items
 remain `PROPOSED`**; `docs/backlog/backlog-index.md` is the index of record and `docs/handoff/Programme-Close.md` §3 groups
 them by theme, each with the trigger that would make it worth doing.
 

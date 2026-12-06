@@ -48,4 +48,4 @@ the free default.)
 - **Seven days and twenty items per refresh**: a freshness window, not an archive.
 - **The news job still asks only the general feed** (`WI-0215`, `PROPOSED`): company news needs the refresh or a scheduled fan-out.
 - **`Sentiment` stays `Unclassified`** — no scoring is claimed for a headline.
-- **Purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-34-Kickoff.md`.
+- **Purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-35-Kickoff.md`.

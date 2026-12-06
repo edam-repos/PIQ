@@ -165,6 +165,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.31` | The Scheduled Refresh Follows the Tier Cadence | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.32` | Company News Per Ticker | `EPIC-105`, `EPIC-103` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.33` | The News Job Fans Out Per Ticker | `EPIC-105`, `EPIC-111` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.34` | Proving the Scale Claim | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -2972,11 +2973,50 @@ smoke **14 claims**; image `piq/webapi:3.3.40`; seam **7 checks, exit 0**.
     unit **794**, integration **176**, smoke **14 claims**; image `piq/webapi:3.3.40`.
 
 ---
+### WAVE-3.34: Proving the Scale Claim (`EPIC-104`, `EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.34` — single wave, opened 2026-12-06 on the lead's "work on 2"; entry items `WI-0216`
+(the harness and the observation) and `WI-0217` (the finding), last allocated `WI-0215`.
+*Focus*: bring up a **second API replica**, trigger the same recurring job on both, and read the truth from Hangfire's own state
+table. The claim was falsified, which is the wave's outcome. **No table, migration, package or capability change.**
+*Wave Status*: `DONE` — `WI-0216` delivered; `WI-0217` recorded `PROPOSED` with the evidence. Release **0 warnings / 0 errors**;
+unit **794 passed / 0 failed**; integration **178 passed / 0 failed**; smoke **14 claims**; image `piq/webapi:3.3.41`; seam **7
+checks, exit 0**. Probe: 2 Hangfire servers, 7 recurring jobs (idempotent registration), and **two overlapping executions** of
+`piq-eod-indexing-daily` (10004 11:41:51.307–11:41:53.057; 10005 11:41:51.520–11:41:54.410).
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0216` | `P2` | A second replica and an operator trigger, so the scale claim can be observed | `DONE` |
+| `WI-0217` | `P2` | The concurrency guard does not serialise two replicas | `PROPOSED` |
+
+#### The harness (`DEC-159`)
+
+* `WI-0216` | `P2` | **A second replica and a trigger**
+  * *Description*: `compose.hosted.yaml` gains `api-b` (`extends: api`, `ports: !override ["5101:8080"]`) so a second replica is one
+    command; `POST /api/scheduler/trigger/{jobId}` (`Administration.Manage`, known ids only) enqueues a recurring job now, which
+    is what let the same job be triggered on both replicas at once. The observation is the `HangFire.State` timeline.
+  * *Acceptance Criteria*: both replicas answer; **2** Hangfire servers register; the recurring set stays **7** (not 14); the
+    trigger is refused to anonymous (401) and to a portfolio manager (403); the probe can be repeated from the record.
+  * *Status*: `DONE` (WAVE-3.34, 2026-12-06)
+  * *Evidence*: `api-b`, `SchedulerEndpoints`; `SchedulerTriggerRouteTests` (**401**, **403**); probe: both `/health` 200, 2
+    servers, 7 recurring jobs, two triggers accepted; image `piq/webapi:3.3.41`.
+
+#### The finding (`PROPOSED`)
+
+* `WI-0217` | `P2` | **The concurrency guard does not serialise two replicas**
+  * *Evidence*: two triggers of `piq-eod-indexing-daily`, one per replica, both `Processing` at the same instant and overlapping
+    for ~1.5 s. `DEC-155` claimed otherwise; that claim is now marked falsified.
+  * *First step*: establish why `[DisableConcurrentExecution]` did not hold — whether the filter reaches the invoked method, whether
+    the lock resource differs per job, or whether the SQL storage's distributed lock is reached at all (`HangFire.Lock` was never
+    observed holding a row) — then replace it with a mechanism this probe can pass.
+  * *Trigger*: before any deployment runs more than one replica.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-34-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-35-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -3095,6 +3135,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.31: The Scheduled Refresh Follows the Tier Cadence (`DEC-156` -> WI-0213)
       └── WAVE-3.32: Company News Per Ticker (`DEC-157` -> WI-0214)
       └── WAVE-3.33: The News Job Fans Out Per Ticker (`DEC-157` follow-on -> WI-0215)
+      └── WAVE-3.34: Proving the Scale Claim (`DEC-159` -> WI-0216/WI-0217)
 ```
 
 ---

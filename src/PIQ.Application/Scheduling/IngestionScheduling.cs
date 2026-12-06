@@ -101,4 +101,16 @@ public static class PiqRecurringJobIds
     /// Scheduled refresh of every tracked ticker on the cadence the subscription prescribes (WI-0213, DEC-156).
     /// </summary>
     public const string TierRefresh = "piq-tier-refresh";
+
+    /// <summary>Every recurring job id, in registration order (used by the startup line and the operator trigger).</summary>
+    public static IReadOnlyList<string> All { get; } =
+    [
+        MarketDataHourly,
+        NewsHourly,
+        EndOfDayIndexing,
+        ConnectorAuditWeekly,
+        MemoryMaintenanceMonthly,
+        ThesisHealthWeekly,
+        TierRefresh,
+    ];
 }
