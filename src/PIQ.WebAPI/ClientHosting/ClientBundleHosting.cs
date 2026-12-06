@@ -65,6 +65,13 @@ public static class ClientBundleHosting
         app.UseStaticFiles(new StaticFileOptions
         {
             ContentTypeProvider = new BundleContentTypeProvider(),
+
+            // WAVE-3.43 (WI-0224, found in the wild): the bundle's assets are unversioned — `css/app.css`, `js/piq-collapse.js`, the
+            // framework's `dotnet.wasm` — so without a cache directive a browser applies heuristic caching and can keep the previous
+            // build across a reload. A reader then reports "still not fixed" while the server is serving the fix. A development host
+            // answers `no-cache, must-revalidate` and lets the ETag make each revalidation a 304.
+            OnPrepareResponse = context =>
+                context.Context.Response.Headers.CacheControl = "no-cache, must-revalidate",
         });
 
         return app;

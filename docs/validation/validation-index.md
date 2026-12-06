@@ -3712,3 +3712,21 @@ digital-memory records with it. **No table, migration, package or capability cha
 * **The placement assertion is geometric**, not visual: it proves the control sits on the title line at the right edge, not that a reader
   finds it beautiful.
 * **A section without an `h2` is not enhanced**: a control with no name would be worse than none.
+
+## WAVE-3.43 · Work Item `WI-0224` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.43` — the lead reported the collapse control unchanged after `WAVE-3.42`; the defect was in delivery, not code.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The bundle is served no-cache | live host: `GET /` , `GET /css/app.css`, `GET /js/piq-collapse.js` all answer `Cache-Control: no-cache, must-revalidate` (with an ETag) |
+| The previous image served no cache directive | `WAVE-3.42`'s responses carried none, so a browser could keep the old build |
+| The old module survives in-app navigation | a Blazor WebAssembly tab keeps the loaded module until the page reloads; `WAVE-3.42` verified a fresh context only |
+| The code itself is unchanged and green | unit **805 / 0**, integration **193 / 0**, render **admin 18 / 120**, `pm` 17 / 114, `analyst` 16 / 88, smoke **14 claims**, seam **7** |
+| The fix is documented as an operational rule | after a deploy, **reload the page**; in-app navigation is not a reload |
+
+### Limits
+
+* **No service worker exists**, so a hard reload is sufficient once the header is in place; the trap was the absent cache directive and
+  the long-lived tab, not an offline cache.
+* **The assets stay unversioned**: cache-busting by query string is the alternative if a future host wants long-lived caching.

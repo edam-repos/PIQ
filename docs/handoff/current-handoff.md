@@ -8,12 +8,12 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.42` |
-| **Wave range covered** | `WAVE-3.42` — a defect-fix wave opened 2026-12-06 on the lead's report of a broken collapse control and lost table styling; items `WI-0222`/`WI-0223` |
-| **Work-item range** | `WI-0222`, `WI-0223` (delivered). **No work item is open** |
-| **Wave status** | **`DONE`** — the collapse control is one delegated icon pinned to each section's top-right corner (the title's line) and it collapses; every table reads the same again (`DEC-163` amended, 2026-12-06). **Nothing is open.** Stage 3: **67 waves, 182 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.43` |
+| **Wave range covered** | `WAVE-3.43` — opened 2026-12-06 on the lead's second report after `WAVE-3.42`; a **delivery** defect: the fixed bundle did not reach a warm browser; item `WI-0224` |
+| **Work-item range** | `WI-0224` (delivered). **No work item is open** |
+| **Wave status** | **`DONE`** — the client bundle is served `no-cache, must-revalidate`, so a reload always reaches the server and a fixed asset cannot be tested stale (`WI-0224`, 2026-12-06). **Operational rule: after a deploy, reload the page — in-app navigation keeps the loaded module.** Nothing is open. Stage 3: **68 waves, 183 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **The collapse control and the tables** (`WI-0222`, `WI-0223`): `piq-collapse.js` rewritten with **one delegated listener** (a re-render cannot orphan the control), the toggle appended to the section and pinned to its **top-right corner — the title's line**; the shared table block styles `.piq-table`, `.piq-artifact-table` and any panel table alike (collapsed borders, padding, uppercase headers, hover), and the styles a CSS rewrite dropped (purge icon, preview, quiet buttons) are restored · render assertions now prove placement geometrically, the collapse (body hidden, `aria-expanded=false`) and the table header/cell computed styles · unit **805**, integration **193**, render **admin 18 / 120**, `pm` **17 / 114**, `analyst` **16 / 88**, smoke **14 claims**, image `piq/webapi:3.3.55` · no schema, package or capability change |
+| **Completed in this session** | **The fix that reached the browser** (`WI-0224`): `ClientBundleHosting` now sets `Cache-Control: no-cache, must-revalidate` on every static response, because the bundle's assets are unversioned and a browser could keep the previous build — and a Blazor WASM tab keeps its loaded module until the page reloads, so `WAVE-3.42`'s fresh-context verification passed while the reader's tab did not. Verified live: the shell, `css/app.css` and `js/piq-collapse.js` all answer the header. Unit **805**, integration **193**, render **admin 18 / 120**, `pm` 17 / 114, `analyst` 16 / 88, smoke **14 claims**, image `piq/webapi:3.3.56` · the reader must **reload the page once** |
 | **Next work item** | **None is open.** The report is closed; a next wave needs its own Level-1 decision and seed |
 
 ---
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.43` | Platform — the fix that reached the browser (`WI-0224`) | **`DONE`** — no-cache on the bundle, record `docs/handoff/Wave-3-43.md`, image `piq/webapi:3.3.56` |
 | `Stage-3-Wave-3.42` | UI — the collapse control and the tables (`WI-0222`, `WI-0223`) | **`DONE`** — `DEC-163` amended; closure `docs/handoff/Wave-3-42.md`; icon placement + shared table styling, image `piq/webapi:3.3.55` |
 | `Stage-3-Wave-3.41` | Data — the administrator's catalog (`WI-0221`) | **`DONE`** — `DEC-165`; closure `docs/handoff/Wave-3-41.md`; cross-opportunity list + single-artifact delete, image `piq/webapi:3.3.54` |
 | `Stage-3-Wave-3.40` | Data — the catalog viewer (`WI-0220`) | **`DONE`** — `DEC-164`; closure `docs/handoff/Wave-3-40.md`; list + preview + download, image `piq/webapi:3.3.52` |

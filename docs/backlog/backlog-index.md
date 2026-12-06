@@ -173,6 +173,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.40` | The Catalog Viewer | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.41` | The Administrator's Catalog | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.42` | The Collapse Control and the Tables | `EPIC-106`, `EPIC-105` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.43` | The Fix That Reached the Browser | `EPIC-106`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3126,6 +3127,35 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.43: The Fix That Reached the Browser (`EPIC-106`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.43` — opened 2026-12-06 on the lead's second report that the collapse control was still in the
+same place and still not working, after `WAVE-3.42` was declared done; entry item `WI-0224`, last allocated `WI-0223`. It records a
+**delivery defect**, not a code one.
+*Focus*: make a fixed bundle actually reach the reader. **No schema, package or capability change.**
+*Wave Status*: `DONE` — `WI-0224` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.43.md`). Release **0 warnings / 0 errors**; unit **805 / 0**; integration **193 / 0**; render **18 routes / 120
+assertions** as `admin`, **17 / 114** as `pm`, **16 / 88** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.56`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0224` | `P2` | The client bundle is served no-cache, so a fixed asset cannot be tested stale | `DONE` |
+
+#### Why the fix was invisible
+
+* `WI-0224` | `P2` | **The delivery gap**
+  * *Cause*: the bundle's assets are **unversioned** (`css/app.css`, `js/piq-collapse.js`, `dotnet.wasm`) and `UseStaticFiles` sent
+    **no `Cache-Control`**, so a browser applied heuristic caching and could keep the previous build across a reload. Worse, a
+    **Blazor WebAssembly tab keeps the JS module it loaded until the page itself is reloaded**: in-app navigation and a warm tab run the
+    old module no matter what the server now serves. `WAVE-3.42` verified a **fresh** browser context (the render check), which is why it
+    passed while the lead's tab did not.
+  * *Fix*: `ClientBundleHosting` sets `Cache-Control: no-cache, must-revalidate` on every static response (the ETag keeps revalidation
+    cheap), and the record states the operational rule: after a deploy, **reload the page** — in-app navigation is not a reload. Verified on
+    the running host: the shell, `css/app.css` and `js/piq-collapse.js` all answer `no-cache, must-revalidate`.
+  * *Status*: `DONE` (WAVE-3.43, 2026-12-06)
+  * *Evidence*: the header change; live probe of the three responses; the gates are unchanged and green; image `piq/webapi:3.3.56`.
 
 ---
 ### WAVE-3.42: The Collapse Control and the Tables (`EPIC-106`, `EPIC-105`)
