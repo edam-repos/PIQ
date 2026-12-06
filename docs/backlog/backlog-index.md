@@ -174,6 +174,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.41` | The Administrator's Catalog | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.42` | The Collapse Control and the Tables | `EPIC-106`, `EPIC-105` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.43` | The Fix That Reached the Browser | `EPIC-106`, `EPIC-104` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.44` | Which Bundle Is This Tab Running | `EPIC-106`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3127,6 +3128,46 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.44: Which Bundle Is This Tab Running (`EPIC-106`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.44` — opened 2026-12-06 on the lead's third report that the collapse control was still wrong on
+the "Screening workbench · 1 Recorded opportunities" panel; entry item `WI-0225`, last allocated `WI-0224`. It is a **diagnosis** wave with
+one product change: the bundle now says which build it is.
+*Focus*: prove what the deployed page does, and make a stale tab impossible to confuse with a broken fix. **No schema, package or
+capability change.**
+*Wave Status*: `DONE` — `WI-0225` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.44.md`). Release **0 warnings / 0 errors**; unit **805 / 0**; integration **193 / 0**; render **18 routes / 120
+assertions** as `admin`, **17 / 114** as `pm`, **16 / 88** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.57`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0225` | `P2` | The shell carries its build marker, and the stylesheet is versioned | `DONE` |
+
+#### What the page really does
+
+A temporary diagnostic on `/workbench/screening` read the first zone ("Recorded opportunities") in a fresh browser and reported:
+
+```
+cls=piq-zone piq-zone-wide; pos=relative; togglePos=absolute; top=9.6px; right=9.6px;
+rightGap=11; topGap=11; title=Recorded opportunities
+after click: state=true; aria=false; children=HEADER:37,DIV:0,BUTTON:0,P:0,DIV:0,P:0
+```
+
+So the control **is** an icon, **is** 11 px from the panel's right edge and 11 px from its top (the title's line), and a click collapses the
+body to zero height. The deployment is correct; the lead's tab was running the previous bundle (a Blazor WebAssembly tab keeps the module
+it loaded until the page reloads).
+
+#### What changed
+
+* `WI-0225` | `P2` | **A marker and a versioned stylesheet**
+  * *Description*: `<html>` carries `data-piq-build="3.3.57"`, Settings → About shows it as **Bundle build**, and the stylesheet link is
+    `css/app.css?v=3.3.57` so a reload cannot reuse a heuristic-cached copy. With those, "the tab is stale" is a fact a reader can read, not
+    a hypothesis.
+  * *Status*: `DONE` (WAVE-3.44, 2026-12-06)
+  * *Evidence*: the marker in the served shell; the versioned link; the About row; `PiqThemeContractTests` asserts both attributes; image
+    `piq/webapi:3.3.57`.
 
 ---
 ### WAVE-3.43: The Fix That Reached the Browser (`EPIC-106`, `EPIC-104`)

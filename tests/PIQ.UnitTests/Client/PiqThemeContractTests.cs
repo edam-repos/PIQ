@@ -32,7 +32,10 @@ public sealed class PiqThemeContractTests
         var shell = Shell;
 
         // No JavaScript, no storage: light. The attribute is on <html> so the stylesheet sees it before anything paints.
-        Assert.Contains("<html lang=\"en\" data-theme=\"light\">", shell, StringComparison.Ordinal);
+        // WAVE-3.44 (WI-0225): the shell also carries the build marker, so the theme contract asserts the attribute rather than the
+        // whole tag; a stale tab is then distinguishable from a broken fix.
+        Assert.Contains("data-theme=\"light\"", shell, StringComparison.Ordinal);
+        Assert.Contains("data-piq-build=\"", shell, StringComparison.Ordinal);
         Assert.Contains("content=\"#f6f8fa\"", shell, StringComparison.Ordinal);
 
         // The inline script is in the head, reads the same key the module writes, and defaults a missing or refused

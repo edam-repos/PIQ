@@ -180,6 +180,7 @@
     private bool wasOpen;
     private IReadOnlyList<PiqDataSource>? connectorSources;
     private string? connectorProblem;
+    private string bundleBuild = "unknown";
     private RefreshPolicyState? refreshPolicy;
     private string? traceProblem;
 
@@ -236,6 +237,17 @@
             }
 
             await LoadConnectorsAsync();
+
+            // WAVE-3.44 (WI-0225): the shell carries its build marker, so a reader can see which bundle a tab is running. A stale
+            // tab is otherwise indistinguishable from a broken fix.
+            try
+            {
+                bundleBuild = await Javascript.InvokeAsync<string>("eval", "document.documentElement.dataset.piqBuild ?? 'unknown'") ?? "unknown";
+            }
+            catch (JSException)
+            {
+                bundleBuild = "unknown";
+            }
         }
         else if (!IsOpen)
         {

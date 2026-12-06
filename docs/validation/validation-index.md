@@ -3730,3 +3730,21 @@ digital-memory records with it. **No table, migration, package or capability cha
 * **No service worker exists**, so a hard reload is sufficient once the header is in place; the trap was the absent cache directive and
   the long-lived tab, not an offline cache.
 * **The assets stay unversioned**: cache-busting by query string is the alternative if a future host wants long-lived caching.
+
+## WAVE-3.44 · Work Item `WI-0225` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.44` — the lead reported the control still misplaced and inert on "Screening workbench · 1 Recorded opportunities".
+
+| Claim | Evidence |
+| :--- | :--- |
+| The deployed control is an icon at the panel's right edge on the title line | fresh-browser diagnostic on `/workbench/screening`: `pos=relative`, `togglePos=absolute`, `top=9.6px`, `right=9.6px`, `rightGap=11`, `topGap=11`, title *"Recorded opportunities"* |
+| It collapses the panel | the same diagnostic clicked it: `state=true`, `aria=false`, and the body children collapsed to `0` height |
+| The shell says which bundle it is | served shell carries `data-piq-build="3.3.57"`; the stylesheet is `css/app.css?v=3.3.57`; Settings → About shows **Bundle build** |
+| A stale tab is now distinguishable | `PiqThemeContractTests` asserts the marker and the theme attribute; the record tells the reader to compare the About build with the image tag |
+| Gates | unit **805 / 0**, integration **193 / 0**, render **admin 18 / 120**, `pm` 17 / 114, `analyst` 16 / 88, smoke **14 claims**, seam **7** |
+
+### Limits
+
+* **A stale tab cannot be fixed from the server**: a loaded Blazor WebAssembly app keeps its module until the page reloads. The marker makes
+  that visible; it does not force it.
+* **The diagnostic route was temporary** and was removed after its numbers were recorded.
