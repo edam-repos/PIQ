@@ -160,3 +160,29 @@ public sealed record OpportunityRefresh(
     int StatementRows,
     int SegmentRows,
     IReadOnlyList<string> Refused);
+
+/// <summary>
+/// One calendar year of a backfill (<c>WAVE-3.28</c>, <c>DEC-152</c>): the window asked for and the rows it wrote, with the
+/// provider's reason when it was refused.
+/// </summary>
+/// <param name="Year">Calendar year.</param>
+/// <param name="From">First session requested.</param>
+/// <param name="To">Last session requested.</param>
+/// <param name="Rows">Rows the year contributed.</param>
+/// <param name="Refusal">The provider's reason when the year was refused.</param>
+public sealed record BarBackfillYear(int Year, DateOnly From, DateOnly To, int Rows, string? Refusal = null);
+
+/// <summary>What one backfill wrote (<c>DEC-152</c>).</summary>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Ticker the history belongs to.</param>
+/// <param name="Years">Span requested, after clamping.</param>
+/// <param name="RowsWritten">Rows written in total.</param>
+/// <param name="PerYear">Per-year detail, oldest first.</param>
+/// <param name="Refused">One reason per refused year.</param>
+public sealed record BarBackfill(
+    Guid OpportunityId,
+    string Symbol,
+    int Years,
+    int RowsWritten,
+    IReadOnlyList<BarBackfillYear> PerYear,
+    IReadOnlyList<string> Refused);

@@ -3360,3 +3360,21 @@ The shell's reserved width moves from `padding-right` on the shell to `padding-r
 **Rationale.** The platform's analytics are honest but empty without reported facts; a single explicit refresh turns a bare ticker into a documented one through the code that already exists, without turning the scheduler on in a group that is a deployment check rather than a deployment (`DEC-118`, `WI-0160`). Making it a route rather than a config flag keeps the act visible and attributable.
 
 **Consequences.** `IOpportunityRefreshService` and its result model join `PIQ.Application`; `OpportunityEndpoints` gains the route; the client gains `RefreshOpportunityAsync` and a **Refresh this ticker** action on the opportunity detail page for a principal holding `Opportunity.Update`. The integration suite proves 401/403/404 without a network call; the 200 path is proved against the running host, where it should finally put reported periods and segments in the store. `DEC-090`'s write posture is unchanged — the client already writes onboarding, the archive lifecycle and the thesis.
+
+### DEC-152 — Bulk history is a backfill through the provider the platform already holds, chunked by year
+
+*Date*: 2026-12-06 (`WAVE-3.28`) · *Status*: Accepted (Level-1 direction, human lead — "work on WI-0136" after the store was shown holding 90 days of bars against 77 reported periods)
+
+**Context.** `WI-0136` was written as a **procurement**: "10+ years of EOD needs a dataset the platform does not procure today … a data-source decision (terms, licence, cost, retention)". It has since become clear that the connector the platform already runs declares a **backfill** capability: the Yahoo chart endpoint answers any date range under the terms version already recorded (`yahoo-public-terms-2026-11`), and the platform's own ingestion, fingerprints and provenance need no new source. Procuring a second vendor would add licence and cost before the existing one has been used for what it declares.
+
+**Decision.**
+
+1. **No new vendor and no new licence.** Bulk history is read from the market-data providers that declare `ProviderCapability.Backfill`, through `GetDailyBarsAsync(TradeBarRequest(from, to))` — the same request, path and terms the end-of-day job uses.
+2. **A backfill is chunked by calendar year**, one ingest per year, so a refusal costs one year rather than the run, the request count is visible, and each year's rows are counted and returned. A chunk that fails is reported and the backfill continues.
+3. **It is an explicit action on one tracked ticker**: `POST /api/opportunities/{id}/backfill?years=N` under `Opportunity.Update`, `years` 1–10 (default 5). It is not a scheduler, and it does not fill statements, segments or the snapshot — those belong to the refresh (`DEC-151`).
+4. **The write is the single ingestion path**, with `JobId = "backfill:{principal}"`; idempotency is the ingestion fingerprints, so a second backfill of an unchanged range writes nothing.
+5. **No new table, migration, package or capability.** Coverage is a consequence of the rows, not a stored bookmark; the answer names the years and the counts it wrote.
+
+**Rationale.** `WI-0136`'s blocker was procurement, and procurement was the wrong answer while a declared capability sat unused. Chunking keeps the free tier safe without a scheduler and keeps the operator's request visible: five years is five calls, five numbers and five refusals at worst.
+
+**Consequences.** `IBarBackfillService`/`BarBackfillResult` join `PIQ.Application`; `OpportunityEndpoints` gains the route; the client gains `BackfillHistoryAsync` and a **Backfill history** control on the detail page gated on `Opportunity.Update`. Unit facts pin the chunking and the empty-provider refusal; integration pins 401/403/404/400; the host probe proves five years of bars land in the store. `WI-0136` becomes `DONE` when that evidence exists, and `WI-0212` (cadence by subscription) is the natural follow-on because a backfill is exactly the act a tier budget must bound.

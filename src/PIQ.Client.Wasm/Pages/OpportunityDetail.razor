@@ -44,6 +44,25 @@ else if (item is { } opportunity)
                         @onclick="RefreshAsync">
                     @(refreshing ? "Refreshing…" : "Refresh this ticker")
                 </button>
+
+                @* WAVE-3.28 (DEC-152): years of history, one calendar year per request, from the provider that declares a
+                   backfill capability. *@
+                <label class="piq-backfill-span">
+                    <span class="piq-muted">History</span>
+                    <select data-action="backfill-years" @bind="backfillYears" disabled="@backfilling">
+                        <option value="1">1 year</option>
+                        <option value="3">3 years</option>
+                        <option value="5">5 years</option>
+                        <option value="10">10 years</option>
+                    </select>
+                </label>
+                <button type="button"
+                        class="piq-button"
+                        data-action="backfill-history"
+                        disabled="@backfilling"
+                        @onclick="BackfillAsync">
+                    @(backfilling ? "Backfilling…" : "Backfill history")
+                </button>
             }
         </div>
     </header>
@@ -56,6 +75,16 @@ else if (item is { } opportunity)
     @if (refreshNote is not null)
     {
         <p class="piq-muted piq-refresh-note">@refreshNote</p>
+    }
+
+    @if (backfillProblem is not null)
+    {
+        <p class="piq-absent piq-backfill-problem" role="alert">@backfillProblem</p>
+    }
+
+    @if (backfillNote is not null)
+    {
+        <p class="piq-muted piq-backfill-note">@backfillNote</p>
     }
 
     <section class="piq-panel">
@@ -99,6 +128,11 @@ else if (item is { } opportunity)
     private bool refreshing;
     private string? refreshProblem;
     private string? refreshNote;
+
+    private bool backfilling;
+    private int backfillYears = 5;
+    private string? backfillProblem;
+    private string? backfillNote;
 
     /// <summary>Canonical opportunity identifier from the route.</summary>
     [Parameter]
@@ -198,6 +232,48 @@ else if (item is { } opportunity)
         finally
         {
             refreshing = false;
+        }
+    }
+
+    /// <summary>
+    /// Backfills years of daily history for this ticker (<c>WAVE-3.28</c>, <c>DEC-152</c>) and reports the rows each year
+    /// wrote. A refused year is named rather than the whole run failing; one action, one diagnostics group (<c>DEC-147</c>).
+    /// </summary>
+    /// <returns>Nothing; the outcome is shown beneath the header.</returns>
+    private async Task BackfillAsync()
+    {
+        backfilling = true;
+        backfillProblem = null;
+        backfillNote = null;
+
+        using var activity = Diagnostics.BeginActivity($"Backfill {item?.Symbol ?? "ticker"}");
+
+        try
+        {
+            var answer = await Api.BackfillHistoryAsync(OpportunityId, backfillYears);
+
+            if (!answer.IsSuccess || answer.Value is not { } backfilled)
+            {
+                backfillProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without reading the history.";
+                return;
+            }
+
+            var perYear = string.Join(", ", backfilled.PerYear.Select(year => $"{year.Year}: {year.Rows}"));
+            var written = string.Format(
+                CultureInfo.InvariantCulture,
+                "Backfilled {0}: {1} row(s) — {2}.",
+                backfilled.Symbol,
+                backfilled.RowsWritten,
+                perYear);
+
+            backfillNote = backfilled.Refused.Count == 0
+                ? written
+                : written + " Refused: " + string.Join("; ", backfilled.Refused);
+        }
+        finally
+        {
+            backfilling = false;
         }
     }
 }

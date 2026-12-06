@@ -593,10 +593,11 @@ $archiveRoutes = @(
 $refreshAssertions = if ($canArchive) {
     @(
         @{ type = 'count'; selector = '[data-action=refresh-ticker]'; atLeast = 1; description = 'the detail page offers the refresh to a principal holding Opportunity.Update (DEC-151)' }
+        @{ type = 'count'; selector = '[data-action=backfill-history]'; atLeast = 1; description = 'the detail page offers the history backfill to a principal holding Opportunity.Update (DEC-152)' }
     )
 } else {
     @(
-        @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=refresh-ticker]').length"; equals = 0; description = 'an account without Opportunity.Update is offered no refresh action' }
+        @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=refresh-ticker]').length + document.querySelectorAll('[data-action=backfill-history]').length"; equals = 0; description = 'an account without Opportunity.Update is offered no refresh or backfill action' }
     )
 }
 

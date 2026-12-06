@@ -3363,3 +3363,27 @@ The refresh reported `segmentRows = 0` with no refusal: the payload was fetched 
 | Gates | unit **778 / 0**, integration **170 / 0**, smoke **14 claims** |
 
 **Image**: `piq/webapi:3.3.34`.
+
+## WAVE-3.28 · Work Item `WI-0136` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.28` — opened by `DEC-152` (accepted) on the lead's "work on WI-0136". *Scope*: years of daily
+history for one tracked ticker, read from the provider that already declares a **backfill** capability and written through the
+single ingestion path, one calendar year per request. **No new vendor, licence, table, migration, package or capability.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| A principal holding `Opportunity.Update` backfills a ticker and sees each year | host probe: `pm` posted `/api/opportunities/{MSFT}/backfill?years=5` — **200** with `rowsWritten = 1168` and no refusal: 2022 **251**, 2023 **250**, 2024 **252**, 2025 **250**, 2026 **165** (to the session date) |
+| The history is in the store, through ingestion | `TradeBars` for MSFT went from 68 to **1236**; the provenance names `backfill:{principal}` |
+| A refused year costs one year, not the run | the service catches per window, records the reason in that year's row and continues; unit facts pin the windows and the clamp |
+| The span is bounded | `years` outside 1–10 is **400** with the reason; 0/absent means five; unit facts: 0 → 5, −3 → 5, 99 → 10, 1 → 1 |
+| The route is refused to the wrong caller | `BarBackfillRouteTests`: anonymous **401**, `analyst` **403**, unknown id **404**, `years=99` **400** (integration **174**) |
+| The client offers the action only to an account that can track | `BarBackfillTests`: the POST path with `?years=3`, no body, the per-year binding; render **15 routes / 105 assertions** as `pm` (light and dark) with the control, **14 / 81** as `analyst` without it |
+| Idempotency | the write is the ingestion fingerprints; a second backfill of an unchanged range writes nothing |
+
+### Limits
+
+* **The provider's own history bound is the limit**: the chart endpoint decides how far back it serves; a year it refuses is
+  named in the answer rather than assumed.
+* **No coverage bookmark**: what is covered is what the rows say; there is no stored range to drift from the facts.
+* **History is bars only** — statements, segments and the snapshot remain the refresh's (`DEC-151`).
+* **`WI-0212` (cadence by subscription) is the natural follow-on**: a backfill is exactly the act a free-tier budget must bound.

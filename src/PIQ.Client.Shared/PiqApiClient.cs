@@ -193,6 +193,38 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
     /// <summary>
+    /// Backfills years of daily history for one ticker (<c>WAVE-3.28</c>, <c>DEC-152</c>): posts to
+    /// <c>POST /api/opportunities/{id}/backfill?years=N</c>, which reads one calendar year per call through the provider that
+    /// declares a backfill capability and answers the rows each year wrote. A refused year is reported, not fatal.
+    /// </summary>
+    /// <param name="opportunityId">The tracked ticker whose history is read.</param>
+    /// <param name="years">Span in years, 1 to 10; five when not chosen.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>What was written, or the platform's reason.</returns>
+    public async Task<PiqResult<BarBackfill>> BackfillHistoryAsync(
+        Guid opportunityId,
+        int years,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<BarBackfill>.Failure(0, "Not signed in. Sign in to backfill history.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"api/opportunities/{opportunityId}/backfill?years={years}");
+
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<BarBackfill, BarBackfill>(
+                request,
+                (statusCode, body) => PiqResult<BarBackfill>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+    /// <summary>
     /// Reads which data sources this host can use (<c>WAVE-3.27</c> refinement, <c>WI-0209</c>): provider, categories, whether
     /// its configuration is present and the provenance feed. No credential is exposed.
     /// </summary>

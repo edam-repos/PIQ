@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.27-Refinement` |
-| **Wave range covered** | `WAVE-3.27` — the refinement of the refresh wave, opened 2026-12-05 on the lead's "work on WI-0207"; item `WI-0209` |
-| **Work-item range** | `WI-0209` (delivered). `WI-0207` is now one operator line (set `SEC_USER_AGENT`); `WI-0208` and the purge (`WI-0196`) remain `PROPOSED` |
-| **Wave status** | **`DONE`** — `WAVE-3.27` refined: every connector reaches the router (a `TryAdd` defect had hidden the SEC, FRED and the news feeds from `Resolve`), and the app names each data source with whether it is configured (2026-12-05). **No wave is defined ahead**: `WI-0207` needs the operator's `SEC_USER_AGENT`, `WI-0208` a working quote source, the purge `DEC-152`. Stages 1–3 remain closed: **53 waves, 166 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.28` |
+| **Wave range covered** | `WAVE-3.28` — single wave, opened 2026-12-06 by `DEC-152` (accepted) on the lead's "work on WI-0136"; entry item `WI-0136` |
+| **Work-item range** | `WI-0136` (delivered). `WI-0212` (cadence by subscription) is newly `PROPOSED`; `WI-0196` (purge, `DEC-153`) and `WI-0212` remain the open set |
+| **Wave status** | **`DONE`** — `WAVE-3.28` reads years of daily history for one tracked ticker from the provider that already declares a backfill capability, one calendar year per request, through the single ingestion path (`DEC-152`, 2026-12-06). **No wave is defined ahead**: `WI-0212` needs its decision, the purge (`WI-0196`, `DEC-153`) needs `Administration.Manage` sign-off. Stages 1–3 remain closed: **54 waves, 167 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **The host names its data sources — and every connector now reaches the router** (`WI-0209`): `GET /api/connectors` (`Opportunity.Read`) lists each source with its categories, configured flag and provenance feed, and Settings gains a **Data sources** section, so a missing kind of fact has a visible reason · the read exposed a composition defect: `AddPiqConnectors` used `TryAdd` for `IConnectorProvider`, which keeps only the first registration, so the router saw Yahoo alone and the SEC, FRED, Finnhub and RSS were invisible to `Resolve`/`ResolveAll`; every connector now registers with `AddSingleton` · controlled probe: with `SEC_USER_AGENT` set the SEC reads **configured**, removed it reads not configured (no SEC request made; state restored) · **1 registration + 3 unit + 2 integration facts**, render **15 routes / 104 assertions** as `pm` (SEC `data-configured=false`, Yahoo `true`) and **14 / 81** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.29` |
-| **Next work item** | **`WI-0136`** — bulk historical end-of-day ingestion: the platform now holds one quarter of MSFT statements, twelve product segments and a snapshot, but only 90 days of bars; years of series are what the backtest, the risk model and the analogue search need. Then the purge (`WI-0196`, `DEC-152`) |
+| **Completed in this session** | **Bulk history through the provider already held** (`WI-0136`, `DEC-152`): `IBarBackfillService` resolves the provider by `ProviderCapability.Backfill`, asks for one calendar year per call (span clamped 1–10, default 5) and ingests each year with `JobId = "backfill:{principal}"`, reporting per-year rows and naming refused years; `POST /api/opportunities/{id}/backfill?years=N` under `Opportunity.Update`; `BackfillHistoryAsync` and **Backfill history** with a year selector on the detail page; **4 unit + 4 integration facts**, render **15 routes / 105 assertions** as `pm` and **14 / 81** as `analyst`, smoke **14 claims**, image `piq/webapi:3.3.35` · probe on MSFT: **200**, **1168 rows** over five years (2022: 251 … 2026: 165), store **1236 bars** · **no new vendor, licence, table, migration, package or capability** |
+| **Next work item** | **`WI-0212`** — the refresh cadence and budget that follow the subscription, free tier by default (`PROPOSED`; the analysis is in the backlog). A ten-year backfill is ten provider calls, so this is the act the budget must bound. Alternative: the purge (`WI-0196`, `DEC-153`) when a deletion path is wanted |
 
 ---
 
@@ -106,8 +106,8 @@ pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed �
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
 pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 14 routes / 81 assertions, exit 0 (light, analyst)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 15 routes / 104 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 104 assertions, exit 0 (dark)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 15 routes / 105 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 105 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
 
@@ -591,6 +591,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.28` | Data — bulk history through the provider already held (`WI-0136`) | **`DONE`** — `DEC-152`; closure `docs/handoff/Wave-3-28.md`; API + page, image `piq/webapi:3.3.35` |
 | `Stage-3-Wave-3.27-Refinement` | Data — the host names its data sources (`WI-0209`) | **`DONE`** — `DEC-151` executed; record `docs/handoff/Wave-3-27-Refinement.md`; API + Settings, image `piq/webapi:3.3.29` |
 | `Stage-3-Wave-3.27` | Data — a tracked ticker can be refreshed (`WI-0206`) | **`DONE`** — `DEC-151`; closure `docs/handoff/Wave-3-27.md`; API + page, image `piq/webapi:3.3.28` |
 | next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-29-Kickoff.md` |

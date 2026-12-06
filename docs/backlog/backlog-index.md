@@ -159,6 +159,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.25` | The Thesis Moves Through Its Lifecycle | `EPIC-111`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.26` | The Rest of the Thesis Document | `EPIC-111`, `EPIC-106` | 3 | `DONE` |
 | **Stage 3** | `WAVE-3.27` | A Tracked Ticker Can Be Refreshed | `EPIC-111`, `EPIC-103`, `EPIC-105` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.28` | Bulk History Through the Provider Already Held | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
 
 ---
 
@@ -2751,6 +2752,40 @@ should be configurable and if no info is given the free tier is used as the base
   * *Trigger*: the first host that runs the scheduler, or the next time the free tier's limits are hit by hand.
 
 ---
+### WAVE-3.28: Bulk History Through the Provider Already Held (`EPIC-111`, `EPIC-103`)
+
+*Session Context*: `Session: Stage-3-Wave-3.28` — single wave, opened 2026-12-06 by `DEC-152` (accepted) on the lead's
+"work on WI-0136"; entry item `WI-0136`, last allocated `WI-0212`.
+*Focus*: years of end-of-day history for one tracked ticker, read from the market-data provider that already declares a
+**backfill** capability and written through the single ingestion path, **chunked by calendar year** so a refusal costs one year
+and the request count stays visible. **No new vendor, licence, table, migration, package or capability.**
+*Wave Status*: `DONE` — `WI-0136` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-3-28.md`). Release **0 warnings / 0 errors**; unit **782 passed / 0 failed**; integration **174 passed / 0 failed**; render check **15 routes / 105 assertions** as `pm` (**14 / 81** as `analyst`); image `piq/webapi:3.3.35`; seam **7 checks, exit 0**. The probe backfilled MSFT five years: **1168 rows** (2022: 251 … 2026: 165), no refusals, **1236** bars in the store.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0136` | `P2` | A tracked ticker's history can be backfilled, year by year | `DONE` |
+
+#### The backfill (`DEC-152`)
+
+* `WI-0136` | `P2` | **Bulk history, chunked by year**
+  * *Description*: `POST /api/opportunities/{id}/backfill?years=N` under `Opportunity.Update` (`years` 1–10, default 5)
+    resolves the provider that declares `ProviderCapability.Backfill`, asks for one calendar year at a time, ingests each
+    payload with `JobId = "backfill:{principal}"`, and returns the rows each year wrote plus the reasons any year was
+    refused. The client gains `BackfillHistoryAsync` and a **Backfill history** control on the detail page for a principal
+    holding `Opportunity.Update`.
+  * *Acceptance Criteria*: `pm`/`admin` backfill a tracked ticker and the answer reports per-year counts; the store gains the
+    bars for those years, through ingestion and attributed to the actor; a refused year is reported and the others still run;
+    `years` outside 1–10 is 400, an unknown id 404, an `analyst` 403, anonymous 401; a repeat backfill of an unchanged range
+    writes nothing; no new table, migration, package or capability.
+  * *Status*: `DONE` (WAVE-3.28, 2026-12-06)
+  * *Evidence*: `IBarBackfillService`/`BarBackfillService` (calendar-year windows, clamped 1–10, provider resolved by
+    `ProviderCapability.Backfill`), `POST /api/opportunities/{id}/backfill?years=N` under `Opportunity.Update`,
+    `PiqApiClient.BackfillHistoryAsync` and **Backfill history** with a year selector on the detail page gated on the
+    capability; **4 unit + 4 integration facts**; render **15 / 105** as `pm` (**14 / 81** as `analyst`); probe on MSFT:
+    **1168 rows** over five years, **1236** bars in the store; image `piq/webapi:3.3.35`. Full evidence:
+    `docs/validation/validation-index.md` § `WAVE-3.28`.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
@@ -2868,6 +2903,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.25: The Thesis Moves Through Its Lifecycle (`DEC-150` -> WI-0202)
       └── WAVE-3.26: The Rest of the Thesis Document (`DEC-150` -> WI-0203..WI-0205)
       └── WAVE-3.27: A Tracked Ticker Can Be Refreshed (`DEC-151` -> WI-0206)
+      └── WAVE-3.28: Bulk History Through the Provider Already Held (`DEC-152` -> WI-0136)
 ```
 
 ---

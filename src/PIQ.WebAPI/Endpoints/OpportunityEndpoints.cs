@@ -141,6 +141,38 @@ public static class OpportunityEndpoints
                 "Restores an archived ticker: it returns to the list and is polled again, with the same identifier. " +
                 "A repeat call is a no-op. Requires the Opportunity.Update capability.");
 
+        // WAVE-3.28 (DEC-152): years of history for one ticker, read from the provider that declares a backfill capability,
+        // one calendar year per call, so a refusal costs one year and each year's rows are reported.
+        opportunities.MapPost("/{opportunityId:guid}/backfill", async (
+                Guid opportunityId,
+                int? years,
+                HttpContext http,
+                IBarBackfillService backfill,
+                CancellationToken cancellationToken) =>
+            {
+                var requested = years ?? BarBackfillService.DefaultYears;
+
+                if (requested < BarBackfillService.MinimumYears || requested > BarBackfillService.MaximumYears)
+                {
+                    return Results.Problem(
+                        title: "The history span must be between 1 and 10 years.",
+                        detail: $"Requested {requested} years; a backfill asks for one calendar year at a time and accepts " +
+                                $"{BarBackfillService.MinimumYears} to {BarBackfillService.MaximumYears}.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                var result = await backfill
+                    .BackfillAsync(opportunityId, requested, Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result is null ? OpportunityNotFound(opportunityId) : Results.Ok(result);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityUpdate)
+            .WithName("BackfillOpportunityHistory")
+            .WithSummary(
+                "Reads years of daily history for one tracked ticker from the provider that declares a backfill capability, " +
+                "one calendar year at a time, and reports the rows each year wrote. A refused year is reported rather than " +
+                "failing the others. Requires the Opportunity.Update capability.");
         // WAVE-3.27 (DEC-151): the hosted group runs no scheduler and onboarding reads only the identity and the bars, so a
         // ticker would stay a bare quote. This route fills its record through the same connectors and the same single
         // ingestion path the scheduled jobs use, one ticker at a time, and reports what each source wrote.
