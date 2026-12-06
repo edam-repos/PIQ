@@ -186,3 +186,35 @@ public sealed record BarBackfill(
     int RowsWritten,
     IReadOnlyList<BarBackfillYear> PerYear,
     IReadOnlyList<string> Refused);
+
+/// <summary>
+/// The refresh policy the host runs under (<c>WI-0212</c>, <c>DEC-154</c>): the tier, its day and month ceilings, what is
+/// recorded in the current windows and whether one more refresh would be admitted.
+/// </summary>
+/// <param name="Subscription">Tier in force.</param>
+/// <param name="IsDefaulted">Whether the free defaults applied because no tier was configured.</param>
+/// <param name="CallsPerDay">Daily ceiling, or zero for unlimited.</param>
+/// <param name="CallsPerMonth">Monthly ceiling, or zero for unlimited.</param>
+/// <param name="CadenceHours">Cadence a scheduler should use.</param>
+/// <param name="DayUsed">Calls recorded today.</param>
+/// <param name="DayRemaining">Calls still allowed today, or -1 for unlimited.</param>
+/// <param name="MonthUsed">Calls recorded this month.</param>
+/// <param name="MonthRemaining">Calls still allowed this month, or -1 for unlimited.</param>
+/// <param name="DayRenewsAt">When today's window resets.</param>
+/// <param name="MonthRenewsAt">When this month's window resets.</param>
+/// <param name="Allowed">Whether one more refresh would be admitted now.</param>
+/// <param name="Reason">Why it would not, or <c>null</c>.</param>
+public sealed record RefreshPolicyState(
+    string Subscription,
+    bool IsDefaulted,
+    int CallsPerDay,
+    int CallsPerMonth,
+    double CadenceHours,
+    long DayUsed,
+    long DayRemaining,
+    long MonthUsed,
+    long MonthRemaining,
+    DateTimeOffset DayRenewsAt,
+    DateTimeOffset MonthRenewsAt,
+    bool Allowed,
+    string? Reason);

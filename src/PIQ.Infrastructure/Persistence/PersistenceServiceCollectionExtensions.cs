@@ -50,6 +50,7 @@ public static class PersistenceServiceCollectionExtensions
 
         // Repository services over the system of record (WAVE-1.3). Scoped, because each one holds the
         // request's unit of work: a singleton over a DbContext breaks host validation only at resolution time.
+        services.TryAddScoped<IRefreshPolicy, RefreshPolicyService>();
         services.TryAddScoped<IOpportunityRepository, OpportunityRepository>();
         services.TryAddScoped<IOpportunityLifecycleRepository, OpportunityLifecycleRepository>();
         services.TryAddScoped<IThesisRepository, ThesisRepository>();

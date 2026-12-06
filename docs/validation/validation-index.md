@@ -3387,3 +3387,27 @@ single ingestion path, one calendar year per request. **No new vendor, licence, 
 * **No coverage bookmark**: what is covered is what the rows say; there is no stored range to drift from the facts.
 * **History is bars only** — statements, segments and the snapshot remain the refresh's (`DEC-151`).
 * **`WI-0212` (cadence by subscription) is the natural follow-on**: a backfill is exactly the act a free-tier budget must bound.
+
+## WAVE-3.29 · Work Item `WI-0212` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.29` — opened by `DEC-154` (accepted) on the lead's "work on wi-0212". *Scope*: one policy that maps a
+subscription tier to a daily and monthly ceiling on refresh calls and a cadence, the **free tier by default**, enforced before
+a provider is contacted and reported in the app. **No new table, migration, package or capability.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| Absent or unknown tier ⇒ the free defaults | `RefreshPolicyTests`: no `Refresh:Subscription` ⇒ `Developer`, `IsDefaulted`, 10/day, 100/month, 24 h; `"Platinum"` ⇒ the same, not a failure |
+| A named tier raises the ceiling and shortens the cadence | `RefreshPolicyTests`: `professional` ⇒ 500/day, 5 000/month, 1 h; `Refresh:Tiers:Developer:CallsPerDay=42` overrides the named tier |
+| The ceiling is enforced before a provider is asked | the free-tier probe refused a ten-year backfill: *"The Developer tier allows 10 refresh calls a day and 10 are recorded; this act needs 10 and the day's budget renews at 2026-12-07 00:00:00Z."* — and a one-year request was refused for the same spent budget |
+| Raising the tier admits the act | recreated with `REFRESH_SUBSCRIPTION=Professional`: the policy read `tier=Professional (not defaulted), day 10/500, month 66/5000, cadence 1 h`, and a one-year backfill wrote **72 rows** with no refusal |
+| The budget is counted from what is recorded | `RefreshPolicyService` counts `ConnectorIngestionRuns` inside the UTC day and month windows — no new table |
+| It is reported to a reader | `RefreshPolicyRouteTests`: anonymous **401**, `analyst` **200** with `subscription`/`callsPerDay`/`allowed` (integration **176**); the Settings **Data sources** dialog shows `Refresh tier` with `data-tier` (render **15 / 106** as `pm`, **14 / 82** as `analyst`) |
+| The host can be told its tier | `compose.hosted.yaml` forwards `REFRESH_SUBSCRIPTION` (empty ⇒ free); `appsettings.json` carries `"Refresh": { "Subscription": "Developer" }` |
+
+### Limits
+
+* **Cadence is reported, not yet scheduled**: the hosted group runs no scheduler; deriving the Hangfire schedule from
+  `Cadence` is the follow-on (`WI-0160`).
+* **The budget counts provider calls, not refresh acts**: a backfill of five years spends five.
+* **A tier change needs a restart** — configuration, not a live toggle.
+* **The free tier is `Developer`** (the lowest level): a host that says nothing behaves like it, deliberately.

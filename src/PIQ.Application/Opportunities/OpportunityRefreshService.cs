@@ -58,6 +58,7 @@ public sealed class OpportunityRefreshService : IOpportunityRefreshService
     private readonly IOpportunityRepository _opportunities;
     private readonly IConnectorProviderRegistry _registry;
     private readonly ICanonicalIngestionService _ingestion;
+    private readonly IRefreshPolicy _policy;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OpportunityRefreshService> _logger;
 
@@ -65,24 +66,28 @@ public sealed class OpportunityRefreshService : IOpportunityRefreshService
     /// <param name="opportunities">Read side, for the symbol the providers are asked about.</param>
     /// <param name="registry">Capability router over the configured connectors.</param>
     /// <param name="ingestion">The single write path.</param>
+    /// <param name="policy">Tier budget that decides whether the refresh may call a provider at all (DEC-154).</param>
     /// <param name="timeProvider">Clock for the bar window.</param>
     /// <param name="logger">Logger for refusals and provider failures.</param>
     public OpportunityRefreshService(
         IOpportunityRepository opportunities,
         IConnectorProviderRegistry registry,
         ICanonicalIngestionService ingestion,
+        IRefreshPolicy policy,
         TimeProvider timeProvider,
         ILogger<OpportunityRefreshService> logger)
     {
         ArgumentNullException.ThrowIfNull(opportunities);
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(ingestion);
+        ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
 
         _opportunities = opportunities;
         _registry = registry;
         _ingestion = ingestion;
+        _policy = policy;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -102,6 +107,15 @@ public sealed class OpportunityRefreshService : IOpportunityRefreshService
 
         var symbol = opportunity.Identity.Symbol;
         var lookup = new SecurityLookup(symbol);
+
+        // A free tier is a budget, not a surprise (DEC-154): the answer names the tier, the ceiling and the next window rather
+        // than letting the provider return a 429 with no explanation.
+        var decision = await _policy.DecideAsync(1, cancellationToken).ConfigureAwait(false);
+
+        if (!decision.Allowed)
+        {
+            return new OpportunityRefreshResult(opportunityId, symbol, 0, 0, 0, 0, 0, [decision.Reason ?? "the refresh budget is spent."]);
+        }
 
         // The provenance names who asked for the record, in the same carrier onboarding uses (DEC-144).
         var jobId = $"refresh:{Sanitise(actor)}";

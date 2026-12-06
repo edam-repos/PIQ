@@ -73,6 +73,7 @@ public sealed class BarBackfillService : IBarBackfillService
     private readonly IOpportunityRepository _opportunities;
     private readonly IConnectorProviderRegistry _registry;
     private readonly ICanonicalIngestionService _ingestion;
+    private readonly IRefreshPolicy _policy;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BarBackfillService> _logger;
 
@@ -80,24 +81,28 @@ public sealed class BarBackfillService : IBarBackfillService
     /// <param name="opportunities">Read side, for the symbol the provider is asked about.</param>
     /// <param name="registry">Capability router over the configured connectors.</param>
     /// <param name="ingestion">The single write path.</param>
+    /// <param name="policy">Tier budget that decides how much history may be read now (DEC-154).</param>
     /// <param name="timeProvider">Clock for the last window.</param>
     /// <param name="logger">Logger for refused years.</param>
     public BarBackfillService(
         IOpportunityRepository opportunities,
         IConnectorProviderRegistry registry,
         ICanonicalIngestionService ingestion,
+        IRefreshPolicy policy,
         TimeProvider timeProvider,
         ILogger<BarBackfillService> logger)
     {
         ArgumentNullException.ThrowIfNull(opportunities);
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(ingestion);
+        ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
 
         _opportunities = opportunities;
         _registry = registry;
         _ingestion = ingestion;
+        _policy = policy;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -143,6 +148,21 @@ public sealed class BarBackfillService : IBarBackfillService
 
         // The provenance names who asked for the history, in the same carrier onboarding and refresh use (DEC-144).
         var jobId = $"backfill:{Sanitise(actor)}";
+
+        // One year is one call, so the budget is asked for the whole span up front (DEC-154): a ten-year request on a tier
+        // that allows ten calls a day is a question the platform can answer before it asks a provider.
+        var decision = await _policy.DecideAsync(windows.Count, cancellationToken).ConfigureAwait(false);
+
+        if (!decision.Allowed)
+        {
+            return new BarBackfillResult(
+                opportunityId,
+                symbol,
+                windows.Count,
+                0,
+                windows,
+                [decision.Reason ?? "the refresh budget is spent."]);
+        }
 
         var provider = _registry.Resolve<IMarketDataProvider>(DataCategory.MarketData, ProviderCapability.Backfill)
                        ?? _registry.Resolve<IMarketDataProvider>(DataCategory.MarketData, ProviderCapability.Adjusted);

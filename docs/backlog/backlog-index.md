@@ -160,6 +160,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.26` | The Rest of the Thesis Document | `EPIC-111`, `EPIC-106` | 3 | `DONE` |
 | **Stage 3** | `WAVE-3.27` | A Tracked Ticker Can Be Refreshed | `EPIC-111`, `EPIC-103`, `EPIC-105` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.28` | Bulk History Through the Provider Already Held | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.29` | The Refresh Budget Follows the Subscription | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
 
 ---
 
@@ -2726,7 +2727,7 @@ was fetched and parsed but mapped nothing.
     33 165 000 000); unit **778**, integration **170**, smoke **14**; image `piq/webapi:3.3.34`.
 
 ---
-#### The refresh cadence follows the subscription (`WI-0212`, registered 2026-12-06)
+#### The refresh cadence follows the subscription (`WI-0212`, registered 2026-12-06 — delivered by `WAVE-3.29`)
 
 *Request (lead, 2026-12-06):* "configure the data refresh from any source to be dependent on the type of subscription starting
 on the free tier that may limit the number of times we do so per day or month and then set the cadence of refresh based on a
@@ -2735,7 +2736,7 @@ should be configurable and if no info is given the free tier is used as the base
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0212` | `P2` | A refresh cadence and budget that follow the subscription, free tier by default | `PROPOSED` |
+| `WI-0212` | `P2` | A refresh cadence and budget that follow the subscription, free tier by default | `DONE` (see `WAVE-3.29`) |
 
 * `WI-0212` | `P2` | **Tier → cadence → budget, in configuration**
   * *Analysis (not yet authorized)*: the pieces exist — `SubscriptionLevel`, a per-provider `ProviderQuota`, and a
@@ -2786,11 +2787,49 @@ and the request count stays visible. **No new vendor, licence, table, migration,
     `docs/validation/validation-index.md` § `WAVE-3.28`.
 
 ---
+### WAVE-3.29: The Refresh Budget Follows the Subscription (`EPIC-111`, `EPIC-103`)
+
+*Session Context*: `Session: Stage-3-Wave-3.29` — single wave, opened 2026-12-06 by `DEC-154` (accepted) on the lead's
+"work on wi-0212"; entry item `WI-0212`, last allocated `WI-0212`.
+*Focus*: one policy that maps a subscription tier to a daily and monthly ceiling on refresh calls and a cadence, with the
+**free tier as the default** when the host says nothing and an unrecognised tier falling back to it, enforced before a
+provider is contacted and reported in the app. **No new table, migration, package or capability.**
+*Wave Status*: `DONE` — `WI-0212` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`;
+closure record: `docs/handoff/Wave-3-29.md`). Release **0 warnings / 0 errors**; unit **787 passed / 0 failed**; integration
+**176 passed / 0 failed**; render check **15 routes / 106 assertions** as `pm` (**14 / 82** as `analyst`); image
+`piq/webapi:3.3.36`; seam **7 checks, exit 0**. The probe refused a ten-year backfill on the free tier and admitted a one-year
+backfill after the tier was raised to `Professional`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0212` | `P2` | A refresh cadence and budget that follow the subscription, free tier by default | `DONE` |
+
+#### The policy (`DEC-154`)
+
+* `WI-0212` | `P2` | **Tier → budget → refusal, in configuration**
+  * *Description*: `Refresh:Subscription` names the tier, `Refresh:Tiers:<tier>` may override `CallsPerDay`, `CallsPerMonth`
+    and `CadenceHours`; absent or unknown falls back to the **free** defaults (`Developer`: 10/day, 100/month, daily). The
+    refresh asks for one call and the backfill for one per calendar year before any provider is contacted; a refusal names the
+    tier, the ceiling, the calls recorded and when the window renews. `GET /api/refresh/policy` and the Settings **Data
+    sources** dialog report the tier, whether it is defaulted, the budget consumed and the cadence.
+  * *Acceptance Criteria*: absent/unknown tier ⇒ free defaults and `IsDefaulted`; a named tier raises the ceiling and shortens
+    the cadence; overrides win; the count comes from recorded runs; a spent budget refuses the act with the reason and the
+    renewal instant; raising the tier admits the act; `analyst` may read the policy; anonymous 401; no table, package or
+    capability.
+  * *Status*: `DONE` (WAVE-3.29, 2026-12-06)
+  * *Evidence*: `IRefreshPolicy` + `RefreshPolicyService` (tier resolution, built-in limits, overrides, budget windows over
+    `ConnectorIngestionRuns`), `GET /api/refresh/policy` under `Opportunity.Read`, the Settings **Refresh tier** facts, the
+    refresh and backfill consulting the policy; **5 unit + 2 integration facts**; render **15 / 106** as `pm` (**14 / 82** as
+    `analyst`); probe: free tier refused the ten-year backfill (*"The Developer tier allows 10 refresh calls a day and 10 are
+    recorded; this act needs 10 and the day's budget renews at 2026-12-07 00:00:00Z."*), `Professional` (500/5 000, 1 h)
+    admitted a one-year backfill that wrote **72 rows**; image `piq/webapi:3.3.36`.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-29-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-30-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -2904,6 +2943,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.26: The Rest of the Thesis Document (`DEC-150` -> WI-0203..WI-0205)
       └── WAVE-3.27: A Tracked Ticker Can Be Refreshed (`DEC-151` -> WI-0206)
       └── WAVE-3.28: Bulk History Through the Provider Already Held (`DEC-152` -> WI-0136)
+      └── WAVE-3.29: The Refresh Budget Follows the Subscription (`DEC-154` -> WI-0212)
 ```
 
 ---

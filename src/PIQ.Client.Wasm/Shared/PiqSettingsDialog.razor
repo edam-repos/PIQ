@@ -140,6 +140,18 @@
                         This list names no credential.
                     </p>
                 }
+
+                @if (refreshPolicy is { } policy)
+                {
+                    <dl class="piq-modal-facts piq-refresh-policy" data-tier="@policy.Subscription">
+                        <dt>Refresh tier</dt>
+                        <dd>@policy.Subscription@(policy.IsDefaulted ? " (free default)" : string.Empty)</dd>
+                        <dt>Budget</dt>
+                        <dd>@(policy.CallsPerDay == 0 ? "unlimited" : $"{policy.DayUsed} of {policy.CallsPerDay} today, {policy.MonthUsed} of {policy.CallsPerMonth} this month")</dd>
+                        <dt>Cadence</dt>
+                        <dd>@($"{policy.CadenceHours:0.#} h")</dd>
+                    </dl>
+                }
             </div>
 
             <div class="piq-modal-section">
@@ -168,6 +180,7 @@
     private bool wasOpen;
     private IReadOnlyList<PiqDataSource>? connectorSources;
     private string? connectorProblem;
+    private RefreshPolicyState? refreshPolicy;
     private string? traceProblem;
 
     /// <summary>Whether the modal is showing.</summary>
@@ -343,10 +356,20 @@
         {
             connectorSources = sources;
             connectorProblem = null;
-            return;
+        }
+        else
+        {
+            connectorProblem = answer.ProblemDetail
+                ?? $"The platform answered {answer.StatusCode} without listing its data sources.";
         }
 
-        connectorProblem = answer.ProblemDetail
-            ?? $"The platform answered {answer.StatusCode} without listing its data sources.";
+        // WAVE-3.29 (DEC-154): the tier names the refresh budget, so the same dialog that names the sources names what the
+        // subscription allows them to do today.
+        var policyAnswer = await Api.GetRefreshPolicyAsync();
+
+        if (policyAnswer.IsSuccess && policyAnswer.Value is { } policy)
+        {
+            refreshPolicy = policy;
+        }
     }
 }

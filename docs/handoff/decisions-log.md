@@ -3378,3 +3378,21 @@ The shell's reserved width moves from `padding-right` on the shell to `padding-r
 **Rationale.** `WI-0136`'s blocker was procurement, and procurement was the wrong answer while a declared capability sat unused. Chunking keeps the free tier safe without a scheduler and keeps the operator's request visible: five years is five calls, five numbers and five refusals at worst.
 
 **Consequences.** `IBarBackfillService`/`BarBackfillResult` join `PIQ.Application`; `OpportunityEndpoints` gains the route; the client gains `BackfillHistoryAsync` and a **Backfill history** control on the detail page gated on `Opportunity.Update`. Unit facts pin the chunking and the empty-provider refusal; integration pins 401/403/404/400; the host probe proves five years of bars land in the store. `WI-0136` becomes `DONE` when that evidence exists, and `WI-0212` (cadence by subscription) is the natural follow-on because a backfill is exactly the act a tier budget must bound.
+
+### DEC-154 — The refresh budget follows the subscription tier, and the free tier is the default
+
+*Date*: 2026-12-06 (`WAVE-3.29`) · *Status*: Accepted (Level-1 direction, human lead — "work on wi-0212", after the request to make the refresh cadence depend on the subscription with the free tier as the base)
+
+**Context.** A refresh or backfill spends provider calls, and a free tier is a ceiling that arrives as an HTTP 429 when it is discovered rather than designed against. The platform already knows a subscription level, a per-provider quota and a request gate; what it did not have was the policy between them: how many calls a tier allows a day and a month, and how often a host under that tier should refresh.
+
+**Decision.**
+
+1. **One policy, in configuration**: `Refresh:Subscription` names the tier; `Refresh:Tiers:<tier>` may override `CallsPerDay`, `CallsPerMonth` and `CadenceHours`. An **absent or unrecognised** tier falls back to the **free** defaults (`Developer`: 10 a day, 100 a month, daily cadence) rather than failing the host — a deployment that says nothing about its subscription behaves like the cheapest one.
+2. **The tier sets a ceiling and the cadence**: `Community` 25/250/12 h, `Standard` 100/1 000/6 h, `Professional` 500/5 000/1 h, `Enterprise` unlimited/15 min. Zero means unlimited, and it is reported rather than implied.
+3. **The ceiling is enforced where the act starts**: the refresh asks for one call, the backfill for one per calendar year, *before* any provider is contacted. A refusal names the tier, the ceiling, the calls recorded in the window and the instant it renews.
+4. **Usage is counted from what the platform already records**: `ConnectorIngestionRuns` inside the day and month windows — no new table, no counter that can drift from the facts.
+5. **It is reported, not hidden**: `GET /api/refresh/policy` and the Settings **Data sources** dialog name the tier in force, whether it is defaulted, the budget consumed and the cadence. Raising the tier is a configuration change and a restart, and the next act shows the larger ceiling.
+
+**Rationale.** The lead asked for a cadence that follows the subscription and for the free tier to be the initial default. Both are satisfied by one readable policy object that the act consults, with the limits written down where an operator can find them — instead of an error message from a vendor.
+
+**Consequences.** `IRefreshPolicy`/`RefreshPolicy`/`RefreshBudget`/`RefreshDecision` join `PIQ.Domain.Interfaces`; `RefreshPolicyService` implements them over configuration and the recorded runs; the refresh and the backfill consult it and report the refusal as their own refusal (so the answer vocabulary does not grow); `Refresh:Subscription` reaches the hosted group through `REFRESH_SUBSCRIPTION` in `compose.hosted.yaml` (empty means free). No table, migration, package or capability. Scheduling a refresh at the tier's cadence remains the scheduler's job (`WI-0160`) and is the natural follow-on.

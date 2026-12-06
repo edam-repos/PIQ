@@ -233,6 +233,14 @@ public sealed class PiqApiClient
     public Task<PiqResult<IReadOnlyList<PiqDataSource>>> GetPiqDataSourceAsync(
         CancellationToken cancellationToken = default) =>
         SendSignedInAsync<IReadOnlyList<PiqDataSource>>("api/connectors", cancellationToken);
+    /// <summary>
+    /// Reads the refresh policy this host runs under (<c>WI-0212</c>, <c>DEC-154</c>): the tier, its ceilings, what the current
+    /// windows have consumed and whether one more refresh would be admitted.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The policy and its budgets, or the reason they could not be read.</returns>
+    public Task<PiqResult<RefreshPolicyState>> GetRefreshPolicyAsync(CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<RefreshPolicyState>("api/refresh/policy", cancellationToken);
     /// <summary>Reads one recorded opportunity.</summary>    /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The opportunity, or the reason it could not be read.</returns>
