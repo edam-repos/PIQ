@@ -133,7 +133,7 @@ public sealed class FinnhubMarketDataConnector : ConnectorProviderBase, IMarketD
 /// <see cref="FinnhubMarketDataConnector"/> because news is passive and event-driven while quotes are active
 /// polled data — one profile cannot honestly describe both (PIQ 07 §2–§3).
 /// </summary>
-public sealed class FinnhubNewsConnector : ConnectorProviderBase, INewsProvider
+public sealed class FinnhubNewsConnector : ConnectorProviderBase, INewsProvider, ICompanyNewsProvider
 {
     /// <summary>Provider identifier recorded in provenance.</summary>
     public const string ProviderId = "finnhub";

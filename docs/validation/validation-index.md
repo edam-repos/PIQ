@@ -3475,3 +3475,25 @@ ticker's company news and records it against the opportunity. **No new table, mi
 * **The news job still asks only the general feed** (`WI-0215`): without a refresh or a scheduled fan-out, company news is not collected.
 * **`Sentiment` stays `Unclassified`**: no scoring is claimed for a headline.
 * **A rate-limited provider refuses one source**, not the refresh — Yahoo's 429 for the snapshot was still reported alongside the news success.
+
+## WAVE-3.33 · Work Item `WI-0215` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.33` — opened on the lead's "work on wi-0215", executing `DEC-157`'s stated follow-on. *Scope*: the scheduled
+news refresh fans out per tracked ticker through symbol-scoped providers. **No new vendor, table, migration, package or capability.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| A company-news provider is asked once per tracked ticker | `NewsFanOutTests`: one market-wide call plus one per ticker, with `Symbols = ["AAA"]` then `["BBB"]` |
+| Each payload is recorded against its opportunity | the same fact asserts the ingestion carried the two opportunity ids (the market-wide call carries none) |
+| A general-feed-only provider is skipped | the marker interface `ICompanyNewsProvider` is the membership test; the RSS feed does not implement it |
+| A spent budget stops the fan-out before the next call | `NewsFanOutTests`: allowance of one ⇒ the first company call happens, the second is never asked, the reason is recorded |
+| The job's totals include the fan-out | the same fact: **3** runs and **3** canonical rows (one market-wide, two company) |
+| The market-wide refresh is unchanged | the general pass runs first with `Since = now − 24 h`, `MaxItems = 50` |
+| Gates | release **0/0**, unit **794 / 0**, integration **176 / 0**, smoke **14 claims**, seam **7** |
+
+### Limits
+
+* **The job's fan-out is proved by unit facts, not by waiting an hour**: the hourly cron is the scheduler's business (`DEC-155`), and the
+  hosted group keeps the scheduler off.
+* **One call per ticker per run**, so a large watch list spends the tier's budget in order and stops honestly.
+* **`Sentiment` stays `Unclassified`** — a headline is recorded, not scored.

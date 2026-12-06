@@ -137,3 +137,12 @@ public interface IConnectorProviderRegistry
     IReadOnlyList<TProvider> ResolveAll<TProvider>(DataCategory category)
         where TProvider : class, IConnectorProvider;
 }
+
+/// <summary>
+/// A news provider that can be asked about **one symbol** (<c>WAVE-3.33</c>, <c>WI-0215</c>): the same request carries the ticker, and
+/// the payload names it, so the rows can be recorded against the opportunity. A provider that publishes only a general feed does not
+/// implement this, and a scheduled fan-out simply skips it.
+/// </summary>
+public interface ICompanyNewsProvider : INewsProvider
+{
+}

@@ -164,6 +164,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.30` | One Scheduler Across Replicas | `EPIC-111`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.31` | The Scheduled Refresh Follows the Tier Cadence | `EPIC-111`, `EPIC-103` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.32` | Company News Per Ticker | `EPIC-105`, `EPIC-103` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.33` | The News Job Fans Out Per Ticker | `EPIC-105`, `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -2940,11 +2941,42 @@ exit 0**. Probe: the refresh wrote **20** company-news rows for MSFT, recorded a
   scheduler for good.
 
 ---
+### WAVE-3.33: The News Job Fans Out Per Ticker (`EPIC-105`, `EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.33` — single wave, opened 2026-12-06 on the lead's "work on wi-0215"; entry item
+`WI-0215`, last allocated `WI-0214`. It executes `DEC-157`'s stated follow-on, so **no new decision** was needed.
+*Focus*: the scheduled news refresh asks each **symbol-scoped** news provider about every tracked ticker and records the rows against
+the opportunity, so an unattended host collects company news without a human pressing Refresh. **No new vendor, table, migration,
+package or capability.**
+*Wave Status*: `DONE` — `WI-0215` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.33.md`). Release **0 warnings / 0 errors**; unit **794 passed / 0 failed**; integration **176 passed / 0 failed**;
+smoke **14 claims**; image `piq/webapi:3.3.40`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0215` | `P2` | The news job fans out per tracked ticker | `DONE` |
+
+#### The fan-out
+
+* `WI-0215` | `P2` | **Company news on the schedule**
+  * *Description*: `ICompanyNewsProvider` (a marker over `INewsProvider`) says a provider can be asked about one symbol; `FinnhubNewsConnector`
+    implements it. `NewsIngestionJob` keeps its market-wide pass, then asks each company-news provider once per tracked ticker
+    (`ITrackedTickerReader`), ingesting with the ticker's opportunity id and `JobId = "piq-news-hourly"`, and stops when the tier's
+    budget refuses. A general-feed-only provider is skipped rather than asked the same question twice.
+  * *Acceptance Criteria*: a company-news provider is asked once per tracked ticker with `Symbols = [ticker]`; each payload is
+    ingested against its opportunity; the market-wide pass is unchanged; a spent budget stops the fan-out before the next call; the
+    job's totals include the fan-out; no new table, package or capability.
+  * *Status*: `DONE` (WAVE-3.33, 2026-12-06)
+  * *Evidence*: `ICompanyNewsProvider`; `FinnhubNewsConnector` implements it; the job's fan-out with the budget check;
+    `NewsFanOutTests` (**2 facts**: one company call per ticker with the right attribution and totals; a spent budget stops it);
+    unit **794**, integration **176**, smoke **14 claims**; image `piq/webapi:3.3.40`.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-33-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-34-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -3062,6 +3094,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.30: One Scheduler Across Replicas (`DEC-155` -> WI-0160)
       └── WAVE-3.31: The Scheduled Refresh Follows the Tier Cadence (`DEC-156` -> WI-0213)
       └── WAVE-3.32: Company News Per Ticker (`DEC-157` -> WI-0214)
+      └── WAVE-3.33: The News Job Fans Out Per Ticker (`DEC-157` follow-on -> WI-0215)
 ```
 
 ---

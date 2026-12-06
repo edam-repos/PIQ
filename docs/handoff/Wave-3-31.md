@@ -54,4 +54,4 @@ when the tier's budget is spent. `DEC-156`.
 - **One refresh per ticker per run**, in symbol order; the budget stops the run honestly rather than partially spending it.
 - **A provider failure is recorded, not retried** until the next cadence tick.
 - **Cadence changes need a restart** (the cron is registered at startup).
-- **Purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-33-Kickoff.md`.
+- **Purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-34-Kickoff.md`.

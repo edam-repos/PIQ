@@ -1,15 +1,15 @@
-# WAVE-3.33 Kickoff · Purge a Tracked Ticker (deferred, unauthorized)
+# WAVE-3.34 Kickoff · Purge a Tracked Ticker (deferred, unauthorized)
 
-*Seed document for a possible next session: `Session: Stage-3-Wave-3.33` (proposed name — the session chooses its own with
+*Seed document for a possible next session: `Session: Stage-3-Wave-3.34` (proposed name — the session chooses its own with
 its own decision)*
 *Prepared 2026-11-29, after `WAVE-3.28` closed · entry work item `WI-0196` (last allocated: `WI-0197`) · **not an
 authorization***
 
 ```
-Session: Stage-3-Wave-3.33        single wave (the first of two for this work item)
-wave range   WAVE-3.33
+Session: Stage-3-Wave-3.34        single wave (the first of two for this work item)
+wave range   WAVE-3.34
 item range   WI-0196 … WI-0196
-seed         docs/handoff/Wave-3-33-Kickoff.md
+seed         docs/handoff/Wave-3-34-Kickoff.md
 state        DEFERRED — needs a Level-1 decision (proposed `DEC-153`) before it opens
 next item    DEC-153 (not yet drafted), then WI-0196 — purge a tracked ticker and its dependent rows
 ```
@@ -99,7 +99,7 @@ pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 751 passed / 0 failed
 pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed
 
 # The hosted group serves the client and the API on one origin; the archive/restore evidence needs `pm`.
-pwsh -File tools/Build-PiqImage.ps1 -Tag piq/webapi:3.3.40
+pwsh -File tools/Build-PiqImage.ps1 -Tag piq/webapi:3.3.41
 docker compose -f compose.hosted.yaml up -d --force-recreate api
 pwsh -File tools/Seed-RenderFixture.ps1
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm            # 13 routes / 89 assertions (light)
@@ -140,7 +140,7 @@ with `PIQ_SQLSERVER_CONNECTION`), never at startup; the local store already hold
   records are gone (the new contract), and its catalog artifacts are purged; the outcome names each store.
 * The audit trail's destruction is stated in `DEC-153`, in the route's problem/summary and in the client's confirmation.
 * The client offers Purge only to a principal holding the capability, requires the typed symbol, and says what is lost.
-* Unit and integration facts recorded as numbers; both themes; smoke; seam 0; image `piq/webapi:3.3.40`.
+* Unit and integration facts recorded as numbers; both themes; smoke; seam 0; image `piq/webapi:3.3.41`.
 * No new table, no package, no security-configuration change; `DEC-090` amended for the third write.
 
 ## 10. First three moves

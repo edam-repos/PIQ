@@ -15,27 +15,37 @@ public sealed class NewsIngestionJob
 
     private readonly IConnectorProviderRegistry _registry;
     private readonly ICanonicalIngestionService _ingestion;
+    private readonly ITrackedTickerReader _tickers;
+    private readonly IRefreshPolicy _policy;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<NewsIngestionJob> _logger;
 
     /// <summary>Creates the job.</summary>
     /// <param name="registry">Capability router over the connectors.</param>
     /// <param name="ingestion">Single write path to the three sinks.</param>
+    /// <param name="tickers">Tracked tickers the company-news fan-out covers (WI-0215).</param>
+    /// <param name="policy">Tier budget that bounds the fan-out (DEC-154).</param>
     /// <param name="timeProvider">Clock for the collection window.</param>
     /// <param name="logger">Logger for job diagnostics.</param>
     public NewsIngestionJob(
         IConnectorProviderRegistry registry,
         ICanonicalIngestionService ingestion,
+        ITrackedTickerReader tickers,
+        IRefreshPolicy policy,
         TimeProvider timeProvider,
         ILogger<NewsIngestionJob> logger)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(ingestion);
+        ArgumentNullException.ThrowIfNull(tickers);
+        ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
 
         _registry = registry;
         _ingestion = ingestion;
+        _tickers = tickers;
+        _policy = policy;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -99,6 +109,42 @@ public sealed class NewsIngestionJob
             }
         }
 
+        // WAVE-3.33 (WI-0215): company news per tracked ticker. The general feed is market-wide; a provider that can be asked
+        // about one symbol lets a scheduled host record the news that belongs to the opportunities being tracked.
+        var companyProviders = _registry.ResolveAll<ICompanyNewsProvider>(DataCategory.News);
+
+        if (companyProviders.Count > 0)
+        {
+            var tickers = await _tickers.ReadTickersAsync(cancellationToken).ConfigureAwait(false);
+
+            foreach (var ticker in tickers)
+            {
+                foreach (var provider in companyProviders)
+                {
+                    var decision = await _policy.DecideAsync(1, cancellationToken).ConfigureAwait(false);
+
+                    if (!decision.Allowed)
+                    {
+                        failures.Add(decision.Reason ?? "the refresh budget is spent.");
+                        break;
+                    }
+
+                    var outcome = await IngestAsync(
+                            provider,
+                            new NewsRequest([ticker.Symbol], since, MaximumItemsPerCall),
+                            jobId,
+                            failures,
+                            cancellationToken,
+                            ticker.OpportunityId)
+                        .ConfigureAwait(false);
+
+                    runs++;
+                    rows += outcome.Rows;
+                    facts += outcome.Facts;
+                }
+            }
+        }
+
         _logger.LogInformation(
             "News refresh completed: {Runs} ingestion runs, {Rows} canonical rows, {Failures} failures",
             runs,
@@ -113,13 +159,14 @@ public sealed class NewsIngestionJob
         NewsRequest request,
         string jobId,
         List<string> failures,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid opportunityId = default)
     {
         try
         {
             var response = await provider.GetNewsAsync(request, cancellationToken).ConfigureAwait(false);
             var result = await _ingestion
-                .IngestAsync(new IngestionRequest(response, Guid.Empty, jobId), cancellationToken)
+                .IngestAsync(new IngestionRequest(response, opportunityId, jobId), cancellationToken)
                 .ConfigureAwait(false);
 
             return (result.CanonicalRowsInserted + result.CanonicalRowsUpdated, result.FactsRecorded);
