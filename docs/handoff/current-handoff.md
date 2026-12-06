@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.35` |
-| **Wave range covered** | `WAVE-3.35` — single wave, opened 2026-12-06 on the lead's "work on wi-0217"; entry item `WI-0217` |
+| **Session** | `Session: Stage-3-Wave-3.36` |
+| **Wave range covered** | `WAVE-3.36` — a measurement session on `WI-0217`, opened 2026-12-06 on the lead's "work on wi-0217" |
 | **Work-item range** | `WI-0217` (`IN PROGRESS`). Open set: `WI-0217`, the purge (`WI-0196`, `DEC-153`, seed `Wave-3-36-Kickoff.md`) |
-| **Wave status** | **`IN PROGRESS`** — `WAVE-3.35` replaced the failing guard with a SQL Server application lock (`DEC-160`): the lock and the guard are proven in isolation (unit **796**, integration **179**), but the two-replica probe **still** shows an overlap and no skip line. **Do not run two replicas with the scheduler until `WI-0217` closes.** Stages 1–3 otherwise remain closed: **60 waves, 173 work items `DONE`** |
+| **Wave status** | **`IN PROGRESS`** — the guard is entered on both replicas and the lock reports *granted* on both (sessions 52 and 54) while the database holds **one** row; the duplicate `Runs: 24` proves both did work. The next measurement is the full resource name and `DB_NAME()` per call. **Do not run two replicas with the scheduler.** Unit **796**, integration **179** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **A guard the probe can see — partially** (`WI-0217`, `DEC-160`): `ISchedulerJobLock`/`SqlServerSchedulerJobLock` take a SQL Server application lock (`sp_getapplock`, exclusive, session-scoped, timeout 0) named `piq-scheduler:{jobId}`, read as a **value** so a defaulted return code cannot fail open; `SchedulerJobGuard` runs the job only when the lock is won and otherwise returns the empty result with the skip reason; all seven entry points are guarded · **proven in isolation** (`SchedulerJobGuardTests` 2, `SchedulerJobLockTests` 1 against the real store), unit **796**, integration **179**, smoke **14 claims**, image `piq/webapi:3.3.43` · **not proven end-to-end**: two triggers again overlapped (`10006`/`10007`) and neither replica logged the skip line · host restored to one replica, scheduler off · do not run two replicas until the finding is answered |
-| **Next work item** | **`WI-0217`** (`IN PROGRESS`) — answer why the deployed entry point does not log the skip: add a start-of-path log line and read the executing `ServerId`, then either fix the bypass or the lock. It blocks any deployment with more than one replica. Alternative: the purge (`WI-0196`, `DEC-153`) |
+| **Completed in this session** | **Measuring the guard** (`WI-0217`): the guard and the lock log their measurements (image `piq/webapi:3.3.44`). Result: the deployed entry point **does** enter the guard on both replicas; the lock call reports **granted on both** (sessions 52 and 54) for the same job id, while `sys.dm_tran_locks` shows **one** `piq-scheduler` GRANT — so the two calls are not naming the same lock despite the identical logged id. Both jobs carried `Runs: 24` (real duplicate work); the earlier "Processing overlap" was partly a Hangfire artefact (worker marks Processing before the filter runs). The SQL primitive is correct (two-session `sqlcmd` probe: second call returned **-1**). Host restored to one replica, scheduler off · **do not run two replicas** until the full resource name and `DB_NAME()` are logged per call |
+| **Next work item** | **`WI-0217`** (`IN PROGRESS`) — log the full lock resource and `DB_NAME()` on acquire and release; that distinguishes a name/database difference from a driver behaviour. Alternative: the purge (`WI-0196`, `DEC-153`) |
 
 ---
 

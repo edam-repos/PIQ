@@ -42,6 +42,10 @@ public sealed class SchedulerJobGuard
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(skipped);
 
+        _logger.LogInformation(
+            "Scheduled job '{JobId}' is entering the replica guard on this host (WI-0217, DEC-160)",
+            jobId);
+
         await using var held = await _lock.TryAcquireAsync(jobId, cancellationToken).ConfigureAwait(false);
 
         if (held is null)

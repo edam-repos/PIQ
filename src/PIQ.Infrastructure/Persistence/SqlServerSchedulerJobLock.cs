@@ -69,6 +69,20 @@ public sealed class SqlServerSchedulerJobLock : ISchedulerJobLock
             var returned = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
             var granted = returned is int code && code >= 0;
 
+            // WAVE-3.36 (WI-0217): the measurement that answers the open finding - which session asked, and what it answered.
+            await using (var probe = connection.CreateCommand())
+            {
+                probe.CommandText = "SELECT @@SPID";
+                var spid = await probe.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+
+                _logger.LogInformation(
+                    "Scheduler lock '{Resource}': session {Spid} asked, answer {Code}, granted {Granted}",
+                    resource,
+                    spid,
+                    returned,
+                    granted);
+            }
+
             // 0 and 1 mean the lock was granted; -1 is the timeout, -2 a deadlock victim, -3 a parameter error.
             if (granted)
             {

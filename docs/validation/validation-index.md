@@ -3538,3 +3538,22 @@ package or capability change.**
 The lock is correct in isolation; the probe does not yet show the deployed entry point using it. Next: log at the start of the guarded
 path and read the executing `ServerId`, then decide whether the guard is bypassed or the two triggers are being executed by one
 process in a way that escapes the session lock.
+
+### `WI-0217` measurement, second pass (2026-12-06, `WAVE-3.36`)
+
+The guard and the lock now log their measurements (`piq/webapi:3.3.44`), and the two triggers were repeated with two replicas.
+
+| Observed | Value |
+| :--- | :--- |
+| Does the deployed entry point enter the guard? | **Yes, on both replicas**: *"Scheduled job 'piq-eod-indexing-daily' is entering the replica guard on this host"* on `api` and on `api-b` |
+| What did the lock answer? | **both granted**: `api` session **52**, answer **0**; `api-b` session **54**, answer **0** — different sessions, same resource, both grante |
+| What does the database think is held? | `sys.dm_tran_locks` during the run shows **one** `APPLICATION` lock `0:[piq-scheduler:piq-eod-indexing-d]:(…)` **GRANT**, plus Hangfire's own `0:[Hangfire:PiqScheduledJobs.RunEnd…]` — and after the second trigger the list is unchanged |
+| Did both jobs do work? | **yes**: both `Succeeded` states carry `Runs: 24`; neither result carries the skip reason |
+| The primitive itself is correct | a two-session `sqlcmd` test: the second `sp_getapplock` on the same name returned **-1** while the first held it |
+| The earlier "overlap" was partly a measurement artefact | Hangfire marks a job **Processing** when a worker picks it up, *before* the filter/lock runs, so overlapping `Processing` timestamps do not by themselves prove concurrent *work*; the duplicate `Runs: 24` does |
+
+**What this leaves.** The guard is entered and the lock call returns "granted" on both replicas for the same name, while the database holds only one
+row — so the two calls are not naming the same lock, even though the logged job id is identical. The next measurement is the **full resource
+string and `DB_NAME()` on each call, plus a release log**, which distinguishes a name/database difference from a driver behaviour.
+
+**The host was restored** to one replica with the scheduler off; **do not run two replicas with the scheduler** until this is answered.
