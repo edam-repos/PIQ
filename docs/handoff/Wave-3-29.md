@@ -63,4 +63,4 @@ is contacted.
   the follow-on (`WI-0160`).
 - **A backfill spends one call per year**, which is the honest count but means a ten-year request needs ten calls in one day.
 - **A tier change is a configuration change and a restart.**
-- **The purge** (`WI-0196`, `PROPOSED`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-35-Kickoff.md`.
+- **The purge** (`WI-0196`, `PROPOSED`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-36-Kickoff.md`.

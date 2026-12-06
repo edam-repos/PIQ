@@ -55,4 +55,4 @@ in this configuration. The host was restored to one replica with the scheduler o
 - **`WI-0217` is the next item**: establish why the attribute did not hold (filter not reached, lock resource differing, or the
   storage lock never taken — `HangFire.Lock` was never seen holding a row) and replace it with a mechanism this probe passes.
 - **Do not run two replicas** with the scheduler enabled until `WI-0217` lands.
-- **The purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-35-Kickoff.md`.
+- **The purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-36-Kickoff.md`.

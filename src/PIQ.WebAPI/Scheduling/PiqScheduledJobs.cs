@@ -26,6 +26,7 @@ public sealed class PiqScheduledJobs
     private readonly MemoryMaintenanceJob _memoryMaintenance;
     private readonly ThesisHealthRecalculationJob _thesisHealth;
     private readonly TierRefreshJob _tierRefresh;
+    private readonly SchedulerJobGuard _guard;
 
     /// <summary>Creates the entry points.</summary>
     /// <param name="marketData">Hourly market data job.</param>
@@ -35,6 +36,7 @@ public sealed class PiqScheduledJobs
     /// <param name="memoryMaintenance">Monthly memory maintenance job.</param>
     /// <param name="thesisHealth">Weekly thesis health job.</param>
     /// <param name="tierRefresh">Scheduled refresh of every tracked ticker (WI-0213).</param>
+    /// <param name="guard">Cross-process guard that admits one replica per job (WI-0217, DEC-160).</param>
     public PiqScheduledJobs(
         MarketDataIngestionJob marketData,
         NewsIngestionJob news,
@@ -42,7 +44,8 @@ public sealed class PiqScheduledJobs
         ConnectorAuditJob connectorAudit,
         MemoryMaintenanceJob memoryMaintenance,
         ThesisHealthRecalculationJob thesisHealth,
-        TierRefreshJob tierRefresh)
+        TierRefreshJob tierRefresh,
+        SchedulerJobGuard guard)
     {
         ArgumentNullException.ThrowIfNull(marketData);
         ArgumentNullException.ThrowIfNull(news);
@@ -51,6 +54,7 @@ public sealed class PiqScheduledJobs
         ArgumentNullException.ThrowIfNull(memoryMaintenance);
         ArgumentNullException.ThrowIfNull(thesisHealth);
         ArgumentNullException.ThrowIfNull(tierRefresh);
+        ArgumentNullException.ThrowIfNull(guard);
 
         _marketData = marketData;
         _news = news;
@@ -59,6 +63,7 @@ public sealed class PiqScheduledJobs
         _memoryMaintenance = memoryMaintenance;
         _thesisHealth = thesisHealth;
         _tierRefresh = tierRefresh;
+        _guard = guard;
     }
 
     /// <summary>Runs the hourly market data job.</summary>
@@ -66,47 +71,75 @@ public sealed class PiqScheduledJobs
     /// <returns>The batch result.</returns>
     [DisableConcurrentExecution(LockTimeoutSeconds)]
     public Task<IngestionBatchResult> RunMarketDataAsync(CancellationToken cancellationToken = default) =>
-        _marketData.RunAsync(PiqRecurringJobIds.MarketDataHourly, cancellationToken);
+        _guard.RunAsync(
+            PiqRecurringJobIds.MarketDataHourly,
+            () => _marketData.RunAsync(PiqRecurringJobIds.MarketDataHourly, cancellationToken),
+            reason => IngestionBatchResult.Empty with { Failures = [reason] },
+            cancellationToken);
 
     /// <summary>Runs the hourly news job.</summary>
     /// <param name="cancellationToken">Cancellation token supplied by Hangfire.</param>
     /// <returns>The batch result.</returns>
     [DisableConcurrentExecution(LockTimeoutSeconds)]
     public Task<IngestionBatchResult> RunNewsAsync(CancellationToken cancellationToken = default) =>
-        _news.RunAsync(PiqRecurringJobIds.NewsHourly, cancellationToken);
+        _guard.RunAsync(
+            PiqRecurringJobIds.NewsHourly,
+            () => _news.RunAsync(PiqRecurringJobIds.NewsHourly, cancellationToken),
+            reason => IngestionBatchResult.Empty with { Failures = [reason] },
+            cancellationToken);
 
     /// <summary>Runs the daily end-of-day indexing job.</summary>
     /// <param name="cancellationToken">Cancellation token supplied by Hangfire.</param>
     /// <returns>The batch result.</returns>
     [DisableConcurrentExecution(LockTimeoutSeconds)]
     public Task<IngestionBatchResult> RunEndOfDayAsync(CancellationToken cancellationToken = default) =>
-        _endOfDay.RunAsync(PiqRecurringJobIds.EndOfDayIndexing, cancellationToken);
+        _guard.RunAsync(
+            PiqRecurringJobIds.EndOfDayIndexing,
+            () => _endOfDay.RunAsync(PiqRecurringJobIds.EndOfDayIndexing, cancellationToken),
+            reason => IngestionBatchResult.Empty with { Failures = [reason] },
+            cancellationToken);
 
     /// <summary>Runs the weekly connector audit job.</summary>
     /// <param name="cancellationToken">Cancellation token supplied by Hangfire.</param>
     /// <returns>The batch result.</returns>
     [DisableConcurrentExecution(LockTimeoutSeconds)]
     public Task<IngestionBatchResult> RunConnectorAuditAsync(CancellationToken cancellationToken = default) =>
-        _connectorAudit.RunAsync(PiqRecurringJobIds.ConnectorAuditWeekly, cancellationToken);
+        _guard.RunAsync(
+            PiqRecurringJobIds.ConnectorAuditWeekly,
+            () => _connectorAudit.RunAsync(PiqRecurringJobIds.ConnectorAuditWeekly, cancellationToken),
+            reason => IngestionBatchResult.Empty with { Failures = [reason] },
+            cancellationToken);
 
     /// <summary>Runs the monthly memory maintenance job.</summary>
     /// <param name="cancellationToken">Cancellation token supplied by Hangfire.</param>
     /// <returns>The batch result.</returns>
     [DisableConcurrentExecution(LockTimeoutSeconds)]
     public Task<IngestionBatchResult> RunMemoryMaintenanceAsync(CancellationToken cancellationToken = default) =>
-        _memoryMaintenance.RunAsync(cancellationToken);
+        _guard.RunAsync(
+            PiqRecurringJobIds.MemoryMaintenanceMonthly,
+            () => _memoryMaintenance.RunAsync(cancellationToken),
+            reason => IngestionBatchResult.Empty with { Failures = [reason] },
+            cancellationToken);
 
     /// <summary>Runs the weekly thesis health recalculation job.</summary>
     /// <param name="cancellationToken">Cancellation token supplied by Hangfire.</param>
     /// <returns>The batch result.</returns>
     [DisableConcurrentExecution(LockTimeoutSeconds)]
     public Task<ThesisRecalculationBatchResult> RunThesisHealthAsync(CancellationToken cancellationToken = default) =>
-        _thesisHealth.RunAsync(cancellationToken);
+        _guard.RunAsync(
+            PiqRecurringJobIds.ThesisHealthWeekly,
+            () => _thesisHealth.RunAsync(cancellationToken),
+            reason => ThesisRecalculationBatchResult.Empty with { Failures = [reason] },
+            cancellationToken);
 
     /// <summary>Runs the scheduled refresh of every tracked ticker (WI-0213).</summary>
     /// <param name="cancellationToken">Cancellation token supplied by Hangfire.</param>
     /// <returns>What the run wrote and why it stopped.</returns>
     [DisableConcurrentExecution(LockTimeoutSeconds)]
     public Task<TierRefreshBatchResult> RunTierRefreshAsync(CancellationToken cancellationToken = default) =>
-        _tierRefresh.RunAsync(cancellationToken);
+        _guard.RunAsync(
+            PiqRecurringJobIds.TierRefresh,
+            () => _tierRefresh.RunAsync(cancellationToken),
+            reason => new TierRefreshBatchResult(0, 0, 0, [reason]),
+            cancellationToken);
 }

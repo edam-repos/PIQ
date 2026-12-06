@@ -166,6 +166,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.32` | Company News Per Ticker | `EPIC-105`, `EPIC-103` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.33` | The News Job Fans Out Per Ticker | `EPIC-105`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.34` | Proving the Scale Claim | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
 
@@ -2987,7 +2988,7 @@ checks, exit 0**. Probe: 2 Hangfire servers, 7 recurring jobs (idempotent regist
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0216` | `P2` | A second replica and an operator trigger, so the scale claim can be observed | `DONE` |
-| `WI-0217` | `P2` | The concurrency guard does not serialise two replicas | `PROPOSED` |
+| `WI-0217` | `P2` | A replica guard the probe can see (database application lock) | `IN PROGRESS` |
 
 #### The harness (`DEC-159`)
 
@@ -3012,11 +3013,46 @@ checks, exit 0**. Probe: 2 Hangfire servers, 7 recurring jobs (idempotent regist
   * *Trigger*: before any deployment runs more than one replica.
 
 ---
+### WAVE-3.35: A Guard the Probe Can See (`EPIC-104`, `EPIC-111`)
+
+*Session Context*: `Session: Stage-3-Wave-3.35` — single wave, opened 2026-12-06 on the lead's "work on wi-0217"; entry item
+`WI-0217`, last allocated `WI-0217`.
+*Focus*: replace the guard that failed with one the probe can observe — a SQL Server application lock per job, a replica that
+loses it skips the run and says so. **No table, migration, package or capability change.**
+*Wave Status*: `IN PROGRESS` — the lock and the guard are delivered and proven in isolation; the two-replica probe **still** shows an
+overlap, and the cause is the open finding. `WI-0217` is `IN PROGRESS`; **do not run two replicas with the scheduler** until it is
+answered. Unit **796 passed / 0 failed**; integration **179 passed / 0 failed**; smoke **14 claims**; image `piq/webapi:3.3.43`; seam
+**7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0217` | `P2` | A replica guard: a database application lock, with the end-to-end path still unproven | `IN PROGRESS` |
+
+#### The guard (`DEC-160`)
+
+* `WI-0217` | `P2` | **The database lock and the skipping replica**
+  * *Description*: `ISchedulerJobLock`/`SqlServerSchedulerJobLock` take `sp_getapplock` (exclusive, session-scoped, timeout 0) named
+    `piq-scheduler:{jobId}`, read as a value so a defaulted return code cannot fail open; `SchedulerJobGuard` runs the job only when
+    the lock is won and otherwise returns the empty result with *"Another replica is running …; this replica skipped its run."* Every
+    entry point in `PiqScheduledJobs` is guarded.
+  * *Status*: `IN PROGRESS` — the lock is proven; the end-to-end path is not.
+  * *Evidence*: `SchedulerJobGuardTests` (2: a winner runs, a loser does no work and says so); `SchedulerJobLockTests` (the second
+    acquisition of one name is refused, the lock is granted again after release — against the real system of record); unit **796**,
+    integration **179**; probe: two triggers still overlapped and **neither replica logged the skip line** — the open finding.
+
+#### The open finding
+
+* *What is proven*: the lock refuses a second holder, and the guard's decision is pinned by unit facts.
+* *What is not*: that the deployed entry point enters the guard — no skip line appeared in either replica's log during the probe.
+* *Next diagnostic*: a log line at the start of the guarded path (or a returned-row counter) to see whether the guard is entered; and
+  the executing `ServerId` from the succeeded state to see which replica ran which job.
+
+---
 ### The Remaining "Remove" Request: Purge (`WI-0196`, not yet waved)
 
 *Session Context*: none — recorded 2026-11-29 at the lead's request, "I need to be able to remove or archive a ticker
 (symbol)". **Archive was delivered by `WAVE-3.21`** (`WI-0195`, `DONE`, `DEC-146` accepted); **purge remains `PROPOSED`** and
-is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-35-Kickoff.md`. No session is opened for it.
+is awaiting a separate Level-1 decision, because it is destructive and irreversible; its seed is `docs/handoff/Wave-3-36-Kickoff.md`. No session is opened for it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -3136,6 +3172,7 @@ Business Goal (IIM Platform)
       └── WAVE-3.32: Company News Per Ticker (`DEC-157` -> WI-0214)
       └── WAVE-3.33: The News Job Fans Out Per Ticker (`DEC-157` follow-on -> WI-0215)
       └── WAVE-3.34: Proving the Scale Claim (`DEC-159` -> WI-0216/WI-0217)
+      └── WAVE-3.35: A Guard the Probe Can See (`DEC-160` -> WI-0217)
 ```
 
 ---

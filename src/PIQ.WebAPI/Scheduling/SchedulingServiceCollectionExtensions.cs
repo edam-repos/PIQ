@@ -91,6 +91,8 @@ public static class SchedulingServiceCollectionExtensions
         services.AddScoped<ITrackedTickerReader, TrackedTickerReader>();
         services.AddScoped<TierRefreshJob>();
         services.AddScoped<PiqScheduledJobs>();
+        services.AddSingleton<ISchedulerJobLock, SqlServerSchedulerJobLock>();
+        services.AddScoped<SchedulerJobGuard>();
 
         return services;
     }

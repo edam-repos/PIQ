@@ -3518,3 +3518,23 @@ capability changes.
 * **The probe proves a negative**: the guard did not serialise in this configuration; why is `WI-0217`'s first step.
 * **The overlap was ~1.5 s** because the job is short; a longer job gives a wider window and the same result.
 * **The harness is opt-in**: `up -d api` starts one replica, `up -d api api-b` starts two.
+
+## WAVE-3.35 · Work Item `WI-0217` (in progress, 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.35` — opened on the lead's "work on wi-0217". *Scope*: a guard the probe can see. **No table, migration,
+package or capability change.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| A second holder of the same job is refused | `SchedulerJobLockTests` against the real system of record: acquire → second acquisition returns **null** → release → acquisition succeeds again |
+| A replica that loses does no work and says so | `SchedulerJobGuardTests`: the loser never invokes the job and returns *"Another replica is running '…'; this replica skipped its run."* |
+| The return code cannot fail open | the lock reads `sp_getapplock`'s code as a **value** (`DECLARE @code; EXEC @code = …; SELECT @code`), not as a defaulted ReturnValue parameter |
+| Every entry point is guarded | the seven `PiqScheduledJobs` methods route through `SchedulerJobGuard` |
+| **The end-to-end path is not proven** | two triggers of `piq-eod-indexing-daily` on two replicas still overlapped (`10006` 11:55:20.380–11:55:24.287; `10007` 11:55:20.670–11:55:28.317) and **neither replica logged the skip line** |
+| Gates | unit **796 / 0**, integration **179 / 0**, smoke **14 claims**, seam **7** |
+
+### Open finding
+
+The lock is correct in isolation; the probe does not yet show the deployed entry point using it. Next: log at the start of the guarded
+path and read the executing `ServerId`, then decide whether the guard is bypassed or the two triggers are being executed by one
+process in a way that escapes the session lock.

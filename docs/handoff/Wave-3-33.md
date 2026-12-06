@@ -42,4 +42,4 @@ the opportunity. No new decision was needed.
   group keeps it off.
 - **One call per ticker per run** — a large watch list spends the budget in order and stops honestly.
 - **`Sentiment` stays `Unclassified`**: a headline is recorded, not scored.
-- **Purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-35-Kickoff.md`.
+- **Purge** (`WI-0196`, `DEC-153`) keeps its seed at `docs/handoff/Wave-3-36-Kickoff.md`.

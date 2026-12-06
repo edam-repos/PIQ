@@ -77,5 +77,5 @@ Full evidence: `docs/validation/validation-index.md` § `WAVE-3.24`.
 ## Next
 
 `WAVE-3.25` — the rest of the thesis document (`WI-0202` … `WI-0205`), authorized by `DEC-150`, seed
-`docs/handoff/Wave-3-26-Kickoff.md`. The purge (`WI-0196`) remains `PROPOSED` (seed `docs/handoff/Wave-3-35-Kickoff.md`,
+`docs/handoff/Wave-3-26-Kickoff.md`. The purge (`WI-0196`) remains `PROPOSED` (seed `docs/handoff/Wave-3-36-Kickoff.md`,
 decision `DEC-151`).

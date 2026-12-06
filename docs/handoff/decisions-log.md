@@ -3505,3 +3505,20 @@ The executions **overlapped for ~1.5 s**. `[DisableConcurrentExecution]` did not
 **Rationale.** A governance-heavy platform is better served by an observed failure than by an unobserved claim. The probe cost one wave and bought the truth plus the instruments to verify the fix.
 
 **Consequences.** `SchedulerEndpoints` and `api-b` remain; `DEC-155` is marked falsified in that respect; `WI-0216` (the harness and the observation) is `DONE`; `WI-0217` (a guard that serialises) is `PROPOSED` with the timeline as its acceptance evidence. No table, migration, package or capability change.
+
+### DEC-160 — The scheduled jobs take a database application lock; the probe still shows an overlap, so the guard is not closed
+
+*Date*: 2026-12-06 (`WAVE-3.35`) · *Status*: Accepted as a **direction with an open finding** (Level-1 direction, human lead — "work on wi-0217")
+
+**Context.** `WAVE-3.34` falsified `DEC-155`: two replicas executing `piq-eod-indexing-daily` overlapped by ~1.5 s although the entry point carried `[DisableConcurrentExecution]`. `WI-0217` is to make the guard real.
+
+**Decision.**
+
+1. **Ask the database the platform already owns**: before a job runs, each replica attempts a **SQL Server application lock** (`sp_getapplock`, exclusive, session-scoped, `@LockTimeout = 0`) named `piq-scheduler:{jobId}`, and holds it on an open connection for the run's duration (`ISchedulerJobLock`/`SqlServerSchedulerJobLock`). No table, no migration, no package.
+2. **A replica that loses does no work and says so**: `SchedulerJobGuard` returns the job's empty result with the reason *"Another replica is running '…'; this replica skipped its run."* — an observable difference from the overlap.
+3. **Every entry point is guarded**, including the tier refresh; the Hangfire attribute stays as a secondary mechanism, but the application lock is the mechanism the platform relies on.
+4. **The lock is proven at the unit and integration level**: a second acquisition of the same name is refused while the first is held, and granted again after release (`SchedulerJobLockTests`, against the real system of record).
+
+**Open finding.** The two-replica probe **still** showed two overlapping executions (`10006` Processing 11:55:20.380–11:55:24.287; `10007` 11:55:20.670–11:55:28.317), and **neither replica logged the skip line**. The lock itself is proven correct in isolation, so the next diagnostic is whether the guard is entered at all inside the deployed entry point — a start-of-run log line on the guarded path, and the executing `ServerId` from the succeeded state. Until that is answered, `WI-0217` stays `IN PROGRESS` and **a deployment must not run two replicas with the scheduler enabled**.
+
+**Rationale.** The lock is the right mechanism and it is tested; the end-to-end path is not yet observed to use it. Recording both facts separately is what keeps the next session from mistaking "the lock works" for "the guard works".
