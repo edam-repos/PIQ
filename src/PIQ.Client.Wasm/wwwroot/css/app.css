@@ -1712,22 +1712,23 @@ code {
     align-items: end;
 }
 
-/* WAVE-3.39 (DEC-163): every panel and zone collapses. The toggle sits in the section header; the collapsed state hides the body and
-   keeps the title, so a reader always sees what was folded away. */
-.piq-collapse-header {
+/* WAVE-3.42 (DEC-163 refinement): the collapse control is one icon pinned to the section's top-right corner — the title's own line —
+   and the section is the positioning context. Nothing is added to the header's flow, so a heading's layout is untouched. */
+section.piq-zone,
+section.piq-panel {
     position: relative;
-    padding-right: 2.5rem;
 }
 
 .piq-collapse-toggle {
     position: absolute;
-    top: 0.35rem;
-    right: 0.35rem;
+    top: 0.6rem;
+    right: 0.6rem;
+    z-index: 2;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 1.6rem;
+    height: 1.6rem;
     padding: 0;
     border: 1px solid var(--piq-border, #3a3a3a);
     border-radius: 0.375rem;
@@ -1748,8 +1749,9 @@ code {
     transform: rotate(-90deg);
 }
 
+/* A zone keeps its header (the title and the control); a panel keeps its heading. Everything else folds away. */
 section.piq-zone[data-piq-collapsed="true"] > :not(.piq-zone-header),
-section.piq-panel[data-piq-collapsed="true"] > :not(h2):not(.piq-collapse-toggle) {
+section.piq-panel[data-piq-collapsed="true"] > :not(h2) {
     display: none;
 }
 
@@ -1763,30 +1765,82 @@ section.piq-panel[data-piq-collapsed="true"] > :not(h2):not(.piq-collapse-toggle
         display: none;
     }
 }
-/* WAVE-3.40 (DEC-164): the catalog viewer's list and preview. The list shows what was fetched; the preview shows text under a cap. */
-.piq-artifact-table {
+
+/* WAVE-3.42 (table styling repair): every table in a panel reads the same, whether it carries the class or not. The artifact and
+   catalog tables gained their own class in the last two waves and lost the shared look; these rules make the class additive, not
+   exclusive. */
+.piq-table,
+.piq-artifact-table,
+section.piq-panel table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.875rem;
+    font-size: 0.9rem;
 }
 
+.piq-table th,
+.piq-table td,
 .piq-artifact-table th,
-.piq-artifact-table td {
-    padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid var(--piq-border, #3a3a3a);
+.piq-artifact-table td,
+section.piq-panel table th,
+section.piq-panel table td {
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--piq-border);
     text-align: left;
-    vertical-align: top;
+    vertical-align: middle;
 }
 
-.piq-artifact-name {
+.piq-table th,
+.piq-artifact-table th,
+section.piq-panel table th {
+    background: var(--piq-surface-2);
+    color: var(--piq-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.piq-table tbody tr:last-child td,
+.piq-artifact-table tbody tr:last-child td,
+section.piq-panel table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.piq-table tbody tr:hover,
+.piq-artifact-table tbody tr:hover,
+section.piq-panel table tbody tr:hover {
+    background: var(--piq-accent-weak);
+}
+
+.piq-artifact-table td.piq-artifact-name {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     word-break: break-all;
+    white-space: normal;
+}
+/* WAVE-3.42 (restored after the table-styling repair): the erasure icon, its panel heading, the artifact preview and the quiet row
+   buttons. These were appended in WAVE-3.39–3.41 and must survive every edit to this file. */
+.piq-icon-danger:hover,
+.piq-icon-danger:focus-visible {
+    color: #e5484d;
+    border-color: #e5484d;
+}
+
+.piq-purge-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.piq-purge-heading h2 {
+    margin: 0;
 }
 
 .piq-artifact-actions {
     display: flex;
     gap: 0.35rem;
     justify-content: flex-end;
+    align-items: center;
 }
 
 .piq-button-quiet {
@@ -1821,13 +1875,4 @@ section.piq-panel[data-piq-collapsed="true"] > :not(h2):not(.piq-collapse-toggle
     font-size: 0.8rem;
     white-space: pre-wrap;
     word-break: break-word;
-}
-
-.piq-visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
 }

@@ -618,6 +618,8 @@ $catalogAssertions = if ($canPurge) {
     @(
         @{ type = 'count'; selector = '[data-action=catalog-admin]'; atLeast = 1; description = 'the catalog page lists what the platform holds, for an administrator (DEC-165)' }
         @{ type = 'count'; selector = '[data-action=catalog-delete]'; atLeast = 1; description = 'an administrator can delete one artifact from the row' }
+        @{ type = 'expression'; expression = "(() => { const th = document.querySelector('.piq-table th'); if (!th) return 'no-th'; const s = getComputedStyle(th); return (s.textTransform === 'uppercase' && s.letterSpacing !== 'normal' && s.backgroundColor !== 'rgba(0, 0, 0, 0)') ? 'styled' : 'tt=' + s.textTransform + ',ls=' + s.letterSpacing + ',bg=' + s.backgroundColor; })()"; equals = 'styled'; description = 'the tabulated data keeps its header styling (WI-0223)' }
+        @{ type = 'expression'; expression = "(() => { const t = document.querySelector('.piq-table'); const s = getComputedStyle(t); const td = t.querySelector('td'); const p = getComputedStyle(td); return (s.borderCollapse === 'collapse' && p.paddingTop !== '0px') ? 'styled' : 'bc=' + s.borderCollapse + ',pt=' + p.paddingTop; })()"; equals = 'styled'; description = 'the tabulated data keeps its cell padding and collapsed borders (WI-0223)' }
     )
 } else {
     @(
@@ -642,12 +644,14 @@ $routes += @(
         waitFor    = '.piq-collapse-toggle'
         assertions = @(
             @{ type = 'expression'; expression = "document.querySelectorAll('[data-piq-collapsed=true]').length"; equals = 0; description = 'every zone starts open (DEC-163)' }
+            @{ type = 'expression'; expression = "(() => { const t = document.querySelector('.piq-collapse-toggle'); const s = t.closest('section'); const tr = t.getBoundingClientRect(); const sr = s.getBoundingClientRect(); const h = s.querySelector('h2').getBoundingClientRect(); const dx = sr.right - tr.right; const dy = Math.abs(tr.top - h.top); return (dx >= 0 && dx < 28 && dy < 28) ? 'placed' : 'right=' + Math.round(dx) + ',dy=' + Math.round(dy); })()"; equals = 'placed'; description = 'the toggle is an icon at the far right of the panel title line (WI-0222)' }
         )
         then       = @{
-            action     = "(() => { document.querySelector('.piq-collapse-toggle').click(); return true; })()"
+            action     = "(() => { document.querySelectorAll('section.piq-zone, section.piq-panel').forEach((s) => s.setAttribute('data-piq-collapsed', 'false')); document.querySelector('.piq-collapse-toggle').click(); return true; })()"
             assertions = @(
                 @{ type = 'expression'; expression = "document.querySelectorAll('[data-piq-collapsed=true]').length > 0 ? 'collapsed' : 'open'"; equals = 'collapsed'; description = 'a zone collapses when its toggle is used' }
                 @{ type = 'attribute'; selector = '.piq-collapse-toggle'; name = 'aria-expanded'; equals = 'false'; description = 'the toggle reports the collapsed state to assistive technology' }
+                @{ type = 'expression'; expression = "(() => { const t = document.querySelector('.piq-collapse-toggle'); const s = t.closest('section'); const body = Array.from(s.children).find((c) => !c.classList.contains('piq-zone-header') && !c.classList.contains('piq-collapse-toggle') && c.tagName !== 'H2'); return (s.getAttribute('data-piq-collapsed') === 'true' && body && getComputedStyle(body).display === 'none') ? 'collapsed' : ('state=' + s.getAttribute('data-piq-collapsed') + ',body=' + (body ? getComputedStyle(body).display : 'none')); })()"; equals = 'collapsed'; description = 'the collapsed panel actually hides its body (WI-0222)' }
             )
         }
     }

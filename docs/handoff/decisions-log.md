@@ -3582,7 +3582,7 @@ that memory afterwards. The purge's known limit from `DEC-153` is closed.
 
 ### DEC-163 — Every panel and zone collapses, through one behaviour, remembered per reader
 
-*Date*: 2026-12-06 (`WAVE-3.39`) · *Status*: Accepted (Level-1 direction, human lead — "for collapsible panels - it should be everywere")
+*Date*: 2026-12-06 (`WAVE-3.39`) · *Status*: Accepted (Level-1 direction, human lead — "for collapsible panels - it should be everywere") · **Amended by `WAVE-3.42`**: the control is a delegated icon pinned to the section's top-right corner (the title's line), not a header child with its own listener, and the shared table styling is part of the same surface
 
 **Context.** The platform's pages are dense: the dashboard renders four zone sections (with many sub-blocks), the three workbenches
 sixteen `piq-zone` sections, the detail page two panels, the list one, and the components four more. The lead asked that **every** panel

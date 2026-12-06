@@ -16,6 +16,8 @@ public sealed class CollapsiblePanelsTests
         Assert.Contains("window.localStorage.setItem", Module, StringComparison.Ordinal);
         Assert.Contains("aria-expanded", Module, StringComparison.Ordinal);
         Assert.Contains("new MutationObserver", Module, StringComparison.Ordinal);
+        Assert.Contains("document.addEventListener('click', onClick, true)", Module, StringComparison.Ordinal);
+        Assert.Contains("section.appendChild(button)", Module, StringComparison.Ordinal);
         Assert.Contains("export function expandAll", Module, StringComparison.Ordinal);
     }
 
@@ -32,6 +34,8 @@ public sealed class CollapsiblePanelsTests
     {
         Assert.Contains("section.piq-zone[data-piq-collapsed=\"true\"] > :not(.piq-zone-header)", Styles, StringComparison.Ordinal);
         Assert.Contains("section.piq-panel[data-piq-collapsed=\"true\"] > :not(h2)", Styles, StringComparison.Ordinal);
+        Assert.Contains("position: absolute", Styles, StringComparison.Ordinal);
+        Assert.Contains("section.piq-panel table", Styles, StringComparison.Ordinal);
         Assert.Contains("@media print", Styles, StringComparison.Ordinal);
         Assert.Contains(".piq-collapse-toggle", Styles, StringComparison.Ordinal);
     }

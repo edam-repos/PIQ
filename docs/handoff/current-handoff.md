@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.41` |
-| **Wave range covered** | `WAVE-3.41` — single wave, opened 2026-12-06 by `DEC-165` (accepted) on the lead's "do 3"; entry item `WI-0221` |
-| **Work-item range** | `WI-0221` (delivered). **No work item is open** |
-| **Wave status** | **`DONE`** — `WAVE-3.41` delivers the administrator's catalog: the cross-opportunity list and a single-artifact delete confirmed by the file name (`DEC-165`, 2026-12-06). **All three items of the discussion are delivered**; nothing is open. Stage 3: **66 waves, 180 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.42` |
+| **Wave range covered** | `WAVE-3.42` — a defect-fix wave opened 2026-12-06 on the lead's report of a broken collapse control and lost table styling; items `WI-0222`/`WI-0223` |
+| **Work-item range** | `WI-0222`, `WI-0223` (delivered). **No work item is open** |
+| **Wave status** | **`DONE`** — the collapse control is one delegated icon pinned to each section's top-right corner (the title's line) and it collapses; every table reads the same again (`DEC-163` amended, 2026-12-06). **Nothing is open.** Stage 3: **67 waves, 182 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **The administrator's catalog** (`WI-0221`, `DEC-165`): `GET /api/catalog/artifacts` lists every artifact across the tracked opportunities under `Administration.Manage`, filterable by opportunity and category; `DELETE …/artifacts/{category}/{fileName}?confirm={fileName}` removes **one** artifact when the file name is typed (400 otherwise, nothing deleted) and audits the act; the client adds a nav-gated **Catalog** page with a category filter and a per-row delete requiring the file name · **2 unit + 5 integration facts**, unit **805**, integration **193**, render **admin 18 / 116**, `pm` **17 / 112**, `analyst` **16 / 86**, smoke **14 claims**, image `piq/webapi:3.3.54` · probe: TSLA listed 2 artifacts, wrong confirm **400**, right one removed exactly one (7 861 B), ticker purged afterwards · no table, migration, package or capability change |
-| **Next work item** | **None is open.** The discussion's three items are delivered (collapsible panels, the catalog viewer, the administrator's catalog). A next wave needs its own Level-1 decision and seed |
+| **Completed in this session** | **The collapse control and the tables** (`WI-0222`, `WI-0223`): `piq-collapse.js` rewritten with **one delegated listener** (a re-render cannot orphan the control), the toggle appended to the section and pinned to its **top-right corner — the title's line**; the shared table block styles `.piq-table`, `.piq-artifact-table` and any panel table alike (collapsed borders, padding, uppercase headers, hover), and the styles a CSS rewrite dropped (purge icon, preview, quiet buttons) are restored · render assertions now prove placement geometrically, the collapse (body hidden, `aria-expanded=false`) and the table header/cell computed styles · unit **805**, integration **193**, render **admin 18 / 120**, `pm` **17 / 114**, `analyst` **16 / 88**, smoke **14 claims**, image `piq/webapi:3.3.55` · no schema, package or capability change |
+| **Next work item** | **None is open.** The report is closed; a next wave needs its own Level-1 decision and seed |
 
 ---
 
@@ -105,9 +105,9 @@ pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed �
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 16 routes / 86 assertions, exit 0 (light, analyst)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 17 routes / 112 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 18 routes / 116 assertions, exit 0 (the catalog and the erasure icon)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 16 routes / 88 assertions, exit 0 (light, analyst)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 17 routes / 114 assertions, exit 0 (light)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 18 routes / 120 assertions, exit 0 (the catalog, the erasure icon, the table styles)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 107 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.42` | UI — the collapse control and the tables (`WI-0222`, `WI-0223`) | **`DONE`** — `DEC-163` amended; closure `docs/handoff/Wave-3-42.md`; icon placement + shared table styling, image `piq/webapi:3.3.55` |
 | `Stage-3-Wave-3.41` | Data — the administrator's catalog (`WI-0221`) | **`DONE`** — `DEC-165`; closure `docs/handoff/Wave-3-41.md`; cross-opportunity list + single-artifact delete, image `piq/webapi:3.3.54` |
 | `Stage-3-Wave-3.40` | Data — the catalog viewer (`WI-0220`) | **`DONE`** — `DEC-164`; closure `docs/handoff/Wave-3-40.md`; list + preview + download, image `piq/webapi:3.3.52` |
 | `Stage-3-Wave-3.39` | UI — every panel collapses (`WI-0219`) | **`DONE`** — `DEC-163`; closure `docs/handoff/Wave-3-39.md`; one behaviour for every zone and panel, image `piq/webapi:3.3.50` |

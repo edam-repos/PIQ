@@ -1,22 +1,17 @@
-// WAVE-3.39 (DEC-163): every panel and zone can collapse.
+// WAVE-3.42 (DEC-163 refinement): every panel and zone collapses, and the control is one icon on the title line, at the far right.
 //
-// The decision was "everywhere", and the pages are hand-written Blazor sections — about thirty of them across the dashboard and the
-// workbenches. Rather than rewrite each page, this module enhances the sections the platform already marks: `section.piq-zone` and
-// `section.piq-panel`. Each gets a toggle in its header (or beside its title), the collapsed state is remembered per identity and page
-// in localStorage, and a MutationObserver re-applies the enhancement after a Blazor render, so a re-render never loses the control.
+// Why this file was rewritten. The first version appended a button inside each section's header and attached a listener to that node. A
+// Blazor re-render replaces the header's children, so the button a reader clicked could be a detached node: it looked right and did
+// nothing. It also placed the control inside the header's flow, which moved it away from the title's line on panels that have no header.
 //
-// The rules: open by default, never hide the title, keep the toggle reachable by keyboard, and expand everything for print.
+// The rules now: one document-level listener (delegated, so a re-render cannot orphan it), the toggle is a child of the section positioned
+// against the section's own top-right corner, the title line is the row it sits on, and the state is remembered per identity and page.
+// Open by default; print opens everything.
 
 const STATE_PREFIX = 'piq.collapse:';
 const SECTION_SELECTOR = 'section.piq-zone, section.piq-panel';
 const TOGGLE_CLASS = 'piq-collapse-toggle';
-
-/** The element a section's toggle belongs in: the zone header, a header, or the section itself. */
-function headerOf(section) {
-    return section.querySelector(':scope > .piq-zone-header')
-        ?? section.querySelector(':scope > header')
-        ?? section;
-}
+const TOGGLE_ATTRIBUTE = 'data-piq-collapse-toggle';
 
 /** The section's title, used as the state key and the accessible name. */
 function titleOf(section) {
@@ -44,74 +39,110 @@ function remember(title, collapsed) {
     }
 }
 
-/** Applies a section's remembered state to the DOM and its toggle. */
-function apply(section, button, title) {
-    const collapsed = section.dataset.piqCollapsed === 'true' || (section.dataset.piqCollapsed === undefined && stored(title));
+function isCollapsed(section) {
+    return section.getAttribute('data-piq-collapsed') === 'true';
+}
 
-    section.dataset.piqCollapsed = collapsed ? 'true' : 'false';
+function paint(section) {
+    const button = section.querySelector(`:scope .${TOGGLE_CLASS}`);
+    const title = titleOf(section);
+
+    if (!button || !title) {
+        return;
+    }
+
+    const collapsed = isCollapsed(section);
+
     button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     button.setAttribute('aria-label', `${collapsed ? 'Expand' : 'Collapse'} ${title}`);
     button.setAttribute('title', `${collapsed ? 'Expand' : 'Collapse'} ${title}`);
-    button.classList.toggle('piq-collapse-toggle-collapsed', collapsed);
+    button.classList.toggle(`${TOGGLE_CLASS}-collapsed`, collapsed);
 }
 
 function createToggle(section) {
     const title = titleOf(section);
 
     if (!title) {
-        return null;
+        return;
+    }
+
+    if (section.querySelector(`:scope .${TOGGLE_CLASS}`)) {
+        paint(section);
+        return;
     }
 
     const button = document.createElement('button');
     button.type = 'button';
     button.className = TOGGLE_CLASS;
-    button.setAttribute('aria-expanded', 'true');
+    button.setAttribute(TOGGLE_ATTRIBUTE, section.dataset.piqCollapseKey ?? title);
     button.innerHTML = `
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
             <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
         </svg>`;
 
-    button.addEventListener('click', () => {
-        const collapsed = section.dataset.piqCollapsed !== 'true';
-
-        section.dataset.piqCollapsed = collapsed ? 'true' : 'false';
-        remember(title, collapsed);
-        apply(section, button, title);
-    });
-
-    const header = headerOf(section);
-
-    header.classList.add('piq-collapse-header');
-    header.appendChild(button);
-    apply(section, button, title);
-
-    return button;
+    // Appended to the section, not to its header: the CSS pins it to the section's top-right corner, which is the title's line for
+    // both a zone (header + body) and a panel (heading + body).
+    section.appendChild(button);
+    paint(section);
 }
 
-function enhance(section) {
-    if (section.dataset.piqCollapseReady === 'true') {
-        // A Blazor render can replace the header's children; put the control back if it went with them.
-        if (!section.querySelector(`:scope .${TOGGLE_CLASS}`)) {
-            section.dataset.piqCollapseReady = 'false';
-        } else {
-            return;
+export function enhance(section) {
+    const title = titleOf(section);
+
+    if (!title) {
+        return;
+    }
+
+    if (!section.dataset.piqCollapseKey) {
+        section.dataset.piqCollapseKey = title;
+
+        if (stored(title)) {
+            section.setAttribute('data-piq-collapsed', 'true');
         }
     }
 
-    const button = createToggle(section);
-
-    if (button) {
-        section.dataset.piqCollapseReady = 'true';
-    }
+    createToggle(section);
 }
 
-function enhanceAll() {
+export function enhanceAll() {
     document.querySelectorAll(SECTION_SELECTOR).forEach(enhance);
+}
+
+/** One delegated listener: a re-render cannot orphan the control, and a click is always handled by the section it belongs to. */
+function onClick(event) {
+    const button = event.target?.closest?.(`.${TOGGLE_CLASS}`);
+
+    if (!button) {
+        return;
+    }
+
+    const section = button.closest(SECTION_SELECTOR);
+
+    if (!section) {
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const collapsed = !isCollapsed(section);
+    const title = titleOf(section);
+
+    section.setAttribute('data-piq-collapsed', collapsed ? 'true' : 'false');
+
+    if (title) {
+        remember(title, collapsed);
+    }
+
+    paint(section);
 }
 
 /** Starts the behaviour once per page load and keeps it applied across Blazor renders. */
 export function init() {
-    if (!window.__piqCollapseObserver) {
+    if (!window.__piqCollapseBound) {
+        window.__piqCollapseBound = true;
+        document.addEventListener('click', onClick, true);
+
         window.__piqCollapseObserver = new MutationObserver(() => enhanceAll());
         window.__piqCollapseObserver.observe(document.body, { childList: true, subtree: true });
     }
@@ -122,15 +153,14 @@ export function init() {
 /** Expands every section on the page, so print and export never show a collapsed zone. */
 export function expandAll() {
     document.querySelectorAll(SECTION_SELECTOR).forEach((section) => {
-        const button = section.querySelector(`:scope .${TOGGLE_CLASS}`);
         const title = titleOf(section);
 
-        if (!button || !title) {
+        if (!title) {
             return;
         }
 
-        section.dataset.piqCollapsed = 'false';
+        section.setAttribute('data-piq-collapsed', 'false');
         remember(title, false);
-        apply(section, button, title);
+        paint(section);
     });
 }

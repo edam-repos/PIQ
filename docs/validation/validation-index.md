@@ -3693,3 +3693,22 @@ digital-memory records with it. **No table, migration, package or capability cha
   deployment tracks; a large estate would want a catalog-level query.
 * **Deletion is one artifact**; the whole-record act remains the purge (`DEC-153`), and the page says so.
 * **No upload or edit**: the catalog is a record of what was fetched, not a file manager.
+
+## WAVE-3.42 · Work Items `WI-0222` / `WI-0223` (validated 2026-12-06)
+
+*Session*: `Stage-3-Wave-3.42` — defect fixes from the lead's report on the collapse control and table styling.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The control is an icon at the far right of the title line | render assertion: the toggle's right edge is within **28 px** of its section's right edge and its top within **28 px** of the title's line — `placed` |
+| Clicking it collapses the panel | the route resets every section open, clicks the first toggle, and asserts the section is marked collapsed, its body element's computed display is `none`, and `aria-expanded=false` |
+| A re-render cannot orphan the control | the module binds **one delegated** `document` click listener and re-enhances on mutations (`CollapsiblePanelsTests`) |
+| Every table keeps the shared styling | render assertions on the administrator's catalog: header `text-transform: uppercase`, letter-spacing set, header background not transparent, `border-collapse: collapse`, non-zero cell padding |
+| The styles that were dropped are restored | `.piq-icon-danger`, `.piq-purge-heading`, `.piq-artifact-preview*`, `.piq-button-quiet`, `.piq-artifact-actions` are back in `app.css` (brace count balanced) |
+| Gates | unit **805 / 0**, integration **193 / 0**, render **admin 18 / 120**, `pm` **17 / 114**, `analyst` **16 / 88**, smoke **14 claims**, seam **7** |
+
+### Limits
+
+* **The placement assertion is geometric**, not visual: it proves the control sits on the title line at the right edge, not that a reader
+  finds it beautiful.
+* **A section without an `h2` is not enhanced**: a control with no name would be worse than none.

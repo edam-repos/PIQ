@@ -172,6 +172,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.39` | Every Panel Collapses | `EPIC-106`, `EPIC-111` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.40` | The Catalog Viewer | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.41` | The Administrator's Catalog | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.42` | The Collapse Control and the Tables | `EPIC-106`, `EPIC-105` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3125,6 +3126,43 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.42: The Collapse Control and the Tables (`EPIC-106`, `EPIC-105`)
+
+*Session Context*: `Session: Stage-3-Wave-3.42` — a defect-fix wave opened 2026-12-06 on the lead's report that the collapse control does
+nothing and is not an icon at the far right of the title line, and that table styling was lost in the last updates; entry items
+`WI-0222` and `WI-0223`, last allocated `WI-0221`. It refines `DEC-163` and repairs the shared table surface.
+*Focus*: the collapse control becomes one delegated icon pinned to the section's **top-right corner — the title's own line** — and the
+tables regain one shared look. **No schema, package or capability change.**
+*Wave Status*: `DONE` — `WI-0222`/`WI-0223` complete and validated 2026-12-06 (validation: `docs/validation/validation-index.md`;
+closure record: `docs/handoff/Wave-3.42.md`). Release **0 warnings / 0 errors**; unit **805 passed / 0 failed**; integration **193 passed /
+0 failed**; render **18 routes / 120 assertions** as `admin`, **17 / 114** as `pm`, **16 / 88** as `analyst`; smoke **14 claims**; image
+`piq/webapi:3.3.55`; seam **7 checks, exit 0**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0222` | `P2` | The collapse control is an icon at the far right of the panel title line, and it works | `DONE` |
+| `WI-0223` | `P2` | Every table keeps the shared styling | `DONE` |
+
+#### What was wrong and what changed
+
+* `WI-0222` | `P2` | **The control**
+  * *Cause*: the first version appended the button to the section's header and attached a listener to that node; a Blazor re-render could
+    replace the header's children, leaving a control that looked right and did nothing. On panels without a header the button landed in
+    the section's flow, away from the title.
+  * *Fix*: `piq-collapse.js` rewritten — **one delegated document listener** (a re-render cannot orphan it), the toggle appended to the
+    section and **pinned to its top-right corner** by CSS (`position: absolute; top/right`), the section made the positioning context, and
+    the state remembered per identity and page as before. The render check now asserts the placement geometrically (within 28 px of the
+    section's right edge and of the title's line), that a click collapses it, that the body element is hidden, and that
+    `aria-expanded=false`.
+* `WI-0223` | `P2` | **The tables**
+  * *Cause*: the artifact and catalog tables introduced in `WAVE-3.40`/`3.41` carried only their own class, and a rewrite of the CSS tail
+    dropped the shared rules they relied on.
+  * *Fix*: one shared block styles `.piq-table`, `.piq-artifact-table` and **any table inside a panel** identically — collapsed borders,
+    cell padding, uppercase muted headers, hover row, no trailing border — and both new tables now sit in a `.piq-table-wrap` with the
+    `piq-table` class. The render check asserts computed styles (`text-transform: uppercase`, letter-spacing, header background,
+    `border-collapse: collapse`, non-zero cell padding) on the administrator's catalog.
 
 ---
 ### WAVE-3.41: The Administrator's Catalog (`EPIC-105`, `EPIC-104`)

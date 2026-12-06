@@ -169,7 +169,8 @@ else if (item is { } opportunity)
         }
         else
         {
-            <table class="piq-artifact-table">
+            <div class="piq-table-wrap">
+            <table class="piq-table piq-artifact-table">
                 <thead>
                     <tr>
                         <th scope="col">Category</th>
@@ -208,7 +209,7 @@ else if (item is { } opportunity)
                     }
                 </tbody>
             </table>
-
+            </div>
             @if (previewName is not null && previewText is not null)
             {
                 <div class="piq-artifact-preview" data-action="artifact-preview-body">
