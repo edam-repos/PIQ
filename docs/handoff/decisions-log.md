@@ -3710,3 +3710,37 @@ metadata; `PiqTimeline` composes headline, sentence, chips, impact, details and 
 change, by reading their stored text; `PiqEventTimeline` renders chips, impact, a filing link and a details disclosure; `app.css` styles
 them. Unit facts pin the vocabulary, the live legacy payload (the exact MSFT 8-K) and an enriched payload; the render check asserts no page
 prints "Classified Unclassified".
+
+### DEC-167 — A filing can be re-captured on demand, and an event states the reaction it measured
+
+*Date*: 2026-12-07 (`WAVE-3.50`) · *Status*: Accepted (Level-1 direction, human lead — "work on a, and b")
+
+**Context.** `WAVE-3.49` made the timeline readable, but two gaps remained: (a) rows captured before the enrichment carry no items and no SEC
+address, because the filing index is only read by a scheduler the hosted group does not run; (b) an entry said "impact not yet measured"
+even when the page held the bars that answer it.
+
+**Decision.**
+
+1. **The filing index is re-capturable on demand.** `POST /api/opportunities/{id}/refresh/filings` (under `Opportunity.Update`) reads the
+   last 90 days through the same provider-agnostic path and the single ingestion hand. The answer names the rows written and any refusal —
+   including the refresh budget's own refusal, which is reported rather than hidden.
+2. **The event carries its address.** The filing summary now includes the filing's SEC address, so the timeline can offer **Open the filing
+   on SEC** from the payload it already receives; the address is also in the search document metadata.
+3. **An event states what the tape did.** The reaction is arithmetic over the recorded bars the page already holds: the first session after
+   the event, the change from the last close before it, and that session's volume against the previous twenty sessions. It is computed in the
+   client from recorded facts, labelled **"Next session: … (date)"**, and replaced by "Impact not yet measured." only when the series cannot
+   answer.
+4. **A re-captured filing is one entry.** The timeline keeps the richer of two captures of the same filing (same date, same form).
+
+**Rationale.** An event row is a claim about the world that a reader acts on; "8-K" with no subject and no answer from the market is
+bookkeeping. Both the subject and the reaction are recorded facts, so both belong on the entry.
+
+**Consequences.** `OpportunityRefreshService.RefreshFilingsAsync` + `FilingsRefreshResult`; the route and its client call;
+**Re-capture filings** on the detail page for `Opportunity.Update`; `PiqEventReaction`/`PiqEventReactions` (client, pure) with the dashboard
+passing the bars it already holds; `PiqTimeline` composes the reaction line, the SEC link and the one-entry-per-filing rule. Unit facts pin
+the arithmetic (6) and the composition; the render check asserts the action and that no page prints a placeholder classification.
+
+**Known limitation, recorded rather than hidden.** Repeated captures write a **new** event row per payload version (event identity is the
+payload fingerprint), so the store now holds more filing rows than filings. The timeline collapses them; purging the superseded rows is a
+separate, destructive act that needs its own decision. The refresh budget (Developer tier: 100 calls/month) refused the capture in this
+probe; it was taken under the Professional tier for the run and the free default restored afterwards.

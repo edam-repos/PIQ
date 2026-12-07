@@ -82,6 +82,9 @@ public sealed class TierRefreshJobTests
 
             return Task.FromResult<OpportunityRefreshResult?>(answer(opportunityId, actor) with { OpportunityId = opportunityId });
         }
+
+        public Task<FilingsRefreshResult?> RefreshFilingsAsync(Guid opportunityId, string actor, CancellationToken cancellationToken = default) =>
+            Task.FromResult<FilingsRefreshResult?>(new FilingsRefreshResult(opportunityId, "TICKER", 0, []));
     }
 
     private sealed class StubPolicy(int allowance, string? reason = null) : IRefreshPolicy

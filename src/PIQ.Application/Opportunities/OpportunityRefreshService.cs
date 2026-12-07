@@ -29,6 +29,17 @@ public sealed record OpportunityRefreshResult(
     int NewsRows,
     IReadOnlyList<string> Refused);
 
+/// <summary>What one filings re-capture wrote (<c>WAVE-3.50</c>, <c>WI-0231</c>).</summary>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Ticker whose filing index was re-captured.</param>
+/// <param name="RowsWritten">Filing rows the ingestion accepted.</param>
+/// <param name="Refused">Providers or steps the host could not serve, named rather than swallowed.</param>
+public sealed record FilingsRefreshResult(
+    Guid OpportunityId,
+    string Symbol,
+    int RowsWritten,
+    IReadOnlyList<string> Refused);
+
 /// <summary>
 /// Fills one tracked ticker's record from the configured providers (<c>WAVE-3.27</c>, <c>DEC-151</c>): the profile and market
 /// statistics, 90 days of daily bars, the reported statement periods and the segment breakdown, each handed to the single
@@ -43,6 +54,20 @@ public interface IOpportunityRefreshService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>What was written, or <c>null</c> when no opportunity holds that identifier.</returns>
     Task<OpportunityRefreshResult?> RefreshAsync(
+        Guid opportunityId,
+        string actor,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Re-captures one ticker's filing index (<c>WAVE-3.50</c>, <c>WI-0231</c>). The refresh above fills prices and statements; a
+    /// filing's items and its SEC address only arrive with the filing index, which the hosted group would otherwise capture once and
+    /// never again. Re-capturing the last 90 days lets an event row gain the items it covers and a link to the filing.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="actor">Principal the ingestion provenance names.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>What was written, or <c>null</c> when no opportunity holds that identifier.</returns>
+    Task<FilingsRefreshResult?> RefreshFilingsAsync(
         Guid opportunityId,
         string actor,
         CancellationToken cancellationToken = default);
@@ -256,6 +281,59 @@ public sealed class OpportunityRefreshService : IOpportunityRefreshService
             segmentRows,
             newsRows,
             refused);
+    }
+
+    /// <inheritdoc />
+    public async Task<FilingsRefreshResult?> RefreshFilingsAsync(
+        Guid opportunityId,
+        string actor,
+        CancellationToken cancellationToken = default)
+    {
+        var opportunity = await _opportunities.FindByIdAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+        if (opportunity is null)
+        {
+            return null;
+        }
+
+        var symbol = opportunity.Identity.Symbol;
+        var refused = new List<string>();
+
+        var decision = await _policy.DecideAsync(1, cancellationToken).ConfigureAwait(false);
+
+        if (!decision.Allowed)
+        {
+            return new FilingsRefreshResult(opportunityId, symbol, 0, [decision.Reason ?? "the refresh budget is spent."]);
+        }
+
+        // The registry is asked the way the scheduled EOD job asks it: by data category, first provider that serves it. A filing
+        // index belongs to the financial connector, and the platform resolves providers by what they serve, never by vendor.
+        var financial = _registry
+            .ResolveAll<IFinancialDataProvider>(DataCategory.Filings)
+            .FirstOrDefault();
+
+        if (financial is null)
+        {
+            return new FilingsRefreshResult(
+                opportunityId,
+                symbol,
+                0,
+                ["No provider that serves the filing index is configured on this host."]);
+        }
+
+        var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+        var rows = await IngestAsync(
+                () => financial.GetCorporateActionsAsync(
+                    new CorporateActionRequest(new SecurityLookup(symbol), today.AddDays(-90), today),
+                    cancellationToken),
+                opportunityId,
+                $"filings:{Sanitise(actor)}",
+                refused,
+                "the filing index",
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return new FilingsRefreshResult(opportunityId, symbol, rows, refused);
     }
 
     private async Task<int> IngestAsync(

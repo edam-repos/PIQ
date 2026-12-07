@@ -65,6 +65,16 @@ else if (item is { } opportunity)
                         @onclick="BackfillAsync">
                     @(backfilling ? "Backfilling…" : "Backfill history")
                 </button>
+
+                @* WAVE-3.50 (WI-0231): the filing index carries what a filing covers and where it lives; re-capturing it lets an
+                   event row gain its items and its SEC address without waiting for a scheduler the hosted group does not run. *@
+                <button type="button"
+                        class="piq-button"
+                        data-action="refresh-filings"
+                        disabled="@refreshingFilings"
+                        @onclick="RefreshFilingsAsync">
+                    @(refreshingFilings ? "Re-capturing filings…" : "Re-capture filings")
+                </button>
             }
 
             @* The administrator erasure act is an icon, never a button a reader trips over (WI-0218). *@
@@ -271,6 +281,7 @@ else if (item is { } opportunity)
     private string? previewText;
 
     private bool refreshing;
+    private bool refreshingFilings;
     private string? refreshProblem;
     private string? refreshNote;
 
@@ -359,6 +370,46 @@ else if (item is { } opportunity)
     /// group (<c>DEC-147</c>).
     /// </summary>
     /// <returns>Nothing; the outcome is shown beneath the header.</returns>
+    /// <summary>
+    /// Re-captures the ticker's filing index (<c>WAVE-3.50</c>, <c>WI-0231</c>) and reports how many filing rows the ingestion
+    /// accepted, so a recorded filing can state the items it covers and carry its SEC address.
+    /// </summary>
+    /// <returns>Nothing; the outcome is shown beneath the header.</returns>
+    private async Task RefreshFilingsAsync()
+    {
+        refreshingFilings = true;
+        refreshProblem = null;
+        refreshNote = null;
+
+        using var activity = Diagnostics.BeginActivity($"Re-capture filings {item?.Symbol ?? "ticker"}");
+
+        try
+        {
+            var answer = await Api.RefreshFilingsAsync(OpportunityId);
+
+            if (!answer.IsSuccess || answer.Value is not { } captured)
+            {
+                refreshProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without re-capturing the filings.";
+                return;
+            }
+
+            var written = string.Format(
+                CultureInfo.InvariantCulture,
+                "Re-captured filings for {0}: {1} filing row(s) written.",
+                captured.Symbol,
+                captured.RowsWritten);
+
+            refreshNote = captured.Refused.Count == 0
+                ? written
+                : written + " Not covered: " + string.Join("; ", captured.Refused);
+        }
+        finally
+        {
+            refreshingFilings = false;
+        }
+    }
+
     private async Task RefreshAsync()
     {
         refreshing = true;

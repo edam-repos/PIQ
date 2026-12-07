@@ -439,6 +439,11 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
 
             var filedOn = filed.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
             var filer = root.GetStringOrNull("name");
+            var filingUrl = string.IsNullOrWhiteSpace(accession) || string.IsNullOrWhiteSpace(root.GetStringOrNull("cik"))
+                ? string.Empty
+                : $"https://www.sec.gov/Archives/edgar/data/{root.GetStringOrNull("cik")}/" +
+                  $"{accession.Replace("-", string.Empty, StringComparison.Ordinal)}/{primaryDocument}";
+
             var summary = ProviderValues.Truncate(
                 (string.IsNullOrWhiteSpace(filer) ? $"A {formLabel.ToLowerInvariant()} was filed" : $"{filer} filed a {formLabel.ToLowerInvariant()}")
                 + $" ({form}) on {filedOn}."
@@ -447,8 +452,11 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                     : " It covers " + string.Join("; ", itemLabels) + ".")
                 + (string.IsNullOrWhiteSpace(description) || string.Equals(description, form, StringComparison.OrdinalIgnoreCase)
                     ? string.Empty
-                    : $" The filing describes itself as '{description}'."),
-                1024);
+                    : $" The filing describes itself as '{description}'.")
+                // The address belongs in the payload as well as the search document: the timeline reads the payload, and a reader
+                // should be able to open the filing from the entry (WAVE-3.50, WI-0231).
+                + (filingUrl.Length == 0 ? string.Empty : $" Filing: {filingUrl}"),
+                2048);
 
             events.Add(new CorporateEvent
             {
@@ -480,10 +488,7 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                     ["accession"] = accession,
                     ["primaryDocument"] = primaryDocument,
                     ["company"] = filer ?? string.Empty,
-                    ["filingUrl"] = string.IsNullOrWhiteSpace(accession) || string.IsNullOrWhiteSpace(root.GetStringOrNull("cik"))
-                        ? string.Empty
-                        : $"https://www.sec.gov/Archives/edgar/data/{root.GetStringOrNull("cik")}/" +
-                          $"{accession.Replace("-", string.Empty, StringComparison.Ordinal)}/{primaryDocument}",
+                    ["filingUrl"] = filingUrl,
                 }),
             });
         }

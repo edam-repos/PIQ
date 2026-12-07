@@ -84,7 +84,7 @@ else
 
 @code {
     private IReadOnlyList<PiqTimelineEntry> Entries =>
-        PiqTimeline.Build(Events, Recalibrations, Notifications, Take);
+        PiqTimeline.Build(Events, Recalibrations, Notifications, Take, Bars);
 
     private static string Describe(int? rows) => rows switch
     {
@@ -104,6 +104,10 @@ else
     /// <summary>Recorded notifications, or <c>null</c> when that read failed.</summary>
     [Parameter]
     public IReadOnlyList<RecordedNotification>? Notifications { get; set; }
+
+    /// <summary>Recorded bars the page already holds, so a filing can show the reaction it measured (<c>WI-0232</c>).</summary>
+    [Parameter]
+    public IReadOnlyList<RecordedBar>? Bars { get; set; }
 
     /// <summary>Raised by a caller that wants a longer or shorter timeline than the default.</summary>
     [Parameter]

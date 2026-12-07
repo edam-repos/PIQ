@@ -193,6 +193,36 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
     /// <summary>
+    /// Re-captures one ticker's filing index (<c>WAVE-3.50</c>, <c>WI-0231</c>): posts to
+    /// <c>POST /api/opportunities/{id}/refresh/filings</c>, which reads the last 90 days of filings through the single ingestion
+    /// path so a recorded filing states the items it covers and carries its SEC address.
+    /// </summary>
+    /// <param name="opportunityId">The tracked ticker whose filings are re-captured.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>What was written, or the platform's reason.</returns>
+    public async Task<PiqResult<FilingsRefresh>> RefreshFilingsAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<FilingsRefresh>.Failure(0, "Not signed in. Sign in to re-capture filings.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"api/opportunities/{opportunityId}/refresh/filings");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<FilingsRefresh, FilingsRefresh>(
+                request,
+                (statusCode, body) => PiqResult<FilingsRefresh>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Backfills years of daily history for one ticker (<c>WAVE-3.28</c>, <c>DEC-152</c>): posts to
     /// <c>POST /api/opportunities/{id}/backfill?years=N</c>, which reads one calendar year per call through the provider that
     /// declares a backfill capability and answers the rows each year wrote. A refused year is reported, not fatal.

@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.49` |
-| **Wave range covered** | `WAVE-3.49` — opened 2026-12-07 by `DEC-166` on the lead's report that the 8-K timeline entry was not informative; item `WI-0230` |
-| **Work-item range** | `WI-0230` (delivered). **No work item is open** |
-| **Wave status** | **`DONE`** — every timeline entry states what happened, when, by whom and why, with identifiers in a details line and an unmeasured impact stated as such; rows recorded before the change are composed from their stored text (`WI-0230`, 2026-12-07). Build marker **`3.3.64`**. Nothing is open. Stage 3: **74 waves, 189 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.50` |
+| **Wave range covered** | `WAVE-3.50` — opened 2026-12-07 by `DEC-167` on the lead's direction "work on a, and b": re-capture the filing index, and state the market's reaction; items `WI-0231`/`WI-0232` |
+| **Work-item range** | `WI-0231`, `WI-0232` (delivered). **No work item is open** |
+| **Wave status** | **`DONE`** — the filing index is re-capturable on demand (`POST …/refresh/filings`, **Re-capture filings**), a filing states the items it covers and carries its SEC address, and every filing entry states the reaction recorded bars measured (`Next session: −0.99% · volume 1.07× …`) (`DEC-167`, 2026-12-07). Build marker **`3.3.66`**. Nothing is open. Stage 3: **75 waves, 191 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **An entry a reader can use** (`WI-0230`, `DEC-166`): `SecFilingVocabulary` maps forms and 8-K items to plain English; `SecEdgarPayloadReader` reads the filing's `items`, writes a human title/sentence and records form, items, accession, document, company and filing URL; `PiqTimeline` composes every entry — filing, event, recalibration, notification — into headline, sentence, chips, impact, details and link, **including rows recorded before the change** (the exact MSFT 8-K is pinned), printing **"Impact not yet measured."** instead of "Classified Unclassified" and "5 Nov 2026" instead of a midnight; `PiqEventTimeline` renders chips, impact, a filing link and a **Filing details** disclosure · **6 unit facts** (3 vocabulary + 3 composition), unit **811**, integration **193**, render **admin 20 / 127**, `pm` 19 / 121, `analyst` 18 / 95, smoke **14 claims**, image `piq/webapi:3.3.64` · no schema, package or capability change |
-| **Next work item** | **None is open.** A next wave needs its own Level-1 decision; the natural candidates are the event **impact/reaction** line (price move and volume after a filing) and a fresh EOD capture so old rows gain items and filing links |
+| **Completed in this session** | **The filing subject and the market answer** (`WI-0231`, `WI-0232`, `DEC-167`): `POST /api/opportunities/{id}/refresh/filings` (`Opportunity.Update`) re-reads the last 90 days through the single ingestion hand, with **Re-capture filings** on the detail page; the filing summary now names the filer, the form's meaning, the **items** covered and the **SEC address**, so the timeline offers **Open the filing on SEC**. `PiqEventReactions.TryCompute` (client, pure) turns the bars the dashboard already holds into `Next session: … · volume …`; two captures of one filing collapse to the richer entry. Probe: 85 rows written; the 2026-11-05 8-K covers **5.02 Departure or appointment of directors or officers**, and its next session was **−0.99%** on **1.07×** volume · 6 unit facts, unit **817**, integration **193**, render **admin 20 / 127**, `pm` 19 / 122, `analyst` 18 / 95, smoke **14 claims**, image `piq/webapi:3.3.66` |
+| **Next work item** | **None is open.** A next wave needs its own Level-1 decision. The recorded candidates: a **cleanup** of superseded event rows (destructive, needs sign-off), and a **reaction study** beyond the first session (window, benchmark, significance) |
 
 ---
 
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.50` | Data/UI — the filing subject and the market answer (`WI-0231`, `WI-0232`) | **`DONE`** — `DEC-167`; closure `docs/handoff/Wave-3-50.md`; re-capture, items, SEC link and the reaction line, image `piq/webapi:3.3.66` |
 | `Stage-3-Wave-3.49` | UI — an entry a reader can use (`WI-0230`) | **`DONE`** — `DEC-166`; closure `docs/handoff/Wave-3-49.md`; filings state what they mean, image `piq/webapi:3.3.64` |
 | `Stage-3-Wave-3.48` | UI — the measure that capped the table (`WI-0229`) | **`DONE`** — long-table pages use the whole main column, record `docs/handoff/Wave-3-48.md`, image `piq/webapi:3.3.63` |
 | `Stage-3-Wave-3.47` | UI — every panel in the chain (`WI-0228`) | **`DONE`** — long tables stretch the inner and outer panels, record `docs/handoff/Wave-3-47.md`, image `piq/webapi:3.3.61` |

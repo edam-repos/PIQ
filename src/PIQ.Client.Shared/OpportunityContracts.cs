@@ -304,3 +304,17 @@ public sealed record CatalogArtifactDeletion(
     string FileName,
     long SizeBytes,
     bool Removed);
+
+/// <summary>
+/// What one filings re-capture wrote (<c>WAVE-3.50</c>, <c>WI-0231</c>): the rows the ingestion accepted for a ticker's filing
+/// index, and any step the host could not serve, named rather than swallowed.
+/// </summary>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Ticker whose filing index was re-captured.</param>
+/// <param name="RowsWritten">Filing rows the ingestion accepted.</param>
+/// <param name="Refused">Providers or steps the host could not serve.</param>
+public sealed record FilingsRefresh(
+    Guid OpportunityId,
+    string Symbol,
+    int RowsWritten,
+    IReadOnlyList<string> Refused);

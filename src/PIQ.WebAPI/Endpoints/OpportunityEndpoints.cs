@@ -310,6 +310,27 @@ public static class OpportunityEndpoints
                 "90 days of daily bars, the reported statement periods and the segment breakdown, all through the single " +
                 "ingestion path. An unconfigured provider is reported rather than assumed. Requires the Opportunity.Update " +
                 "capability.");
+        // WAVE-3.50 (WI-0231): a filing's items and its SEC address arrive only with the filing index, which the hosted group
+        // would otherwise capture once and never again. Re-capturing the last 90 days lets an event row gain the items it
+        // covers and a link to the filing, without waiting for a scheduler that the group does not run.
+        opportunities.MapPost("/{opportunityId:guid}/refresh/filings", async (
+                Guid opportunityId,
+                HttpContext http,
+                IOpportunityRefreshService refresh,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await refresh
+                    .RefreshFilingsAsync(opportunityId, Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result is null ? OpportunityNotFound(opportunityId) : Results.Ok(result);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityUpdate)
+            .WithName("RefreshOpportunityFilings")
+            .WithSummary(
+                "Re-captures a tracked ticker's filing index for the last 90 days through the single ingestion path, so a " +
+                "recorded filing states the items it covers and carries its SEC address. A provider that serves no filing " +
+                "index is reported rather than assumed. Requires the Opportunity.Update capability.");
         opportunities.MapGet("/{opportunityId:guid}", async (
                 Guid opportunityId,
                 IOpportunityQueryService service,

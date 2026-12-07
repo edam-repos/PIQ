@@ -3842,3 +3842,26 @@ stretched the outer one.
 * **Old rows cannot gain items**: the capture did not record them; the entry says so and keeps the identifiers it has.
 * **A filing link needs a URL**: rows captured before the enrichment carry no `filingUrl`, so the link is absent until a fresh capture.
 * **No impact is computed here**: the timeline reports what the record says; measuring the reaction remains the impact calculator's job.
+
+## WAVE-3.50 · Work Items `WI-0231` / `WI-0232` (validated 2026-12-07)
+
+*Session*: `Stage-3-Wave-3.50` — the lead: "work on a, and b" (re-capture the filing index; state the market's reaction).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The filing index can be re-captured on demand | live: `POST /api/opportunities/{MSFT}/refresh/filings` wrote **85** filing rows; the same call under the Developer tier is refused with the budget's own reason (100 calls/month, 251 recorded) |
+| A re-captured filing states its subject | live payload: the 2026-11-05 8-K reads *"It covers 5.02 Departure or appointment of directors or officers"* |
+| A re-captured filing carries its address | live payload: `…/000119312526448357/d177209d8k.htm`; `PiqTimeline` composes it as the entry's link (unit fact) |
+| An event states the measured reaction | `PiqEventReactionTests`: first session after the event, signed change, volume ratio, and `null` when no session follows |
+| The reaction reaches the entry | `PiqEventReactionTests.TheTimelineShowsTheReactionOnAFilingEntry`: `Next session: +2% · volume 2× the 4-session average` |
+| The live reaction matches the arithmetic | probe: the 2026-11-05 8-K → **2026-11-06**, **−0.99%**, volume **1.07×** the 20-session average (bars 250, baseline 20) |
+| A re-captured filing is one entry | `TwoCapturesOfOneFilingCollapseToTheRicherOne`: one entry, the enriched chips and the SEC link |
+| The action is offered to the right principal | render: `[data-action=refresh-filings]` present for `Opportunity.Update` (pm) and absent for the analyst |
+| Gates | unit **817 / 0**, integration **193 / 0**, render **admin 20 / 127**, `pm` 19 / 122, `analyst` 18 / 95, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.66` |
+
+### Limits
+
+* **Repeated captures write a new event row per payload version** (identity is the payload fingerprint): the store now holds more filing
+  rows than filings. The timeline collapses them; purging superseded rows is a destructive act that needs its own decision.
+* **The probe required the Professional tier** because the Developer budget was spent (251/100 recorded); the free default was restored.
+* **The reaction is the first session's answer, not a study**: no benchmark adjustment, no window, no significance claim.

@@ -180,6 +180,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.47` | Every Panel in the Chain | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.48` | The Measure That Capped the Table | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.49` | An Entry a Reader Can Use | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.50` | The Filing Subject and the Market Answer | `EPIC-105`, `EPIC-104` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3133,6 +3134,44 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.50: The Filing Subject and the Market Answer (`EPIC-105`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.50` — opened 2026-12-07 by `DEC-167` (accepted) on the lead's direction "work on a, and b":
+re-capture the filing index so old rows gain their items and address, and state the market's reaction. Entry items `WI-0231` and `WI-0232`,
+last allocated `WI-0230`.
+*Focus*: a filing can be re-captured on demand and an event states the reaction recorded bars measured. **No schema, package or capability
+change** (one new route under an existing capability).
+*Wave Status*: `DONE` — `WI-0231`/`WI-0232` complete and validated 2026-12-07 (validation: `docs/validation/validation-index.md`; closure
+record: `docs/handoff/Wave-3-50.md`). Release **0 warnings / 0 errors**; unit **817 / 0**; integration **193 / 0**; render **20 routes / 127
+assertions** as `admin`, **19 / 122** as `pm`, **18 / 95** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.66`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0231` | `P2` | The filing index is re-capturable, and the event carries its address | `DONE` |
+| `WI-0232` | `P2` | An event states the reaction its recorded bars measured | `DONE` |
+
+#### What changed
+
+* `WI-0231` | `P2` | **Re-capture and address**
+  * *Route*: `POST /api/opportunities/{id}/refresh/filings` (`Opportunity.Update`) reads the last 90 days through the provider-agnostic
+    path and the single ingestion hand; the answer names rows written and any refusal, including the refresh budget's own.
+  * *Surface*: **Re-capture filings** on the detail page.
+  * *Payload*: the summary now names the filer, the form's meaning, the **items** it covers and the filing's **SEC address**, so the
+    timeline can offer the link from the payload it already receives.
+  * *Probe*: MSFT, 85 filing rows written; the 2026-11-05 8-K reads as covering **5.02 Departure or appointment of directors or officers**
+    and carries `https://www.sec.gov/Archives/edgar/data/0000789019/000119312526448357/d177209d8k.htm`.
+* `WI-0232` | `P2` | **The reaction**
+  * *Arithmetic*: `PiqEventReactions.TryCompute` — the first session strictly after the event, the change from the last close before it, and
+    that session's volume against the previous twenty. `null` when the series cannot answer.
+  * *Probe*: the same 8-K — next session **2026-11-06**, **−0.99%**, volume **1.07×** the 20-session average.
+  * *Surface*: the entry's impact line becomes `Next session: −0.99% · volume 1.07× the 20-session average (6 Nov 2026).`; the dashboard
+    passes the bars it already holds.
+* `WI-0232` | `P2` | **One entry per filing**: the timeline keeps the richer of two captures of the same filing (same date, same form).
+* *Evidence*: `PiqEventReactionTests` (6 facts: first session, sign, quiet versus heavy, no session after, timeline line, dedupe);
+  `SecEdgarConnectorTests`/`FilingEventTimelineTests` updated to the enriched contract; render assertion **`[data-action=refresh-filings]`**
+  for `Opportunity.Update`; live probe above.
 
 ---
 ### WAVE-3.49: An Entry a Reader Can Use (`EPIC-105`, `EPIC-106`)

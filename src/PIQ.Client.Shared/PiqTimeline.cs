@@ -80,6 +80,10 @@ public static class PiqTimeline
         @"primary document\s+(?<value>[^\s;]+)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
+    private static readonly Regex FilingUrl = new(
+        @"https?://\S+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     private static readonly Regex IsoDate = new(
         @"(?<value>\d{4}-\d{2}-\d{2})",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -97,12 +101,14 @@ public static class PiqTimeline
     /// <param name="recalibrations">Recorded recalibrations, or <c>null</c> when the read failed.</param>
     /// <param name="notifications">Recorded notifications, or <c>null</c> when the read failed.</param>
     /// <param name="take">Maximum entries to return.</param>
+    /// <param name="bars">Recorded bars, when the page holds them; they turn an event into a measured reaction (<c>WI-0232</c>).</param>
     /// <returns>The timeline entries, newest first; empty when nothing is recorded.</returns>
     public static IReadOnlyList<PiqTimelineEntry> Build(
         IReadOnlyList<RecordedEventMetadata>? events,
         IReadOnlyList<RecordedRecalibration>? recalibrations,
         IReadOnlyList<RecordedNotification>? notifications,
-        int take = 40)
+        int take = 40,
+        IReadOnlyList<RecordedBar>? bars = null)
     {
         if (take <= 0)
         {
@@ -113,7 +119,7 @@ public static class PiqTimeline
 
         foreach (var recorded in events ?? [])
         {
-            entries.Add(FromEvent(recorded));
+            entries.Add(FromEvent(recorded, bars));
         }
 
         foreach (var recalibration in recalibrations ?? [])
@@ -139,7 +145,7 @@ public static class PiqTimeline
                 [notification.Severity, notification.IsRead ? "read" : "unread"]));
         }
 
-        return entries
+        return PreferEnriched(entries)
             .OrderByDescending(entry => entry.OccurredAt)
             .ThenBy(entry => entry.Kind, StringComparer.Ordinal)
             .ThenBy(entry => entry.Title, StringComparer.Ordinal)
@@ -147,7 +153,7 @@ public static class PiqTimeline
             .ToArray();
     }
 
-    private static PiqTimelineEntry FromEvent(RecordedEventMetadata recorded)
+    private static PiqTimelineEntry FromEvent(RecordedEventMetadata recorded, IReadOnlyList<RecordedBar>? bars)
     {
         if (!recorded.PayloadParsed)
         {
@@ -166,7 +172,7 @@ public static class PiqTimeline
 
         if (IsFiling(recorded, title, summary))
         {
-            return FilingEntry(recorded, title, summary, classification);
+            return FilingEntry(recorded, title, summary, classification, bars);
         }
 
         var impact = IsPlaceholder(classification)
@@ -186,7 +192,8 @@ public static class PiqTimeline
         RecordedEventMetadata recorded,
         string title,
         string summary,
-        string? classification)
+        string? classification,
+        IReadOnlyList<RecordedBar>? bars)
     {
         var form = ReadString(recorded.Payload, "form")
                    ?? Match(FormFromTitle, title)
@@ -239,6 +246,7 @@ public static class PiqTimeline
 
         var details = new List<string>();
         var accession = ReadString(recorded.Payload, "accession") ?? Match(AccessionFromSummary, summary);
+        var summaryUrl = FilingUrl.Match(summary) is { Success: true } found ? found.Value.TrimEnd('.') : null;
         var document = ReadString(recorded.Payload, "primaryDocument") ?? Match(DocumentFromSummary, summary);
 
         if (accession is not null)
@@ -256,9 +264,14 @@ public static class PiqTimeline
             details.Add("items were not recorded in this capture");
         }
 
-        var impact = IsPlaceholder(classification)
-            ? ImpactNotMeasured
-            : $"Classified {classification}.";
+        // WAVE-3.50 (WI-0232): a filing's impact is what the tape did — the first session after it and the volume it carried — when
+        // the page holds the bars; otherwise the record's own classification, or the absence of one.
+        var reaction = PiqEventReactions.TryCompute(recorded.EventTimestamp, bars);
+        var impact = reaction is not null
+            ? reaction.Describe()
+            : IsPlaceholder(classification)
+                ? ImpactNotMeasured
+                : $"Classified {classification}.";
 
         return new PiqTimelineEntry(
             recorded.EventTimestamp,
@@ -269,9 +282,62 @@ public static class PiqTimeline
             chips,
             impact,
             details.Count == 0 ? null : string.Join(" · ", details),
-            ReadString(recorded.Payload, "filingUrl"),
+            ReadString(recorded.Payload, "filingUrl") ?? summaryUrl,
             DateOnly: true);
     }
+
+    /// <summary>
+    /// Keeps one entry per recorded filing when a re-capture recorded the same filing twice (<c>WI-0231</c>): the same date and the same
+    /// form is the same filing, and the richer row — the one that knows its items or its address — is the one a reader needs.
+    /// </summary>
+    private static IEnumerable<PiqTimelineEntry> PreferEnriched(IEnumerable<PiqTimelineEntry> entries)
+    {
+        var kept = new List<PiqTimelineEntry>();
+        var byFiling = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        foreach (var entry in entries)
+        {
+            var key = FilingKey(entry);
+
+            if (key is null)
+            {
+                kept.Add(entry);
+                continue;
+            }
+
+            if (byFiling.TryGetValue(key, out var existing))
+            {
+                if (Richness(entry) > Richness(kept[existing]))
+                {
+                    kept[existing] = entry;
+                }
+
+                continue;
+            }
+
+            byFiling[key] = kept.Count;
+            kept.Add(entry);
+        }
+
+        return kept;
+    }
+
+    private static string? FilingKey(PiqTimelineEntry entry)
+    {
+        if (!string.Equals(entry.Kind, EventMetadataKind, StringComparison.Ordinal) || entry.Chips is null)
+        {
+            return null;
+        }
+
+        var form = entry.Title.Split(' ', 2)[0];
+
+        return SecFilingVocabulary.IsKnownForm(form)
+            ? $"{entry.OccurredAt:yyyy-MM-dd}|{form}"
+            : null;
+    }
+
+    private static int Richness(PiqTimelineEntry entry) =>
+        (entry.Chips?.Count ?? 0) + (entry.Link is null ? 0 : 1);
 
     private static bool IsFiling(RecordedEventMetadata recorded, string title, string summary) =>
         string.Equals(recorded.EventType, "Filing", StringComparison.OrdinalIgnoreCase)
