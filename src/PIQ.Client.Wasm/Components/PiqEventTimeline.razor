@@ -31,16 +31,50 @@ else
             <li class="piq-timeline-entry">
                 <div class="piq-timeline-when">
                     <time datetime="@entry.OccurredAt.ToString("O", CultureInfo.InvariantCulture)">
-                        @entry.OccurredAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                        @(entry.DateOnly
+                    ? entry.OccurredAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
+                    : entry.OccurredAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
                     </time>
                     <span class="piq-timeline-kind">@entry.Kind</span>
                 </div>
                 <div class="piq-timeline-body">
                     <h3>@entry.Title</h3>
+
+                    @if (entry.Chips is { Count: > 0 } chips)
+                    {
+                        <ul class="piq-timeline-chips" data-action="timeline-chips">
+                            @foreach (var chip in chips)
+                            {
+                                <li>@chip</li>
+                            }
+                        </ul>
+                    }
+
                     <p>@entry.Detail</p>
+
+                    @if (entry.Impact is { Length: > 0 } impact)
+                    {
+                        <p class="piq-timeline-impact">@impact</p>
+                    }
+
+                    @if (entry.Link is { Length: > 0 } link)
+                    {
+                        <p>
+                            <a href="@link" target="_blank" rel="noopener noreferrer" class="piq-timeline-link">Open the filing on SEC</a>
+                        </p>
+                    }
+
+                    @if (entry.Details is { Length: > 0 } details)
+                    {
+                        <details class="piq-timeline-details">
+                            <summary>Filing details</summary>
+                            <p>@details</p>
+                        </details>
+                    }
+
                     @if (entry.Source is { Length: > 0 } source)
                     {
-                        <p class="piq-muted piq-timeline-source-line">Recorded by @source</p>
+                        <p class="piq-muted piq-timeline-source-line">Source: @source</p>
                     }
                 </div>
             </li>

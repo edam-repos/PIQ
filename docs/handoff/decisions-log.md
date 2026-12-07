@@ -3677,3 +3677,36 @@ sometimes the answer must be "not this one". Confirming by the file name makes a
 carries the ticker in the admin route's model); the client's `/catalog` page is administrator-gated. Integration facts pin 401/403/404 and
 400-and-nothing-deleted; the host probe deletes a throwaway artifact and confirms the rest survive, then removes the throwaway ticker with
 the purge.
+
+### DEC-166 — Every recorded entry is presented as a reader needs it: what happened, when, why, and what is unmeasured
+
+*Date*: 2026-12-07 (`WAVE-3.49`) · *Status*: Accepted (Level-1 direction, human lead — "any entry that is added needs to be enriched and make it practical for the reader with useful practical info. go")
+
+**Context.** A filing reached the event timeline as *"SEC EDGAR filing 8-K (8-K) received 2026-11-05; accession …; primary document … Classified
+Unclassified."* It was accurate and useless: raw identifiers as prose, the form named twice, a date repeated three times at a midnight
+that never existed, a placeholder printed as a finding, and no statement of **what the filing means** or **why** it was filed.
+
+**Decision.**
+
+1. **A recorded entry states the event, not the bookkeeping.** Filings are titled by what the form *is* (`8-K — Current report (material
+   event)`) and described by one sentence — who filed, what form, on which date — with the identifiers moved to a details line.
+2. **The SEC vocabulary is data, not prose**: a form dictionary (8-K current report, 10-K annual report, 10-Q quarterly report, 4 insider
+   transaction, SC 13D/G, DEF 14A, S-1, …) and the 8-K item dictionary (2.02 results of operations, 5.02 officers, 1.01 agreements, 9.01
+   exhibits, …). The ingestion records the **items** the filing covers, so the platform can say *why* it was filed.
+3. **"Unclassified" is not a finding.** An impact the platform never measured reads **"Impact not yet measured."**; a measured
+   classification is stated as `Classified <x>.` on its own line.
+4. **Date-only facts do not pretend to a time**: a filing shows "5 Nov 2026", not "2026-11-05 00:00".
+5. **Nothing is invented for old rows.** A record captured before the enrichment says "items were not recorded in this capture" rather than
+   guessing; identifiers are still shown, and the entry still reads as a sentence.
+6. **The same treatment applies to every surface the timeline merges** — events, recalibrations and notifications — so no entry prints a
+   schema placeholder.
+
+**Rationale.** The timeline is where the platform's event intelligence is judged. A reader needs "what happened and does it matter", not the
+receipt of the request that fetched it; identifiers are for traceability, so they belong behind a disclosure.
+
+**Consequences.** `SecFilingVocabulary` (Domain) supplies form and item meanings; `SecEdgarPayloadReader` reads `items`, composes a human
+title/summary and records `form`, `formLabel`, `items`, `accession`, `primaryDocument`, `company` and `filingUrl` in the search document
+metadata; `PiqTimeline` composes headline, sentence, chips, impact, details and link for every entry — including rows recorded before the
+change, by reading their stored text; `PiqEventTimeline` renders chips, impact, a filing link and a details disclosure; `app.css` styles
+them. Unit facts pin the vocabulary, the live legacy payload (the exact MSFT 8-K) and an enriched payload; the render check asserts no page
+prints "Classified Unclassified".

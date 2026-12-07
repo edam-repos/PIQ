@@ -197,7 +197,9 @@ public sealed class SecEdgarConnectorTests
         Assert.Equal(DataCategory.Filings, response.Category);
         Assert.Equal(2, outcome.CorporateEvents.Count);
         Assert.Equal("Filing", outcome.CorporateEvents[0].EventType);
-        Assert.Equal("10-K filed 2024-11-01", outcome.CorporateEvents[0].Title);
+        // WAVE-3.49 (WI-0230): the headline says what the form means; the date is in the summary sentence.
+        Assert.Equal("10-K — Annual report", outcome.CorporateEvents[0].Title);
+        Assert.Contains("filed a annual report", outcome.CorporateEvents[0].Summary, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(2, outcome.SearchDocuments.Count);
         Assert.Contains(
             "https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm",

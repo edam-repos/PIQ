@@ -1921,3 +1921,40 @@ section.piq-long-table .piq-artifact-table td {
 article.piq-content.piq-content-wide {
     max-width: none;
 }
+/* WAVE-3.49 (DEC-166): a timeline entry states what happened, then the facts a reader scans, then the identifiers. */
+.piq-timeline-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.35rem 0 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.piq-timeline-chips li {
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--piq-border, #3a3a3a);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    color: var(--piq-muted, #9aa0a6);
+}
+
+.piq-timeline-impact {
+    margin: 0.25rem 0;
+    font-size: 0.8rem;
+    color: var(--piq-muted, #9aa0a6);
+}
+
+.piq-timeline-details {
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--piq-muted, #9aa0a6);
+}
+
+.piq-timeline-details summary {
+    cursor: pointer;
+}
+
+.piq-timeline-link {
+    font-size: 0.85rem;
+}

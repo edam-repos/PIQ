@@ -179,6 +179,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.46` | The Table That Outgrew Its Panel | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.47` | Every Panel in the Chain | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.48` | The Measure That Capped the Table | `EPIC-106` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.49` | An Entry a Reader Can Use | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3132,6 +3133,37 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.49: An Entry a Reader Can Use (`EPIC-105`, `EPIC-106`)
+
+*Session Context*: `Session: Stage-3-Wave-3.49` — opened 2026-12-07 by `DEC-166` (accepted) on the lead's report that the 8-K entry in the
+event impact timeline was "not that informative", and the direction that **every** entry must be practical; entry item `WI-0230`, last
+allocated `WI-0229`.
+*Focus*: a timeline entry states what happened, when, by whom and why, keeps identifiers in a details line, and says **"not yet measured"**
+instead of printing a placeholder. **No schema, package or capability change.**
+*Wave Status*: `DONE` — `WI-0230` complete and validated 2026-12-07 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3-49.md`). Release **0 warnings / 0 errors**; unit **811 / 0**; integration **193 / 0**; render **20 routes / 127
+assertions** as `admin`, **19 / 121** as `pm`, **18 / 95** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.64`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0230` | `P2` | A recorded entry reads as an event: what, when, why, and what is unmeasured | `DONE` |
+
+#### What changed
+
+* `WI-0230` | `P2` | **Vocabulary, enrichment, presentation**
+  * *Data*: `SecFilingVocabulary` maps forms and 8-K items to plain English; `SecEdgarPayloadReader` reads the filing's `items`, writes a
+    human title ("8-K — Current report (material event)") and sentence ("Microsoft Corporation filed a current report (8-K) on 5 Nov 2026.
+    It covers 2.02 …; 9.01 …"), and records the form, items, accession, document, company and filing URL in the search document metadata.
+  * *Presentation*: `PiqTimeline` composes every entry — filing, event, recalibration, notification — into headline, sentence, chips,
+    impact, details and link, **including rows recorded before this change** (the exact MSFT 8-K is pinned by a unit fact). It prints
+    **"Impact not yet measured."** instead of "Classified Unclassified", and a date-only fact shows "5 Nov 2026".
+  * *Surface*: `PiqEventTimeline` renders chips, the impact line, an **Open the filing on SEC** link when a URL was recorded, and a
+    **Filing details** disclosure carrying the accession and document.
+  * *Evidence*: `SecFilingVocabularyTests` (3) and `FilingEventTimelineTests` (3: the live legacy payload, an enriched payload, a measured
+    classification); unit **811**; render assertions **"no timeline entry prints a placeholder classification (WI-0230)"**; image
+    `piq/webapi:3.3.64`.
 
 ---
 ### WAVE-3.48: The Measure That Capped the Table (`EPIC-106`)

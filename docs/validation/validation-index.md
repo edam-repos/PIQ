@@ -3821,3 +3821,24 @@ stretched the outer one.
 * **The cap is only lifted where a table overflows**: the reading measure still governs pages that are mostly text, which is its purpose.
 * **The check's window is 1280 px**, where 78rem was not binding; the assertion proves the **rule** (computed `max-width: none`), and the lead's
   wider window is where the extra space appears.
+
+## WAVE-3.49 · Work Item `WI-0230` (validated 2026-12-07)
+
+*Session*: `Stage-3-Wave-3.49` — the lead: the 8-K entry was "not that informative"; every entry must be practical.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The exact live 8-K now reads as an event | `FilingEventTimelineTests` uses the recorded MSFT payload (outer `CorporateEvent`, payload `eventType: Filing`): headline **"8-K — Current report (material event)"**, sentence **"A current report (8-K) was filed on 5 Nov 2026."**, chips carry the form's meaning |
+| Identifiers move out of the sentence | the same fact asserts `accession 0001193125-26-448357` and `document d177209d8k.htm` in **Details**, and that the sentence no longer contains "SEC EDGAR filing 8-K" |
+| "Unclassified" is not printed as a finding | the same fact asserts **"Impact not yet measured."** and that neither detail nor impact contains "Unclassified"; the render check asserts no page prints `Classified Unclassified` |
+| A date-only fact stops pretending to a time | the entry carries `DateOnly`, and the timeline renders "5 Nov 2026" |
+| A record captured before the enrichment is not invented for | the same fact asserts **"items were not recorded in this capture"** in the details |
+| An enriched filing carries its items and its link | `FilingEventTimelineTests`: chips `2.02 Results of operations and financial condition`, `9.01 Financial statements and exhibits`, and the SEC filing URL |
+| Every surface is treated alike | recalibrations read as "A recorded recalibration of … moved opportunity −4, risk +6 and confidence −2 points"; notifications carry severity and read state as chips |
+| Gates | unit **811 / 0**, integration **193 / 0**, render **admin 20 / 127**, `pm` 19 / 121, `analyst` 18 / 95, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.64` |
+
+### Limits
+
+* **Old rows cannot gain items**: the capture did not record them; the entry says so and keeps the identifiers it has.
+* **A filing link needs a URL**: rows captured before the enrichment carry no `filingUrl`, so the link is absent until a fresh capture.
+* **No impact is computed here**: the timeline reports what the record says; measuring the reaction remains the impact calculator's job.

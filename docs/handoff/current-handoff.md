@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.48` |
-| **Wave range covered** | `WAVE-3.48` — opened 2026-12-06 on the lead's clarification that the screening panel must use **all available width**; item `WI-0229` |
-| **Work-item range** | `WI-0229` (delivered). **No work item is open** |
-| **Wave status** | **`DONE`** — a page carrying a long table lifts the reading measure (`.piq-content { max-width: 78rem }`) and uses the whole main column; prose keeps its measure (`WI-0229`, 2026-12-06). Build marker **`3.3.63`**. Nothing is open. Stage 3: **73 waves, 188 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.49` |
+| **Wave range covered** | `WAVE-3.49` — opened 2026-12-07 by `DEC-166` on the lead's report that the 8-K timeline entry was not informative; item `WI-0230` |
+| **Work-item range** | `WI-0230` (delivered). **No work item is open** |
+| **Wave status** | **`DONE`** — every timeline entry states what happened, when, by whom and why, with identifiers in a details line and an unmeasured impact stated as such; rows recorded before the change are composed from their stored text (`WI-0230`, 2026-12-07). Build marker **`3.3.64`**. Nothing is open. Stage 3: **74 waves, 189 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **The measure that capped the table** (`WI-0229`): the layout caps `.piq-content` at **78rem** (1248 px) — invisible at the check's 1280 px window, binding on a wide one, which is the "available width" the lead meant. `markLongTables()` now also toggles **`piq-content-wide`** on `.piq-content` when a table overflows, and `article.piq-content.piq-content-wide { max-width: none }` lifts the measure for that page only (`:has()` lost to the scoped stylesheet, so a class + element selector wins everywhere) · render `screening-wide-table` asserts **`marked`**, **`full-width`**, **`unbounded`** and **`stretched`** · unit **805**, integration **193**, render **admin 20 / 126**, `pm` 19 / 120, `analyst` 18 / 94, smoke **14 claims**, image `piq/webapi:3.3.63` |
-| **Next work item** | **None is open.** If a UI defect appears, read **Settings → About → Bundle build** first — it must equal the image tag (`3.3.63`) |
+| **Completed in this session** | **An entry a reader can use** (`WI-0230`, `DEC-166`): `SecFilingVocabulary` maps forms and 8-K items to plain English; `SecEdgarPayloadReader` reads the filing's `items`, writes a human title/sentence and records form, items, accession, document, company and filing URL; `PiqTimeline` composes every entry — filing, event, recalibration, notification — into headline, sentence, chips, impact, details and link, **including rows recorded before the change** (the exact MSFT 8-K is pinned), printing **"Impact not yet measured."** instead of "Classified Unclassified" and "5 Nov 2026" instead of a midnight; `PiqEventTimeline` renders chips, impact, a filing link and a **Filing details** disclosure · **6 unit facts** (3 vocabulary + 3 composition), unit **811**, integration **193**, render **admin 20 / 127**, `pm` 19 / 121, `analyst` 18 / 95, smoke **14 claims**, image `piq/webapi:3.3.64` · no schema, package or capability change |
+| **Next work item** | **None is open.** A next wave needs its own Level-1 decision; the natural candidates are the event **impact/reaction** line (price move and volume after a filing) and a fresh EOD capture so old rows gain items and filing links |
 
 ---
 
@@ -105,9 +105,9 @@ pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed �
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 18 routes / 94 assertions, exit 0 (light, analyst)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 18 routes / 95 assertions, exit 0 (light, analyst)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 17 routes / 114 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 20 routes / 126 assertions, exit 0 (catalog, erasure icon, table styles, reopen, long table chain, measure)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 20 routes / 127 assertions, exit 0 (catalog, erasure icon, tables, reopen, long table chain, readable timeline)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 107 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.49` | UI — an entry a reader can use (`WI-0230`) | **`DONE`** — `DEC-166`; closure `docs/handoff/Wave-3-49.md`; filings state what they mean, image `piq/webapi:3.3.64` |
 | `Stage-3-Wave-3.48` | UI — the measure that capped the table (`WI-0229`) | **`DONE`** — long-table pages use the whole main column, record `docs/handoff/Wave-3-48.md`, image `piq/webapi:3.3.63` |
 | `Stage-3-Wave-3.47` | UI — every panel in the chain (`WI-0228`) | **`DONE`** — long tables stretch the inner and outer panels, record `docs/handoff/Wave-3-47.md`, image `piq/webapi:3.3.61` |
 | `Stage-3-Wave-3.46` | UI — the table that outgrew its panel (`WI-0227`) | **`DONE`** — long tables take the panel's full width, record `docs/handoff/Wave-3.46.md`, image `piq/webapi:3.3.60` |

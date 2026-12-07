@@ -396,6 +396,10 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             }
         }
 
+        var itemsArray = ProviderPayload.PropertyOrNull(filings, "items") is { ValueKind: JsonValueKind.Array } declaredItems
+            ? declaredItems
+            : default;
+
         var forms = filings.GetProperty("form");
         var filingDates = filings.GetProperty("filingDate");
         var descriptions = filings.GetProperty("primaryDocDescription");
@@ -421,10 +425,29 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                 ? primaryDocuments[index].GetString() ?? string.Empty
                 : string.Empty;
 
-            var title = ProviderValues.Truncate($"{form} filed {filed:yyyy-MM-dd}", 256);
+            // WAVE-3.49 (WI-0230): a filing event says what the form means and, for a current report, which items it covers. The
+            // identifiers stay in the document metadata and the details line, not in the sentence a reader has to decode.
+            var items = itemsArray.ValueKind == JsonValueKind.Array && index < itemsArray.GetArrayLength()
+                ? itemsArray[index].GetString() ?? string.Empty
+                : string.Empty;
+            var formLabel = SecFilingVocabulary.FormLabel(form) ?? description;
+            var itemLabels = SecFilingVocabulary.SplitItems(items)
+                .Select(item => SecFilingVocabulary.ItemLabel(item) is { } label ? $"{item} {label}" : item)
+                .ToArray();
+
+            var title = ProviderValues.Truncate($"{form} — {formLabel}", 256);
+
+            var filedOn = filed.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+            var filer = root.GetStringOrNull("name");
             var summary = ProviderValues.Truncate(
-                $"SEC EDGAR filing {form} ({description}) received {filed:yyyy-MM-dd}; " +
-                $"accession {accession}; primary document {primaryDocument}.",
+                (string.IsNullOrWhiteSpace(filer) ? $"A {formLabel.ToLowerInvariant()} was filed" : $"{filer} filed a {formLabel.ToLowerInvariant()}")
+                + $" ({form}) on {filedOn}."
+                + (itemLabels.Length == 0
+                    ? string.Empty
+                    : " It covers " + string.Join("; ", itemLabels) + ".")
+                + (string.IsNullOrWhiteSpace(description) || string.Equals(description, form, StringComparison.OrdinalIgnoreCase)
+                    ? string.Empty
+                    : $" The filing describes itself as '{description}'."),
                 1024);
 
             events.Add(new CorporateEvent
@@ -452,7 +475,15 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                 MetadataJson = JsonSerializer.Serialize(new Dictionary<string, string>
                 {
                     ["form"] = form,
+                    ["formLabel"] = formLabel,
+                    ["items"] = items,
                     ["accession"] = accession,
+                    ["primaryDocument"] = primaryDocument,
+                    ["company"] = filer ?? string.Empty,
+                    ["filingUrl"] = string.IsNullOrWhiteSpace(accession) || string.IsNullOrWhiteSpace(root.GetStringOrNull("cik"))
+                        ? string.Empty
+                        : $"https://www.sec.gov/Archives/edgar/data/{root.GetStringOrNull("cik")}/" +
+                          $"{accession.Replace("-", string.Empty, StringComparison.Ordinal)}/{primaryDocument}",
                 }),
             });
         }

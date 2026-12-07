@@ -677,6 +677,7 @@ $routes += @(
         waitFor    = '.piq-collapse-toggle'
         assertions = @(
             @{ type = 'expression'; expression = "document.querySelectorAll('[data-piq-collapsed=true]').length"; equals = 0; description = 'every zone starts open (DEC-163)' }
+        @{ type = 'expression'; expression = "(() => { const text = document.body.innerText; return text.includes('Classified Unclassified') ? 'placeholder' : 'readable'; })()"; equals = 'readable'; description = 'no timeline entry prints a placeholder classification (WI-0230)' }
             @{ type = 'expression'; expression = "(() => { const t = document.querySelector('.piq-collapse-toggle'); const s = t.closest('section'); const tr = t.getBoundingClientRect(); const sr = s.getBoundingClientRect(); const h = s.querySelector('h2').getBoundingClientRect(); const dx = sr.right - tr.right; const dy = Math.abs(tr.top - h.top); return (dx >= 0 && dx < 28 && dy < 28) ? 'placed' : 'right=' + Math.round(dx) + ',dy=' + Math.round(dy); })()"; equals = 'placed'; description = 'the toggle is an icon at the far right of the panel title line (WI-0222)' }
         )
         then       = @{

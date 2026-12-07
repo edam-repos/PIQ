@@ -37,7 +37,7 @@ public sealed class PiqTimelineTests
         var entry = Assert.Single(PiqTimeline.Build([eventRow], null, null));
 
         Assert.Equal(PiqTimeline.UnparsedPayloadDetail, entry.Detail);
-        Assert.Equal("CorporateEvent", entry.Title);
+        Assert.Equal("Recorded event (unreadable payload)", entry.Title);
         Assert.Equal("sec-edgar", entry.Source);
     }
 
@@ -50,8 +50,10 @@ public sealed class PiqTimelineTests
 
         var entry = Assert.Single(PiqTimeline.Build([eventRow], null, null));
 
-        Assert.Equal("10-K filed", entry.Title);
-        Assert.Equal("Annual report accepted. Classified Neutral.", entry.Detail);
+        // WAVE-3.49: the entry is composed for a reader; the classification is its own line, not a sentence tail.
+        Assert.Equal("10-K — Annual report", entry.Title);
+        Assert.Equal("Classified Neutral.", entry.Impact);
+        Assert.Contains("was filed on", entry.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -99,7 +101,7 @@ public sealed class PiqTimelineTests
     {
         var entry = Assert.Single(PiqTimeline.Build(null, [Recalibration(Anchor, "Recalibration")], null));
 
-        Assert.Contains("Classified Negative at magnitude 62.5", entry.Detail, StringComparison.Ordinal);
+        Assert.Contains("A recorded recalibration of Negative at magnitude 62.5", entry.Detail, StringComparison.Ordinal);
         Assert.Contains("opportunity -4", entry.Detail, StringComparison.Ordinal);
         Assert.Contains("risk +6", entry.Detail, StringComparison.Ordinal);
         Assert.Contains("confidence -2", entry.Detail, StringComparison.Ordinal);

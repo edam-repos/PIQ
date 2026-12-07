@@ -1,32 +1,47 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using PIQ.Domain.Connectors;
 
 namespace PIQ.Client.Shared;
 
 /// <summary>
-/// One entry of the corporate and macro event timeline (<c>WI-0036</c> zone 5). It is a view of one recorded row —
-/// an event metadata row, a recalibration or a notification — reduced to what a list can show without interpreting it.
+/// One entry of the corporate and macro event timeline (<c>WI-0036</c> zone 5), presented as a reader needs it (<c>WAVE-3.49</c>,
+/// <c>WI-0230</c>): a headline that says what happened, a sentence that says when and by whom, chips for the form and its items, an
+/// impact line that says "not yet measured" instead of printing a placeholder, and the filing's identifiers in a details line rather
+/// than in the sentence.
 /// </summary>
 /// <param name="OccurredAt">The instant the recorded row happened, which is the order the timeline is read in.</param>
 /// <param name="Kind">Which recorded surface the entry came from.</param>
-/// <param name="Title">The row's own headline.</param>
-/// <param name="Detail">What the row says, in its own words where it has any.</param>
+/// <param name="Title">The headline: what happened, in words.</param>
+/// <param name="Detail">The sentence: when, by whom, and which items when the record carries them.</param>
 /// <param name="Source">Provider or subsystem that recorded it, when the row names one.</param>
+/// <param name="Chips">Short facts a reader scans: the form's meaning and the items it covers.</param>
+/// <param name="Impact">What the record says about impact, or that none was measured.</param>
+/// <param name="Details">Identifiers kept for traceability, shown under a disclosure.</param>
+/// <param name="Link">A public address for the underlying record, when one can be built.</param>
+/// <param name="DateOnly">Whether the record carries a date but no time, so the entry does not imply midnight.</param>
 public sealed record PiqTimelineEntry(
     DateTime OccurredAt,
     string Kind,
     string Title,
     string Detail,
-    string? Source);
+    string? Source,
+    IReadOnlyList<string>? Chips = null,
+    string? Impact = null,
+    string? Details = null,
+    string? Link = null,
+    bool DateOnly = false);
 
 /// <summary>
-/// Builds the event timeline (<c>WI-0036</c> zone 5) from the three recorded surfaces that feed it. Ordering is a
-/// recorded fact applied deterministically — newest first, then kind, then title — so the same recorded rows always
-/// produce the same list, which is what makes the timeline citable (<c>WI-0093</c>'s lesson about unstable pages).
+/// Builds the event timeline (<c>WI-0036</c> zone 5) from the three recorded surfaces that feed it, and turns each row into something a
+/// reader can act on: a filing states the form's meaning and its items, a recalibration states what moved, a notification states its
+/// severity and read state. Ordering stays deterministic (newest first, then kind, then title), so the timeline remains citable.
 /// </summary>
 /// <remarks>
-/// Nothing is inferred: an event whose stored payload was not valid JSON says so instead of being summarised, a
-/// recalibration shows the adjustment points the platform recorded, and a notification shows the severity and the
-/// read state it carries. The client does not merge two rows into a new claim.
+/// Nothing is inferred from thin air: a field the record does not carry is absent from the entry, and an impact the platform never
+/// measured is reported as not measured rather than as "Unclassified". The identifiers a filing carries are preserved in
+/// <see cref="PiqTimelineEntry.Details"/> for traceability.
 /// </remarks>
 public static class PiqTimeline
 {
@@ -40,12 +55,42 @@ public static class PiqTimeline
     public const string NotificationKind = "Notification";
 
     /// <summary>
-    /// What an event row with an unreadable payload says. The platform kept the raw text rather than claiming to have
-    /// understood it, so the timeline repeats that rather than guessing at a headline.
+    /// What an event row with an unreadable payload says. The platform kept the raw text rather than claiming to have understood it.
     /// </summary>
     public const string UnparsedPayloadDetail =
         "The recorded payload was not valid JSON. The platform kept the raw text and reports it as unparsed rather than " +
         "summarising a document it could not read.";
+
+    /// <summary>What the timeline says when an impact exists in no recorded form.</summary>
+    public const string ImpactNotMeasured = "Impact not yet measured.";
+
+    private static readonly Regex FormFromTitle = new(
+        @"^(?<form>[0-9A-Za-z.\- ]+?)\s+(?:—|filed\b)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex FormFromSummary = new(
+        @"filing\s+(?<form>[0-9A-Za-z.\-]+)\s*\(",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    private static readonly Regex AccessionFromSummary = new(
+        @"accession\s+(?<value>[0-9\-]+)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    private static readonly Regex DocumentFromSummary = new(
+        @"primary document\s+(?<value>[^\s;]+)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    private static readonly Regex IsoDate = new(
+        @"(?<value>\d{4}-\d{2}-\d{2})",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex WrittenDate = new(
+        @"\bon\s+(?<value>\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex ItemNumber = new(
+        @"\b(?<value>\d{1,2}\.\d{2})\b",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>Merges the three recorded surfaces into one deterministic, newest-first timeline.</summary>
     /// <param name="events">Recorded event-metadata rows, or <c>null</c> when the read failed.</param>
@@ -68,12 +113,7 @@ public static class PiqTimeline
 
         foreach (var recorded in events ?? [])
         {
-            entries.Add(new PiqTimelineEntry(
-                recorded.EventTimestamp,
-                EventMetadataKind,
-                TitleOf(recorded),
-                DetailOf(recorded),
-                recorded.Source));
+            entries.Add(FromEvent(recorded));
         }
 
         foreach (var recalibration in recalibrations ?? [])
@@ -81,9 +121,11 @@ public static class PiqTimeline
             entries.Add(new PiqTimelineEntry(
                 recalibration.OccurredAt,
                 RecalibrationKind,
-                recalibration.EventTitle,
+                $"Score recalibration · {recalibration.Classification}",
                 DetailOf(recalibration),
-                recalibration.EventType));
+                recalibration.EventType,
+                [$"magnitude {recalibration.Magnitude.ToString("0.#", CultureInfo.InvariantCulture)}"],
+                "Recorded adjustment, not a fresh score."));
         }
 
         foreach (var notification in notifications ?? [])
@@ -93,7 +135,8 @@ public static class PiqTimeline
                 NotificationKind,
                 notification.Title,
                 DetailOf(notification),
-                notification.Severity));
+                notification.Severity,
+                [notification.Severity, notification.IsRead ? "read" : "unread"]));
         }
 
         return entries
@@ -104,53 +147,226 @@ public static class PiqTimeline
             .ToArray();
     }
 
-    private static string TitleOf(RecordedEventMetadata recorded) =>
-        ReadString(recorded.Payload, "title")
-        ?? ReadString(recorded.Payload, "summary")
-        ?? recorded.EventType;
-
-    private static string DetailOf(RecordedEventMetadata recorded)
+    private static PiqTimelineEntry FromEvent(RecordedEventMetadata recorded)
     {
         if (!recorded.PayloadParsed)
         {
-            return UnparsedPayloadDetail;
+            return new PiqTimelineEntry(
+                recorded.EventTimestamp,
+                EventMetadataKind,
+                "Recorded event (unreadable payload)",
+                UnparsedPayloadDetail,
+                recorded.Source);
         }
 
-        var summary = ReadString(recorded.Payload, "summary");
+        var summary = ReadString(recorded.Payload, "summary") ?? string.Empty;
+        var title = ReadString(recorded.Payload, "title") ?? summary;
         var classification = ReadString(recorded.Payload, "impactClassification")
                              ?? ReadString(recorded.Payload, "classification");
 
-        return (summary, classification) switch
+        if (IsFiling(recorded, title, summary))
         {
-            (null, null) => $"{recorded.EventType} recorded by {recorded.Source}.",
-            (not null, null) => summary!,
-            (null, not null) => $"{recorded.EventType} classified {classification} by {recorded.Source}.",
-            _ => $"{summary} Classified {classification}.",
-        };
+            return FilingEntry(recorded, title, summary, classification);
+        }
+
+        var impact = IsPlaceholder(classification)
+            ? ImpactNotMeasured
+            : $"Classified {classification}.";
+
+        return new PiqTimelineEntry(
+            recorded.EventTimestamp,
+            EventMetadataKind,
+            title,
+            summary,
+            recorded.Source,
+            Impact: impact);
+    }
+
+    private static PiqTimelineEntry FilingEntry(
+        RecordedEventMetadata recorded,
+        string title,
+        string summary,
+        string? classification)
+    {
+        var form = ReadString(recorded.Payload, "form")
+                   ?? Match(FormFromTitle, title)
+                   ?? Match(FormFromSummary, summary);
+        var formLabel = ReadString(recorded.Payload, "formLabel") ?? SecFilingVocabulary.FormLabel(form);
+
+        var itemNumbers = SecFilingVocabulary.SplitItems(ReadString(recorded.Payload, "items"));
+
+        if (itemNumbers.Count == 0)
+        {
+            itemNumbers = ItemNumber.Matches(summary)
+                .Select(match => match.Groups["value"].Value)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+        }
+
+        var filedOn = FiledOn(summary, title, recorded.EventTimestamp);
+        var company = ReadString(recorded.Payload, "company") ?? CompanyFromSummary(summary);
+
+        var headline = form is null
+            ? "Filing recorded"
+            : formLabel is null
+                ? form
+                : $"{form} — {formLabel}";
+
+        // The sentence uses the form's plain name; the parenthetical ("material event") belongs to the headline, not to prose.
+        var plainLabel = formLabel is null
+            ? "filing"
+            : formLabel.Split('(', StringSplitOptions.TrimEntries)[0].ToLowerInvariant();
+        var article = plainLabel.Length > 0 && "aeiou".Contains(plainLabel[0], StringComparison.OrdinalIgnoreCase)
+            ? "An"
+            : "A";
+        var filedDate = filedOn.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+        var formSuffix = form is null ? string.Empty : $" ({form})";
+        var sentence = company is not null
+            ? $"{company} filed a {plainLabel}{formSuffix} on {filedDate}."
+            : $"{article} {plainLabel}{formSuffix} was filed on {filedDate}.";
+
+        var chips = new List<string>();
+
+        if (formLabel is not null)
+        {
+            chips.Add(formLabel);
+        }
+
+        foreach (var item in itemNumbers)
+        {
+            chips.Add(SecFilingVocabulary.ItemLabel(item) is { } label ? $"{item} {label}" : item);
+        }
+
+        var details = new List<string>();
+        var accession = ReadString(recorded.Payload, "accession") ?? Match(AccessionFromSummary, summary);
+        var document = ReadString(recorded.Payload, "primaryDocument") ?? Match(DocumentFromSummary, summary);
+
+        if (accession is not null)
+        {
+            details.Add($"accession {accession}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(document))
+        {
+            details.Add($"document {document.TrimEnd('.')}");
+        }
+
+        if (itemNumbers.Count == 0)
+        {
+            details.Add("items were not recorded in this capture");
+        }
+
+        var impact = IsPlaceholder(classification)
+            ? ImpactNotMeasured
+            : $"Classified {classification}.";
+
+        return new PiqTimelineEntry(
+            recorded.EventTimestamp,
+            EventMetadataKind,
+            headline,
+            sentence,
+            recorded.Source,
+            chips,
+            impact,
+            details.Count == 0 ? null : string.Join(" · ", details),
+            ReadString(recorded.Payload, "filingUrl"),
+            DateOnly: true);
+    }
+
+    private static bool IsFiling(RecordedEventMetadata recorded, string title, string summary) =>
+        string.Equals(recorded.EventType, "Filing", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(ReadString(recorded.Payload, "eventType"), "Filing", StringComparison.OrdinalIgnoreCase)
+        || FormFromTitle.IsMatch(title)
+        || FormFromSummary.IsMatch(summary);
+
+    private static bool IsPlaceholder(string? classification) =>
+        string.IsNullOrWhiteSpace(classification)
+        || string.Equals(classification, "Unclassified", StringComparison.OrdinalIgnoreCase);
+
+    private static DateTime FiledOn(string summary, string title, DateTime fallback)
+    {
+        if (WrittenDate.Match(summary) is { Success: true } written &&
+            DateTime.TryParseExact(
+                written.Groups["value"].Value,
+                ["d MMM yyyy", "d MMMM yyyy"],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out var parsedWritten))
+        {
+            return parsedWritten;
+        }
+
+        var iso = IsoDate.Match(summary) is { Success: true } fromSummary
+            ? fromSummary.Groups["value"].Value
+            : IsoDate.Match(title) is { Success: true } fromTitle
+                ? fromTitle.Groups["value"].Value
+                : null;
+
+        return iso is not null && DateTime.TryParseExact(
+            iso,
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out var parsedIso)
+            ? parsedIso
+            : fallback;
+    }
+
+    private static string? CompanyFromSummary(string summary)
+    {
+        var index = summary.IndexOf(" filed a ", StringComparison.OrdinalIgnoreCase);
+
+        if (index > 0)
+        {
+            return summary[..index].Trim();
+        }
+
+        var filed = summary.IndexOf(" filed ", StringComparison.OrdinalIgnoreCase);
+
+        return filed > 0 ? summary[..filed].Trim() : null;
+    }
+
+    private static string? Match(Regex pattern, string text)
+    {
+        var match = pattern.Match(text);
+
+        if (!match.Success)
+        {
+            return null;
+        }
+
+        foreach (var group in new[] { "value", "form" })
+        {
+            if (match.Groups[group].Success && match.Groups[group].Value.Trim() is { Length: > 0 } captured)
+            {
+                return captured;
+            }
+        }
+
+        return null;
     }
 
     private static string DetailOf(RecordedRecalibration recalibration) =>
         string.Create(
-            System.Globalization.CultureInfo.InvariantCulture,
-            $"Classified {recalibration.Classification} at magnitude {recalibration.Magnitude:0.#}. Recorded adjustments: opportunity {recalibration.OpportunityAdjustment:+0.#;-0.#;0}, risk {recalibration.RiskAdjustment:+0.#;-0.#;0}, confidence {recalibration.ConfidenceAdjustment:+0.#;-0.#;0}.");
+            CultureInfo.InvariantCulture,
+            $"A recorded recalibration of {recalibration.Classification} at magnitude {recalibration.Magnitude:0.#} moved opportunity " +
+            $"{recalibration.OpportunityAdjustment:+0.#;-0.#;0}, risk {recalibration.RiskAdjustment:+0.#;-0.#;0} and confidence " +
+            $"{recalibration.ConfidenceAdjustment:+0.#;-0.#;0} points. The adjustments were written with the score, not recomputed here.");
 
     private static string DetailOf(RecordedNotification notification)
     {
-        // Acknowledging records the instant; when a row says it was read but carries no instant, say exactly that rather
-        // than formatting a null into an empty string.
         var readState = notification.IsRead
             ? notification.ReadAt is { } readAt
-                ? $"read {readAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC"
+                ? $"read on {readAt.ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)} UTC"
                 : "marked read with no instant recorded"
             : "not yet read";
 
-        return $"{notification.Message} Severity {notification.Severity}; {readState}.";
+        return $"{notification.Message} ({notification.Severity}; {readState})";
     }
 
     /// <summary>
-    /// Reads a named string out of a recorded payload. The payload is schema-less by design, so a missing or
-    /// non-string field yields <c>null</c> and the caller falls back to the row's own classification instead of
-    /// inventing a headline.
+    /// Reads a named string out of a recorded payload. The payload is schema-less by design, so a missing or non-string field yields
+    /// <c>null</c> and the caller falls back to the row's own classification.
     /// </summary>
     private static string? ReadString(JsonElement payload, string property)
     {
