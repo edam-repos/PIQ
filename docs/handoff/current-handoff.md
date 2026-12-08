@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.51` |
-| **Wave range covered** | `WAVE-3.51` — opened 2026-12-08 by `DEC-168` on the lead's question about a ticker with no data and a silent radar; items `WI-0233`/`WI-0234` |
-| **Work-item range** | `WI-0233`, `WI-0234` (delivered). **No work item is open** |
-| **Wave status** | **`DONE`** — **Fill the record** fills profile, snapshot, recent bars, statements, segments, news, years of history and the filing index in one act with a step report, and **Run assessment** on the dashboard records the score the radar reports (`DEC-168`, 2026-12-08). Build marker **`3.3.68`**. Nothing is open. Stage 3: **76 waves, 193 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.52` |
+| **Wave range covered** | `WAVE-3.52` — opened 2026-12-08 by `DEC-169` on the lead's direction that a fill must work inside whatever tier is in force; item `WI-0235` |
+| **Work-item range** | `WI-0235` (delivered). **No work item is open** |
+| **Wave status** | **`DONE`** — a fill plans itself against the tier first (`GET …/fill/plan`, spending nothing): fresh steps are skipped, history shrinks to what fits, a step that cannot be paid is **deferred with the binding renewal**, and nothing is attempted that would be refused (`DEC-169`, 2026-12-08). Build marker **`3.3.71`**. Nothing is open. Stage 3: **77 waves, 195 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **Fill the record, then assess** (`WI-0233`, `WI-0234`, `DEC-168`): `POST /api/opportunities/{id}/fill?years=N` (`Opportunity.Update`) runs the refresh, the history backfill and the filing capture through the existing services and returns a **step report** (rows and refusals per step); **Fill the record** on the detail page. **Run assessment** on the dashboard (`Analytics.Execute`, offered whether or not an aggregate exists) posts the assessment and reloads the recorded metrics · probe: AMZN went from **0 bars** to **1 175 bars**, **75** periods, **3** segments, **20** news rows, **87** filings; its assessment recorded **47.33 / 100 / 55 / 18.9** over **3 of 7** dimensions and `/metrics` now reports it · 2 unit facts, unit **819**, integration **193**, render **admin 20 / 130**, `pm` 19 / 124, `analyst` 18 / 96, smoke **14 claims**, image `piq/webapi:3.3.68` |
-| **Next work item** | **None is open.** A next wave needs its own Level-1 decision. Recorded candidates: the **superseded-event cleanup** (destructive, needs sign-off), a **reaction study** beyond the first session, and a **provider** for the snapshot Yahoo refuses |
+| **Completed in this session** | **Smart fill** (`WI-0235`, `DEC-169`): `FillPlanner` (pure) decides per step — **Run / SkipFresh / Defer** — from the policy decision, the record's state and the clock; `FillStateReader` reads counts and timestamps from the platform's own stores (no provider call); `GET /api/opportunities/{id}/fill/plan` gives the plan before acting, and `POST …/fill` executes only planned steps, shrinking history to what the budget pays and naming the **binding** renewal (the month when the month is spent). Probe: free tier with AMZN filled and fresh → **planned 0**, fill attempted nothing and returned **no refusal**; Professional (476 remaining) → history planned and ran for 5 calls · 5 planner facts, unit **822**, integration **193**, render **admin 20 / 130**, `pm` 19 / 124, `analyst` 18 / 96, smoke **14 claims**, image `piq/webapi:3.3.71` |
+| **Next work item** | **None is open.** Recorded candidates: the **superseded-event cleanup** (destructive, needs sign-off), a **reaction study** beyond the first session, a **snapshot provider** that does not refuse, and surfacing the fill plan on the detail page before the act |
 
 ---
 
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.52` | Data/UI — smart fill: plan inside the tier (`WI-0235`) | **`DONE`** — `DEC-169`; closure `docs/handoff/Wave-3-52.md`; plan-first fill, image `piq/webapi:3.3.71` |
 | `Stage-3-Wave-3.51` | Data/UI — fill the record, then assess (`WI-0233`, `WI-0234`) | **`DONE`** — `DEC-168`; closure `docs/handoff/Wave-3-51.md`; one fill action and the assessment the radar reports, image `piq/webapi:3.3.68` |
 | `Stage-3-Wave-3.50` | Data/UI — the filing subject and the market answer (`WI-0231`, `WI-0232`) | **`DONE`** — `DEC-167`; closure `docs/handoff/Wave-3-50.md`; re-capture, items, SEC link and the reaction line, image `piq/webapi:3.3.66` |
 | `Stage-3-Wave-3.49` | UI — an entry a reader can use (`WI-0230`) | **`DONE`** — `DEC-166`; closure `docs/handoff/Wave-3-49.md`; filings state what they mean, image `piq/webapi:3.3.64` |

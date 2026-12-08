@@ -193,6 +193,22 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
     /// <summary>
+    /// Reads what a fill would do (<c>WAVE-3.52</c>, <c>WI-0235</c>): posts nothing, spends nothing, and answers with the steps, their cost,
+    /// what is skipped as fresh and what the tier's budget cannot pay for.
+    /// </summary>
+    /// <param name="opportunityId">The tracked ticker whose fill is planned.</param>
+    /// <param name="years">Span of history to plan for; five when not chosen.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The plan, or the platform's reason.</returns>
+    public Task<PiqResult<FillPlan>> GetFillPlanAsync(
+        Guid opportunityId,
+        int years = 5,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<FillPlan>(
+            $"api/opportunities/{opportunityId}/fill/plan?years={years}",
+            cancellationToken);
+
+    /// <summary>
     /// Fills whatever a tracked ticker's record is missing (<c>WAVE-3.51</c>, <c>WI-0233</c>): posts to
     /// <c>POST /api/opportunities/{id}/fill?years=N</c>, which runs the refresh, the history backfill and the filing capture and reports
     /// each step and any refusal.

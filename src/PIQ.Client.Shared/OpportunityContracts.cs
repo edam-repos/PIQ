@@ -323,7 +323,14 @@ public sealed record FilingsRefresh(
 /// <param name="Ran">Whether the step wrote anything.</param>
 /// <param name="Rows">Rows the step wrote.</param>
 /// <param name="Refused">Why the step or one of its sources could not be served.</param>
-public sealed record FillStep(string Name, bool Ran, int Rows, IReadOnlyList<string> Refused);
+public sealed record FillStep(
+    string Name,
+    bool Ran,
+    int Rows,
+    IReadOnlyList<string> Refused,
+    string Decision = "Run",
+    int Cost = 0,
+    string? Reason = null);
 
 /// <summary>What one fill of a tracked ticker's record did, step by step (<c>WAVE-3.51</c>, <c>WI-0233</c>).</summary>
 /// <param name="OpportunityId">Canonical opportunity identifier.</param>
@@ -334,4 +341,28 @@ public sealed record OpportunityFill(
     Guid OpportunityId,
     string Symbol,
     IReadOnlyList<FillStep> Steps,
-    int RowsWritten);
+    int RowsWritten,
+    int PlannedCost = 0,
+    long BudgetRemaining = 0);
+
+/// <summary>One planned step of a fill (<c>WAVE-3.52</c>, <c>WI-0235</c>).</summary>
+/// <param name="Name">What the step would fill.</param>
+/// <param name="Cost">Calls the step would spend.</param>
+/// <param name="Decision">Run, SkipFresh or Defer.</param>
+/// <param name="Reason">Why, when it will not run.</param>
+public sealed record FillStepPlan(string Name, int Cost, string Decision, string? Reason);
+
+/// <summary>
+/// What a fill would do (<c>WAVE-3.52</c>, <c>WI-0235</c>): the steps it would run, the calls they cost, what it would skip because the
+/// record already holds it, and what the budget cannot pay for — read without spending a call.
+/// </summary>
+/// <param name="Symbol">Ticker the plan belongs to.</param>
+/// <param name="BudgetRemaining">Calls the tier still allows.</param>
+/// <param name="RenewsAt">When the budget window next opens.</param>
+/// <param name="Steps">The steps, in execution order.</param>
+public sealed record FillPlan(
+    string Symbol,
+    long BudgetRemaining,
+    DateTimeOffset RenewsAt,
+    IReadOnlyList<FillStepPlan> Steps,
+    int PlannedCost = 0);

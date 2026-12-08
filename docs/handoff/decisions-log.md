@@ -3774,3 +3774,33 @@ single ingestion hand and the tier budget still apply to every call); the fill r
 **Budget, stated plainly.** The Developer tier allows 100 calls a month; this environment has recorded 253, so every fill is refused until the
 window renews (2027-01-01) unless the host is configured with `REFRESH_SUBSCRIPTION=Professional` (500 calls). The refusal names the tier, the
 ceiling and the renewal — it is not silent.
+
+### DEC-169 — A fill plans itself inside the tier: skip what is fresh, shrink what does not fit, attempt nothing that cannot be paid
+
+*Date*: 2026-12-08 (`WAVE-3.52`) · *Status*: Accepted (Level-1 direction, human lead — "we need to do smart fill … so we don't get refused on whatever tier we have")
+
+**Context.** `WAVE-3.51` gave the record one fill action, but the action **spent first and learned afterwards**: on a spent budget every step was
+attempted and refused, and on a nearly spent one the expensive history step could consume the last calls before the cheap, high-value steps
+ran. A reader also had no way to see what a fill would cost before pressing it.
+
+**Decision.**
+
+1. **Plan first, spend second.** `GET /api/opportunities/{id}/fill/plan` returns what a fill would do — each step, its cost, whether it would
+   run, be skipped as fresh, or be deferred — **without calling a provider**; `POST …/fill` executes exactly that plan.
+2. **Freshness is read from the platform's own stores, never a provider.** The refresh is skipped when the record already holds recent bars,
+   statements, segments and news; the filing capture when the newest filing was recorded within a week; history when the recorded sessions
+   already cover the requested span (200 sessions a year, deliberately below the ~252 traded, so a covered window is not re-read).
+3. **The budget decides order and size, not success.** Steps run in value order — the current record, then its filings, then history. History
+   **shrinks** to whatever the budget can still pay; a step that cannot be paid is reported as **deferred with the binding renewal window**,
+   and nothing is attempted.
+4. **Name the binding window.** When the month is spent the day cannot help, so the plan names the month's renewal (the later of the two when
+   both are spent) rather than promising a budget that does not exist.
+5. **The report keeps the plan visible**: each step says whether it ran (with rows), was already current, or was deferred and why.
+
+**Rationale.** A subscription cap is a budget, not an error: the platform should behave like an operator who knows the month's remaining calls,
+spends them where they buy the most, and says what it will not do — instead of issuing calls it already knows will be refused.
+
+**Consequences.** `FillPlanner` (pure; policy decision + record state + clock → plan), `IFillStateReader`/`FillStateReader` (counts and
+timestamps from SQL Server and the event store; no provider call), the plan route and client read, the fill service executing only planned
+steps, and a detail note that explains each step. Unit facts pin the planner (full budget, tight budget shrinks history, spent budget attempts
+nothing and names the renewal, a fresh record costs nothing, an unlimited tier reports no ceiling).

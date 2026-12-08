@@ -405,16 +405,34 @@ else if (item is { } opportunity)
                 return;
             }
 
+            // WAVE-3.52 (WI-0235): a step that was skipped or deferred says why, so the note explains the plan rather than only its writes.
             var lines = filled.Steps
-                .Select(step => string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0}: {1} row(s){2}",
-                    step.Name,
-                    step.Rows,
-                    step.Refused.Count == 0 ? string.Empty : " — not covered: " + string.Join("; ", step.Refused)))
+                .Select(step => step.Decision switch
+                {
+                    "Run" => string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}: {1} row(s){2}",
+                        step.Name,
+                        step.Rows,
+                        step.Refused.Count == 0 ? string.Empty : " — not covered: " + string.Join("; ", step.Refused)),
+                    _ => string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}: {1} — {2}",
+                        step.Name,
+                        step.Decision == "SkipFresh" ? "already current" : "deferred",
+                        step.Reason ?? "no reason recorded"),
+                })
                 .ToArray();
 
-            refreshNote = $"Filled {filled.Symbol} ({filled.RowsWritten} row(s) in total). " + string.Join(" · ", lines);
+            refreshNote = string.Format(
+                CultureInfo.InvariantCulture,
+                "Filled {0}: {1} row(s) written, {2} of {3} planned call(s) spent ({4} remaining). ",
+                filled.Symbol,
+                filled.RowsWritten,
+                filled.Steps.Where(step => step.Decision == "Run").Sum(step => step.Cost),
+                filled.PlannedCost,
+                filled.BudgetRemaining)
+                + string.Join(" · ", lines);
         }
         finally
         {

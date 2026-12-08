@@ -310,6 +310,26 @@ public static class OpportunityEndpoints
                 "90 days of daily bars, the reported statement periods and the segment breakdown, all through the single " +
                 "ingestion path. An unconfigured provider is reported rather than assumed. Requires the Opportunity.Update " +
                 "capability.");
+        // WAVE-3.52 (WI-0235): the plan is readable before it is acted on — what a fill would run, what it would skip as fresh, what it
+        // would defer, and what it would cost against the tier in force. It spends nothing: the budgets are read, not drawn.
+        opportunities.MapGet("/{opportunityId:guid}/fill/plan", async (
+                Guid opportunityId,
+                int? years,
+                IOpportunityFillService fill,
+                CancellationToken cancellationToken) =>
+            {
+                var plan = await fill
+                    .PlanAsync(opportunityId, years ?? 5, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return plan is null ? OpportunityNotFound(opportunityId) : Results.Ok(plan);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("PlanOpportunityFill")
+            .WithSummary(
+                "Reads what a fill would do — the steps it would run, the steps it would skip because the record already holds them, " +
+                "the steps the tier's budget cannot pay for, and the calls it would spend — without calling a provider. Requires the " +
+                "Opportunity.Read capability.");
         // WAVE-3.51 (WI-0233): a reader asking why a ticker is empty should not have to know which of three actions fills which part.
         // The fill runs the refresh, the history backfill and the filing capture, and reports each step separately so a refusal names
         // its own source instead of hiding inside a summary.

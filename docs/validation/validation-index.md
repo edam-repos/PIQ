@@ -3886,3 +3886,26 @@ stretched the outer one.
   until the window renews (2027-01-01) unless the host is configured with `REFRESH_SUBSCRIPTION=Professional`.
 * **The snapshot remains refused by the upstream** (Yahoo 429): the fill reports it; the record is still usable from statements, bars and news.
 * **An assessment is a record, not a refresh**: it stores the score the evidence supports and never invents a dimension it could not score.
+
+## WAVE-3.52 · Work Item `WI-0235` (validated 2026-12-08)
+
+*Session*: `Stage-3-Wave-3.52` — the lead: make the fill work within each subscription's capabilities and limits instead of being refused.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The plan is readable without spending a call | `GET /api/opportunities/{AMZN}/fill/plan?years=5` answered every step's decision and cost with **no** provider call (`Opportunity.Read`) |
+| A filled, fresh record costs nothing | free tier: refresh **SkipFresh**, filings **SkipFresh** (captured within a week), history **SkipFresh** (1 175 sessions ≥ 5 years) — **planned 0** |
+| A spent budget attempts nothing instead of being refused | `POST …/fill` on the spent tier returned **no refusal**: each step reported *deferred* or *already current*, rows **0** |
+| The renewal named is the binding one | with the month spent the plan names **2027-01-01**, not the day window; `BindingRenewal` prefers the later window when both are spent |
+| A budget that fits runs the steps it can pay | Professional (476 remaining): history planned **5** calls, ran, spent 5 of 5 |
+| Freshness never asks a provider | `FillStateReader` reads counts and timestamps from SQL Server and the event store only |
+| Tight budgets shrink history rather than fail | `FillPlannerTests.ATightBudgetShrinksHistoryRatherThanFailing`: 3 calls → refresh, filings, history reduced to **1** year |
+| Gates | unit **822 / 0**, integration **193 / 0**, render **admin 20 / 130**, `pm` 19 / 124, `analyst` 18 / 96, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.71` |
+
+### Limits
+
+* **A fresh record is skipped by design**: the rule trades a possible short history (200 sessions a year) for not re-reading a covered window —
+  the cheaper error, and the reason a filled record now costs zero calls.
+* **The budget still caps the month**: on the Developer tier this environment remains at 253/100 until 2027-01-01; the plan says so instead of
+  failing a call.
+* **The snapshot remains refused upstream** (Yahoo 429); the plan cannot buy a provider that refuses.

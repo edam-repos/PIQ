@@ -182,6 +182,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.49` | An Entry a Reader Can Use | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.50` | The Filing Subject and the Market Answer | `EPIC-105`, `EPIC-104` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.51` | Fill the Record, Then Assess | `EPIC-105`, `EPIC-104` | 2 | `DONE` |
+| **Stage 3** | `WAVE-3.52` | Smart Fill: Plan Inside the Tier | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3135,6 +3136,43 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.52: Smart Fill: Plan Inside the Tier (`EPIC-105`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.52` — opened 2026-12-08 by `DEC-169` (accepted) on the lead's direction to make the fill work within
+each subscription's capabilities and limits instead of being refused; entry item `WI-0235`, last allocated `WI-0234`.
+*Focus*: a fill reads the tier's budget and the record's state first, skips what is fresh, shrinks history to what fits, and attempts nothing it
+cannot pay. **No schema, package or capability change** (one read route under `Opportunity.Read`).
+*Wave Status*: `DONE` — `WI-0235` complete and validated 2026-12-08 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3-52.md`). Release **0 warnings / 0 errors**; unit **822 / 0**; integration **193 / 0**; render **20 routes / 130
+assertions** as `admin`, **19 / 124** as `pm`, **18 / 96** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.71`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0235` | `P2` | A fill plans itself inside the tier and attempts nothing it cannot pay | `DONE` |
+
+#### The rules
+
+* **Plan first**: `GET /api/opportunities/{id}/fill/plan` answers each step's decision (Run / SkipFresh / Defer), its cost and its reason,
+  reading no provider.
+* **Skip what is fresh**: recent bars + statements + segments + news ⇒ the refresh is skipped; a filing capture within a week ⇒ skipped;
+  recorded sessions covering the span (200/year) ⇒ history skipped.
+* **Shrink what does not fit**: history runs for the years the budget can still pay, naming the reduction.
+* **Attempt nothing that cannot be paid**: a step the budget cannot afford is **deferred** with the **binding** renewal (the month when the
+  month is spent, the later of the two when both are).
+* **Report the plan**: each step reports ran/current/deferred, with rows and refusals.
+
+#### Probe
+
+| Tier / record | Plan | Fill |
+| :--- | :--- | :--- |
+| Free (0 remaining), AMZN filled and fresh | 3 steps: refresh **SkipFresh**, filings **SkipFresh**, history **SkipFresh**; **planned 0** | nothing attempted, **no refusal** |
+| Free, AMZN with a missing history span (before the freshness rule) | history **Defer**, "renews at 2027-01-01" (the **month**, not the day) | nothing attempted |
+| Professional (476 remaining) | history **Run** (5 calls) | history step ran; spent 5 of the planned 5 |
+
+* *Evidence*: `FillPlannerTests` (5 facts); `FillStateReader` reads counts and timestamps only; the plan route; the detail note explains each
+  step; image `piq/webapi:3.3.71`.
 
 ---
 ### WAVE-3.51: Fill the Record, Then Assess (`EPIC-105`, `EPIC-104`)
