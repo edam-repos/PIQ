@@ -75,6 +75,16 @@ else if (item is { } opportunity)
                         @onclick="RefreshFilingsAsync">
                     @(refreshingFilings ? "Re-capturing filings…" : "Re-capture filings")
                 </button>
+
+                @* WAVE-3.51 (WI-0233): one action that fills whatever the record is missing — profile, snapshot, bars, statements,
+                   segments, news, years of history and the filing index — and reports each step separately. *@
+                <button type="button"
+                        class="piq-button"
+                        data-action="fill-record"
+                        disabled="@fillingRecord"
+                        @onclick="FillRecordAsync">
+                    @(fillingRecord ? "Filling the record…" : "Fill the record")
+                </button>
             }
 
             @* The administrator erasure act is an icon, never a button a reader trips over (WI-0218). *@
@@ -282,6 +292,7 @@ else if (item is { } opportunity)
 
     private bool refreshing;
     private bool refreshingFilings;
+    private bool fillingRecord;
     private string? refreshProblem;
     private string? refreshNote;
 
@@ -370,6 +381,47 @@ else if (item is { } opportunity)
     /// group (<c>DEC-147</c>).
     /// </summary>
     /// <returns>Nothing; the outcome is shown beneath the header.</returns>
+    /// <summary>
+    /// Fills whatever the record is missing (<c>WAVE-3.51</c>, <c>WI-0233</c>): the refresh, the chosen years of history and the filing
+    /// index, with each step reported so a refusal names its own source.
+    /// </summary>
+    /// <returns>Nothing; the outcome is shown beneath the header.</returns>
+    private async Task FillRecordAsync()
+    {
+        fillingRecord = true;
+        refreshProblem = null;
+        refreshNote = null;
+
+        using var activity = Diagnostics.BeginActivity($"Fill {item?.Symbol ?? "ticker"}");
+
+        try
+        {
+            var answer = await Api.FillOpportunityAsync(OpportunityId, backfillYears);
+
+            if (!answer.IsSuccess || answer.Value is not { } filled)
+            {
+                refreshProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without filling the record.";
+                return;
+            }
+
+            var lines = filled.Steps
+                .Select(step => string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0}: {1} row(s){2}",
+                    step.Name,
+                    step.Rows,
+                    step.Refused.Count == 0 ? string.Empty : " — not covered: " + string.Join("; ", step.Refused)))
+                .ToArray();
+
+            refreshNote = $"Filled {filled.Symbol} ({filled.RowsWritten} row(s) in total). " + string.Join(" · ", lines);
+        }
+        finally
+        {
+            fillingRecord = false;
+        }
+    }
+
     /// <summary>
     /// Re-captures the ticker's filing index (<c>WAVE-3.50</c>, <c>WI-0231</c>) and reports how many filing rows the ingestion
     /// accepted, so a recorded filing can state the items it covers and carry its SEC address.

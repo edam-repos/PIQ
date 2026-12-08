@@ -310,6 +310,28 @@ public static class OpportunityEndpoints
                 "90 days of daily bars, the reported statement periods and the segment breakdown, all through the single " +
                 "ingestion path. An unconfigured provider is reported rather than assumed. Requires the Opportunity.Update " +
                 "capability.");
+        // WAVE-3.51 (WI-0233): a reader asking why a ticker is empty should not have to know which of three actions fills which part.
+        // The fill runs the refresh, the history backfill and the filing capture, and reports each step separately so a refusal names
+        // its own source instead of hiding inside a summary.
+        opportunities.MapPost("/{opportunityId:guid}/fill", async (
+                Guid opportunityId,
+                int? years,
+                HttpContext http,
+                IOpportunityFillService fill,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await fill
+                    .FillAsync(opportunityId, Actor(http), years ?? 5, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result is null ? OpportunityNotFound(opportunityId) : Results.Ok(result);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityUpdate)
+            .WithName("FillOpportunityRecord")
+            .WithSummary(
+                "Fills whatever a tracked ticker's record is missing — profile, snapshot, recent bars, statements, segments and news, " +
+                "then years of history, then the filing index — reporting each step and any refusal. Requires the Opportunity.Update " +
+                "capability.");
         // WAVE-3.50 (WI-0231): a filing's items and its SEC address arrive only with the filing index, which the hosted group
         // would otherwise capture once and never again. Re-capturing the last 90 days lets an event row gain the items it
         // covers and a link to the filing, without waiting for a scheduler that the group does not run.

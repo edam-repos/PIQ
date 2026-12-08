@@ -193,6 +193,68 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
     /// <summary>
+    /// Fills whatever a tracked ticker's record is missing (<c>WAVE-3.51</c>, <c>WI-0233</c>): posts to
+    /// <c>POST /api/opportunities/{id}/fill?years=N</c>, which runs the refresh, the history backfill and the filing capture and reports
+    /// each step and any refusal.
+    /// </summary>
+    /// <param name="opportunityId">The tracked ticker whose record is filled.</param>
+    /// <param name="years">Span of history to backfill; five when not chosen.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The step report, or the platform's reason.</returns>
+    public async Task<PiqResult<OpportunityFill>> FillOpportunityAsync(
+        Guid opportunityId,
+        int years = 5,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<OpportunityFill>.Failure(0, "Not signed in. Sign in to fill a record.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"api/opportunities/{opportunityId}/fill?years={years}");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<OpportunityFill, OpportunityFill>(
+                request,
+                (statusCode, body) => PiqResult<OpportunityFill>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Records an assessment for one opportunity (<c>WAVE-3.51</c>, <c>WI-0234</c>): posts to
+    /// <c>POST /api/opportunities/{id}/metrics/assessments</c>, which computes the composite from the recorded evidence, stores it and
+    /// keeps the assessment with its evidence fingerprint. The dashboard reads the stored result afterwards.
+    /// </summary>
+    /// <param name="opportunityId">The opportunity to assess.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded assessment, or the platform's reason.</returns>
+    public async Task<PiqResult<RecordedMetricsAssessment>> AssessAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<RecordedMetricsAssessment>.Failure(0, "Not signed in. Sign in to run an assessment.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"api/opportunities/{opportunityId}/metrics/assessments");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<RecordedMetricsAssessment, RecordedMetricsAssessment>(
+                request,
+                (statusCode, body) => PiqResult<RecordedMetricsAssessment>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Re-captures one ticker's filing index (<c>WAVE-3.50</c>, <c>WI-0231</c>): posts to
     /// <c>POST /api/opportunities/{id}/refresh/filings</c>, which reads the last 90 days of filings through the single ingestion
     /// path so a recorded filing states the items it covers and carries its SEC address.

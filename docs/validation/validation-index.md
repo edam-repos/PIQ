@@ -3865,3 +3865,24 @@ stretched the outer one.
   rows than filings. The timeline collapses them; purging superseded rows is a destructive act that needs its own decision.
 * **The probe required the Professional tier** because the Developer budget was spent (251/100 recorded); the free default was restored.
 * **The reaction is the first session's answer, not a study**: no benchmark adjustment, no window, no significance claim.
+
+## WAVE-3.51 · Work Items `WI-0233` / `WI-0234` (validated 2026-12-08)
+
+*Session*: `Stage-3-Wave-3.51` — the lead: a tracked ticker (AMZN) held no events and the radar reported nothing; what fills a record?
+
+| Claim | Evidence |
+| :--- | :--- |
+| One action fills a record | live: `POST /api/opportunities/{AMZN}/fill?years=5` returned three steps (refresh, five years of history, filing index) — and on an already-filled record it reported **0** rows per step rather than pretending to write |
+| The fill reports each step's refusals | the probe's first step names the refused source: *"the market snapshot from Yahoo Finance was refused: … 429 TooManyRequests"* |
+| A record can go from empty to usable | AMZN before: **0 bars**, no statements, no segments, no news, no filings; after: **1 175 bars**, **75** periods, **3** segments, **20** news rows, **87** filing rows |
+| The radar reports only what an assessment recorded | before the act `latestAssessment` was **null** and every score **0**; after `POST …/metrics/assessments`: opportunity **47.33**, risk **100**, confidence **55**, predictability **18.9**, **3 of 7** dimensions, fingerprint `4abb9908…`, and `/metrics` reports them with `latestAssessment` set |
+| The two acts are offered where a reader needs them | render: `[data-action=fill-record]` on the detail page (`Opportunity.Update`); `[data-action=run-assessment]` on the dashboard, offered **whether or not** an aggregate exists |
+| The fill is one act, not a hidden summary | `OpportunityFillServiceTests`: three steps, each with its own rows and refusals, and the total equals their sum; an unknown opportunity is **404**, not an empty report |
+| Gates | unit **819 / 0**, integration **193 / 0**, render **admin 20 / 130**, `pm` 19 / 124, `analyst` 18 / 96, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.68` |
+
+### Limits
+
+* **The tier budget gates a fill**: the Developer tier allows 100 calls a month and this environment has recorded 253, so a fill is refused
+  until the window renews (2027-01-01) unless the host is configured with `REFRESH_SUBSCRIPTION=Professional`.
+* **The snapshot remains refused by the upstream** (Yahoo 429): the fill reports it; the record is still usable from statements, bars and news.
+* **An assessment is a record, not a refresh**: it stores the score the evidence supports and never invents a dimension it could not score.

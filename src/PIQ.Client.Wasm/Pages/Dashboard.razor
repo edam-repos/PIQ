@@ -87,6 +87,7 @@ else
                         <PiqMetricTile Label="Portfolio impact" Value="recordedMetrics.Metrics.PortfolioImpactScore" />
                     </div>
 
+
                     <p class="piq-muted">
                         @if (recordedMetrics.LatestAssessment is { } assessment)
                         {
@@ -109,6 +110,22 @@ else
                 {
                     <p class="piq-absent">@(metricsProblem ?? "The recorded scores could not be read.")</p>
                 }
+
+                @* WAVE-3.51 (WI-0234): the assessment belongs to the page that reads its scores, so it is offered whether or not an
+                   aggregate exists yet — a freshly onboarded ticker is exactly when a reader needs it. *@
+                <p class="piq-actions">
+                    <button type="button"
+                            class="piq-button"
+                            data-action="run-assessment"
+                            disabled="@assessing"
+                            @onclick="RunAssessmentAsync">
+                        @(assessing ? "Assessing…" : "Run assessment")
+                    </button>
+                    @if (assessmentProblem is { Length: > 0 } problem)
+                    {
+                        <span class="piq-absent">@problem</span>
+                    }
+                </p>
 
                 @if (expectations is { } recordedExpectations)
                 {
@@ -411,6 +428,8 @@ else
     private string? opportunityProblem;
 
     private OpportunityMetricsState? metrics;
+    private bool assessing;
+    private string? assessmentProblem;
     private string? metricsProblem;
 
     private OpportunityScorecard? scorecard;
@@ -460,6 +479,35 @@ else
         await LoadAsync();
         StateHasChanged();
     });
+
+    /// <summary>
+    /// Records an assessment for this opportunity (<c>WAVE-3.51</c>, <c>WI-0234</c>): the radar reports the scores an assessment stored,
+    /// so the act that produces them belongs on the page that reads them.
+    /// </summary>
+    /// <returns>Nothing; the outcome is shown beside the action.</returns>
+    private async Task RunAssessmentAsync()
+    {
+        assessing = true;
+        assessmentProblem = null;
+
+        try
+        {
+            var answer = await Api.AssessAsync(OpportunityId);
+
+            if (!answer.IsSuccess || answer.Value is null)
+            {
+                assessmentProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without an assessment.";
+                return;
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            assessing = false;
+        }
+    }
 
     private async Task LoadAsync()
     {

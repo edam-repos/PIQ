@@ -181,6 +181,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.48` | The Measure That Capped the Table | `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.49` | An Entry a Reader Can Use | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.50` | The Filing Subject and the Market Answer | `EPIC-105`, `EPIC-104` | 2 | `DONE` |
+| **Stage 3** | `WAVE-3.51` | Fill the Record, Then Assess | `EPIC-105`, `EPIC-104` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3134,6 +3135,39 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.51: Fill the Record, Then Assess (`EPIC-105`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.51` — opened 2026-12-08 by `DEC-168` (accepted) on the lead's report that a tracked ticker
+(AMZN) held no events and the multi-factor radar reported nothing; entry items `WI-0233` and `WI-0234`, last allocated `WI-0232`.
+*Focus*: one action that fills whatever a record is missing, and one that records the assessment the radar reports. **No schema or package
+change** (one new route under an existing capability).
+*Wave Status*: `DONE` — `WI-0233`/`WI-0234` complete and validated 2026-12-08 (validation: `docs/validation/validation-index.md`; closure
+record: `docs/handoff/Wave-3-51.md`). Release **0 warnings / 0 errors**; unit **819 / 0**; integration **193 / 0**; render **20 routes / 130
+assertions** as `admin`, **19 / 124** as `pm`, **18 / 96** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.68`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0233` | `P2` | One action fills whatever a record is missing, step by step | `DONE` |
+| `WI-0234` | `P2` | The dashboard records the assessment the radar reports | `DONE` |
+
+#### What changed
+
+* `WI-0233` | `P2` | **Fill the record**
+  * `POST /api/opportunities/{id}/fill?years=N` (`Opportunity.Update`) runs the refresh, the history backfill and the filing capture through
+    the existing services — so the single ingestion hand and the tier budget keep applying — and returns a **step report**: what each step
+    wrote and any refusal.
+  * **Fill the record** on the detail page reports the steps; a refused source is named, not hidden.
+  * *Probe*: AMZN went from **0 bars** to **1 175 bars**, **75** statement periods, **3** segments, **20** news rows and **87** filing rows.
+* `WI-0234` | `P2` | **Run assessment**
+  * **Run assessment** on the dashboard (`Analytics.Execute`), offered whether or not an aggregate exists yet; it posts the assessment and
+    reloads the recorded metrics.
+  * *Probe*: AMZN's assessment recorded **opportunity 47.33**, **risk 100**, **confidence 55**, **predictability 18.9** over **3 of 7**
+    dimensions, fingerprint `4abb9908…`; `/metrics` afterwards reports those scores with `latestAssessment` set — the radar has something to
+    show.
+* *Evidence*: `OpportunityFillServiceTests` (2 facts: every step reported with its refusals and total; unknown opportunity → not found);
+  render assertions **`[data-action=fill-record]`** (detail) and **`[data-action=run-assessment]`** (dashboard); the live probe above.
 
 ---
 ### WAVE-3.50: The Filing Subject and the Market Answer (`EPIC-105`, `EPIC-104`)

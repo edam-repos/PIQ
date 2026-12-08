@@ -31,6 +31,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IOpportunityOnboardingService, OpportunityOnboardingService>();
         services.TryAddScoped<IOpportunityLifecycleService, OpportunityLifecycleService>();
         services.TryAddScoped<IOpportunityRefreshService, OpportunityRefreshService>();
+        services.TryAddScoped<IOpportunityFillService, OpportunityFillService>();
         services.TryAddScoped<IBarBackfillService, BarBackfillService>();
         services.TryAddScoped<IFinancialPerformanceService, FinancialPerformanceService>();
         services.TryAddScoped<IThesisService, ThesisService>();

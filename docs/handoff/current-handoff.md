@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.50` |
-| **Wave range covered** | `WAVE-3.50` — opened 2026-12-07 by `DEC-167` on the lead's direction "work on a, and b": re-capture the filing index, and state the market's reaction; items `WI-0231`/`WI-0232` |
-| **Work-item range** | `WI-0231`, `WI-0232` (delivered). **No work item is open** |
-| **Wave status** | **`DONE`** — the filing index is re-capturable on demand (`POST …/refresh/filings`, **Re-capture filings**), a filing states the items it covers and carries its SEC address, and every filing entry states the reaction recorded bars measured (`Next session: −0.99% · volume 1.07× …`) (`DEC-167`, 2026-12-07). Build marker **`3.3.66`**. Nothing is open. Stage 3: **75 waves, 191 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.51` |
+| **Wave range covered** | `WAVE-3.51` — opened 2026-12-08 by `DEC-168` on the lead's question about a ticker with no data and a silent radar; items `WI-0233`/`WI-0234` |
+| **Work-item range** | `WI-0233`, `WI-0234` (delivered). **No work item is open** |
+| **Wave status** | **`DONE`** — **Fill the record** fills profile, snapshot, recent bars, statements, segments, news, years of history and the filing index in one act with a step report, and **Run assessment** on the dashboard records the score the radar reports (`DEC-168`, 2026-12-08). Build marker **`3.3.68`**. Nothing is open. Stage 3: **76 waves, 193 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **The filing subject and the market answer** (`WI-0231`, `WI-0232`, `DEC-167`): `POST /api/opportunities/{id}/refresh/filings` (`Opportunity.Update`) re-reads the last 90 days through the single ingestion hand, with **Re-capture filings** on the detail page; the filing summary now names the filer, the form's meaning, the **items** covered and the **SEC address**, so the timeline offers **Open the filing on SEC**. `PiqEventReactions.TryCompute` (client, pure) turns the bars the dashboard already holds into `Next session: … · volume …`; two captures of one filing collapse to the richer entry. Probe: 85 rows written; the 2026-11-05 8-K covers **5.02 Departure or appointment of directors or officers**, and its next session was **−0.99%** on **1.07×** volume · 6 unit facts, unit **817**, integration **193**, render **admin 20 / 127**, `pm` 19 / 122, `analyst` 18 / 95, smoke **14 claims**, image `piq/webapi:3.3.66` |
-| **Next work item** | **None is open.** A next wave needs its own Level-1 decision. The recorded candidates: a **cleanup** of superseded event rows (destructive, needs sign-off), and a **reaction study** beyond the first session (window, benchmark, significance) |
+| **Completed in this session** | **Fill the record, then assess** (`WI-0233`, `WI-0234`, `DEC-168`): `POST /api/opportunities/{id}/fill?years=N` (`Opportunity.Update`) runs the refresh, the history backfill and the filing capture through the existing services and returns a **step report** (rows and refusals per step); **Fill the record** on the detail page. **Run assessment** on the dashboard (`Analytics.Execute`, offered whether or not an aggregate exists) posts the assessment and reloads the recorded metrics · probe: AMZN went from **0 bars** to **1 175 bars**, **75** periods, **3** segments, **20** news rows, **87** filings; its assessment recorded **47.33 / 100 / 55 / 18.9** over **3 of 7** dimensions and `/metrics` now reports it · 2 unit facts, unit **819**, integration **193**, render **admin 20 / 130**, `pm` 19 / 124, `analyst` 18 / 96, smoke **14 claims**, image `piq/webapi:3.3.68` |
+| **Next work item** | **None is open.** A next wave needs its own Level-1 decision. Recorded candidates: the **superseded-event cleanup** (destructive, needs sign-off), a **reaction study** beyond the first session, and a **provider** for the snapshot Yahoo refuses |
 
 ---
 
@@ -105,9 +105,9 @@ pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed �
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 18 routes / 95 assertions, exit 0 (light, analyst)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 18 routes / 96 assertions, exit 0 (light, analyst)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 17 routes / 114 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 20 routes / 127 assertions, exit 0 (catalog, erasure icon, tables, reopen, long table chain, readable timeline)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 20 routes / 130 assertions, exit 0 (catalog, tables, collapse, timeline, fill and assess)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 107 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.51` | Data/UI — fill the record, then assess (`WI-0233`, `WI-0234`) | **`DONE`** — `DEC-168`; closure `docs/handoff/Wave-3-51.md`; one fill action and the assessment the radar reports, image `piq/webapi:3.3.68` |
 | `Stage-3-Wave-3.50` | Data/UI — the filing subject and the market answer (`WI-0231`, `WI-0232`) | **`DONE`** — `DEC-167`; closure `docs/handoff/Wave-3-50.md`; re-capture, items, SEC link and the reaction line, image `piq/webapi:3.3.66` |
 | `Stage-3-Wave-3.49` | UI — an entry a reader can use (`WI-0230`) | **`DONE`** — `DEC-166`; closure `docs/handoff/Wave-3-49.md`; filings state what they mean, image `piq/webapi:3.3.64` |
 | `Stage-3-Wave-3.48` | UI — the measure that capped the table (`WI-0229`) | **`DONE`** — long-table pages use the whole main column, record `docs/handoff/Wave-3-48.md`, image `piq/webapi:3.3.63` |

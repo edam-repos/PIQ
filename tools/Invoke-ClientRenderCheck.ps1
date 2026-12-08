@@ -496,6 +496,7 @@ $routes = @(
         # recorded absence, not a broken read, and the route tolerates the browser-level log entry it produces.
         tolerateNetworkErrors = $true
         assertions = @(
+        @{ type = 'count'; selector = '[data-action=run-assessment]'; atLeast = 1; description = 'the dashboard offers the assessment that makes the radar report (WI-0234)' }
             @{ type = 'count'; selector = '.apexcharts-canvas'; atLeast = 1; description = 'the ApexCharts attribution panel draws' }
             @{ type = 'colour'; selector = '.apexcharts-text'; property = 'fill'; equals = $chartText; description = "the Apex labels are the $Theme palette text" }
             @{ type = 'colour'; selector = '.apexcharts-gridline'; property = 'stroke'; equals = $chartGrid; description = "the Apex grid is the $Theme palette grid" }
@@ -596,6 +597,7 @@ $refreshAssertions = if ($canArchive) {
         @{ type = 'count'; selector = '[data-action=refresh-ticker]'; atLeast = 1; description = 'the detail page offers the refresh to a principal holding Opportunity.Update (DEC-151)' }
         @{ type = 'count'; selector = '[data-action=backfill-history]'; atLeast = 1; description = 'the detail page offers the history backfill to a principal holding Opportunity.Update (DEC-152)' }
         @{ type = 'count'; selector = '[data-action=refresh-filings]'; atLeast = 1; description = 'the detail page offers the filing re-capture to a principal holding Opportunity.Update (WI-0231)' }
+        @{ type = 'count'; selector = '[data-action=fill-record]'; atLeast = 1; description = 'the detail page offers one action that fills whatever the record is missing (WI-0233)' }
         @{ type = 'count'; selector = '[data-action=artifacts-panel]'; atLeast = 1; description = 'the detail page lists the raw artifacts the catalog recorded (DEC-164)' }
         @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=purge-panel]').length"; equals = 0; description = 'a portfolio manager is offered archive, never purge (DEC-153)' }
     )

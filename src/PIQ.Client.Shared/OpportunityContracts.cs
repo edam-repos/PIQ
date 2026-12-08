@@ -318,3 +318,20 @@ public sealed record FilingsRefresh(
     string Symbol,
     int RowsWritten,
     IReadOnlyList<string> Refused);
+/// <summary>One step of a record fill (<c>WAVE-3.51</c>, <c>WI-0233</c>).</summary>
+/// <param name="Name">What the step filled.</param>
+/// <param name="Ran">Whether the step wrote anything.</param>
+/// <param name="Rows">Rows the step wrote.</param>
+/// <param name="Refused">Why the step or one of its sources could not be served.</param>
+public sealed record FillStep(string Name, bool Ran, int Rows, IReadOnlyList<string> Refused);
+
+/// <summary>What one fill of a tracked ticker's record did, step by step (<c>WAVE-3.51</c>, <c>WI-0233</c>).</summary>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Ticker the record belongs to.</param>
+/// <param name="Steps">The steps, in the order they ran.</param>
+/// <param name="RowsWritten">Rows written across every step.</param>
+public sealed record OpportunityFill(
+    Guid OpportunityId,
+    string Symbol,
+    IReadOnlyList<FillStep> Steps,
+    int RowsWritten);

@@ -3744,3 +3744,33 @@ the arithmetic (6) and the composition; the render check asserts the action and 
 payload fingerprint), so the store now holds more filing rows than filings. The timeline collapses them; purging the superseded rows is a
 separate, destructive act that needs its own decision. The refresh budget (Developer tier: 100 calls/month) refused the capture in this
 probe; it was taken under the Professional tier for the run and the free default restored afterwards.
+
+### DEC-168 — A record is filled by one action, and the radar reports only what an assessment recorded
+
+*Date*: 2026-12-08 (`WAVE-3.51`) · *Status*: Accepted (Level-1 direction, human lead — "what is needed to make like a refresh to seek for data that may still be missing?")
+
+**Context.** A tracked ticker (AMZN) held nothing: no bars, no statements, no segments, no news, no filings. The platform could fill it only
+by three separate acts — *Refresh this ticker*, *Backfill history*, *Re-capture filings* — and the **Multi-factor intelligence radar** showed
+zeros because it reads the scores **an assessment stored**, and no assessment had ever been recorded for that ticker. A reader had no way to
+tell "missing data" from "no assessment" and no action that produced either.
+
+**Decision.**
+
+1. **One fill action.** `POST /api/opportunities/{id}/fill?years=N` (`Opportunity.Update`) runs the refresh, the history backfill and the
+   filing capture, and reports **each step** with its own rows and refusals — one action, but no summary that hides which source failed.
+2. **One assess action on the page that reads the scores.** The dashboard offers **Run assessment** (`Analytics.Execute`) whenever the page is
+   open — not only when an aggregate already exists — because a freshly onboarded ticker is exactly when a reader needs it. The action posts
+   the assessment and reloads the recorded metrics.
+3. **The distinction stays visible**: "filled" describes evidence; "assessed" describes the recorded score. The radar reports the second, and
+   the page says so when no assessment explains the stored scores.
+
+**Rationale.** A reader asking "why is this ticker empty" should not have to know the platform's internal division of labour between three
+captures and one assessment. The acts remain separate in the record, but a reader is offered them in the order that produces a usable record.
+
+**Consequences.** `IOpportunityFillService`/`OpportunityFillService` delegating to the existing refresh, backfill and filing captures (so the
+single ingestion hand and the tier budget still apply to every call); the fill route and client call; **Fill the record** on the detail page;
+**Run assessment** on the dashboard with `PiqApiClient.AssessAsync`; unit facts for the fill report; render assertions for both actions.
+
+**Budget, stated plainly.** The Developer tier allows 100 calls a month; this environment has recorded 253, so every fill is refused until the
+window renews (2027-01-01) unless the host is configured with `REFRESH_SUBSCRIPTION=Professional` (500 calls). The refusal names the tier, the
+ceiling and the renewal — it is not silent.
