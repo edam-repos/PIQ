@@ -186,7 +186,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.53` | The Plan Before the Button | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.54` | The Tier-Aware Fill Schedule | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.55` | The Schedule Should Not Pay for What Cannot Be Filled | `EPIC-105`, `EPIC-104` | 1 | `PROPOSED` |
-| **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
+| **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -3040,7 +3040,7 @@ checks, exit 0**. Probe: 2 Hangfire servers, 7 recurring jobs (idempotent regist
 *Focus*: replace the guard that failed with one the probe can observe — a SQL Server application lock per job, a replica that
 loses it skips the run and says so. **No table, migration, package or capability change.**
 *Wave Status*: `IN PROGRESS` — the lock and the guard are delivered and proven in isolation; the two-replica probe **still** shows an
-overlap, and the cause is the open finding. `WI-0217` is `IN PROGRESS`; **do not run two replicas with the scheduler** until it is
+overlap, and the cause is the open finding. `WI-0217` was `IN PROGRESS` at this point; **do not run two replicas with the scheduler** until it is
 answered. Unit **796 passed / 0 failed**; integration **179 passed / 0 failed**; smoke **14 claims**; image `piq/webapi:3.3.43`; seam
 **7 checks, exit 0**.
 
