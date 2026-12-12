@@ -186,9 +186,6 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.53` | The Plan Before the Button | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.54` | The Tier-Aware Fill Schedule | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.55` | The Schedule Should Not Pay for What Cannot Be Filled | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
-| **Stage 4** | `WAVE-4.1` | The Scenarios and Their Weight | `EPIC-401` | 2 | `PROPOSED` |
-| **Stage 4** | `WAVE-4.2` | The Synthetic Ledger | `EPIC-401` | 2 | `PROPOSED` |
-| **Stage 4** | `WAVE-4.3` | What the Ledger Says | `EPIC-402` | 1 | `PROPOSED` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 
 ---
@@ -4469,47 +4466,3 @@ migration**, and every result stating what it is not (`DEC-106`, `DEC-107`).
 closed; `WI-0104` stays `PROPOSED`. Closure record: `docs/handoff/Wave-2-3-2-4.md`; evidence:
 `docs/validation/validation-index.md` § `WAVE-2.3..2.4`; discoveries `WI-0137` (a recorded portfolio model), `WI-0138`
 (an options ingestion path) and `WI-0139` (a risk surface over the reads) logged `PROPOSED`.
-
----
-
-## 5. Stage 4: Probability-Weighted Valuation & Synthetic Execution (proposed)
-
-### WAVE-4.1: The Scenarios and Their Weight (`WAVE-4.1`)
-
-*Session Context*: proposed 2026-12-12 at the close of `Session: Stage-3-Wave-3.55` on the lead's direction to explore a **Dynamic
-Probability-Weighted Valuation & Synthetic Execution Framework**; seed `docs/handoff/Wave-4-1-Kickoff.md`. The session **opens with a decision**,
-not with code: `DEC-173` must confirm the charter framing (authored probabilities; synthetic execution only; no forecast, no real order) before
-the first edit.
-*Focus*: a valuation scenario is an **authored** set of probabilities and values over recorded facts; the weighted value is arithmetic with a
-recorded basis, a dispersion and an evidence fingerprint — never a prediction, never a target without a written derivation.
-*Wave Status*: `PROPOSED` — needs the Level-1 decision. Planned: one migration (scenario + valuation rows), two routes, one dashboard panel.
-
-| WI | Priority | Title | Status |
-| :--- | :--- | :--- | :--- |
-| `WI-0239` | `P2` | The scenario model: authored probabilities that sum to one, versioned and audited | `PROPOSED` |
-| `WI-0240` | `P2` | The probability-weighted value: expected value, dispersion, contributions, fingerprint | `PROPOSED` |
-
-### WAVE-4.2: The Synthetic Ledger (`WAVE-4.2`)
-
-*Session Context*: follows `WAVE-4.1`; the paper ledger lets a thesis be exercised without a broker. Fill rule is **already decided**
-(`DEC-105`): the next recorded open, and a trade with no next session stays **open**, never assumed.
-*Focus*: a **synthetic** order and fill against recorded bars, positions derived from fills, paper P&L marked to the last recorded close and
-labelled synthetic everywhere. No broker, no routing, no external identifier, no expectation created and no score moved.
-*Wave Status*: `PROPOSED` — depends on `WAVE-4.1`; sizing, partial fills and cash are **open questions** (kickoff §8).
-
-| WI | Priority | Title | Status |
-| :--- | :--- | :--- | :--- |
-| `WI-0241` | `P2` | The synthetic order and its fill under the recorded next-open rule | `PROPOSED` |
-| `WI-0242` | `P2` | Positions and paper P&L, labelled synthetic in the API and the UI | `PROPOSED` |
-
-### WAVE-4.3: What the Ledger Says (`WAVE-4.3`)
-
-*Session Context*: follows `WAVE-4.2`; the report that compares the paper outcome with the weighted valuation, so the gap is explained rather
-than assumed.
-*Focus*: a **drift report** — which authored scenario the tape behaves like, the distance from the weighted value, and the attribution of that
-distance (price move, entry timing, fees). A report, never a recommendation.
-*Wave Status*: `PROPOSED` — depends on both.
-
-| WI | Priority | Title | Status |
-| :--- | :--- | :--- | :--- |
-| `WI-0243` | `P2` | The drift report: scenario behaviour, distance from the weighted value, attribution | `PROPOSED` |
