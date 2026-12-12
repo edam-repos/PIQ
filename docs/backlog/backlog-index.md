@@ -189,7 +189,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.1` | What a Valuation May Read (`PIQ 09`) | `EPIC-401` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.2` | The Balance Sheet the Methods Need (`PIQ 09`) | `EPIC-401` | 2 (+1 discovered) | `DONE` |
-| **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 3 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `PROPOSED` |
@@ -197,6 +197,8 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.11` | The Valuation Board (`PIQ 09` §4–5) | `EPIC-405`, `EPIC-408` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `PROPOSED` |
 
 ---
 
@@ -3805,6 +3807,8 @@ Every wave and every item is `PROPOSED`; no gate has been claimed and no code, s
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `PROPOSED` |
 | `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `PROPOSED` |
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `PROPOSED` |
+| `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | One row per tracked ticker — close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — plus the technical context and the entry tiers, in the shape of the sample workbook | `PROPOSED` |
+| `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `PROPOSED` |
 
 **Session plan.** One wave, one session, in order; each session opens at the item marked `READY` once the wave before it
 has closed. `WAVE-4.4` is the only three-item wave and may split into `WAVE-4.4-Refinement` for `WI-0247` if its budget
@@ -3823,6 +3827,8 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.8` | `WAVE-4.8` | single wave: reassessment and provenance |
 | `Session: Stage-4-Wave-4.9` | `WAVE-4.9` | single wave: the rule set and the detector. **Scheduled first among the `PROPOSED` waves** on the lead's direction (2026-12-12) — wave numbers are labels, the delivery order is this table's, as `WAVE-1.21` ran before `WAVE-1.19` |
 | `Session: Stage-4-Wave-4.10` | `WAVE-4.10` | single wave: the overlay, once the detector serves a geometry |
+| `Session: Stage-4-Wave-4.11` | `WAVE-4.11` | single wave: the cross-company read and the board page that binds it |
+| `Session: Stage-4-Wave-4.12` | `WAVE-4.12` | single wave: the export, and its package question (`D12`) |
 
 ---
 
@@ -3988,18 +3994,6 @@ hosted store. **`WI-0242` is carried forward** rather than half-built: see the r
   passing, and one new fact pins the day boundary.
 * *Status*: `PROPOSED`
 
-*Session Context*: `Session: Stage-4-Wave-4.3`. Entry item `WI-0243`, last allocated `WI-0242`. **`Significant`**: a
-new recorded aggregate and a migration.
-*Focus*: PIQ 09's parameters belong to the analyst, not the platform. This wave records them as an immutable, versioned
-set with an author and a reason — the `MoifWeightSet` posture (`DEC-115`) — and proves every refusal. **No defaults,
-no inference, no new capability** (`D6`).
-*Wave Status*: `PROPOSED` — not opened.
-
-| WI | Priority | Title | Status |
-| :--- | :--- | :--- | :--- |
-| `WI-0243` | `P2` | The authored assumption set, versioned and audited | `PROPOSED` |
-| `WI-0244` | `P3` | The assumption routes and their refusals | `PROPOSED` |
-
 ---
 
 ### WAVE-4.3: The Assumptions Are Authored and Versioned (`EPIC-401`)
@@ -4015,11 +4009,13 @@ inference, no new capability** (`D6`).
 | :--- | :--- | :--- | :--- |
 | `WI-0243` | `P2` | The authored assumption set, versioned and audited | `PROPOSED` |
 | `WI-0244` | `P3` | The assumption routes and their refusals | `PROPOSED` |
+| `WI-0261` | `P2` | The peer set the analyst names, recorded with its source and its caveat | `PROPOSED` |
 
 ### `WI-0243` — The authored assumption set, versioned and audited
 
 * *Description*: the parameters are, per scenario, a probability, a growth rate, a discount rate, a peer multiple and a
-  dividend growth rate; and per opportunity a horizon, a terminal growth rate, a margin of safety, and the two
+  dividend growth rate; per opportunity a horizon, a terminal growth rate, a margin of safety, the **method weights** the
+  composite uses (the sample workbook weights peer/DCF/DDM per company: 0.4/0.4/0.2, PSA 0.7/0/0.3), and the two
   document-level terms the platform has no fact for (preferred equity, intangibles). This item records them as one
   immutable, versioned set carrying its author, instant and reason: one active set per opportunity, a replacement
   superseding rather than editing, every earlier version still readable, and every assessment naming the version it
@@ -4040,6 +4036,21 @@ inference, no new capability** (`D6`).
   `Opportunity.Read`; `POST` requires `Thesis.Modify` and answers **201** with the new version, **400** with the
   offending parameter, **403** for an account without the capability and **401** anonymous; the client contract type
   binds the set and its scenarios; integration facts exist for each status; no route calls a provider.
+* *Status*: `PROPOSED`
+
+### `WI-0261` — The peer set the analyst names, recorded with its source and its caveat
+
+* *Description*: the sample workbook values ten companies against **named peers that the platform does not track** —
+  MCD against YUM/QSR/WING, PSA against EXR/CUBE — each carrying its multiple, its source, its date and a one-line
+  caveat (*"Wingstop has higher growth; franchise mix differs."*). The cohort read can only see tracked opportunities, so
+  without this record the multiples method is limited to the five tickers in the store. This item adds an **authored
+  peer reference**: symbol, metric (`P/E` or `P/FFO`), the multiple, its source and as-of date, and the caveat — versioned
+  with the assumption set it belongs to, and refused when the multiple is not positive or the source is unnamed.
+* *Acceptance Criteria*: a peer reference records symbol, metric, multiple, source, as-of and caveat; a reference with no
+  source or no date is refused, naming the field; the cohort read uses the authored set when one exists and the tracked
+  cohort otherwise, and says which it used; the median's count and dispersion count only the references that carry a
+  number; the caveat travels to the response verbatim; the references are part of the versioned set, so a changed peer
+  list is a new version, not an edit.
 * *Status*: `PROPOSED`
 
 ---
@@ -4075,7 +4086,8 @@ method** — the assessment route in `WAVE-4.5` serves them together.
 
 ### `WI-0246` — The multiples over the recorded cohort
 
-* *Description*: the three multiples PIQ 09 §3.2 names, applied to the cohort `WAVE-4.1` defined: P/E from TTM net
+* *Description*: the three multiples PIQ 09 §3.2 names, applied to the cohort `WAVE-4.1` defined — or to the **authored
+  peer references** the assumption set carries (`WI-0261`) where they exist, saying which it used: P/E from TTM net
   income × the peer median, P/S from TTM revenue × the peer median, and EV/EBITDA where `WAVE-4.2` made it derivable —
   each converted to a per-share value, each labelled TTM, each absent when its denominator, its cohort or its
   balance-sheet component is missing.
@@ -4113,12 +4125,12 @@ that makes the number reproducible from its own inputs. **The assessment moves n
 
 ### `WI-0248` — The spectrum and the probability-weighted composite
 
-* *Description*: PIQ 09 §4's spectrum, computed rather than tabulated: per scenario the method values, the
-  equal-weighted scenario composite and the **number of methods** it used, the weighted value over the authored
-  probabilities, the dispersion, the range and the disagreement between methods in the base case. Equal weighting is
-  v1's stated rule (`D7`) and travels in the rationale; a scenario with no assessable method is `null` with its reason,
-  never zero. The document's own composite row does not reconcile with its method rows, so the criteria test
-  reproducibility, not the exemplar's figures.
+* *Description*: PIQ 09 §4's spectrum, computed rather than tabulated: per scenario the method values, the scenario
+  composite **weighted by the set's authored method weights** (`D7`, revised — the sample workbook weights peer, DCF and
+  DDM per company) and the **number of methods** it used, the weighted value over the authored probabilities, the
+  dispersion, the range and the disagreement between methods in the base case. A scenario with no assessable method is
+  `null` with its reason, never zero. The document's own composite row does not reconcile with its method rows, so the
+  criteria test reproducibility, not the exemplar's figures.
 * *Acceptance Criteria*: unit facts for the composite over four, two and one method (the count travels with the value);
   the weighted value equals Σ probability × composite; a scenario with no method → `null` + reason; dispersion and range
   computed from the scenario composites; the base-case disagreement measured; a probability set that does not sum to 1
@@ -4174,8 +4186,10 @@ position** (`D9`).
 
 * *Description*: PIQ 09 §5.5's tactics as a record of intention — a tranche ladder (allocation percent at a price
   level) or an instalment plan (amount, cadence, count) — validated, attributed, and stating in its own contract that
-  the platform places no order, holds no position and routes nothing. There is no execution path and no broker client: a
-  replayed fill belongs to the backtest engine (`DEC-103`, `DEC-105`), not here.
+  the platform places no order, holds no position and routes nothing. The sample workbook's block is the shape: the three
+  authored discount tiers (20% / 25% / 30% off the weighted value) with their allocation shares (33% / 33% / 34%), each
+  tier's price arithmetic and the shares summing to 100%. There is no execution path and no broker client: a replayed fill
+  belongs to the backtest engine (`DEC-103`, `DEC-105`), not here.
 * *Acceptance Criteria*: allocations must sum to 100% (a 90% plan is refused, naming the sum); tranche prices must be
   positive and strictly descending; a cadence must be one of the named values and a count positive; the served plan
   carries the not-an-order statement as a field and the panel shows it; a unit fact asserts that no type in the plan
@@ -4344,6 +4358,80 @@ gives one and the platform's wherever it does not. **No schema, no provider call
 
 ---
 
+### WAVE-4.11: The Valuation Board (`EPIC-405`, `EPIC-408`)
+
+*Session Context*: `Session: Stage-4-Wave-4.11` — opened on the lead's presentation direction (2026-12-12), after reviewing
+`docs/reference/PIQ-09-Ten-Company-Valuation-Sample.xlsx`. Entry item `WI-0262`, last allocated `WI-0261`.
+*Focus*: the workbook's first sheet, as a page — one row per tracked ticker with the whole decision on one line (close,
+multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change), plus
+the block an analyst acts on next (moving-average distance, RSI, the three discount tiers and their allocation shares).
+**No client-side arithmetic** (`DEC-035`), no chart package, no new capability.
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0262` | `P2` | The board read: one row per tracked ticker, in one payload | `PROPOSED` |
+| `WI-0263` | `P3` | The board page: the columns, the range strip, the technical context and the tiers | `PROPOSED` |
+
+### `WI-0262` — The board read: one row per tracked ticker, in one payload
+
+* *Description*: the dashboard is a cross-company question and no route answers it: today a reader opens each ticker in
+  turn. This item adds **one** read that returns a row per tracked ticker in the sample workbook's column order — symbol,
+  company, reference close, the company's own multiple, the peer median and its count, the peer value, the DCF value, the
+  DDM value, the asset floor, the bear/base/bull composite, the weighted value, the authored margin, the maximum entry
+  price and the required price change — with each cell carrying either a number or the named absence that stands in its
+  place.
+* *Acceptance Criteria*: `GET /api/valuation/board` (`Opportunity.Read`) returns one row per tracked ticker, tracked rows
+  without an assessment included with their absence; the maximum entry price is `weighted × (1 − margin)` and the required
+  price change is `maximum ÷ close − 1`, both absent rather than zero when their operands are; a weighted value whose
+  probabilities or method weights do not sum is **refused with the sum named**, as the sample workbook's "Review" does;
+  one payload, no per-row round trip; no provider call; integration facts for the envelope and the anonymous **401**.
+* *Status*: `PROPOSED`
+
+### `WI-0263` — The board page: the columns, the range strip, the technical context and the tiers
+
+* *Description*: the page that binds the board read — the workbook's columns in its order, a range strip per row showing
+  bear/base/bull and the close against them, and beneath it the block the workbook calls *staged entry and technical
+  context*: the distance from the 50- and 200-session averages, an RSI read (`D11`), the three authored discount tiers with
+  their allocation shares, all labelled as context and none of it a signal.
+* *Acceptance Criteria*: the table renders the served values and computes nothing; a ticker without an assessment shows
+  its absence and a link to the assumption form; the range strip is a hand-written SVG over the theme tokens; the tier
+  block shows each discount's price and its allocation share, summing to 100% or refusing; the render check asserts the
+  columns, the strip, the tiers and the read-only state for an account without the authoring capability.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.12: The Workbook (`EPIC-408`)
+
+*Session Context*: `Session: Stage-4-Wave-4.12`. Entry item `WI-0264`, last allocated `WI-0263`. **`D12` decides how it
+is produced** — the platform ships no spreadsheet package today, so the export path is a decision, not an implementation
+detail.
+*Focus*: a reader who wants Excel gets the recorded assessment in the sample workbook's six-sheet shape, with every number
+traceable to what the platform served. **No new runtime dependency without sign-off.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0264` | `P3` | The recorded assessment as a workbook in the sample's six-sheet layout | `PROPOSED` |
+
+### `WI-0264` — The recorded assessment as a workbook in the sample's six-sheet layout
+
+* *Description*: the sample workbook is six sheets — valuation summary, financial inputs, peer multiples, scenario
+  assumptions, calculations and method & sources. This item reproduces that shape from the **recorded** assessment: the
+  summary is the board read, the inputs carry their provenance and as-of dates, the peers carry their sources and caveats,
+  the scenarios carry the authored set and its version, the calculations show each method's arithmetic for each scenario,
+  and the sources sheet names the rule set, the assumption-set version and the evidence fingerprints. The path is the one
+  `D12` accepts — a CSV export and a spreadsheet the reader assembles, until a package is approved.
+* *Acceptance Criteria*: the same six sections exist in the export and every numeric cell traces to a served value; the
+  scenario block states the probability and method-weight sums and refuses when they do not hold; the sources section
+  names the assumption-set version, the rule set and the evidence fingerprint; two exports of the same assessment are
+  byte-identical; the export adds **no** package to the runtime unless `D12` approved one, and the closure record says
+  which path was taken.
+* *Status*: `PROPOSED`
+
+---
+
 ## 7. Traceability Matrix & ID Reference
 
 ```
@@ -4428,7 +4516,9 @@ Business Goal (IIM Platform)
       ├── WAVE-4.7: The Valuation Surface (EPIC-405 -> WI-0252, WI-0253)
       └── WAVE-4.8: What Changed, and What Did Not (EPIC-406 -> WI-0254, WI-0255)
       ├── WAVE-4.9: The Cup and the Handle (`DEC-175` -> WI-0257..WI-0259)
-      └── WAVE-4.10: The Pattern on the Chart (EPIC-407 -> WI-0260)
+      ├── WAVE-4.10: The Pattern on the Chart (EPIC-407 -> WI-0260)
+      ├── WAVE-4.11: The Valuation Board (EPIC-405, EPIC-408 -> WI-0262, WI-0263)
+      └── WAVE-4.12: The Workbook (EPIC-408 -> WI-0264)
 ```
 
 ---

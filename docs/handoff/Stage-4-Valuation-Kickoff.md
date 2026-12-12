@@ -4,10 +4,13 @@
 sessions — approve the migration too"), recorded as `DEC-173` and `DEC-174`; **`WAVE-4.1` is `DONE`** (closure:
 `docs/handoff/Wave-4-1.md`), and `WAVE-4.2` opens at `WI-0241` (`READY`).
 **Source**: `docs/overview/PIQ 09 Ticker Price Calculation Methods.docx` · **Design**: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`
-**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.10` · item range `WI-0239` … `WI-0260` (22 items, 2 of them
+**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.12` · item range `WI-0239` … `WI-0264` (26 items, 2 of them
 carried)
 **Updated 2026-12-12** for the PIQ 09 revision: §3.5 *Pattern-Based Analytics (Cup and Handle)* is added, matrix and
 workflow Step 5 are rewritten, and `DEC-175` admits the pattern as a recorded geometry (`WAVE-4.9`/`WAVE-4.10`).
+**Updated again** after the presentation review of `docs/reference/PIQ-09-Ten-Company-Valuation-Sample.xlsx`: the board,
+the technical context, the tiers and the workbook export join as `WAVE-4.11`/`WAVE-4.12`, and `D7` is revised to authored
+method weights.
 **Backlog**: `docs/backlog/backlog-index.md` § *Stage 4* — the eight wave sections and their `PROPOSED` items.
 
 > **Read this first.** Nothing in this stage may be designed before `D1` (§6) is accepted by the lead, because `D1` is
@@ -51,6 +54,8 @@ silently resolved.
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | `WI-0254`, `WI-0255` | M | a reassessment names what moved and what did not; an external figure is labelled external |
 | `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | `WI-0257`–`WI-0259` | M | the shape is measured over recorded bars and served as a **state** with its geometry, its projections and every tolerance named |
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | `WI-0260` | S | the geometry is drawn over the bars it was measured on, and nothing is drawn when it is not a pattern |
+| `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | `WI-0262`, `WI-0263` | L | one row per tracked ticker carries the whole decision — composite, margin, maximum entry, required price change — with the technical context and the tiers beneath it |
+| `WAVE-4.12` | `EPIC-408` | The Workbook | `WI-0264` | M | the recorded assessment in the sample workbook's six-sheet shape, every cell traceable |
 
 **Why this order.** Each wave consumes only what the wave before it produced: the input read proves the gap, the schema
 fills it, the authored set gives the methods their parameters, the methods give the spectrum its numbers, the spectrum
@@ -123,6 +128,7 @@ priority:
 | Client shell, panels, collapse, tables, theme tokens, diagnostics | `PiqMainLayout`, `section.piq-panel`, `piq-collapse.js`, `.piq-table`, `PiqDiagnostics` | the new panels use these; **no new chart package** (`DEC-132`) |
 | The price chart and the moving-average line | `PiqPriceChart` (TradingView candles), `js/piq-price-chart.js`, `MovingAverageSeries` (`DEC-078`) | where the Cup and Handle is drawn (`WAVE-4.10`); the pattern's geometry arrives from the server, exactly as the MA line's does |
 | A recorded rule set with its fingerprint | `BacktestRuleSet`, `RecordedBacktest` (`DEC-103`) | the posture the pattern's tolerances follow (`D10`): immutable, versioned, named in every result |
+| **The presentation the lead likes** | `docs/reference/PIQ-09-Ten-Company-Valuation-Sample.xlsx` (six sheets: summary, inputs, peers, scenarios, calculations, method & sources) | `WAVE-4.11`/`WAVE-4.12` reproduce its columns, its scenario block and its block of tiers; its **blue = sourced / yellow = analyst** convention becomes provenance per value instead of colour |
 | The render gate | `tools/Invoke-ClientRenderCheck.ps1` (`DEC-131`) | the surface's evidence |
 | The fill action that re-reads statements | `POST /api/opportunities/{id}/fill` (`DEC-168`) | how the new columns get filled on an existing row |
 
@@ -176,10 +182,12 @@ decision carrying both). The rest are accepted at the wave open they belong to.
 | `D4` | The peer cohort: tracked tickers in the same sector/industry, minimum 3, dispersion always stated | agree; an explicit id list stays available for a thin sector | `WAVE-4.1` (`DONE`) |
 | `D5` | The seven nullable statement columns and the SEC mapping (a **Significant** change: ADR + migration) | yes — otherwise three of four methods are unassessable by construction | `WAVE-4.2` |
 | `D6` | Capabilities: `Thesis.Modify` to author, `Analytics.Execute` to compute, `Opportunity.Read` to read; **no new capability** | agree — the analyst runs analytics on the pm's numbers, as the thesis already works | `WAVE-4.3` |
-| `D7` | Equal method weight in v1, recorded in the rationale; authored weights later if wanted | agree | `WAVE-4.5` |
+| `D7` | Equal method weights, or authored ones? | **revised by the sample workbook**: the weights are **authored per company** — the workbook uses peer/DCF/DDM 0.4/0.4/0.2 and, for PSA, 0.7/0/0.3 — and the composite refuses when they do not sum to 1 | `WAVE-4.3` |
 | `D8` | Does PIQ 09 §1 close `WI-0068`? | yes — the recommendation it waited for is "a range, never a point" | `WAVE-4.1` |
 | `D9` | Confirm no synthetic ledger, no fills, no positions in this stage | agree | `WAVE-4.6` |
 | `D10` | The pattern's tolerances where the document gives none: authored by the analyst, or stated by the platform? | **the platform states them** in one versioned rule set, the document's figures where it gives them and labelled as the platform's where it does not; the analyst may override, and every response records the values used | `WAVE-4.9` |
+| `D11` | The sample workbook shows **RSI-14** and the 50/200-day distance beside the money columns. `DEC-175` keeps technical indicators out — is this one in? | **a read-only technical-context block**: the distance from MA-50 and MA-200 (both already computed) and RSI-14 as a *stated* indicator, labelled context, never a signal, never in the composite | `WAVE-4.11` |
+| `D12` | How is the workbook produced, given the platform ships no spreadsheet package? | **a CSV export** first (no dependency), assembled by the reader; a package (`ClosedXML` or Python `XlsxWriter`) only on a separate sign-off | `WAVE-4.12` |
 
 Each accepted decision is recorded in `docs/handoff/decisions-log.md` **before** the code it governs (`AGENTS.md` §4).
 

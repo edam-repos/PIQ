@@ -184,12 +184,13 @@ The result is labelled a liquidation floor, not a going-concern value — the do
 ### 3.6 The spectrum and the weighted value (§4)
 
 For each scenario `s ∈ {Bear, Base, Bull}` the methods that are assessable produce a value; the **scenario composite**
-is the equal-weighted mean of them, and the count of methods used is recorded so a two-method composite cannot be
-mistaken for a four-method one. Equal weighting is the v1 rule and it is written into the assessment's rationale;
-authored method weights are a later item if the lead wants them (`D7`).
+is their weighted mean over the set's **authored method weights** — the sample workbook weights peer/DCF/DDM per company
+(`0.4/0.4/0.2`, and `0.7/0/0.3` for the P/FFO case) — and the count of methods used is recorded so a two-method composite
+cannot be mistaken for a four-method one. The weights are authored, never inferred, and the composite refuses when they
+do not sum to 1 (`D7`, revised by the presentation review).
 
 ```
-composite_s     = mean(value_m,s   for the methods assessable in s)
+composite_s     = Σ_m (weight_m × value_m,s) / Σ_m weight_m over the methods assessable in s
 weighted value  = Σ_s p_s × composite_s              (p_s authored; Σ p_s = 1)
 dispersion      = the weighted standard deviation of composite_s
 range           = [min composite_s, max composite_s]
@@ -403,6 +404,7 @@ with the commands that produced them, per the validation index's convention.
 | `GET /api/opportunities/{id}/valuation` | `Opportunity.Read` | the latest assessment, or a named absence saying why there is none |
 | `POST` / `GET /api/opportunities/{id}/valuation/plan` | `Thesis.Modify` / `Opportunity.Read` | the staged plan; no order is placed, and the payload says so |
 | `GET /api/opportunities/{id}/technical/cup-and-handle` | `Opportunity.Read` | the pattern's state, its measured geometry, its projections, the rule set it was read with and the reason when it is not a pattern (§3.9) |
+| `GET /api/valuation/board` | `Opportunity.Read` | one row per tracked ticker, in the sample workbook's column order: close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — a number or the named absence in every cell (`WAVE-4.11`) |
 
 **No new capability is proposed** (`D6`): authoring is the same act as stating the thesis's own numbers
 (`Thesis.Modify`, pm/admin), computing is the analytics the analyst already holds (`Analytics.Execute`), reading is
@@ -418,6 +420,8 @@ assumptions — the same split the thesis already has.
 | Thesis workbench (`/workbench/thesis/{id}`) | the full panel: the assumption form (gated on `Thesis.Modify`), the method × scenario table, the range strip, the sensitivity grid, the composite, the margin-of-safety arithmetic, the tranche ladder, the provenance footer | the thesis is where the analyst's own assumptions already live; a valuation is that thesis priced |
 | Opportunity detail (`/opportunities/{id}`) | a compact block: composite base, the maximum price at the recorded margin, the last close, and the link — or a named absence pointing at the form | the first thing a reader wants when they open a ticker |
 | The price chart (`PiqPriceChart`, TradingView candles) | the pattern drawn over the bars it was measured on: the two rims, the cup bottom, the handle, the pivot line and the projected target — only when a detection says so, and labelled with its rule set | the shape is a geometry, and a geometry belongs on the chart that drew the bars (`WAVE-4.10`) |
+| **The board** (`/valuation`, one row per tracked ticker) | the sample workbook's first sheet: 16 columns carrying the whole decision, a range strip per row, and beneath it the technical context and the three entry tiers | the cross-company question is the one a reader actually asks first; the workbook already proved the column order (`WAVE-4.11`) |
+| **The workbook** (export) | the six-sheet shape — summary, inputs, peers, scenarios, calculations, method & sources — built from the recorded assessment | some readers will always want Excel; the export is a projection of recorded values, never a second calculation (`WAVE-4.12`) |
 | Diagnostics | one activity per authored set and per assessment (`PiqDiagnostics.BeginActivity`) | the `DEC-147` precedent; an assessment is an action with calls |
 
 No charting package is procured for this: the range strip and the sensitivity grid are tables and a hand-written SVG
@@ -503,9 +507,11 @@ the only one in use). They exist so a closure record can name the requirement a 
 | `D4` | What is the peer cohort, and the minimum? | the tracked tickers in the same sector/industry, minimum 3, dispersion always stated |
 | `D5` | Do the seven nullable statement columns land (a `Significant` change: ADR + migration)? | yes, or three of four methods stay unassessable by construction |
 | `D6` | Which capabilities? | reuse `Thesis.Modify` to author, `Analytics.Execute` to compute, `Opportunity.Read` to read; no new capability |
-| `D7` | Equal method weights, or authored ones? | equal in v1, stated in the rationale; authored weights are a later item |
+| `D7` | Equal method weights, or authored ones? | **authored per company** — the sample workbook's `0.4/0.4/0.2` and `0.7/0/0.3`; the composite refuses when they do not sum to 1 |
 | `D8` | Does PIQ 09 §1 close `WI-0068`? | yes — the recommendation it was waiting for is "a range, never a point" |
 | `D9` | Is a synthetic ledger with fills in scope? | no — PIQ 09 asks for a plan, and the backtest already replays fills |
+| `D11` | Does the read-only technical context the sample workbook shows — distance from MA-50/MA-200, RSI-14 — come in, given `DEC-175` keeps indicators out? | **yes, as context**: the two distances and RSI-14 as a stated indicator, labelled, never a signal, never in the composite (`WAVE-4.11`) |
+| `D12` | How is the workbook produced, given no spreadsheet package ships today? | **a CSV export first** (no dependency); a package only on a separate sign-off (`WAVE-4.12`) |
 | `D10` | What are the pattern's tolerances, where the document gives none — authored by the analyst, or stated by the platform? | **the platform states them**, in a versioned rule set whose identity and fingerprint travel in every response; the document's own figures are used wherever it gives one, and every other value is labelled as the platform's. The analyst may override any tolerance, and the response records the values used |
 
 Each accepted decision is recorded in `docs/handoff/decisions-log.md` before the code it governs. The same table, with
