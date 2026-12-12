@@ -11,6 +11,9 @@ public enum FillScheduleDecision
 
     /// <summary>The budget ran out before this ticker; it is named, not attempted.</summary>
     Defer,
+
+    /// <summary>The row is not a fillable security (fixture, or a symbol its providers say does not resolve).</summary>
+    Excluded,
 }
 
 /// <summary>One ticker's place in the schedule.</summary>
@@ -49,6 +52,10 @@ public sealed record FillSchedule(
     /// <summary>Tickers the budget cannot reach.</summary>
     public IReadOnlyList<FillScheduleEntry> Deferred =>
         Entries.Where(entry => entry.Decision == FillScheduleDecision.Defer).ToArray();
+
+    /// <summary>Rows the schedule will not fill at all, and why.</summary>
+    public IReadOnlyList<FillScheduleEntry> Excluded =>
+        Entries.Where(entry => entry.Decision == FillScheduleDecision.Excluded).ToArray();
 }
 
 /// <summary>One ticker the schedule may fill, with what the record already holds.</summary>
@@ -90,6 +97,26 @@ public static class FillSchedulePlanner
             .ThenBy(candidate => candidate.Symbol, StringComparer.Ordinal))
         {
             // The plan is made against what is left, so the cost is the cost this ticker would actually add.
+            if (candidate.State.IneligibleReason is { Length: > 0 } ineligible)
+            {
+                // No plan is made for a row that cannot be filled: a plan would price calls it must never spend.
+                var excludedPlan = new FillPlan(
+                    candidate.Symbol,
+                    remaining,
+                    renewsAt,
+                    [new FillStepPlan("this row", 0, FillStepDecision.Defer, ineligible)]);
+
+                entries.Add(new FillScheduleEntry(
+                    candidate.OpportunityId,
+                    candidate.Symbol,
+                    Need(candidate.State, now),
+                    excludedPlan,
+                    FillScheduleDecision.Excluded,
+                    ineligible));
+
+                continue;
+            }
+
             var plan = FillPlanner.Plan(candidate.Symbol, budget, candidate.State, years, now, remaining);
             var cost = plan.PlannedCost;
 

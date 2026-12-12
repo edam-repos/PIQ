@@ -185,7 +185,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.52` | Smart Fill: Plan Inside the Tier | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.53` | The Plan Before the Button | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.54` | The Tier-Aware Fill Schedule | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
-| **Stage 3** | `WAVE-3.55` | The Schedule Should Not Pay for What Cannot Be Filled | `EPIC-105`, `EPIC-104` | 1 | `PROPOSED` |
+| **Stage 3** | `WAVE-3.55` | The Schedule Should Not Pay for What Cannot Be Filled | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 
 ---
@@ -3201,19 +3201,19 @@ assertions** as `admin`, **19 / 125** as `pm`, **18 / 96** as `analyst`; smoke *
 
 ---
 
-### WAVE-3.55 (PROPOSED): The Schedule Should Not Pay for What Cannot Be Filled
+### WAVE-3.55: The Schedule Should Not Pay for What Cannot Be Filled
 
-*Status*: `PROPOSED` — discovered in `WAVE-3.54`'s probe; no code changed.
-
-*Session Context*: recorded during `Session: Stage-3-Wave-3.54` when the Professional probe spent budget on `SMOKE-ZZ` (the render fixture) and
-`SEC PRESS RELEASES` (a news feed recorded as an opportunity); both were refused by every provider.
-*Focus*: a tracked row that is not a tradable security should not consume the tier's calls, and the decision of how to recognise one must be
-taken explicitly rather than guessed.
-*Wave Status*: `PROPOSED` — needs a Level-1 decision.
+*Session Context*: opened 2026-12-12 by `DEC-172` (accepted) after `WAVE-3.54`'s probe spent budget on `SMOKE-ZZ` (the render fixture) and
+`SEC PRESS RELEASES` (a news feed recorded as an opportunity), both refused by every provider. Entry item `WI-0238`, last allocated `WI-0237`.
+*Focus*: a tracked row that is not a tradable security must not consume the tier's calls, and the recognition rule must rest on recorded
+evidence rather than on an empty record. **No schema, migration or capability change.**
+*Wave Status*: `DONE` — `WI-0238` complete and validated 2026-12-12 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3-55.md`). Release **0 warnings / 0 errors**; unit **829 / 0**; integration **193 / 0**; render **20 routes / 132
+assertions** as `admin`, **19 / 126** as `pm`, **18 / 97** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.76`; seam **7**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0238` | `P2` | Non-security tracked rows are excluded from the fill schedule | `PROPOSED` |
+| `WI-0238` | `P2` | Non-security tracked rows are excluded from the fill schedule | `DONE` |
 
 #### The question the decision must answer
 

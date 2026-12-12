@@ -3860,3 +3860,32 @@ be described as a policy rather than an accident.
 Opportunities page (readable before the run; the run button is administrator-only). Unit facts pin the priority order, the mid-list exhaustion,
 the spent budget, and the zero-cost ticker. `ITrackedTickerReader` moved to the application registrations: the schedule needs it whether or not
 the scheduler is enabled.
+
+### DEC-172 — The schedule refuses rows that are not securities, on evidence, before it spends a call
+
+*Date*: 2026-12-12 (`WAVE-3.55`) · *Status*: Accepted (Level-1 direction, human lead — "I agree work on WI-0238 now", agreeing to the proposed rule: recognise a non-security row by its ingestion evidence rather than by an empty record, keep the fixture excluded explicitly, and archive the feed row)
+
+**Context.** `WAVE-3.54`'s probe spent tier calls on `SMOKE-ZZ` (the render fixture) and on `SEC PRESS RELEASES` (a news feed recorded as an
+opportunity): both were refused by every provider, after consuming budget. The schedule's "need" rank put them first, because no bars is also
+what a brand-new ticker looks like — so absence alone cannot decide.
+
+**Decision.**
+
+1. **Exclusion is evidence-based, and conservative.** A tracked row is excluded from the fill schedule when any of the following is recorded:
+   * it is the platform's **fixture** (`SMOKE-` prefix, `DEC-118`) — the smoke and render gates own it;
+   * its **symbol is not a ticker** — it carries whitespace or is longer than twelve characters;
+   * its **identity never resolved** — no exchange recorded, no bar, and an ingestion run exists (so the provider was asked);
+   * its latest run carries a **structural refusal** — *"carries no quotes element"*, *"does not list ticker"*, *"no timeseries data"* — never a
+     rate limit or an outage, which say "try again", not "this is not a security".
+2. **An excluded row has no plan and costs nothing.** It is reported with the evidence that excluded it, so the reader sees why without a call
+   being spent to prove it.
+3. **Existing rows are cleaned by the act that fits them**: the fixture stays (the gates need it); the feed row is **archived** — reversible,
+   audited, with a reason — rather than deleted.
+
+**Rationale.** The subscription budget is finite; spending it to rediscover that a row is not a security is the same defect as attempting a call
+the tier cannot pay. The evidence rule also keeps the door open: a new ticker with no bars but a resolved identity is *not* excluded.
+
+**Consequences.** `FillDataState.IneligibleReason`; `FillStateReader.ReadIneligibilityAsync` (symbol, identity, runs); the
+`FillScheduleDecision.Excluded` decision with its `Excluded` list; the Opportunities page shows *excluded* with the reason. Probe: the schedule
+went from 7 entries (2 spending calls to be refused) to 6 — `SMOKE-ZZ` **Excluded**, `SEC PRESS RELEASES` **archived**, the four real tickers
+current or deferred — planned **0** with no provider call.

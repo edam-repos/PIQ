@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.54` |
-| **Wave range covered** | `WAVE-3.54` — opened 2026-12-12 on the lead's "work on the tier-aware fill schedule"; item `WI-0237` |
-| **Work-item range** | `WI-0237` (delivered). **No work item is open** |
-| **Wave status** | **`DONE`** — the tier's remaining calls are allocated across the tracked tickers in need order before any is spent: `GET …/fill/schedule` reads it, the administrator runs it, a ticker that does not fit is deferred with the binding renewal (`DEC-171`, 2026-12-12). Build marker **`3.3.74`**. Nothing is open. Stage 3: **79 waves, 197 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.55` |
+| **Wave range covered** | `WAVE-3.55` — opened 2026-12-12 by `DEC-172` on the lead's agreement to `WI-0238`: the schedule must not pay for rows that cannot be filled |
+| **Work-item range** | `WI-0238` (delivered). **No work item is open**; `WI-0067` and `WI-0068` remain `PROPOSED` (the lead is handling price prediction) |
+| **Wave status** | **`DONE`** — the tier-aware schedule **excludes** rows that are not fillable securities on recorded evidence: the fixture, a symbol that is not a ticker, an identity that never resolved, or a structural provider refusal; an excluded row costs nothing, and the news-feed row was **archived** through the audited route (`DEC-172`, 2026-12-12). Build marker **`3.3.76`**. Nothing is open. Stage 3: **80 waves, 198 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **The tier-aware fill schedule** (`WI-0237`, `DEC-171`): `FillSchedulePlanner` orders the tracked tickers by **need** (no bars → no filings → no statements → stale series → short history, symbol tie-break) and plans each against the budget **after** the earlier tickers spent theirs; `GET /api/opportunities/fill/schedule` reads it without a provider call, `POST …/fill/schedule` (`Administration.Manage`) runs it through the smart fill, and the **Tier-aware fill schedule** block on the Opportunities page shows the allocation before the run · probe: free tier → 7 tickers, all deferred, planned **0**, run filled **0** with no refusals; Professional → planned **36**, filled **7**, **4 001** rows written, refusals named · 5 schedule facts, unit **827**, integration **193**, render **admin 20 / 132**, `pm` 19 / 126, `analyst` 18 / 97, smoke **14 claims**, image `piq/webapi:3.3.74` |
-| **Next work item** | **None is open.** Recorded candidates: exclude non-security rows (fixture / news-feed symbols) from the schedule; the **superseded-event cleanup** (destructive, needs sign-off); a **reaction study** beyond the first session; a **snapshot provider** that does not refuse |
+| **Completed in this session** | **The schedule should not pay for what cannot be filled** (`WI-0238`, `DEC-172`): `FillStateReader` records an `IneligibleReason` — fixture (`SMOKE-`), a symbol that is not a ticker (whitespace / > 12 characters), an identity that never resolved (no exchange, no bar, a run exists), or a structural provider refusal (never a rate limit) — and the schedule reports those rows **Excluded** with a **zero-cost** plan, so no call is spent proving it. The Opportunities page shows *excluded* with the reason; `SEC PRESS RELEASES` (a feed recorded as an opportunity) was **archived** with a written reason, and `SMOKE-ZZ` stays for the gates and is excluded · probe: schedule 7 → **6** entries, planned **0**, no provider call · unit **829** (2 exclusion facts), integration **193**, render **admin 20 / 132**, `pm` 19 / 126, `analyst` 18 / 97, smoke **14 claims**, image `piq/webapi:3.3.76` |
+| **Next work item** | **None is open.** `WI-0068` (price prediction) is being handled by the lead; `WI-0067` (PIQ-01/03/08 docs) waits on its trigger. Recorded limits: the **superseded-event cleanup** (destructive, needs sign-off), the **reaction study**, and a **snapshot provider** that does not refuse |
 
 ---
 
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.55` | Data — the schedule should not pay for what cannot be filled (`WI-0238`) | **`DONE`** — `DEC-172`; closure `docs/handoff/Wave-3-55.md`; exclusions + the archive, image `piq/webapi:3.3.76` |
 | `Stage-3-Wave-3.54` | Data/UI — the tier-aware fill schedule (`WI-0237`) | **`DONE`** — `DEC-171`; closure `docs/handoff/Wave-3-54.md`; budget allocated across tickers, image `piq/webapi:3.3.74` |
 | `Stage-3-Wave-3.53` | UI — the plan before the button (`WI-0236`) | **`DONE`** — `DEC-170`; closure `docs/handoff/Wave-3-53.md`; plan visible before the act, image `piq/webapi:3.3.73` |
 | `Stage-3-Wave-3.52` | Data/UI — smart fill: plan inside the tier (`WI-0235`) | **`DONE`** — `DEC-169`; closure `docs/handoff/Wave-3-52.md`; plan-first fill, image `piq/webapi:3.3.71` |

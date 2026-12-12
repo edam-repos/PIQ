@@ -76,6 +76,38 @@ public sealed class FillSchedulePlannerTests
         Assert.Equal(1, schedule.PlannedCost);
     }
 
+    [Fact]
+    public void AFixtureIsExcludedAndConsumesNothing()
+    {
+        var fixture = new FillDataState(0, null, 0, 0, 0, 0, null, "the symbol is the platform's render fixture (DEC-118)");
+
+        var schedule = FillSchedulePlanner.Plan(
+            [Candidate("SMOKE-ZZ", fixture), Candidate("MSFT", Empty)],
+            Decision(10),
+            years: 5,
+            Now);
+
+        var excluded = schedule.Entries.Single(entry => entry.Symbol == "SMOKE-ZZ");
+        Assert.Equal(FillScheduleDecision.Excluded, excluded.Decision);
+        Assert.Equal(0, excluded.Plan.PlannedCost);
+        Assert.Single(schedule.Excluded);
+        Assert.Equal(7, schedule.PlannedCost);
+    }
+
+    [Fact]
+    public void ASymbolTheProvidersCannotResolveIsExcludedWithItsReason()
+    {
+        var feed = new FillDataState(
+            0, null, 0, 0, 0, 0, null,
+            "the provider says the symbol does not resolve (\"does not list ticker\")");
+
+        var schedule = FillSchedulePlanner.Plan([Candidate("SEC PRESS RELEASES", feed)], Decision(10), years: 5, Now);
+
+        Assert.Equal(FillScheduleDecision.Excluded, schedule.Entries.Single().Decision);
+        Assert.Contains("does not resolve", schedule.Excluded.Single().Reason, StringComparison.Ordinal);
+        Assert.Empty(schedule.Runs);
+        Assert.Equal(0, schedule.PlannedCost);
+    }
     private static readonly FillDataState Empty = new(0, null, 0, 0, 0, 0, null);
 
     private static readonly FillDataState Fresh = new(

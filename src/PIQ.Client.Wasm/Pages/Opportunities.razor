@@ -124,7 +124,12 @@ else
                     <li>
                         <span class="piq-fill-plan-name">@entry.Symbol</span>
                         <span class="piq-muted">
-                            @(entry.Decision == "Run" ? $"{entry.Plan.PlannedCost} call(s)" : "deferred")
+                            @(entry.Decision switch
+                            {
+                                "Run" => entry.Plan.PlannedCost == 0 ? "already current" : $"{entry.Plan.PlannedCost} call(s)",
+                                "Excluded" => "excluded",
+                                _ => "deferred",
+                            })
                             @(entry.Reason is { Length: > 0 } reason ? $" — {reason}" : string.Empty)
                         </span>
                     </li>

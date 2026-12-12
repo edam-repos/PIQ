@@ -3953,3 +3953,26 @@ stretched the outer one.
   are tracked opportunities and consumed calls before their providers refused them. A follow-up item is proposed rather than a silent filter.
 * **The order is by data need, not by investment priority**: it queues captures; it does not rank opportunities.
 * **The plan is a snapshot**; the run re-plans per ticker, so the act never relies on the stale copy.
+
+## WAVE-3.55 · Work Item `WI-0238` (validated 2026-12-12)
+
+*Session*: `Stage-3-Wave-3.55` — the lead: *"I agree work on WI-0238 now"* (the schedule must not pay for rows that cannot be filled).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The fixture is excluded, explicitly | live schedule: `SMOKE-ZZ` → **Excluded**, *"the symbol is the platform's render fixture, not a security (DEC-118); the smoke and render gates own it"* |
+| A row that is not a ticker is excluded on its name | live schedule: `SEC PRESS RELEASES` → **Excluded**, *"'SEC PRESS RELEASES' is not a ticker: the symbol carries whitespace or is too long to be one"* |
+| An unresolved identity is excluded on evidence | rule: no exchange recorded, no bar, and an ingestion run exists (the provider was asked) — `SEC PRESS RELEASES` has an empty exchange and 0 bars; `AMZN` has `NASDAQ` and 1 179 |
+| A structural provider refusal excludes on its own words | rule matches *"carries no quotes element"*, *"does not list ticker"*, *"no timeseries data"*; rate limits and outages never match |
+| An excluded row costs nothing | the schedule's planned cost ignores it (probe: 6 entries after the archive, **planned 0** on the spent tier); a zero-cost plan is constructed for it, never a priced one |
+| The archive is a reversible, audited act | `POST /api/opportunities/{id}/archive` → `archivedAt=2026-12-12 07:23:58`, `archivedBy=Development Administrator`, reason recorded; the schedule then listed **6** entries |
+| A new ticker is not excluded | the rule requires the *identity never resolved* (no exchange, no bar, a run exists); a resolved identity with no bars yet is eligible |
+| Gates | unit **829 / 0** (2 exclusion facts), integration **193 / 0**, render **admin 20 / 132**, `pm` 19 / 126, `analyst` 18 / 97, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.76` |
+
+### Limits
+
+* **`ConnectorIngestionRuns.Detail` was null for the feed row**, so the structural-refusal rule could not fire on this data; the symbol-shape
+  and unresolved-identity rules did. The rule stays because the refusal text is what a future connector records.
+* **The ticker-shape rule is a heuristic** (no whitespace, ≤ 12 characters): it is deliberately narrow, and the two stronger rules cover the
+  cases it misses.
+* **`SMOKE-ZZ` remains in the store** by design: the smoke and render gates depend on it, and it is excluded rather than removed.

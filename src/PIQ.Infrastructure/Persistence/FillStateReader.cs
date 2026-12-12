@@ -33,6 +33,7 @@ public sealed class FillStateReader(
             .ConfigureAwait(false);
 
         var newsRows = await sql.NewsItems
+
             .CountAsync(news => EF.Property<Guid>(news, "OpportunityId") == opportunityId, cancellationToken)
             .ConfigureAwait(false);
 
@@ -52,6 +53,81 @@ public sealed class FillStateReader(
             segmentRows,
             newsRows,
             filingCount,
-            newestFiling is { } recorded ? new DateTimeOffset(DateTime.SpecifyKind(recorded, DateTimeKind.Utc)) : null);
+            newestFiling is { } recorded ? new DateTimeOffset(DateTime.SpecifyKind(recorded, DateTimeKind.Utc)) : null,
+            await ReadIneligibilityAsync(opportunityId, cancellationToken).ConfigureAwait(false));
+    }
+    /// <summary>
+    /// Why a tracked row cannot be filled at all (<c>WAVE-3.55</c>, <c>WI-0238</c>): the platform's own fixture, or a symbol its providers say
+    /// does not resolve. Only a **structural** refusal counts — "no quotes element", "does not list ticker" — never a rate limit or an outage,
+    /// because those say "try again", not "this is not a security". The evidence is the latest recorded run's own refusal, quoted.
+    /// </summary>
+    private async Task<string?> ReadIneligibilityAsync(Guid opportunityId, CancellationToken cancellationToken)
+    {
+        var symbol = await sql.Opportunities
+            .Where(opportunity => opportunity.OpportunityId == opportunityId)
+            .Select(opportunity => opportunity.Identity.Symbol)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(symbol) && symbol.StartsWith("SMOKE-", StringComparison.OrdinalIgnoreCase))
+        {
+            return "the symbol is the platform's render fixture, not a security (DEC-118); the smoke and render gates own it.";
+        }
+
+        // A ticker carries no whitespace and is short. A row named like a headline ("SEC PRESS RELEASES") is a feed that was recorded as an
+        // opportunity; filling it can only spend calls to be refused.
+        if (!string.IsNullOrWhiteSpace(symbol) && (symbol.Any(char.IsWhiteSpace) || symbol.Length > 12))
+        {
+            return $"'{symbol}' is not a ticker: the symbol carries whitespace or is too long to be one.";
+        }
+
+        // An identity that resolved carries its exchange; an empty exchange with no recorded bar is a row the provider never resolved.
+        var identity = await sql.Opportunities
+            .Where(opportunity => opportunity.OpportunityId == opportunityId)
+            .Select(opportunity => new
+            {
+                opportunity.Identity.Exchange,
+                opportunity.Identity.CompanyName,
+            })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var barsExist = await sql.TradeBars
+            .AnyAsync(bar => EF.Property<Guid>(bar, "OpportunityId") == opportunityId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (identity is not null
+            && string.IsNullOrWhiteSpace(identity.Exchange)
+            && !barsExist)
+        {
+            return "the security identity never resolved (no exchange, no recorded bar); this row is not a fillable security.";
+        }
+
+        var latest = await sql.ConnectorIngestionRuns
+            .Where(run => run.OpportunityId == opportunityId && run.Detail != null)
+            .OrderByDescending(run => run.StartedAt)
+            .Select(run => run.Detail)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (string.IsNullOrWhiteSpace(latest))
+        {
+            return null;
+        }
+
+        string[] structural =
+        [
+            "carries no quotes element",
+            "does not list ticker",
+            "no data found, symbol may be delisted",
+            "no timeseries data",
+        ];
+
+        var refusal = structural.FirstOrDefault(
+            marker => latest.Contains(marker, StringComparison.OrdinalIgnoreCase));
+
+        return refusal is null
+            ? null
+            : $"the provider says the symbol does not resolve (\"{refusal}\"); this row is not a fillable security.";
     }
 }

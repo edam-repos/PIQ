@@ -11,6 +11,10 @@ namespace PIQ.Domain.Opportunities;
 /// <param name="NewsRows">News rows recorded.</param>
 /// <param name="FilingCount">Filing events recorded.</param>
 /// <param name="NewestFilingRecordedAt">When the newest filing event was recorded.</param>
+/// <param name="IneligibleReason">
+/// Why the row cannot be filled at all — a fixture, or a symbol its providers say does not resolve — or <c>null</c> when it can
+/// (<c>WAVE-3.55</c>, <c>WI-0238</c>).
+/// </param>
 public sealed record FillDataState(
     int BarCount,
     DateTime? NewestBarDate,
@@ -18,7 +22,8 @@ public sealed record FillDataState(
     int SegmentRows,
     int NewsRows,
     int FilingCount,
-    DateTimeOffset? NewestFilingRecordedAt);
+    DateTimeOffset? NewestFilingRecordedAt,
+    string? IneligibleReason = null);
 
 /// <summary>
 /// Reads what a record already holds, so a fill can skip what it already has (<c>WAVE-3.52</c>, <c>WI-0235</c>). It reads the platform's own
