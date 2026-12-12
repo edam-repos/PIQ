@@ -3831,3 +3831,32 @@ platform's own rule — a green gate must mean something — applies to its depe
 
 **Consequences.** Four projects carry 10.0.16 references; three carry the `Microsoft.Bcl.Cryptography` pin; restore and Release build are
 **0 warnings / 0 errors**. Recorded here because it is a security-relevant dependency change, not a routine package bump.
+
+### DEC-171 — The tier's calls are a shared budget: a schedule spends them across tickers, in need order, before it spends one
+
+*Date*: 2026-12-12 (`WAVE-3.54`) · *Status*: Accepted (Level-1 direction, human lead — "work on the tier-aware fill schedule")
+
+**Context.** `WAVE-3.52` made one fill plan itself inside the tier, but a fill was still a per-ticker act: filling tickers one at a time leaves the
+day's budget unspent while another ticker stays empty, and the order is whoever the reader happened to click. The subscription budget is a
+shared, finite resource; nothing allocated it.
+
+**Decision.**
+
+1. **The schedule allocates before it fills.** `GET /api/opportunities/fill/schedule` reads every tracked ticker's state, plans each against the
+   budget **as it stands after the earlier tickers spent theirs**, and names which tickers fit, which are deferred and why — without calling a
+   provider. `POST …/fill/schedule` executes exactly that schedule (`Administration.Manage`, because it spends the platform's budget).
+2. **Need orders the queue, not the alphabet.** No bars ranks above no filings, above no statements, above a stale series, above short
+   history; equal need falls back to symbol so the same rows always produce the same order.
+3. **Nothing is attempted that does not fit.** A ticker whose plan exceeds what remains is deferred with the binding renewal; a ticker whose
+   record is already current is planned at **zero cost** and cannot starve the next one.
+4. **The run reuses the smart fill**, so a scheduled fill is indistinguishable from one a reader asked for: same plan, same freshness rules,
+   same budget.
+
+**Rationale.** A budget that is spent click-by-click is spent by whoever clicks first. Allocation is the only way "the tier's 10 calls today" can
+be described as a policy rather than an accident.
+
+**Consequences.** `FillSchedulePlanner` (pure; candidates + budget + clock → schedule), `IOpportunityFillScheduleService`/its default over
+`ITrackedTickerReader`, `IFillStateReader`, the policy and the smart fill, the two routes, and the **Tier-aware fill schedule** block on the
+Opportunities page (readable before the run; the run button is administrator-only). Unit facts pin the priority order, the mid-list exhaustion,
+the spent budget, and the zero-cost ticker. `ITrackedTickerReader` moved to the application registrations: the schedule needs it whether or not
+the scheduler is enabled.

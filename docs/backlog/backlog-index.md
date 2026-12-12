@@ -184,6 +184,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.51` | Fill the Record, Then Assess | `EPIC-105`, `EPIC-104` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.52` | Smart Fill: Plan Inside the Tier | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.53` | The Plan Before the Button | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.54` | The Tier-Aware Fill Schedule | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3139,6 +3140,35 @@ expand the panel instead of having it always opened". It refines the delivered p
     image `piq/webapi:3.3.49`.
 
 ---
+### WAVE-3.54: The Tier-Aware Fill Schedule (`EPIC-105`, `EPIC-104`)
+
+*Session Context*: `Session: Stage-3-Wave-3.54` — opened 2026-12-12 on the lead's "work on the tier-aware fill schedule": spend the day's calls
+across tickers instead of one at a time. Entry item `WI-0237`, last allocated `WI-0236`.
+*Focus*: allocate the remaining budget across the tracked tickers in need order, and execute only what fits. **No schema change**; two routes,
+one under `Opportunity.Read` and the run under `Administration.Manage`.
+*Wave Status*: `DONE` — `WI-0237` complete and validated 2026-12-12 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3.54.md`). Release **0 warnings / 0 errors**; unit **827 / 0**; integration **193 / 0**; render **20 routes / 132
+assertions** as `admin`, **19 / 126** as `pm`, **18 / 97** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.74`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0237` | `P2` | The remaining calls are allocated across tickers in need order | `DONE` |
+
+#### What changed
+
+* `WI-0237` | `P2` | **The schedule**
+  * `FillSchedulePlanner` (pure): candidates + policy decision + clock → entries in **need order** (no bars → no filings → no statements →
+    stale series → short history, symbol tie-break), each planned against the budget **after** the earlier tickers spent theirs.
+  * `GET /api/opportunities/fill/schedule` reads it (no provider call); `POST …/fill/schedule` executes it under `Administration.Manage`.
+  * **Tier-aware fill schedule** on the Opportunities page: planned calls, remaining, renewal, runnable/deferred counts, the first ten entries,
+    and the administrator's **Run the fill schedule**.
+  * `ITrackedTickerReader` moved to the application registrations — the schedule needs it whether or not the scheduler is enabled (a startup
+    failure proved it).
+* *Probe*: free tier → 7 tickers in need order (AAPL and *SEC PRESS RELEASES* 190; SMOKE-ZZ and TSM 115; NVDA 35; AMZN and MSFT 25), **all
+  deferred**, planned **0**, run filled **0** and attempted nothing. Professional (500) → planned **36**, run filled **7** tickers and wrote
+  **4 001** rows, with each ticker's refusals named (Yahoo snapshot 429; the fixture and the news-feed symbol refused by both providers).
+
+---
 ### WAVE-3.53: The Plan Before the Button (`EPIC-105`, `EPIC-106`)
 
 *Session Context*: `Session: Stage-3-Wave-3.53` — opened 2026-12-12 on the lead's "work on this" for the suggested next step of `WAVE-3.52`:
@@ -3169,6 +3199,28 @@ assertions** as `admin`, **19 / 125** as `pm`, **18 / 96** as `analyst`; smoke *
   **0 warnings / 0 errors** after the remediation.
 
 ---
+
+### WAVE-3.55 (PROPOSED): The Schedule Should Not Pay for What Cannot Be Filled
+
+*Status*: `PROPOSED` — discovered in `WAVE-3.54`'s probe; no code changed.
+
+*Session Context*: recorded during `Session: Stage-3-Wave-3.54` when the Professional probe spent budget on `SMOKE-ZZ` (the render fixture) and
+`SEC PRESS RELEASES` (a news feed recorded as an opportunity); both were refused by every provider.
+*Focus*: a tracked row that is not a tradable security should not consume the tier's calls, and the decision of how to recognise one must be
+taken explicitly rather than guessed.
+*Wave Status*: `PROPOSED` — needs a Level-1 decision.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0238` | `P2` | Non-security tracked rows are excluded from the fill schedule | `PROPOSED` |
+
+#### The question the decision must answer
+
+* **How is a non-security row recognised?** A missing bar series is also a *new* ticker, so absence alone cannot exclude one; candidates are the
+  ingestion record's repeated refusals, an identity that never resolved a quote, or an explicit flag on the opportunity.
+* **What happens to the existing rows?** The fixture must stay for the smoke and render gates (DEC-118); the news-feed row should probably be
+  archived rather than filled.
+* **Acceptance**: the schedule's plan names excluded rows and why, and a probe shows the budget spent only on fillable tickers.
 ### WAVE-3.52: Smart Fill: Plan Inside the Tier (`EPIC-105`, `EPIC-104`)
 
 *Session Context*: `Session: Stage-3-Wave-3.52` — opened 2026-12-08 by `DEC-169` (accepted) on the lead's direction to make the fill work within

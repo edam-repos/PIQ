@@ -193,6 +193,49 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
     /// <summary>
+    /// Reads the tier-aware fill schedule (<c>WAVE-3.54</c>, <c>WI-0237</c>): the tracked tickers in need order, which fit the remaining
+    /// budget, and what is deferred and why — without spending a call.
+    /// </summary>
+    /// <param name="years">Span of history each fill asks for; five when not chosen.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The schedule, or the platform's reason.</returns>
+    public Task<PiqResult<FillSchedule>> GetFillScheduleAsync(
+        int years = 5,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<FillSchedule>(
+            $"api/opportunities/fill/schedule?years={years}",
+            cancellationToken);
+
+    /// <summary>
+    /// Executes the tier-aware fill schedule (<c>WAVE-3.54</c>, <c>WI-0237</c>): fills the tracked tickers the remaining budget reaches, in
+    /// need order, and reports each ticker's rows and refusals. Requires <c>Administration.Manage</c>.
+    /// </summary>
+    /// <param name="years">Span of history each fill asks for; five when not chosen.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>What the run did, or the platform's reason.</returns>
+    public async Task<PiqResult<FillScheduleReport>> RunFillScheduleAsync(
+        int years = 5,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<FillScheduleReport>.Failure(0, "Not signed in. Sign in to run the fill schedule.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"api/opportunities/fill/schedule?years={years}");
+        request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
+
+        return await SendAsync<FillScheduleReport, FillScheduleReport>(
+                request,
+                (statusCode, body) => PiqResult<FillScheduleReport>.Success(body, statusCode),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Reads what a fill would do (<c>WAVE-3.52</c>, <c>WI-0235</c>): posts nothing, spends nothing, and answers with the steps, their cost,
     /// what is skipped as fresh and what the tier's budget cannot pay for.
     /// </summary>

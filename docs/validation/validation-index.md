@@ -3930,3 +3930,26 @@ stretched the outer one.
 * **The deferred step still names a date a month away** on the Developer tier in this environment; that is the recorded truth, not a defect.
 * **Two advisories were remediated in this wave**, not suppressed: the family bump and the cryptography pin are part of the delivery record
   (`DEC-170`).
+
+## WAVE-3.54 · Work Item `WI-0237` (validated 2026-12-12)
+
+*Session*: `Stage-3-Wave-3.54` — the lead: "work on the tier-aware fill schedule" (spend the day's calls across tickers).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The schedule is readable without spending a call | `GET /api/opportunities/fill/schedule` answered 7 entries with need ranks, decisions and reasons; no provider was called |
+| Need orders the queue | free-tier probe: AAPL and *SEC PRESS RELEASES* **190**, SMOKE-ZZ and TSM **115**, NVDA **35**, AMZN and MSFT **25** — no bars outranks no statements, which outranks a stale series |
+| The budget is allocated, not consumed by the first click | Professional probe: planned **36** calls across 7 tickers; AMZN and MSFT needed **1** call each, AAPL/TSM/others **7** |
+| Nothing is attempted that does not fit | free tier: every entry **deferred** with *"the budget cannot pay for 1 call(s); it renews at 2027-01-01"*, planned **0**, run filled **0** with **no refusals** |
+| A zero-cost ticker cannot starve the next | `FillSchedulePlannerTests.AFreshTickerCostsNothingAndDoesNotStarveTheNext`: the fresh ticker plans 0 calls and the next still runs |
+| The run fills what it planned | Professional run: **7** tickers filled, **4 001** rows written, each ticker's refusals named (Yahoo snapshot 429; the fixture and the non-security feed refused) |
+| The run is an administrator act | render route gated on `Administration.Manage`; the route requires the capability |
+| A missing registration cannot take the host down again | `ITrackedTickerReader` moved to the application registrations after a startup DI validation failure was caught and fixed in this wave |
+| Gates | unit **827 / 0**, integration **193 / 0**, render **admin 20 / 132**, `pm` 19 / 126, `analyst` 18 / 97, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.74` |
+
+### Limits
+
+* **The schedule spends budget on rows that cannot be filled**: the smoke fixture (`SMOKE-ZZ`) and a news-feed symbol (`SEC PRESS RELEASES`)
+  are tracked opportunities and consumed calls before their providers refused them. A follow-up item is proposed rather than a silent filter.
+* **The order is by data need, not by investment priority**: it queues captures; it does not rank opportunities.
+* **The plan is a snapshot**; the run re-plans per ticker, so the act never relies on the stale copy.

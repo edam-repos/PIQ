@@ -366,3 +366,47 @@ public sealed record FillPlan(
     DateTimeOffset RenewsAt,
     IReadOnlyList<FillStepPlan> Steps,
     int PlannedCost = 0);
+/// <summary>One ticker in the tier-aware fill schedule (<c>WAVE-3.54</c>, <c>WI-0237</c>).</summary>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Ticker.</param>
+/// <param name="Need">Why it is this early in the order; higher is filled first.</param>
+/// <param name="Plan">The fill plan the ticker would follow.</param>
+/// <param name="Decision">Run or Defer.</param>
+/// <param name="Reason">Why it is deferred, when it is.</param>
+public sealed record FillScheduleEntry(
+    Guid OpportunityId,
+    string Symbol,
+    int Need,
+    FillPlan Plan,
+    string Decision,
+    string? Reason);
+
+/// <summary>
+/// What a tier-aware fill schedule would do across the tracked tickers (<c>WAVE-3.54</c>, <c>WI-0237</c>): the remaining calls spent in need
+/// order, and everything the budget cannot reach named rather than attempted.
+/// </summary>
+/// <param name="Entries">The tickers, in the order they were considered.</param>
+/// <param name="PlannedCost">Calls the schedule will spend.</param>
+/// <param name="BudgetRemaining">Calls the tier still allowed when the schedule was made.</param>
+/// <param name="RenewsAt">When the binding budget window next opens.</param>
+public sealed record FillSchedule(
+    IReadOnlyList<FillScheduleEntry> Entries,
+    int PlannedCost,
+    long BudgetRemaining,
+    DateTimeOffset RenewsAt);
+
+/// <summary>One ticker a scheduled run filled.</summary>
+/// <param name="OpportunityId">Canonical opportunity identifier.</param>
+/// <param name="Symbol">Ticker.</param>
+/// <param name="Rows">Rows written.</param>
+/// <param name="Refused">What the sources refused.</param>
+public sealed record FillScheduleRun(Guid OpportunityId, string Symbol, int Rows, IReadOnlyList<string> Refused);
+
+/// <summary>What one scheduled fill run did.</summary>
+/// <param name="Schedule">The schedule it executed.</param>
+/// <param name="Runs">What each filled ticker wrote.</param>
+/// <param name="RowsWritten">Rows written across the run.</param>
+public sealed record FillScheduleReport(
+    FillSchedule Schedule,
+    IReadOnlyList<FillScheduleRun> Runs,
+    int RowsWritten);

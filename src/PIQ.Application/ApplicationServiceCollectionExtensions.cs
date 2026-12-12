@@ -4,6 +4,7 @@ using PIQ.Application.Analytics;
 using PIQ.Application.Financials;
 using PIQ.Application.Memory;
 using PIQ.Application.Opportunities;
+using PIQ.Application.Scheduling;
 using PIQ.Application.Search;
 using PIQ.Application.Thesis;
 
@@ -32,6 +33,11 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IOpportunityLifecycleService, OpportunityLifecycleService>();
         services.TryAddScoped<IOpportunityRefreshService, OpportunityRefreshService>();
         services.TryAddScoped<IOpportunityFillService, OpportunityFillService>();
+        services.TryAddScoped<IOpportunityFillScheduleService, OpportunityFillScheduleService>();
+
+        // The tracked tickers are a read of the opportunity table, not a scheduler concern: the fill schedule needs them whether or not the
+        // scheduler is enabled, so the reader is registered with the application services (WAVE-3.54, WI-0237).
+        services.TryAddScoped<ITrackedTickerReader, TrackedTickerReader>();
         services.TryAddScoped<IBarBackfillService, BarBackfillService>();
         services.TryAddScoped<IFinancialPerformanceService, FinancialPerformanceService>();
         services.TryAddScoped<IThesisService, ThesisService>();

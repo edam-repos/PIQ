@@ -455,6 +455,7 @@ $routes = @(
         path       = '/'
         waitFor    = 'tbody tr'
         assertions = @(
+        @{ type = 'count'; selector = '[data-action=fill-schedule]'; atLeast = 1; description = 'the opportunities page shows the tier-aware fill schedule before it runs (WI-0237)' }
             @{ type = 'count'; selector = 'tbody tr'; atLeast = 1; description = 'the list renders recorded rows' }
             @{ type = 'text'; selector = 'tbody'; contains = $symbol; description = "the list holds $symbol" }
             @{ type = 'count'; selector = '.piq-add-opportunity'; atLeast = 1; description = 'the onboarding form is on the page (DEC-144)' }

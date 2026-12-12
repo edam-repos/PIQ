@@ -88,6 +88,50 @@ else
 
 @if (result is { IsSuccess: true, Value: { } page } && page.Items.Count > 0)
 {
+    @* WAVE-3.54 (WI-0237): the tier's calls are a shared resource; the schedule spends them across the tracked tickers in need order,
+       and it is readable before the run. Running it is an administrator act. *@
+    @if (schedule is { } plan)
+    {
+        <section class="piq-fill-schedule" data-action="fill-schedule" data-piq-schedule-planned="@plan.PlannedCost">
+            <p class="piq-muted">
+                <strong>Tier-aware fill schedule</strong> · @plan.PlannedCost call(s) planned ·
+                @plan.BudgetRemaining remaining (renews
+                @plan.RenewsAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture)) ·
+                @plan.Entries.Count(entry => entry.Decision == "Run") runnable of @plan.Entries.Count
+            </p>
+
+            @if (CanManageSchedule)
+            {
+                <p class="piq-actions">
+                    <button type="button"
+                            class="piq-button"
+                            data-action="run-fill-schedule"
+                            disabled="@runningSchedule"
+                            @onclick="RunScheduleAsync">
+                        @(runningSchedule ? "Running the schedule…" : "Run the fill schedule")
+                    </button>
+                </p>
+            }
+
+            @if (scheduleNote is { Length: > 0 } note)
+            {
+                <p class="piq-muted piq-refresh-note">@note</p>
+            }
+
+            <ul class="piq-fill-plan-steps">
+                @foreach (var entry in plan.Entries.Take(10))
+                {
+                    <li>
+                        <span class="piq-fill-plan-name">@entry.Symbol</span>
+                        <span class="piq-muted">
+                            @(entry.Decision == "Run" ? $"{entry.Plan.PlannedCost} call(s)" : "deferred")
+                            @(entry.Reason is { Length: > 0 } reason ? $" — {reason}" : string.Empty)
+                        </span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
     <div class="piq-table-wrap">
         <table class="piq-table">
             <thead>
@@ -270,6 +314,60 @@ else
     /// </summary>
     private bool CanChangeTracking => Session.Credentials.Can(PiqClientCapabilities.OpportunityUpdate);
 
+    /// <summary>Whether the reader holds the capability the schedule's run needs (<c>WAVE-3.54</c>).</summary>
+    private bool CanManageSchedule => Session.Credentials.Can(PiqClientCapabilities.AdministrationManage);
+
+    private FillSchedule? schedule;
+    private string? scheduleNote;
+    private bool runningSchedule;
+
+    private async Task LoadScheduleAsync()
+    {
+        var answer = await Api.GetFillScheduleAsync();
+
+        if (answer.IsSuccess && answer.Value is { } read)
+        {
+            schedule = read;
+            return;
+        }
+
+        schedule = null;
+        scheduleNote = answer.ProblemDetail ?? "The fill schedule could not be read.";
+    }
+
+    private async Task RunScheduleAsync()
+    {
+        runningSchedule = true;
+        scheduleNote = null;
+
+        try
+        {
+            var answer = await Api.RunFillScheduleAsync();
+
+            if (!answer.IsSuccess || answer.Value is not { } report)
+            {
+                scheduleNote = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without running the schedule.";
+                return;
+            }
+
+            scheduleNote = string.Format(
+                CultureInfo.InvariantCulture,
+                "Schedule run: {0} ticker(s) filled, {1} row(s) written, {2} of {3} planned call(s) spent. ",
+                report.Runs.Count,
+                report.RowsWritten,
+                report.Runs.Count == 0 ? 0 : report.Schedule.PlannedCost,
+                report.Schedule.PlannedCost)
+                + string.Join(" · ", report.Runs.Select(run => $"{run.Symbol}: {run.Rows} row(s)"));
+
+            await LoadScheduleAsync();
+        }
+        finally
+        {
+            runningSchedule = false;
+        }
+    }
+
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
@@ -278,6 +376,7 @@ else
         if (Session.Credentials.IsSignedIn)
         {
             await LoadAsync();
+            await LoadScheduleAsync();
         }
     }
 
@@ -290,6 +389,7 @@ else
     private void OnSessionChanged() => _ = InvokeAsync(async () =>
     {
         await LoadAsync();
+        await LoadScheduleAsync();
         StateHasChanged();
     });
 

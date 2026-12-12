@@ -82,18 +82,23 @@ public static class FillPlanner
     /// <param name="state">What the record already holds.</param>
     /// <param name="years">Span of history the caller asked for.</param>
     /// <param name="now">The clock the freshness rules read.</param>
+    /// <param name="budgetRemaining">
+    /// Calls still available when the caller is planning several fills against one budget (<c>WI-0237</c>); <c>null</c> reads the budget.
+    /// </param>
     /// <returns>The plan to execute, or a plan that runs nothing with the renewal named.</returns>
     public static FillPlan Plan(
         string symbol,
         RefreshDecision budget,
         FillDataState state,
         int years,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        long? budgetRemaining = null)
     {
         ArgumentNullException.ThrowIfNull(budget);
         ArgumentNullException.ThrowIfNull(state);
 
-        var remaining = RemainingOf(budget);
+        var available = budgetRemaining ?? RemainingOf(budget);
+        var remaining = available;
         var renewsAt = BindingRenewal(budget);
         var steps = new List<FillStepPlan>();
 
@@ -145,7 +150,7 @@ public static class FillPlanner
                     : null));
         }
 
-        return new FillPlan(symbol, RemainingOf(budget), renewsAt, steps);
+        return new FillPlan(symbol, available, renewsAt, steps);
     }
 
     private static void Add(

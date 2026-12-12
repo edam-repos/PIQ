@@ -310,6 +310,32 @@ public static class OpportunityEndpoints
                 "90 days of daily bars, the reported statement periods and the segment breakdown, all through the single " +
                 "ingestion path. An unconfigured provider is reported rather than assumed. Requires the Opportunity.Update " +
                 "capability.");
+        // WAVE-3.54 (WI-0237): the tier's remaining calls are a shared resource. The schedule spends them across the tracked tickers in need
+        // order, and the plan is readable before anything is spent. Execution is an administrator act: it spends the platform's budget.
+        opportunities.MapGet("/fill/schedule", async (
+                int? years,
+                IOpportunityFillScheduleService schedule,
+                CancellationToken cancellationToken) =>
+            Results.Ok(await schedule.PlanAsync(years ?? 5, cancellationToken).ConfigureAwait(false)))
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("PlanOpportunityFillSchedule")
+            .WithSummary(
+                "Reads the tier-aware fill schedule — the tracked tickers in need order, which fits the remaining budget, and what is " +
+                "deferred and why — without calling a provider. Requires the Opportunity.Read capability.");
+
+        opportunities.MapPost("/fill/schedule", async (
+                int? years,
+                HttpContext http,
+                IOpportunityFillScheduleService schedule,
+                CancellationToken cancellationToken) =>
+            Results.Ok(await schedule
+                    .RunAsync(Actor(http), years ?? 5, cancellationToken)
+                    .ConfigureAwait(false)))
+            .RequireAuthorization(PiqCapabilities.AdministrationManage)
+            .WithName("RunOpportunityFillSchedule")
+            .WithSummary(
+                "Executes the tier-aware fill schedule: fills the tracked tickers the remaining budget reaches, in need order, and reports " +
+                "each ticker's rows and refusals. Requires the Administration.Manage capability.");
         // WAVE-3.52 (WI-0235): the plan is readable before it is acted on — what a fill would run, what it would skip as fresh, what it
         // would defer, and what it would cost against the tier in force. It spends nothing: the budgets are read, not drawn.
         opportunities.MapGet("/{opportunityId:guid}/fill/plan", async (

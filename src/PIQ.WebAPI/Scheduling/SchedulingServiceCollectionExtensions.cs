@@ -88,7 +88,6 @@ public static class SchedulingServiceCollectionExtensions
         services.AddScoped<MemoryMaintenanceJob>();
         services.AddScoped<ThesisHealthRecalculationJob>();
         services.AddScoped<ITrackedOpportunityReader, TrackedOpportunityReader>();
-        services.AddScoped<ITrackedTickerReader, TrackedTickerReader>();
         services.AddScoped<TierRefreshJob>();
         services.AddScoped<PiqScheduledJobs>();
         services.AddSingleton<ISchedulerJobLock, SqlServerSchedulerJobLock>();
