@@ -183,6 +183,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.50` | The Filing Subject and the Market Answer | `EPIC-105`, `EPIC-104` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.51` | Fill the Record, Then Assess | `EPIC-105`, `EPIC-104` | 2 | `DONE` |
 | **Stage 3** | `WAVE-3.52` | Smart Fill: Plan Inside the Tier | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.53` | The Plan Before the Button | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
@@ -3136,6 +3137,36 @@ expand the panel instead of having it always opened". It refines the delivered p
     gating, `aria-expanded`); the render check gains an **admin** run: **16 routes / 110 assertions**, including "the purge panel stays
     collapsed until the icon is used" and "the icon expands the purge panel"; `pm` **15 / 107** without the icon, `analyst` **14 / 82**;
     image `piq/webapi:3.3.49`.
+
+---
+### WAVE-3.53: The Plan Before the Button (`EPIC-105`, `EPIC-106`)
+
+*Session Context*: `Session: Stage-3-Wave-3.53` — opened 2026-12-12 on the lead's "work on this" for the suggested next step of `WAVE-3.52`:
+show the fill plan on the detail page **before** the button is pressed. Entry item `WI-0236`, last allocated `WI-0235`. The session also
+remediated two new high-severity dependency advisories (`DEC-170`) that blocked the build.
+*Focus*: the plan is visible before the act, and the gate is green again without suppressing it. **No schema or capability change.**
+*Wave Status*: `DONE` — `WI-0236` complete and validated 2026-12-12 (validation: `docs/validation/validation-index.md`; closure record:
+`docs/handoff/Wave-3-53.md`). Release **0 warnings / 0 errors**; unit **822 / 0**; integration **193 / 0**; render **20 routes / 131
+assertions** as `admin`, **19 / 125** as `pm`, **18 / 96** as `analyst`; smoke **14 claims**; image `piq/webapi:3.3.73`; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0236` | `P2` | The fill plan is visible on the detail page before the act | `DONE` |
+
+#### What changed
+
+* `WI-0236` | `P2` | **The plan before the button**
+  * The detail page reads `GET /api/opportunities/{id}/fill/plan` with the record, and again whenever the history span changes
+    (`@bind:after`), so the block always describes the action as it would run now.
+  * The block (`[data-action=fill-plan]`, `data-piq-plan-cost`) states **planned calls, the tier's remaining calls and the renewal**, then each
+    step as *runs (N calls)*, *already current*, or *deferred — reason*. A reader sees "0 calls, nothing to do" or "5 calls, 3 will be deferred"
+    without spending anything.
+  * Probe (AMZN): `planned 0, remaining 0`; refresh **deferred — "renews at 2027-01-01"**; filings and history **already current**.
+* `DEC-170` | **Security remediation** (lead-approved twice): the .NET 10 family moved to **10.0.16**, which cleared the transitive
+  `Microsoft.Extensions.Validation` advisory, and `Microsoft.Bcl.Cryptography` pinned at **10.0.16** in WebAPI and both test projects, which
+  cleared the second advisory. The audit gate stays on.
+* *Evidence*: render assertion **`[data-action=fill-plan]`** on the detail route (pm **19 / 125**); the live plan probe; Release build
+  **0 warnings / 0 errors** after the remediation.
 
 ---
 ### WAVE-3.52: Smart Fill: Plan Inside the Tier (`EPIC-105`, `EPIC-104`)

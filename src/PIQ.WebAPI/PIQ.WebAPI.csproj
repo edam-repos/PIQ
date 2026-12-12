@@ -7,16 +7,19 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Security remediation (WAVE-3.53, lead-approved 2026-12-12): GHSA-jhxf-6qff-p2jg affects Microsoft.Bcl.Cryptography 10.0.2, pulled
+         transitively by Microsoft.IdentityModel.Tokens 8.19.2; the patched 10.0.16 is pinned explicitly. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
     <PackageReference Include="Hangfire.SqlServer" Version="1.8.25" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <!--
       Pinned explicitly: Hangfire.SqlServer 1.8.25 resolves Newtonsoft.Json 11.0.1 transitively, which carries
       GHSA-5crp-9r3c-p9vr (high severity). The direct reference lifts the resolved version to 13.0.4 so restore
       stays clean under -warnaserror. See DEC-019.
     -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

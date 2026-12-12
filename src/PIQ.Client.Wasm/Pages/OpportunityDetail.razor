@@ -51,7 +51,7 @@ else if (item is { } opportunity)
                    backfill capability. *@
                 <label class="piq-backfill-span">
                     <span class="piq-muted">History</span>
-                    <select data-action="backfill-years" @bind="backfillYears" disabled="@backfilling">
+                    <select data-action="backfill-years" @bind="backfillYears" @bind:after="LoadFillPlanAsync" disabled="@backfilling">
                         <option value="1">1 year</option>
                         <option value="3">3 years</option>
                         <option value="5">5 years</option>
@@ -85,6 +85,40 @@ else if (item is { } opportunity)
                         @onclick="FillRecordAsync">
                     @(fillingRecord ? "Filling the record…" : "Fill the record")
                 </button>
+            }
+
+            @* WAVE-3.53 (DEC-169): the plan is visible before the act, so a reader sees what a fill would cost, what it would skip as
+               already current, and what the tier cannot pay — without spending a call. *@
+            @if (fillPlan is { } plan)
+            {
+                <div class="piq-fill-plan" data-action="fill-plan" data-piq-plan-cost="@plan.PlannedCost">
+                    <p class="piq-muted">
+                        <strong>Fill plan</strong> · @plan.PlannedCost call(s) planned ·
+                        @plan.BudgetRemaining remaining (renews
+                        @plan.RenewsAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture))
+                    </p>
+                    <ul class="piq-fill-plan-steps">
+                        @foreach (var step in plan.Steps)
+                        {
+                            <li>
+                                <span class="piq-fill-plan-name">@step.Name</span>
+                                <span class="piq-muted">
+                                    @(step.Decision switch
+                                    {
+                                        "Run" => step.Cost == 0 ? "nothing to do" : $"{step.Cost} call(s)",
+                                        "SkipFresh" => "already current",
+                                        _ => "deferred",
+                                    })
+                                    @(step.Reason is { Length: > 0 } reason ? $" — {reason}" : string.Empty)
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+            else if (fillPlanProblem is { Length: > 0 } planProblem)
+            {
+                <p class="piq-absent">@planProblem</p>
             }
 
             @* The administrator erasure act is an icon, never a button a reader trips over (WI-0218). *@
@@ -298,6 +332,8 @@ else if (item is { } opportunity)
 
     private bool backfilling;
     private int backfillYears = 5;
+    private FillPlan? fillPlan;
+    private string? fillPlanProblem;
     private string? backfillProblem;
     private string? backfillNote;
 
@@ -362,6 +398,9 @@ else if (item is { } opportunity)
 
                 // WAVE-3.40 (DEC-164): the catalog viewer lists what the platform actually fetched for this ticker.
                 await LoadArtifactsAsync();
+
+                // WAVE-3.53 (DEC-169): the fill plan is read with the record, so the cost is visible before the button is pressed.
+                await LoadFillPlanAsync();
             }
             else
             {
@@ -386,6 +425,26 @@ else if (item is { } opportunity)
     /// index, with each step reported so a refusal names its own source.
     /// </summary>
     /// <returns>Nothing; the outcome is shown beneath the header.</returns>
+    /// <summary>
+    /// Reads what a fill would do (<c>WAVE-3.53</c>, <c>DEC-169</c>): the steps it would run, the calls they cost, what is already current and
+    /// what the tier cannot pay — without spending a call, so the reader knows before pressing the button.
+    /// </summary>
+    /// <returns>Nothing; the plan or its absence is shown beneath the actions.</returns>
+    private async Task LoadFillPlanAsync()
+    {
+        var answer = await Api.GetFillPlanAsync(OpportunityId, backfillYears);
+
+        if (answer.IsSuccess && answer.Value is { } plan)
+        {
+            fillPlan = plan;
+            fillPlanProblem = null;
+            return;
+        }
+
+        fillPlan = null;
+        fillPlanProblem = answer.ProblemDetail ?? "The fill plan could not be read.";
+    }
+
     private async Task FillRecordAsync()
     {
         fillingRecord = true;

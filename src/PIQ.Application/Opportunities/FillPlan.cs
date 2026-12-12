@@ -102,6 +102,7 @@ public static class FillPlanner
             "profile, snapshot, recent bars, statements, segments and news",
             RefreshCost,
             IsRefreshFresh(state, now) ? "the record already holds recent bars, statements, segments and news." : null,
+            renewsAt,
             ref remaining);
 
         Add(
@@ -109,6 +110,7 @@ public static class FillPlanner
             "the filing index",
             FilingsCost,
             IsFilingsFresh(state, now) ? "the filing index was captured within the last week." : null,
+            renewsAt,
             ref remaining);
 
         var wantedYears = Math.Clamp(years, 1, 10);
@@ -151,6 +153,7 @@ public static class FillPlanner
         string name,
         int cost,
         string? freshReason,
+        DateTimeOffset renewsAt,
         ref long remaining)
     {
         if (freshReason is not null)
@@ -165,7 +168,7 @@ public static class FillPlanner
                 name,
                 cost,
                 FillStepDecision.Defer,
-                $"the budget cannot pay for {cost} call(s); it renews at the window boundary."));
+                $"the budget cannot pay for {cost} call(s); it renews at {renewsAt:u}."));
             return;
         }
 

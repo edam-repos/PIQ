@@ -3909,3 +3909,24 @@ stretched the outer one.
 * **The budget still caps the month**: on the Developer tier this environment remains at 253/100 until 2027-01-01; the plan says so instead of
   failing a call.
 * **The snapshot remains refused upstream** (Yahoo 429); the plan cannot buy a provider that refuses.
+
+## WAVE-3.53 · Work Item `WI-0236` (validated 2026-12-12)
+
+*Session*: `Stage-3-Wave-3.53` — the lead: "work on this" (show the fill plan on the detail page before the button is pressed).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The plan is on the page before the act | render: `[data-action=fill-plan]` present on the detail route (`pm` **19 / 125**), carrying `data-piq-plan-cost` |
+| It describes the act as it would run now | the page reads `/fill/plan` with the record and again when the history span changes (`@bind:after="LoadFillPlanAsync"`) |
+| A reader sees the cost and the reason | live AMZN plan: **planned 0**, **remaining 0**; refresh **deferred — "renews at 2027-01-01"**; filings and history **already current** |
+| The block is empty only when the read fails | a failed read shows `fillPlanProblem` instead of an empty block |
+| The dependency gate is green without suppression | Release build **0 warnings / 0 errors** with `TreatWarningsAsErrors` and `NuGetAudit` on; `DEC-170` records the two pins (family 10.0.16, `Microsoft.Bcl.Cryptography` 10.0.16) |
+| Gates | unit **822 / 0**, integration **193 / 0**, render **admin 20 / 131**, `pm` 19 / 125, `analyst` 18 / 96, smoke **14 claims**, seam **7**; image `piq/webapi:3.3.73` |
+
+### Limits
+
+* **The plan is a snapshot**: it is read with the page and on span change; a long-open tab may show a stale remaining-calls figure until the
+  page reloads (the fill itself re-plans server-side, so the act is never decided by the stale copy).
+* **The deferred step still names a date a month away** on the Developer tier in this environment; that is the recorded truth, not a defect.
+* **Two advisories were remediated in this wave**, not suppressed: the family bump and the cryptography pin are part of the delivery record
+  (`DEC-170`).

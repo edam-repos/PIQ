@@ -1958,3 +1958,24 @@ article.piq-content.piq-content-wide {
 .piq-timeline-link {
     font-size: 0.85rem;
 }
+/* WAVE-3.53 (DEC-169): the fill plan, visible before the act. */
+.piq-fill-plan {
+    margin-top: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--piq-border, #3a3a3a);
+    border-radius: 0.5rem;
+    font-size: 0.85rem;
+}
+
+.piq-fill-plan p {
+    margin: 0 0 0.35rem 0;
+}
+
+.piq-fill-plan-steps {
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+.piq-fill-plan-name {
+    font-weight: 600;
+}

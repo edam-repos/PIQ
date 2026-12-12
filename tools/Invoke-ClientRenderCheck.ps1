@@ -598,6 +598,7 @@ $refreshAssertions = if ($canArchive) {
         @{ type = 'count'; selector = '[data-action=backfill-history]'; atLeast = 1; description = 'the detail page offers the history backfill to a principal holding Opportunity.Update (DEC-152)' }
         @{ type = 'count'; selector = '[data-action=refresh-filings]'; atLeast = 1; description = 'the detail page offers the filing re-capture to a principal holding Opportunity.Update (WI-0231)' }
         @{ type = 'count'; selector = '[data-action=fill-record]'; atLeast = 1; description = 'the detail page offers one action that fills whatever the record is missing (WI-0233)' }
+        @{ type = 'count'; selector = '[data-action=fill-plan]'; atLeast = 1; description = 'the detail page shows what a fill would cost before the button is pressed (WI-0236)' }
         @{ type = 'count'; selector = '[data-action=artifacts-panel]'; atLeast = 1; description = 'the detail page lists the raw artifacts the catalog recorded (DEC-164)' }
         @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=purge-panel]').length"; equals = 0; description = 'a portfolio manager is offered archive, never purge (DEC-153)' }
     )

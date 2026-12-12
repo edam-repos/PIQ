@@ -8,13 +8,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-3-Wave-3.52` |
-| **Wave range covered** | `WAVE-3.52` — opened 2026-12-08 by `DEC-169` on the lead's direction that a fill must work inside whatever tier is in force; item `WI-0235` |
-| **Work-item range** | `WI-0235` (delivered). **No work item is open** |
-| **Wave status** | **`DONE`** — a fill plans itself against the tier first (`GET …/fill/plan`, spending nothing): fresh steps are skipped, history shrinks to what fits, a step that cannot be paid is **deferred with the binding renewal**, and nothing is attempted that would be refused (`DEC-169`, 2026-12-08). Build marker **`3.3.71`**. Nothing is open. Stage 3: **77 waves, 195 work items `DONE`** |
+| **Session** | `Session: Stage-3-Wave-3.53` |
+| **Wave range covered** | `WAVE-3.53` — opened 2026-12-12 on the lead's "work on this" for the `WAVE-3.52` follow-up (the plan before the button); item `WI-0236`; also remediated two new advisories (`DEC-170`) |
+| **Work-item range** | `WI-0236` (delivered). **No work item is open** |
+| **Wave status** | **`DONE`** — the detail page shows the fill plan **before** the act (`[data-action=fill-plan]`: planned calls, remaining, renewal, each step as runs / already current / deferred with reason), and the build gate is green again without suppressing two new high-severity advisories (`DEC-170`, 2026-12-12). Build marker **`3.3.73`**. Nothing is open. Stage 3: **78 waves, 196 work items `DONE`** |
 | **Last updated** | 2026-11-29 |
-| **Completed in this session** | **Smart fill** (`WI-0235`, `DEC-169`): `FillPlanner` (pure) decides per step — **Run / SkipFresh / Defer** — from the policy decision, the record's state and the clock; `FillStateReader` reads counts and timestamps from the platform's own stores (no provider call); `GET /api/opportunities/{id}/fill/plan` gives the plan before acting, and `POST …/fill` executes only planned steps, shrinking history to what the budget pays and naming the **binding** renewal (the month when the month is spent). Probe: free tier with AMZN filled and fresh → **planned 0**, fill attempted nothing and returned **no refusal**; Professional (476 remaining) → history planned and ran for 5 calls · 5 planner facts, unit **822**, integration **193**, render **admin 20 / 130**, `pm` 19 / 124, `analyst` 18 / 96, smoke **14 claims**, image `piq/webapi:3.3.71` |
-| **Next work item** | **None is open.** Recorded candidates: the **superseded-event cleanup** (destructive, needs sign-off), a **reaction study** beyond the first session, a **snapshot provider** that does not refuse, and surfacing the fill plan on the detail page before the act |
+| **Completed in this session** | **The plan before the button** (`WI-0236`): the detail page reads `/fill/plan` with the record and again when the history span changes, and renders a **Fill plan** block — planned calls, the tier's remaining and renewal, each step as *runs (N calls)*, *already current* or *deferred — reason* (`data-action="fill-plan"`, `data-piq-plan-cost`). The refresh step now names the binding renewal in its message too. Probe: AMZN **planned 0**, refresh *deferred — renews 2027-01-01*, filings and history *already current* · **Security remediation** (`DEC-170`, approved twice): .NET 10 family **10.0.16** clears the transitive `Microsoft.Extensions.Validation` advisory; `Microsoft.Bcl.Cryptography` **10.0.16** pinned in WebAPI and both test projects clears the second — audit and `TreatWarningsAsErrors` stay on · unit **822**, integration **193**, render **admin 20 / 131**, `pm` 19 / 125, `analyst` 18 / 96, smoke **14 claims**, image `piq/webapi:3.3.73` |
+| **Next work item** | **None is open.** Recorded candidates: the **superseded-event cleanup** (destructive, needs sign-off), a **reaction study** beyond the first session, a **snapshot provider** that does not refuse, and a **tier-aware fill schedule** (spend the day's budget across tickers) |
 
 ---
 
@@ -592,6 +592,7 @@ anything.
 | `Stage-3-Wave-3.24` | UI — a thesis you can state (`WI-0201`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-24.md`; client + page, image `piq/webapi:3.3.25` |
 | `Stage-3-Wave-3.25` | UI — the thesis lifecycle as a control (`WI-0202`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-25.md`; client + page, image `piq/webapi:3.3.26` |
 | `Stage-3-Wave-3.26` | UI — the rest of the thesis document (`WI-0203` … `WI-0205`) | **`DONE`** — `DEC-150`; closure `docs/handoff/Wave-3-26.md`; client + page, image `piq/webapi:3.3.27` |
+| `Stage-3-Wave-3.53` | UI — the plan before the button (`WI-0236`) | **`DONE`** — `DEC-170`; closure `docs/handoff/Wave-3-53.md`; plan visible before the act, image `piq/webapi:3.3.73` |
 | `Stage-3-Wave-3.52` | Data/UI — smart fill: plan inside the tier (`WI-0235`) | **`DONE`** — `DEC-169`; closure `docs/handoff/Wave-3-52.md`; plan-first fill, image `piq/webapi:3.3.71` |
 | `Stage-3-Wave-3.51` | Data/UI — fill the record, then assess (`WI-0233`, `WI-0234`) | **`DONE`** — `DEC-168`; closure `docs/handoff/Wave-3-51.md`; one fill action and the assessment the radar reports, image `piq/webapi:3.3.68` |
 | `Stage-3-Wave-3.50` | Data/UI — the filing subject and the market answer (`WI-0231`, `WI-0232`) | **`DONE`** — `DEC-167`; closure `docs/handoff/Wave-3-50.md`; re-capture, items, SEC link and the reaction line, image `piq/webapi:3.3.66` |

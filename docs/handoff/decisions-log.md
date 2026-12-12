@@ -3804,3 +3804,30 @@ spends them where they buy the most, and says what it will not do — instead of
 timestamps from SQL Server and the event store; no provider call), the plan route and client read, the fill service executing only planned
 steps, and a detail note that explains each step. Unit facts pin the planner (full budget, tight budget shrinks history, spent budget attempts
 nothing and names the renewal, a fresh record costs nothing, an unlimited tier reports no ceiling).
+
+### DEC-170 — Two live advisories are remediated by pinning the patched packages, not by suppressing the gate
+
+*Date*: 2026-12-12 (`WAVE-3.53`) · *Status*: Accepted (Level-1 direction, human lead — approved twice when each advisory surfaced: "Pin … (Recommended)")
+
+**Context.** On opening this session the solution no longer built: `NuGetAudit` reported a **new** high-severity advisory against
+`Microsoft.Extensions.Validation` 10.0.15 (GHSA-rqwp-67g9-2w53), pulled transitively by the .NET 10 packs, and `TreatWarningsAsErrors` turns
+`NU1903` into an error. Clearing it revealed a **second** new advisory against `Microsoft.Bcl.Cryptography` 10.0.2 (GHSA-jhxf-6qff-p2jg),
+pulled by `Microsoft.IdentityModel.Tokens` 8.19.2 in the JWT chain.
+
+**Decision.**
+
+1. **Remediate, do not suppress.** Both advisories are answered by moving to the patched releases rather than by a `NoWarn`/audit suppression:
+   the explicitly referenced .NET 10 family is moved from **10.0.15 → 10.0.16** (WebAssembly, ASP.NET Core, EF Core, extensions, MVC testing),
+   which clears the transitive Validation advisory, and `Microsoft.Bcl.Cryptography` is pinned explicitly at **10.0.16** in the projects that
+   restore it (WebAPI, unit and integration tests).
+2. **A direct reference to `Microsoft.Extensions.Validation` is not the fix**: the web SDK prunes it as automatically available (`NU1510`), so
+   the resolution is the family bump, not a pin of that package.
+3. **Each pin is documented in the project file** with the advisory identifier and the approval, so the next reader knows why the version is
+   explicit.
+4. **The gate stays as it is**: `TreatWarningsAsErrors`, audit on. A future advisory fails the build again, which is the point.
+
+**Rationale.** A suppression would have made the build green while leaving a known-vulnerable cryptography library in the JWT path. The
+platform's own rule — a green gate must mean something — applies to its dependency graph as much as to its code.
+
+**Consequences.** Four projects carry 10.0.16 references; three carry the `Microsoft.Bcl.Cryptography` pin; restore and Release build are
+**0 warnings / 0 errors**. Recorded here because it is a security-relevant dependency change, not a routine package bump.
