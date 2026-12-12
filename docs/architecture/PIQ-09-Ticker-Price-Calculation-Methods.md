@@ -222,6 +222,36 @@ Measured against the canonical models on 2026-12-12 (file and field names are th
 today's record, **two** (multiples, DDM) are computable in part, and **one** (asset-based) is not computable at all.
 That is the finding `WAVE-4.1` exists to make visible and `WAVE-4.2` exists to fix.
 
+### 4.1 Measured on the live record (2026-12-12)
+
+Read through the running API (`/api/opportunities`, `…/financials`, `…/bars`) as `pm`, not inferred from the code. TTM
+= the sum of the last four recorded *quarterly* periods (§3.1); shares = TTM net income ÷ TTM EPS.
+
+| Symbol | Sector | Bars | Quarterly periods | Last close | TTM EPS | TTM revenue | Derived shares | **P/E** | **P/S** |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `AAPL` | Technology | 1 179 | 28 | 338.65 | 8.44 | 458.39 B | 14.80 B | **40.12** | **10.93** |
+| `MSFT` | Technology | 1 241 | 31 | 439.91 | 18.07 | 334.11 B | 7.45 B | **24.34** | **9.81** |
+| `NVDA` | Technology | 1 241 | 33 | 127.53 | 8.85 | 350.69 B | 24.32 B | **14.41** | **8.84** |
+| `AMZN` | Consumer Cyclical | 1 179 | 27 | 252.39 | 12.37 | 764.24 B | 10.90 B | **20.40** | **3.60** |
+| `TSM` | Technology | 1 241 | **0** | 330.97 | — | — | — | — | — |
+| `SMOKE-ZZ` | Technology | 8 | 0 | 106.50 | — | — | — | — | — |
+
+Three findings this measurement adds to the plan:
+
+1. **P/E and P/S are fully supported today for four tickers**, with no schema change and no authored parameter: the
+   derived share counts come out at the companies' real magnitudes (14.8 B, 7.45 B, 24.3 B, 10.9 B) and the TTM sums
+   at their real revenues. The **Technology cohort is `AAPL`/`MSFT`/`NVDA` → n = 3, median P/E 24.34, median P/S
+   9.81** — exactly at the minimum, and `AMZN` has no peer at all under a sector cohort. That is `RSK-901` measured.
+2. **`TSM` has 1 241 bars and zero statement periods**, and the cause is in the reader, not the provider: `FinancialPeriod`
+   is only built from `10-K`, `10-Q` and `8-K` (`SecEdgarPayloadReader.FiledForms`), and a foreign private issuer files a
+   **`20-F`**. Its facts are also tagged in `ifrs-full`, and the reader reads `us-gaap` only. "Fully supported" therefore
+   needs the accepted forms and the taxonomy widened, or every methods read silently refuses a tracked ticker that has a
+   full price history.
+3. **The bars payload does not serve `Dividend`.** The model stores it (`TradeBar.Dividend`, written by the Yahoo reader
+   from `events=div,split`), but `RecordedBarSeries` exposes only date, open, high, low, close and volume — so DDM has no
+   read even where the fact is recorded. Exposing it is a small change and a prerequisite for any dividend arithmetic.
+
+
 ---
 
 ## 5. What would have to be added
@@ -242,9 +272,23 @@ Seven **nullable** columns — nullable because `0` would be a fact claim the re
 | `DividendsPerShare` | `decimal?` | `CommonStockDividendsPerShareDeclared` (fallback `PaymentsOfDividendsCommonStock`) | DDM cross-check |
 
 The reader extends its concept map from ten slugs to twenty-one (the seven fields, plus the debt, shares and dividend
-fallbacks); nothing else about ingestion changes. **No backfill**:
+fallbacks). **No backfill**:
 periods recorded before the change read `null` and the valuation read names them, until a fill re-reads the statements
 (`POST …/fill` already re-reads them).
+
+Two things the change must not miss, both found on 2026-12-12:
+
+* **The filing forms and the taxonomy.** `SecEdgarPayloadReader.FiledForms` accepts `10-K`, `10-Q` and `8-K` only, and
+  the concept map is read from the `us-gaap` block only. A foreign private issuer files a **`20-F`** and tags its facts
+  in **`ifrs-full`** — which is why `TSM` has 1 241 bars and zero statements. The widening adds `20-F`, `40-F` and
+  `6-K` to the accepted forms and falls back to `ifrs-full` when `us-gaap` carries no facts. Without it, three of the
+  tracked six can never be valued, and the read has no way to say so.
+* **The precision convention has a blind spot.** `PersistenceConventions.ApplyDefaultDecimalPrecision` matches
+  `property.ClrType == typeof(decimal)` only, so a **`decimal?`** property is skipped and lands as EF's default
+  `decimal(18,2)` — the existing nullable scenario columns are already `decimal(18,2)` in the snapshot for exactly this
+  reason. The seven new columns declare `HasPrecision(18, 4)` **explicitly** rather than widening six existing columns
+  inside a valuation migration; the convention's blind spot is logged as its own item.
+
 
 ### 5.2 Two recorded tables, one plan table
 

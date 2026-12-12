@@ -3850,7 +3850,10 @@ capability.**
   EPS only when both are positive and a loss-making period yields an absence (unit fact); the TTM rule is applied in
   one place and a series of fewer than four consecutive quarters yields an absence rather than a sum (unit facts for
   the four-quarter, three-quarter and annual-period cases); no provider is called, asserted with a connector double
-  that throws on any call; the response states, per method, whether the record supports it today and why not.
+  that throws on any call; the response states, per method, whether the record supports it today and why not; **the
+  recorded `TradeBar.Dividend` is readable** — the bars payload (`RecordedBarSeries`) exposes date, open, high, low,
+  close and volume only, so a dividend the platform stores cannot be read by any arithmetic today (measured
+  2026-12-12), and the read that fixes it is a prerequisite for DDM.
 * *Status*: `PROPOSED`
 
 ### `WI-0240` — The peer cohort, and the multiples it can support
@@ -3897,8 +3900,12 @@ value, EBITDA and the per-share figure with their provenance. **No package, no c
   recorded (`sys.tables` and `__EFMigrationsHistory`, per the validation index's counting conventions); a re-read of a
   tracked ticker's statements writes non-null assets, liabilities and shares **where the filing carries them**; a period
   recorded before the change reads `null` and the read names the absence; the mapping is proved by a unit fact per
-  concept including the debt and shares fallbacks; Release **0 warnings / 0 errors**; no existing column changes type or
-  nullability, and the migration's `Down` restores the schema.
+  concept including the debt and shares fallbacks; **the accepted filing forms are widened to `20-F`, `40-F` and `6-K`
+  and the concept lookup falls back to the `ifrs-full` block**, so a foreign private issuer's statements are read at
+  all — measured 2026-12-12, `TSM` holds 1 241 bars and zero statements for exactly this reason; **each new column
+  declares `HasPrecision(18, 4)` explicitly**, because `ApplyDefaultDecimalPrecision` matches `typeof(decimal)` only and
+  would leave a nullable column at EF's `decimal(18,2)`; Release **0 warnings / 0 errors**; no existing column changes
+  type or nullability, and the migration's `Down` restores the schema.
 * *Status*: `PROPOSED`
 
 ### `WI-0242` — EV, EBITDA and the per-share conversion, each with its provenance

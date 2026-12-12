@@ -68,7 +68,35 @@ lead stops at the surface, everything before it still stands.
 | Bulk history or a wider peer universe | it is a provider-quota decision, not a valuation one | `WI-0136` |
 | The market snapshot as a required input | the endpoint is refused upstream on this host | `WI-0208` |
 | Architecture docs for PIQ 01/03/08 | a separate documentation item, still waiting on its trigger | `WI-0067` |
-| The price-prediction recommendation | **PIQ 09 §1 answers it**; closing it is the lead's call | `WI-0068`, `D7` |
+| The price-prediction recommendation | **PIQ 09 §1 answers it**; closing it is the lead's call | `WI-0068`, `D8` |
+
+---
+
+### 2.3 Measured before the first session (2026-12-12)
+
+The live record was read through the API as `pm` before this plan was accepted, because the answers decide how much of
+the work is storage and how much is arithmetic. The numbers are in
+`docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md` §4.1; the consequences:
+
+* **P/E and P/S are already fully supportable** for `AAPL`, `MSFT`, `NVDA` and `AMZN`, with no schema change and no
+  authored parameter — the sector cohort is `AAPL`/`MSFT`/`NVDA` (n = 3, median P/E 24.34), and `AMZN` has no peer.
+* **`TSM` has 1 241 bars and zero statements** because the reader accepts `10-K`/`10-Q`/`8-K` and `us-gaap` only, and a
+  foreign private issuer files a `20-F` tagged in `ifrs-full`. Widening that belongs to `WAVE-4.2`, not a later wave.
+* **No read serves `TradeBar.Dividend`** — the model stores it, `RecordedBarSeries` drops it. DDM cannot begin until a
+  read exposes it (`WI-0239`).
+* **The precision convention skips `decimal?`**, so the seven new columns must declare their precision explicitly
+  (`WAVE-4.2`).
+
+**Shortest path to full support for multiples, DDM and asset-based** — three sessions, not eight, if that is the
+priority:
+
+| Session | Re-cut | What it makes fully supported |
+| :--- | :--- | :--- |
+| A | `WAVE-4.1` narrowed to `WI-0240` plus the dividend read | **P/E and P/S** — median over the sector cohort, dispersion, absence below three peers |
+| B | `WAVE-4.2` (`WI-0241`, `WI-0242`) | **EV/EBITDA**, the asset floor's facts, statement DPS, the direct share count — one `Significant` migration |
+| C | `WAVE-4.3`'s parameters plus `WAVE-4.4`'s three calculators and one route | **DDM** and **asset-based** compute and are recorded; DCF rides along free |
+
+`WAVE-4.5`–`4.8` (spectrum, buy arithmetic, surface, reassessment) wait until an assessment exists to show and compare.
 
 ---
 
