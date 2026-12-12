@@ -187,6 +187,14 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.54` | The Tier-Aware Fill Schedule | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.55` | The Schedule Should Not Pay for What Cannot Be Filled | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
+| **Stage 4** | `WAVE-4.1` | What a Valuation May Read (`PIQ 09`) | `EPIC-401` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.2` | The Balance Sheet the Methods Need (`PIQ 09`) | `EPIC-401` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `PROPOSED` |
 
 ---
 
@@ -3775,7 +3783,397 @@ readable; a repeat call answering 200 with the current state; and `IsActive` rem
 overloaded.
 
 ---
-## 6. Traceability Matrix & ID Reference
+## 6. Stage 4: Valuation Discipline (PIQ 09) — `PROPOSED`
+
+*Added 2026-12-12 from `docs/overview/PIQ 09 Ticker Price Calculation Methods.docx`. **Nothing here is in progress.**
+Every wave and every item is `PROPOSED`; no gate has been claimed and no code, schema or route exists. The design is
+`docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; the sequencing, decisions and traps are
+`docs/handoff/Stage-4-Valuation-Kickoff.md`. The stage opens when the lead accepts `D1` (the charter framing) and `D2`
+(this stage) — the two Level-1 decisions nothing else may precede.*
+
+| Wave ID | Epic ID | Epic Title | Focus Description | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `WAVE-4.1` | `EPIC-401` | The Valuation Input Record | Read what the record holds for each of PIQ 09's methods and name every absence. No provider call, no schema change | `PROPOSED` |
+| `WAVE-4.2` | `EPIC-401` | The Balance Sheet the Methods Need | Seven nullable statement facts (assets, liabilities, debt, cash, D&A, shares, DPS), the SEC mapping and the derivations that unblock EV, EBITDA and the asset floor. **Significant** | `PROPOSED` |
+| `WAVE-4.3` | `EPIC-401` | The Authored Assumptions | The analyst's own parameters, per method and per scenario, versioned, immutable and audited, with no defaults anywhere | `PROPOSED` |
+| `WAVE-4.4` | `EPIC-402` | The Four Methods | DCF with a measured sensitivity grid, the peer multiples, the Gordon DDM and the asset-based floor — each computing or naming its absence | `PROPOSED` |
+| `WAVE-4.5` | `EPIC-403` | The Spectrum and the Recorded Assessment | Bear/base/bull per method, the equal-weighted scenario composite, the authored probabilities, dispersion and disagreement — recorded as one row with a fingerprint | `PROPOSED` |
+| `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | The margin of safety, the maximum price and the tranche/instalment plan: arithmetic over authored numbers, labelled, and never an order | `PROPOSED` |
+| `WAVE-4.7` | `EPIC-405` | The Valuation Surface | The workbench and detail panels, the range strip, the sensitivity grid and the provenance footer, with render evidence | `PROPOSED` |
+| `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `PROPOSED` |
+
+**Session plan.** One wave, one session, in order; each session opens at the item marked `READY` once the wave before it
+has closed. `WAVE-4.4` is the only three-item wave and may split into `WAVE-4.4-Refinement` for `WI-0247` if its budget
+is spent — declared at the time, not discovered at the close. `WAVE-4.8` is the only wave that can be dropped without
+breaking a predecessor.
+
+| Session | Waves | Grouping reason |
+| :--- | :--- | :--- |
+| `Session: Stage-4-Wave-4.1` | `WAVE-4.1` | single wave: the input read, which proves the gap `WAVE-4.2` fills |
+| `Session: Stage-4-Wave-4.2` | `WAVE-4.2` | single wave: a `Significant` schema change and its proof |
+| `Session: Stage-4-Wave-4.3` | `WAVE-4.3` | single wave: the authored contract, the second `Significant` change |
+| `Session: Stage-4-Wave-4.4` | `WAVE-4.4` | single wave: the four calculators; may split at `WI-0246` |
+| `Session: Stage-4-Wave-4.5` | `WAVE-4.5` | single wave: the spectrum and its recorded row |
+| `Session: Stage-4-Wave-4.6` | `WAVE-4.6` | single wave: the buy arithmetic and the plan |
+| `Session: Stage-4-Wave-4.7` | `WAVE-4.7` | single wave: the surface and its render evidence |
+| `Session: Stage-4-Wave-4.8` | `WAVE-4.8` | single wave: reassessment and provenance |
+
+---
+
+### WAVE-4.1: What a Valuation May Read (`EPIC-401`)
+
+*Session Context*: `Session: Stage-4-Wave-4.1` — the stage's first session, unopened. Entry item `WI-0239`, last
+allocated `WI-0238`.
+*Focus*: PIQ 09's methods read eight classes of input; the platform holds six of them in some form and none in one
+place, so no reader can say which methods today's record supports. This wave assembles the inputs from recorded facts
+and named absences, and defines the peer cohort the multiples need. **No provider call, no schema change, no new route
+capability.**
+*Wave Status*: `PROPOSED` — not opened. Opens only after `D1` and `D2` are accepted and recorded.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0239` | `P2` | The valuation input read, and the coverage it reports | `PROPOSED` |
+| `WI-0240` | `P2` | The peer cohort, and the multiples it can support | `PROPOSED` |
+
+### `WI-0239` — The valuation input read, and the coverage it reports
+
+* *Description*: PIQ 09's methods read eight classes of input — the price series, the dividend events, the statement
+  series (revenue, net income, EPS, FCF, capex, operating income), the consensus rows, the identity, the balance-sheet
+  facts, the peer set and the analyst's parameters. The platform holds six in some form and **none in one place**, so
+  no reader can say which of the document's methods today's record supports. This item adds a pure reader that
+  assembles the recorded inputs for one opportunity without a provider call, derives the aggregates the methods need
+  under the stated TTM rule (a sum of four *consecutive* quarters, or the latest annual period — never "the last four
+  rows"), and serves each input with a value, an as-of date, a provenance and a named absence.
+* *Acceptance Criteria*: `GET /api/opportunities/{id}/valuation/inputs` answers **200** for a tracked ticker,
+  **404** for an unknown id and **401** anonymous, and needs no write capability; every input carries a value or a
+  non-empty absence reason, never a zero standing in for a missing fact; the share count is derived from net income ÷
+  EPS only when both are positive and a loss-making period yields an absence (unit fact); the TTM rule is applied in
+  one place and a series of fewer than four consecutive quarters yields an absence rather than a sum (unit facts for
+  the four-quarter, three-quarter and annual-period cases); no provider is called, asserted with a connector double
+  that throws on any call; the response states, per method, whether the record supports it today and why not.
+* *Status*: `PROPOSED`
+
+### `WI-0240` — The peer cohort, and the multiples it can support
+
+* *Description*: PIQ 09 §3.2 values a company against a peer-median multiple, and the platform has no peer set at all.
+  This item defines one: the tracked tickers whose identity shares the subject's sector (or an explicit id list
+  validated by the existing `RiskCohort` rule), each peer's P/E from the last recorded close ÷ its TTM EPS and its P/S
+  from price × derived shares ÷ TTM revenue, the median (the mean of the two middle values for an even count), the
+  count and the dispersion. Below three assessable peers the multiple is not assessable and the payload says so; every
+  served multiple is labelled TTM — PIQ 09 §6's own critique of backward-looking screens, turned on the platform.
+* *Acceptance Criteria*: the cohort read serves each peer's multiples or that peer's own absence; the median convention
+  is proved by a unit fact with an even count; a peer with no TTM EPS is excluded **and counted as excluded**, never
+  treated as zero; fewer than three assessable peers → `isAssessable=false` with the count and no value; the basis of
+  the cohort (sector, or explicit ids) travels in the response; the response labels every multiple TTM.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.2: The Balance Sheet the Methods Need (`EPIC-401`)
+
+*Session Context*: `Session: Stage-4-Wave-4.2`. Entry item `WI-0241`, last allocated `WI-0240`. **`Significant`**: a
+canonical model change needs an ADR and a migration (`AGENTS.md` §5), accepted before the first column.
+*Focus*: three of PIQ 09's four fundamental methods cannot be computed at all without statement facts the canonical
+model does not carry. This wave adds them as **nullable** columns, maps them from the provider, and derives enterprise
+value, EBITDA and the per-share figure with their provenance. **No package, no capability, no route of its own.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0241` | `P2` | `FinancialPeriod` carries the seven statement facts the methods read | `PROPOSED` |
+| `WI-0242` | `P2` | EV, EBITDA and the per-share conversion, each with its provenance | `PROPOSED` |
+
+### `WI-0241` — `FinancialPeriod` carries the seven statement facts the methods read
+
+* *Description*: the canonical statement row has no total assets, total liabilities, total debt, cash, depreciation and
+  amortisation, share count or statement-level dividends per share, and the SEC reader maps ten XBRL concepts only, so
+  the asset floor is impossible, EV and EBITDA have no inputs, and DDM depends on a bar event that a provider may not
+  return. This item adds the seven **nullable** columns, extends the concept map to twenty-one slugs (with the long-term
+  plus current debt fallback and the shares/DPS fallbacks), widens the statement reader and the idempotent update path,
+  and adds the tenth migration. Existing periods read `null` and the valuation read names them; `POST …/fill` re-reads
+  the statements and fills them. **Nullable is the point** — a defaulted `0` would claim a filed zero the record cannot
+  prove.
+* *Acceptance Criteria*: `dotnet ef database update` applies on a fresh store and on the host, with **both** counts
+  recorded (`sys.tables` and `__EFMigrationsHistory`, per the validation index's counting conventions); a re-read of a
+  tracked ticker's statements writes non-null assets, liabilities and shares **where the filing carries them**; a period
+  recorded before the change reads `null` and the read names the absence; the mapping is proved by a unit fact per
+  concept including the debt and shares fallbacks; Release **0 warnings / 0 errors**; no existing column changes type or
+  nullability, and the migration's `Down` restores the schema.
+* *Status*: `PROPOSED`
+
+### `WI-0242` — EV, EBITDA and the per-share conversion, each with its provenance
+
+* *Description*: with the columns in place the quantities the multiples and the asset floor need can be derived:
+  enterprise value = market cap (last close × shares) + total debt − cash, EBITDA = operating income + D&A, and the
+  per-share conversion every method uses. Each derivation returns a value with the components it read and their dates,
+  or a named absence naming the missing component. It never substitutes an estimate, and it never falls back silently
+  to the provider snapshot that this host's upstream refuses.
+* *Acceptance Criteria*: unit facts for EV with debt and cash, EV with cash absent (an absence, **not** a larger EV),
+  EBITDA with D&A present and absent, and per-share with shares absent; market cap falls back to last close × shares
+  and **says so** in the provenance; the input read exposes all three; no served field is named a target, a fair value
+  or a recommendation.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.3: The Assumptions Are Authored and Versioned (`EPIC-401`)
+
+*Session Context*: `Session: Stage-4-Wave-4.3`. Entry item `WI-0243`, last allocated `WI-0242`. **`Significant`**: a
+new recorded aggregate and a migration.
+*Focus*: PIQ 09's parameters belong to the analyst, not the platform. This wave records them as an immutable, versioned
+set with an author and a reason — the `MoifWeightSet` posture (`DEC-115`) — and proves every refusal. **No defaults,
+no inference, no new capability** (`D6`).
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0243` | `P2` | The authored assumption set, versioned and audited | `PROPOSED` |
+| `WI-0244` | `P3` | The assumption routes and their refusals | `PROPOSED` |
+
+### `WI-0243` — The authored assumption set, versioned and audited
+
+* *Description*: the parameters are, per scenario, a probability, a growth rate, a discount rate, a peer multiple and a
+  dividend growth rate; and per opportunity a horizon, a terminal growth rate, a margin of safety, and the two
+  document-level terms the platform has no fact for (preferred equity, intangibles). This item records them as one
+  immutable, versioned set carrying its author, instant and reason: one active set per opportunity, a replacement
+  superseding rather than editing, every earlier version still readable, and every assessment naming the version it
+  used. A blank parameter is a refusal, never a zero.
+* *Acceptance Criteria*: a create writes version 1 and a replacement writes version 2 with version 1 still readable; a
+  probability set that does not sum to 1 within the stated tolerance → **400** naming the sum; any missing parameter →
+  **400** naming the parameter; a non-positive horizon, a discount rate not strictly above the terminal growth rate, or
+  a probability outside (0, 1] → **400** with its own reason; each write records the principal and the reason; the
+  migration is applied and both counts recorded.
+* *Status*: `PROPOSED`
+
+### `WI-0244` — The assumption routes and their refusals
+
+* *Description*: the set is only useful if a caller can read the active one, read the history and author a new version,
+  with the platform's refusals shown as theirs (the `WI-0002`/`DEC-150` pattern). This item adds the routes, their
+  capability gates and the client contract type, and proves every refusal the service can answer.
+* *Acceptance Criteria*: `GET …/valuation/assumptions` returns the active set and its versions under
+  `Opportunity.Read`; `POST` requires `Thesis.Modify` and answers **201** with the new version, **400** with the
+  offending parameter, **403** for an account without the capability and **401** anonymous; the client contract type
+  binds the set and its scenarios; integration facts exist for each status; no route calls a provider.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.4: The Four Methods (`EPIC-402`)
+
+*Session Context*: `Session: Stage-4-Wave-4.4`. Entry item `WI-0245`, last allocated `WI-0244`. Three items — the
+only wave that may split, into `WAVE-4.4-Refinement` for `WI-0247`, if its budget is spent.
+*Focus*: PIQ 09 §3's four methods as pure, tested arithmetic in `src/PIQ.Domain/Analytics/`, each computing a value or
+naming its absence, with the sensitivity the document says must always accompany a point output. **No route per
+method** — the assessment route in `WAVE-4.5` serves them together.
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0245` | `P2` | DCF, and the sensitivity the document only claims | `PROPOSED` |
+| `WI-0246` | `P2` | The multiples over the recorded cohort | `PROPOSED` |
+| `WI-0247` | `P2` | The dividend discount and the asset-based floor | `PROPOSED` |
+
+### `WI-0245` — DCF, and the sensitivity the document only claims
+
+* *Description*: PIQ 09 §3.1's DCF — the projected free cash flows discounted over an explicit horizon plus a Gordon
+  terminal value — per scenario, converted to a per-share value, plus the sensitivity grid the document says must
+  always accompany a point output: nine cells over the discount rate ±100bp and the terminal growth ±50bp, each with
+  its measured percentage change against the base cell. The document's "20% to 30%" is a claim about one input set;
+  this item measures it and reports what it measured. `r ≤ g_term` has no finite value and is an absence, not a large
+  number.
+* *Acceptance Criteria*: unit facts for the projection sum and the terminal value against a hand-computed example; a
+  per-share value from a known share count; `r ≤ g_term` → absence with its reason; a horizon outside 1–15 → absence;
+  the grid returns nine cells and the measured spread; the base cell equals the reported value; the served value is
+  rounded once, at the boundary.
+* *Status*: `PROPOSED`
+
+### `WI-0246` — The multiples over the recorded cohort
+
+* *Description*: the three multiples PIQ 09 §3.2 names, applied to the cohort `WAVE-4.1` defined: P/E from TTM net
+  income × the peer median, P/S from TTM revenue × the peer median, and EV/EBITDA where `WAVE-4.2` made it derivable —
+  each converted to a per-share value, each labelled TTM, each absent when its denominator, its cohort or its
+  balance-sheet component is missing.
+* *Acceptance Criteria*: unit facts for each multiple against a computed peer median; a P/S value that differs from the
+  P/E value on the same company (they must not converge on one formula); an absence when the median is unavailable; the
+  TTM label present in the payload; the EBITDA multiple absent when D&A is absent, with the component named.
+* *Status*: `PROPOSED`
+
+### `WI-0247` — The dividend discount and the asset-based floor
+
+* *Description*: PIQ 09 §3.3's Gordon value from the recorded dividend events (and, once `WAVE-4.2` has landed, the
+  statement DPS as a cross-check), and §3.4's net tangible floor from the new balance-sheet columns, with the two
+  document-level deductions (preferred equity, intangibles) taken from the authored set rather than silently assumed to
+  be zero.
+* *Acceptance Criteria*: unit facts for the Gordon value; a non-payer → absence naming that no dividend was recorded,
+  **never** a zero value; `r ≤ g_div` → absence; the asset floor computed as assets − liabilities − authored preferred
+  − authored intangibles, divided by shares; an absence per missing term, naming the term; the served label says
+  liquidation floor, not going-concern value.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.5: The Spectrum and the Recorded Assessment (`EPIC-403`)
+
+*Session Context*: `Session: Stage-4-Wave-4.5`. Entry item `WI-0248`, last allocated `WI-0247`. **`Significant`**: a
+new recorded assessment table and a migration.
+*Focus*: PIQ 09 §4's three cases as a recorded spectrum and a probability-weighted composite, and the immutable row
+that makes the number reproducible from its own inputs. **The assessment moves no score and creates no expectation.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0248` | `P2` | The spectrum and the probability-weighted composite | `PROPOSED` |
+| `WI-0249` | `P2` | The recorded assessment row and its read | `PROPOSED` |
+
+### `WI-0248` — The spectrum and the probability-weighted composite
+
+* *Description*: PIQ 09 §4's spectrum, computed rather than tabulated: per scenario the method values, the
+  equal-weighted scenario composite and the **number of methods** it used, the weighted value over the authored
+  probabilities, the dispersion, the range and the disagreement between methods in the base case. Equal weighting is
+  v1's stated rule (`D7`) and travels in the rationale; a scenario with no assessable method is `null` with its reason,
+  never zero. The document's own composite row does not reconcile with its method rows, so the criteria test
+  reproducibility, not the exemplar's figures.
+* *Acceptance Criteria*: unit facts for the composite over four, two and one method (the count travels with the value);
+  the weighted value equals Σ probability × composite; a scenario with no method → `null` + reason; dispersion and range
+  computed from the scenario composites; the base-case disagreement measured; a probability set that does not sum to 1
+  cannot reach the calculation.
+* *Status*: `PROPOSED`
+
+### `WI-0249` — The recorded assessment row and its read
+
+* *Description*: an arithmetic result that cannot be reproduced is an opinion. This item records one immutable
+  `ValuationAssessment` row — the assumption-set id and version, the per-method values and absence reasons, the
+  composite per scenario, the weighted value, dispersion, agreement, the fingerprint of the evidence read, the
+  rationale, the author and the instant — and serves it back, or serves a named absence saying why there is none.
+* *Acceptance Criteria*: `POST …/valuation/assessment` records under `Analytics.Execute`; `GET …/valuation` returns the
+  latest with its set version; two runs over identical inputs write an identical fingerprint (unit fact); the stored
+  MOIF scores and the expectation count are unchanged by the call (unit fact); a ticker with no active set → **409**
+  naming it, not a fabricated assessment; the row is immutable — no update route, and a re-run writes a new row; the
+  migration is applied and both counts recorded.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.6: The Buy Arithmetic and the Staged Plan (`EPIC-404`)
+
+*Session Context*: `Session: Stage-4-Wave-4.6`. Entry item `WI-0250`, last allocated `WI-0249`. **`Significant`**: the
+plan is a new recorded table and a migration.
+*Focus*: PIQ 09 §5.4 and §5.5 as arithmetic over the analyst's own numbers — the margin of safety, the maximum price,
+the tranche ladder and the instalment plan — with the charter boundary written into the contract. **No order, no
+broker, no fill, no position** (`D9`).
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0250` | `P2` | The margin of safety and the maximum price | `PROPOSED` |
+| `WI-0251` | `P2` | The staged plan: tranches and instalments, never an order | `PROPOSED` |
+
+### `WI-0250` — The margin of safety and the maximum price
+
+* *Description*: PIQ 09 §5.4's arithmetic with the margin authored and the composite recorded: the maximum price per
+  scenario and for the weighted value, the distance from the last recorded close, and the document's two uncertainty
+  bands (10–15%, 25–35%) presented as **guidance text in the form** rather than applied as a default. Every response
+  states that the number is the multiplication of the analyst's own inputs and that the platform recommends nothing
+  (`D1`, `DEC-111` amended for valuation only).
+* *Acceptance Criteria*: the value equals composite × (1 − margin) to the served precision; a margin outside (0, 1) →
+  **400**; the last close and the distance travel beside the maximum price, labelled a distance and not a signal; a set
+  created without a margin is refused, and the guidance bands are text rather than a value (unit facts); every
+  valuation response carries the disclosure field, and no field is named target, recommendation or rating (contract
+  fact).
+* *Status*: `PROPOSED`
+
+### `WI-0251` — The staged plan: tranches and instalments, never an order
+
+* *Description*: PIQ 09 §5.5's tactics as a record of intention — a tranche ladder (allocation percent at a price
+  level) or an instalment plan (amount, cadence, count) — validated, attributed, and stating in its own contract that
+  the platform places no order, holds no position and routes nothing. There is no execution path and no broker client: a
+  replayed fill belongs to the backtest engine (`DEC-103`, `DEC-105`), not here.
+* *Acceptance Criteria*: allocations must sum to 100% (a 90% plan is refused, naming the sum); tranche prices must be
+  positive and strictly descending; a cadence must be one of the named values and a count positive; the served plan
+  carries the not-an-order statement as a field and the panel shows it; a unit fact asserts that no type in the plan
+  path references a broker, an order or a fill; the migration is applied and both counts recorded.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.7: The Valuation Surface (`EPIC-405`)
+
+*Session Context*: `Session: Stage-4-Wave-4.7`. Entry item `WI-0252`, last allocated `WI-0251`.
+*Focus*: the panels where PIQ 09's table actually reads — the thesis workbench and the opportunity detail page — and
+the render evidence that proves they paint. **No package; the range strip is a hand-written SVG over the theme tokens**
+(`DEC-063`, `DEC-132`).
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0252` | `P3` | The valuation panels | `PROPOSED` |
+| `WI-0253` | `P3` | The surface's evidence | `PROPOSED` |
+
+### `WI-0252` — The valuation panels
+
+* *Description*: on the thesis workbench, the assumption form (gated), the method × scenario table, the range strip, the
+  sensitivity grid, the composite, the margin arithmetic, the tranche ladder and the provenance footer; on the
+  opportunity detail page, the compact block (composite base, maximum price at the recorded margin, last close) or a
+  named absence pointing at the form. The client binds what the server recorded and computes nothing (`DEC-035`).
+* *Acceptance Criteria*: the panels render from the recorded assessment only (a contract fact asserts no valuation
+  arithmetic in the client); an account without `Thesis.Modify` sees the table and the form's absence with the
+  capability named (`WI-0200`'s precedent); the range strip is a hand-written SVG over the theme tokens, with no new
+  package in the publish; the provenance footer names each input's source and as-of date; the detail block links to the
+  workbench; the disclosure travels to the panel.
+* *Status*: `PROPOSED`
+
+### `WI-0253` — The surface's evidence
+
+* *Description*: the render gate's evidence for the two panels — routes and assertions, not a screenshot alone
+  (`DEC-131`).
+* *Acceptance Criteria*: the render check gains the workbench valuation route and the detail block; assertions cover the
+  spectrum table's rows, the range strip, the sensitivity grid's nine cells, the margin line, the tranche ladder and the
+  provenance footer; the analyst run asserts the read-only form and the named capability; a PNG per route; the numbers
+  are recorded in the validation index as routes and assertions.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.8: What Changed, and What Did Not (`EPIC-406`)
+
+*Session Context*: `Session: Stage-4-Wave-4.8`. Entry item `WI-0254`, last allocated `WI-0253`. The only wave that can
+be dropped without breaking a predecessor.
+*Focus*: PIQ 09 §5.6 — reassess on assumption changes, not price moves — made possible by comparing two recorded
+answers, and §6's critique applied to the platform itself: a third-party figure stays external. **No notification, no
+alert, no signal.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0254` | `P3` | What changed, and what did not | `PROPOSED` |
+| `WI-0255` | `P3` | The external figure stays external | `PROPOSED` |
+
+### `WI-0254` — What changed, and what did not
+
+* *Description*: §5.6 says to reassess when the business changes rather than when the price moves, which is only
+  possible if the platform can say what changed. This item compares two recorded assessments — the inputs that moved (a
+  new period, a new close, a dividend event, a refilled statement), the assumption version and the parameters that
+  differ, and the price move that moved nothing — as a recorded comparison, not an alert.
+* *Acceptance Criteria*: the comparison names each moved input with its old and new value and date; a re-run with no
+  input change and no new set reports "nothing changed" explicitly rather than an empty list; an assumption version
+  change is listed parameter by parameter; the comparison is served under `Opportunity.Read` and rendered; no
+  notification, alert or signal is produced.
+* *Status*: `PROPOSED`
+
+### `WI-0255` — The external figure stays external
+
+* *Description*: PIQ 09 §6's critique applied to us: a provider's consensus target price — or any third-party fair
+  value — is quoted as an external figure with its source and date, is never presented as the platform's own and never
+  enters the composite.
+* *Acceptance Criteria*: where `MarketStatistics.TargetPrice` is present the read serves it labelled external with its
+  date, in a field whose name says so; a unit fact asserts the composite calculation cannot read it; where it is absent
+  the field is a named absence, never a zero; the panel shows it beside — never instead of — the platform's own
+  arithmetic.
+* *Status*: `PROPOSED`
+
+---
+
+## 7. Traceability Matrix & ID Reference
 
 ```
 Business Goal (IIM Platform)
@@ -3849,6 +4247,15 @@ Business Goal (IIM Platform)
       └── WAVE-3.33: The News Job Fans Out Per Ticker (`DEC-157` follow-on -> WI-0215)
       └── WAVE-3.34: Proving the Scale Claim (`DEC-159` -> WI-0216/WI-0217)
       └── WAVE-3.35: A Guard the Probe Can See (`DEC-160` -> WI-0217)
+ └── Stage 4: Valuation Discipline (PIQ 09, `PROPOSED`)
+      ├── WAVE-4.1: What a Valuation May Read (EPIC-401 -> WI-0239, WI-0240)
+      ├── WAVE-4.2: The Balance Sheet the Methods Need (EPIC-401 -> WI-0241, WI-0242)
+      ├── WAVE-4.3: The Assumptions Are Authored and Versioned (EPIC-401 -> WI-0243, WI-0244)
+      ├── WAVE-4.4: The Four Methods (EPIC-402 -> WI-0245..WI-0247)
+      ├── WAVE-4.5: The Spectrum and the Recorded Assessment (EPIC-403 -> WI-0248, WI-0249)
+      ├── WAVE-4.6: The Buy Arithmetic and the Staged Plan (EPIC-404 -> WI-0250, WI-0251)
+      ├── WAVE-4.7: The Valuation Surface (EPIC-405 -> WI-0252, WI-0253)
+      └── WAVE-4.8: What Changed, and What Did Not (EPIC-406 -> WI-0254, WI-0255)
 ```
 
 ---
