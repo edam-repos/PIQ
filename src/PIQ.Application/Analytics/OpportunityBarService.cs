@@ -156,5 +156,6 @@ public sealed class OpportunityBarService : IOpportunityBarService
         bar.High,
         bar.Low,
         bar.Close,
-        bar.Volume);
+        bar.Volume,
+        bar.Dividend);
 }

@@ -3976,3 +3976,44 @@ stretched the outer one.
 * **The ticker-shape rule is a heuristic** (no whitespace, ≤ 12 characters): it is deliberately narrow, and the two stronger rules cover the
   cases it misses.
 * **`SMOKE-ZZ` remains in the store** by design: the smoke and render gates depend on it, and it is excluded rather than removed.
+
+---
+
+## WAVE-4.1 · Work Items `WI-0239` / `WI-0240` (validated 2026-12-12)
+
+*Session*: `Stage-4-Wave-4.1` — opened by `DEC-173` on the lead's *"how can we get Multiples, DDM, and Asset-based fully supported, lets try to get those methods supported"*, answered *"all three sessions — approve the migration too"*.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The input read answers 200 with the recorded aggregates and a verdict per method | integration `ValuationRouteTests.TheInputReadServesTheRecordedAggregatesAndAVerdictPerMethod`; live probe `AAPL`: 13 inputs, 4 methods, DCF / PeerMultiples / DDM **true**, AssetBased **false** with *"the record carries no total assets or total liabilities"* |
+| Every input carries a value or a non-empty reason, never a zero | integration (absence asserted for the dividend and the six balance-sheet rows); unit `ARecordWithNoStatementsSaysSoRatherThanReturningZeros` |
+| The trailing twelve months are never "the last four rows" | unit `AQuarterlySeriesWithAGapIsNotSummedAsATrailingYear`, `AStaleAnnualPeriodIsNotUsedWhenLaterQuartersAreRecorded`; delivered rule `TrySelectStub` with unit `AFiscalYearIsRolledForwardWithTheQuarterThatFollowsIt` and `AStubWithoutItsPriorYearQuarterIsRefusedRatherThanApproximated` |
+| The share count exists only where net income and EPS are both positive | unit `SharesAreDerivedFromNetIncomeOverEps`, `ALossMakingYearYieldsNoShareCount` |
+| Dividends are summed over the year ending at the last recorded session | unit `DividendsAreSummedOverTheYearEndingAtTheLastRecordedSession`; live probe `AAPL` DPS **0.80**, `MSFT` **3.71** |
+| A non-payer is an absence, not a zero, and the model is not applied to it | unit `ANonPayerIsAbsentRatherThanZeroAndTheModelIsNotAppliedToIt`; live probe `AMZN` DividendDiscount **false** |
+| The recorded dividend is now readable by any arithmetic | integration `TheBarsReadNowServesTheRecordedDividend`; `RecordedBarModel.Dividend` and the client's `RecordedBar.Dividend` |
+| A peer with no computable multiple is listed and counted as excluded | unit `APeerWithNoComputableMultipleIsCountedAsExcludedNotAsZero`; live probe: `TSM` listed with its reason, `excluded=1` |
+| Below three assessable peers there is no median | unit `BelowThreeAssessablePeersThereIsNoMedianAndTheReasonSaysWhy`, `ACohortOfExclusionsAloneIsNotAMedian`; live probe: Technology cohort **n = 2** and no median |
+| The median convention is right for odd and even cohorts | unit `AnOddCohortTakesTheMiddleValue`, `AnEvenCohortTakesTheMeanOfTheTwoMiddleValues` |
+| An explicit cohort is accepted and the subject is never its own peer | integration `TheCohortIsTakenOverTheRecordedSectorAndExcludesTheSubjectAndTheFixture` (named cohort + malformed cohort 400); live probe `AMZN?peers=AAPL,MSFT,NVDA` → **P/E median 22.97**, **P/S median 9.46**, n = 3 |
+| Both routes are guarded like every other opportunity-scoped read | integration `AnUnknownOpportunityAnswers404OnBothRoutes`, `BothRoutesAreGuardedLikeEveryOtherOpportunityRead` |
+| Gates | Release **0 warnings / 0 errors**; unit **847 / 0**; integration **198 / 0**; seam **7**; **no migration, no package, no capability** |
+
+**Correction recorded.** `EventMetadataIngestionTests` expected the filing title `"10-K filed 2025-10-31"`. `WAVE-3.49`
+(`WI-0230`, `DEC-166`) replaced that mechanical title with the form's meaning — `"10-K — Annual report"` — and moved the
+filing date into `eventDate` and the event timestamp. The expectation predated that change and the assertion (not the
+reader) was corrected here; the suite's first run in this session reported it as the one failure against **198** tests.
+
+### Limits
+
+* **No Technology ticker reaches three assessable peers on this record.** `AAPL`, `MSFT` and `NVDA` are measurable and
+  `TSM` is not (zero statements), so a sector cohort yields **n = 2** and no median for every one of them; the explicit
+  `?peers=` cohort is what makes the method usable until the universe widens (`WI-0136`).
+* **`TSM`'s absence is a reader gap, not a data gap** — it files a `20-F` tagged in `ifrs-full`, which the SEC reader
+  does not accept. `DEC-174` / `WAVE-4.2` widens both; until then the absence is named rather than approximated.
+* **The stub rule refuses when the prior-year quarter is missing**, so a recently listed company with a year and two
+  quarters of history gets no trailing twelve months. That is deliberate: eleven months dressed as a year is a different
+  measurement.
+* **The render gate was not re-run**: no page markup changed, and the one client-side change is an additive property on
+  `RecordedBar` (`Dividend`), which nothing in the shell reads yet. The served bundle is still the previous image's, so a
+  render run would have exercised the old build and proved nothing about this wave.

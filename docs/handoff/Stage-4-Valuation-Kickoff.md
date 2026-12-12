@@ -1,6 +1,8 @@
 # Stage 4 — Valuation Discipline (PIQ 09): the plan, and the kickoff brief for `WAVE-4.1`
 
-**Prepared**: 2026-12-12 · **Status**: `PROPOSED` — **no decision taken, no code, no schema, no route.**
+**Prepared**: 2026-12-12 · **Status**: **opened** — `D1` and `D2` were answered by the lead on 2026-12-12 ("all three
+sessions — approve the migration too"), recorded as `DEC-173` and `DEC-174`; **`WAVE-4.1` is `DONE`** (closure:
+`docs/handoff/Wave-4-1.md`), and `WAVE-4.2` opens at `WI-0241` (`READY`).
 **Source**: `docs/overview/PIQ 09 Ticker Price Calculation Methods.docx` · **Design**: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`
 **Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.8` · item range `WI-0239` … `WI-0255` (17 items)
 **Backlog**: `docs/backlog/backlog-index.md` § *Stage 4* — the eight wave sections and their `PROPOSED` items.
@@ -92,8 +94,8 @@ priority:
 
 | Session | Re-cut | What it makes fully supported |
 | :--- | :--- | :--- |
-| A | `WAVE-4.1` narrowed to `WI-0240` plus the dividend read | **P/E and P/S** — median over the sector cohort, dispersion, absence below three peers |
-| B | `WAVE-4.2` (`WI-0241`, `WI-0242`) | **EV/EBITDA**, the asset floor's facts, statement DPS, the direct share count — one `Significant` migration |
+| A | `WAVE-4.1` narrowed to `WI-0240` plus the dividend read — **`DONE` 2026-12-12** | **P/E and P/S** — median over the sector cohort, dispersion, absence below three peers. Delivered with the input read (`WI-0239`) and the fiscal-year stub; probe: `AMZN?peers=AAPL,MSFT,NVDA` → P/E median **22.97**, P/S **9.46**, n = 3 |
+| B | `WAVE-4.2` (`WI-0241`, `WI-0242`) | **EV/EBITDA**, the asset floor's facts, statement DPS, the direct share count — one `Significant` migration, authorized by `DEC-174` |
 | C | `WAVE-4.3`'s parameters plus `WAVE-4.4`'s three calculators and one route | **DDM** and **asset-based** compute and are recorded; DCF rides along free |
 
 `WAVE-4.5`–`4.8` (spectrum, buy arithmetic, surface, reassessment) wait until an assessment exists to show and compare.

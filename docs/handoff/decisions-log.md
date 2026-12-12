@@ -3889,3 +3889,33 @@ the tier cannot pay. The evidence rule also keeps the door open: a new ticker wi
 `FillScheduleDecision.Excluded` decision with its `Excluded` list; the Opportunities page shows *excluded* with the reason. Probe: the schedule
 went from 7 entries (2 spending calls to be refused) to 6 — `SMOKE-ZZ` **Excluded**, `SEC PRESS RELEASES` **archived**, the four real tickers
 current or deferred — planned **0** with no provider call.
+
+### DEC-173 — PIQ 09 enters as Stage 4; a valuation is the arithmetic of the analyst's own inputs, and the platform recommends nothing
+
+*Date*: 2026-12-12 (`WAVE-4.1`) · *Status*: Accepted (Level-1 direction, human lead — "how can we get Multiples, DDM, and Asset-based fully supported, lets try to get those methods supported", answering the plan's `D1` and `D2` with "all three sessions — approve the migration too")
+
+**Context.** PIQ 09 (Ticker Price Calculation Methods) arrived as a new source specification. Its methods are ordinary valuation arithmetic, but two of its outputs — *maximum buy target price* and *execution tactics* — read like the outputs `AGENTS.md` §1 and `DEC-111` forbid a prediction engine to produce. The plan proposed two readings and paused for the charter question.
+
+**Decision.**
+
+1. **PIQ 09 is `Stage 4`** (`EPIC-401`…`EPIC-406`, `WAVE-4.1`…`WAVE-4.8`), opened at `WAVE-4.1`; the stage's first priority is to make **multiples, DDM and asset-based fully supported**, before the spectrum, the buy arithmetic and the surface.
+2. **A valuation is the arithmetic of the analyst's own inputs.** Every growth rate, discount rate, terminal growth, peer multiple, dividend growth, probability, margin of safety, preferred-equity figure and intangible deduction is **authored** and recorded with its author and version. The platform computes the arithmetic and states whose numbers they are; it never infers, defaults or recommends.
+3. **The maximum buy price is a multiplication, not advice.** `composite × (1 − margin of safety)` is served with both operands visible and a statement that the platform recommends nothing, names no target, and holds no position.
+4. **A plan is not an order.** Tranches and instalments are recorded intentions; there is no broker, no order, no fill and no position anywhere in the stage. A synthetic ledger with fills is explicitly out of scope — the backtest already replays rules over recorded bars (`DEC-103`, `DEC-105`).
+5. **`REQ-9xx`** is the requirement block for the stage, and `D3`…`D9` of the plan's decision table are accepted as recorded there (`docs/handoff/Stage-4-Valuation-Kickoff.md` §6).
+
+**Rationale.** The document's own premise — no optimal buy price is knowable, only a range with a margin — is the charter's premise too. The only reading that survives both is the arithmetic one: the analyst states the assumptions, the platform records and multiplies them, and the reader decides.
+
+**Consequences.** `DEC-111` is amended for valuation only: an estimate may be served per share, with its basis and its dispersion, as long as it is the analyst's own and is labelled as such. Nothing in the stage may serve a field named target, rating or recommendation. `PIQ 09` §1 also answers the question `WI-0068` was holding open — value is a range, never a point — and whether that closes `WI-0068` remains the lead's call.
+
+### DEC-174 — The statement row gains seven nullable facts, and the SEC reader learns the forms and taxonomy it was missing
+
+*Date*: 2026-12-12 (`WAVE-4.1`, governing `WAVE-4.2`) · *Status*: Accepted (Level-1 sign-off, human lead — the same reply approved the migration)
+
+**Context.** Three of PIQ 09's four fundamental methods cannot be computed at all from the canonical record: `FinancialPeriod` carries no total assets, total liabilities, total debt, cash, depreciation and amortisation, share count or statement-level dividends per share, and `SecEdgarPayloadReader` maps ten `us-gaap` concepts from `10-K`/`10-Q`/`8-K` only. Measured on 2026-12-12 through the running API: `TSM` holds 1 241 bars and **zero** statement periods, because a foreign private issuer files a **`20-F`** tagged in **`ifrs-full`**.
+
+**Decision.** `FinancialPeriod` gains seven **nullable** columns — `TotalAssets`, `TotalLiabilities`, `TotalDebt`, `CashAndEquivalents`, `DepreciationAndAmortization`, `SharesOutstanding`, `DividendsPerShare` — each declaring `HasPrecision(18, 4)` explicitly; the reader's concept map grows from ten slugs to twenty-one with the debt, shares and dividend fallbacks; `FiledForms` gains `20-F`, `40-F` and `6-K` and the concept lookup falls back to the `ifrs-full` block. No backfill: a period recorded earlier reads `null` and the valuation read names it until a fill re-reads the statements.
+
+**Rationale.** Nullable is the whole point: a defaulted zero would claim a filed zero the record cannot prove (`DEC-042`), and the asset floor would silently become "assets are zero". The form and taxonomy widening is not a nicety — without it the platform cannot value a quarter of its own tracked tickers and has no way to say why.
+
+**Consequences.** A tenth migration and a canonical model change (`AGENTS.md` §5, `Significant`): the mapping is proved per concept, both counting conventions are recorded after the migration, and `ApplyDefaultDecimalPrecision`'s blind spot for `decimal?` is recorded rather than widened inside a valuation migration. `WAVE-4.2` executes this decision.

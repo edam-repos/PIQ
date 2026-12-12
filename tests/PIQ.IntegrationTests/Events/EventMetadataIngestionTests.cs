@@ -20,7 +20,13 @@ namespace PIQ.IntegrationTests.Events;
 [Trait("Category", "Integration")]
 public sealed class EventMetadataIngestionTests : IClassFixture<PiqWebApplicationFactory>
 {
-    private const string FilingTitle = "10-K filed 2025-10-31";
+    /// <summary>
+    /// The title the SEC reader composes for a filing. <c>WAVE-3.49</c> (<c>WI-0230</c>, <c>DEC-166</c>) replaced the
+    /// mechanical "10-K filed 2025-10-31" with the form's meaning, and moved the filing date out of the title into
+    /// <c>eventDate</c> and the event timestamp, where a reader joins on it. The expectation here predated that change;
+    /// <c>WAVE-4.1</c> corrected it (the assertion, not the reader) and recorded the correction.
+    /// </summary>
+    private const string FilingTitle = "10-K — Annual report";
 
     private readonly PiqWebApplicationFactory _factory;
 

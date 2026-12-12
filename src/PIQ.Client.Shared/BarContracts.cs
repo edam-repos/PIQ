@@ -11,13 +11,19 @@ namespace PIQ.Client.Shared;
 /// <param name="Low">Recorded intraday low.</param>
 /// <param name="Close">Recorded closing price.</param>
 /// <param name="Volume">Recorded shares traded.</param>
+/// <param name="Dividend">
+/// Dividend per share recorded for the session, and zero when none was recorded (<c>WAVE-4.1</c>, <c>WI-0239</c>). The
+/// ingestion path has always written it; until this field existed no read served it, so the dividend discount model had
+/// no input even where the fact was recorded.
+/// </param>
 public sealed record RecordedBar(
     DateTime TradingDate,
     decimal Open,
     decimal High,
     decimal Low,
     decimal Close,
-    long Volume);
+    long Volume,
+    decimal Dividend = 0m);
 
 /// <summary>
 /// One point of the platform's moving-average line, as the read serves it (<c>WI-0102</c>). The value and its evidence

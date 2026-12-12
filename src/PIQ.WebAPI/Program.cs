@@ -187,6 +187,11 @@ app.MapPiqMemoryEndpoints();
 // Forecasting variance (WAVE-1.5, WI-0034): what the recorded forecasts got right, recorded as a learning log.
 app.MapPiqForecastVarianceEndpoints();
 
+// Valuation inputs and the peer cohort (Stage 4, WAVE-4.1, WI-0239/WI-0240): what the record holds for each of PIQ 09's
+// methods, which of them it supports today, and the sector cohort the multiples are taken over. Reads of recorded facts:
+// no provider, no parameter, no migration.
+app.MapPiqValuationEndpoints();
+
 // The SPA fallback (WAVE-3.3-Refinement, DEC-124): a navigation path the API does not own answers the bundle's
 // index.html, while an unmatched path under /api stays a JSON 404. Mapped last, so it never shadows a real route.
 app.MapPiqClientFallback();

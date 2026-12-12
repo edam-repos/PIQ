@@ -48,13 +48,19 @@ public sealed record RecordedMovingAverageModel(
 /// <param name="Low">Recorded intraday low.</param>
 /// <param name="Close">Recorded closing price.</param>
 /// <param name="Volume">Recorded shares traded.</param>
+/// <param name="Dividend">
+/// Dividend per share recorded for the session, and zero when none was recorded (<c>WAVE-4.1</c>, <c>WI-0239</c>). The
+/// ingestion path writes this column; before this field the served series dropped it, so the dividend discount model had
+/// no input even where the fact was recorded.
+/// </param>
 public sealed record RecordedBarModel(
     DateTime TradingDate,
     decimal Open,
     decimal High,
     decimal Low,
     decimal Close,
-    long Volume);
+    long Volume,
+    decimal Dividend = 0m);
 
 /// <summary>
 /// The recorded bar series of one opportunity as the API serves it, with the total the page was taken from so a reader

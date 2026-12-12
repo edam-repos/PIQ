@@ -60,6 +60,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IOptionExposureService, OptionExposureService>();
         services.TryAddScoped<IRiskModelService, RiskModelService>();
         services.TryAddScoped<IMoifCalibrationService, MoifCalibrationService>();
+        services.TryAddScoped<IValuationInputService, ValuationInputService>();
 
         return services;
     }

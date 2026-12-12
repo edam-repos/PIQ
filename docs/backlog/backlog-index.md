@@ -187,7 +187,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.54` | The Tier-Aware Fill Schedule | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.55` | The Schedule Should Not Pay for What Cannot Be Filled | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
-| **Stage 4** | `WAVE-4.1` | What a Valuation May Read (`PIQ 09`) | `EPIC-401` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.1` | What a Valuation May Read (`PIQ 09`) | `EPIC-401` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.2` | The Balance Sheet the Methods Need (`PIQ 09`) | `EPIC-401` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `PROPOSED` |
@@ -3793,7 +3793,7 @@ Every wave and every item is `PROPOSED`; no gate has been claimed and no code, s
 
 | Wave ID | Epic ID | Epic Title | Focus Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `WAVE-4.1` | `EPIC-401` | The Valuation Input Record | Read what the record holds for each of PIQ 09's methods and name every absence. No provider call, no schema change | `PROPOSED` |
+| `WAVE-4.1` | `EPIC-401` | The Valuation Input Record | Read what the record holds for each of PIQ 09's methods and name every absence. No provider call, no schema change | `DONE` |
 | `WAVE-4.2` | `EPIC-401` | The Balance Sheet the Methods Need | Seven nullable statement facts (assets, liabilities, debt, cash, D&A, shares, DPS), the SEC mapping and the derivations that unblock EV, EBITDA and the asset floor. **Significant** | `PROPOSED` |
 | `WAVE-4.3` | `EPIC-401` | The Authored Assumptions | The analyst's own parameters, per method and per scenario, versioned, immutable and audited, with no defaults anywhere | `PROPOSED` |
 | `WAVE-4.4` | `EPIC-402` | The Four Methods | DCF with a measured sensitivity grid, the peer multiples, the Gordon DDM and the asset-based floor — each computing or naming its absence | `PROPOSED` |
@@ -3822,18 +3822,21 @@ breaking a predecessor.
 
 ### WAVE-4.1: What a Valuation May Read (`EPIC-401`)
 
-*Session Context*: `Session: Stage-4-Wave-4.1` — the stage's first session, unopened. Entry item `WI-0239`, last
-allocated `WI-0238`.
+*Session Context*: `Session: Stage-4-Wave-4.1` — opened 2026-12-12 by `DEC-173` (accepted on the lead's "how can we get
+Multiples, DDM, and Asset-based fully supported, lets try to get those methods supported", answered "all three sessions —
+approve the migration too"). Entry item `WI-0239`, last allocated `WI-0238`.
 *Focus*: PIQ 09's methods read eight classes of input; the platform holds six of them in some form and none in one
-place, so no reader can say which methods today's record supports. This wave assembles the inputs from recorded facts
-and named absences, and defines the peer cohort the multiples need. **No provider call, no schema change, no new route
-capability.**
-*Wave Status*: `PROPOSED` — not opened. Opens only after `D1` and `D2` are accepted and recorded.
+place, so no reader could say which methods the record supports. This wave assembles the inputs from recorded facts and
+named absences, exposes the dividend the model already stored, and defines the peer cohort the multiples need. **No
+provider call, no schema change, no new route capability.**
+*Wave Status*: `DONE` — `WI-0239` and `WI-0240` complete and validated 2026-12-12 (validation:
+`docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-4-1.md`). Release **0 warnings / 0 errors**;
+unit **847 / 0**; integration **198 / 0**; seam **7**; **two routes, no migration, no package**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0239` | `P2` | The valuation input read, and the coverage it reports | `PROPOSED` |
-| `WI-0240` | `P2` | The peer cohort, and the multiples it can support | `PROPOSED` |
+| `WI-0239` | `P2` | The valuation input read, and the coverage it reports | `DONE` |
+| `WI-0240` | `P2` | The peer cohort, and the multiples it can support | `DONE` |
 
 ### `WI-0239` — The valuation input read, and the coverage it reports
 
@@ -3854,7 +3857,15 @@ capability.**
   recorded `TradeBar.Dividend` is readable** — the bars payload (`RecordedBarSeries`) exposes date, open, high, low,
   close and volume only, so a dividend the platform stores cannot be read by any arithmetic today (measured
   2026-12-12), and the read that fixes it is a prerequisite for DDM.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-12)
+* *Evidence*: `ValuationAggregateCalculator` + `ValuationCoverageCalculator` (pure, `PIQ.Domain/Analytics`);
+  `ValuationInputService` and `GET /api/opportunities/{id}/valuation/inputs` under `Opportunity.Read`; `Dividend` added
+  to `RecordedBarModel` and the client's `RecordedBar`, populated from the stored column. **11 unit facts**; the suite
+  went **829 → 847** together with `WI-0240`'s five. Integration facts: 200 with the recorded aggregates, 13 inputs and
+  4 method verdicts, 404 unknown, 401 anonymous, and the bars read now carries the field. Probe (live store, `pm`):
+  `AAPL` basis **latest annual period**, DPS **0.80**, close **338.65**, EPS **8.98**, DCF / PeerMultiples / DDM
+  **true**, AssetBased **false** with its reason; `MSFT` basis **latest fiscal year plus the quarters that follow it**,
+  revenue **346 445 M**, EPS **19.15**, DPS **3.71**, shares **7.45 B**, close **439.91**.
 
 ### `WI-0240` — The peer cohort, and the multiples it can support
 
@@ -3868,14 +3879,33 @@ capability.**
   is proved by a unit fact with an even count; a peer with no TTM EPS is excluded **and counted as excluded**, never
   treated as zero; fewer than three assessable peers → `isAssessable=false` with the count and no value; the basis of
   the cohort (sector, or explicit ids) travels in the response; the response labels every multiple TTM.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-12)
+* *Evidence*: `PeerMultipleCalculator` (median, counts, exclusions, range, three-peer floor) and `GET
+  /api/opportunities/{id}/valuation/cohort` under `Opportunity.Read`, with an optional `?peers=` cohort validated by the
+  platform's one `CohortQuery`/`RiskCohort` rule — **5 unit facts**. Probe (live store, `pm`): `AMZN` with
+  `?peers=AAPL,MSFT,NVDA` → **P/E median 22.97** (AAPL 37.71, MSFT 22.97, NVDA 13.70), **P/S median 9.46**, n = 3,
+  0 excluded; the same route without `peers` → **n = 2** for every Technology name, because `TSM` holds 1 241 bars and
+  no statements and the fixture is not a peer — the median is refused with its count rather than taken over two
+  companies.
+* *Delivered beyond the criteria*: the **fiscal-year stub** rule. A 10-K reports a year, not a fourth quarter, so the
+  four most recent quarterly rows are Q1–Q3 of one year and Q1 of the next; the trailing twelve months are therefore
+  `year + quarters so far − the same quarters a year earlier`, with a fallback to the latest annual period when no
+  quarter follows it and a named absence when the prior-year quarter is missing. The first probe showed the original
+  "four consecutive quarters" rule refusing `MSFT` and `NVDA` outright.
 
 ---
 
 ### WAVE-4.2: The Balance Sheet the Methods Need (`EPIC-401`)
 
-*Session Context*: `Session: Stage-4-Wave-4.2`. Entry item `WI-0241`, last allocated `WI-0240`. **`Significant`**: a
-canonical model change needs an ADR and a migration (`AGENTS.md` §5), accepted before the first column.
+*Session Context*: `Session: Stage-4-Wave-4.2`. Entry item `WI-0241` (`READY`), last allocated `WI-0240`.
+**`Significant`**: a canonical model change and a migration, authorized by `DEC-174` (accepted 2026-12-12) — no further
+sign-off is needed to open.
+*What it touches*: `src/PIQ.Domain/Models/FinancialPeriod.cs` (seven `decimal?` columns); the EF configuration in
+`src/PIQ.Infrastructure/Persistence/Configurations/FinancialStatementConfigurations.cs` with explicit
+`HasPrecision(18, 4)` (the shared convention matches `typeof(decimal)` only and would leave a nullable column at
+`decimal(18,2)`); `src/PIQ.Infrastructure/Connectors/Normalization/SecEdgarPayloadReader.cs` (the concept map and
+`FiledForms`); `src/PIQ.Infrastructure/Connectors/CanonicalIngestionService.cs` (the existing-row copy in the
+`FinancialPeriod` case); a tenth migration and the snapshot; unit facts per concept and one integration migration fact.
 *Focus*: three of PIQ 09's four fundamental methods cannot be computed at all without statement facts the canonical
 model does not carry. This wave adds them as **nullable** columns, maps them from the provider, and derives enterprise
 value, EBITDA and the per-share figure with their provenance. **No package, no capability, no route of its own.**
@@ -3906,7 +3936,7 @@ value, EBITDA and the per-share figure with their provenance. **No package, no c
   declares `HasPrecision(18, 4)` explicitly**, because `ApplyDefaultDecimalPrecision` matches `typeof(decimal)` only and
   would leave a nullable column at EF's `decimal(18,2)`; Release **0 warnings / 0 errors**; no existing column changes
   type or nullability, and the migration's `Down` restores the schema.
-* *Status*: `PROPOSED`
+* *Status*: `READY` (2026-12-12 — `DEC-174` accepted, so the wave may open here)
 
 ### `WI-0242` — EV, EBITDA and the per-share conversion, each with its provenance
 

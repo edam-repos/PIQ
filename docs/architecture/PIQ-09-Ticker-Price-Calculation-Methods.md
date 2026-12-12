@@ -84,13 +84,33 @@ three quarters. The convention this design requires:
 
 | Aggregate | Rule | When it is absent |
 | :--- | :--- | :--- |
-| **TTM revenue / net income / FCF / EPS** | the last four periods are summed **only when they are four consecutive quarters** (distinct end dates, quarters within ~100 days of each other, and not a fiscal-year period); a single latest 10-K period is used as-is when it is the most recent annual figure | fewer than four consecutive quarters and no annual period → `absent: the record does not hold a trailing-twelve-month figure` |
+| **TTM revenue / net income / FCF / EPS** | four consecutive quarters when the record holds them (distinct end dates, each gap 60–110 days); otherwise the **fiscal-year stub** — the latest annual period plus the quarters filed after it, less the same quarters a year earlier (§3.1.1); otherwise the latest annual period as it stands, when that is the most recent row | no quarterly run, no stub, and no annual row → `absent: the record does not hold a trailing-twelve-month figure` |
 | **Latest period** | the period with the greatest `PeriodEndDate` | no periods → absent |
 | **Shares outstanding** | `TTM net income / TTM EPS` when both are positive and EPS ≠ 0; the SEC `CommonStockSharesOutstanding` concept once §5 adds it | a loss-making period or a zero EPS → absent (a negative share count is not a fact) |
 | **Per share** | `value / shares`, using the same `shares` the assessment records | shares absent → the method is absent, not zero |
 | **Price** | the last recorded bar's `Close` (never an intraday quote; the snapshot endpoint is refused upstream on this host — `WI-0208`) | no bars → absent |
 
 Currency is the identity's `Currency`; mixing currencies is out of scope and a mismatched cohort is refused.
+
+#### 3.1.1 The fiscal-year stub — what the record actually holds (`WAVE-4.1`, measured)
+
+The first implementation summed four consecutive quarterly rows and produced **nothing** for `MSFT` and `NVDA`, which
+have 31 and 33 recorded quarters. The reason is the shape of the source, not a defect in the read: **a 10-K reports a
+fiscal year, not a fourth quarter**, so a filer's quarterly rows are Q1, Q2, Q3 of one year and then Q1 of the next —
+the gap between Q3 and the following Q1 is about six months, and the consecutive-quarters rule correctly refuses it.
+
+The recorded construction is therefore the standard one:
+
+```
+TTM = the latest annual period
+    + the quarters filed after it (one to three, each within 60–110 days of the one before)
+    − the same fiscal quarters a year earlier (matched on the fiscal label, ±45 days)
+```
+
+with two refusals that matter: no quarter after the annual period falls back to the **latest annual period as it
+stands** (labelled as such, which is what `AAPL` reports today), and a **missing prior-year quarter refuses the whole
+construction** — eleven months dressed as a year would be a different measurement. `MSFT`'s probe reads revenue
+**346 445 M**, EPS **19.15**, DPS **3.71** and 7.45 B shares through exactly this arithmetic.
 
 ### 3.2 DCF (§3.1)
 
