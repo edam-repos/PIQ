@@ -185,6 +185,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.52` | Smart Fill: Plan Inside the Tier | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.53` | The Plan Before the Button | `EPIC-105`, `EPIC-106` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.54` | The Tier-Aware Fill Schedule | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
+| **Stage 3** | `WAVE-3.55` | The Schedule Should Not Pay for What Cannot Be Filled | `EPIC-105`, `EPIC-104` | 1 | `PROPOSED` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `IN PROGRESS` |
 
 ---
