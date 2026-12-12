@@ -4017,3 +4017,33 @@ reader) was corrected here; the suite's first run in this session reported it as
 * **The render gate was not re-run**: no page markup changed, and the one client-side change is an additive property on
   `RecordedBar` (`Dividend`), which nothing in the shell reads yet. The served bundle is still the previous image's, so a
   render run would have exercised the old build and proved nothing about this wave.
+
+---
+
+## WAVE-4.2 · Work Item `WI-0241` (validated 2026-12-12)
+
+*Session*: `Session: Stage-4-Wave-4.2` — `DEC-174` (accepted at the `WAVE-4.1` open) authorizes the canonical model change.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The seven facts are nullable columns, at the platform's money precision | migration `20261212201117_WAVE42_StatementBalanceFacts`: seven `AddColumn<decimal>(type: "decimal(18,4)", nullable: true)`; the configuration declares `HasPrecision(18, 4)` per column because `ApplyDefaultDecimalPrecision` matches `typeof(decimal)` only |
+| The migration applies on the host instance and on the hosted store | `dotnet ef database update` → **10** applied in both (`__EFMigrationsHistory` lists `WAVE42_StatementBalanceFacts` last); `Down` drops exactly the seven |
+| The reader maps every fact, with the debt as the sum of what was filed | unit `TheSevenFactsAreMappedAndTheDebtIsTheSumOfWhatWasFiled` (assets 4 000, liabilities 2 500, debt 900 + 100, cash 500, D&A 300, shares 7 500 000, DPS 0.83) |
+| An absent fact stays `null`, never zero | unit `AFactTheFilingDoesNotCarryStaysNullRatherThanBecomingZero` |
+| A foreign private issuer's statements are read at all | unit `AForeignPrivateIssuersIfrsFactsAreReadAtAll` — an `ifrs-full` payload with no `us-gaap` block, `form: 20-F`, mapped through `ConceptBlock`'s taxonomy order |
+| Existing rows keep reading | the columns are additive and nullable; the `WAVE-4.1` input read still reports the balance-sheet inputs as `absent` with their reason on a store whose rows predate the fill |
+| The idempotent update path carries the new facts | `CanonicalIngestionService`'s `FinancialPeriod` existing-row copy assigns all seven |
+| Gates | Release **0 warnings / 0 errors**; unit **850 / 0** (847 → +3); integration **198 / 0**; seam **7**; no package, no capability, no route |
+
+### Limits
+
+* **No live row carries a value in the new columns yet.** The only way to fill them is a refresh or fill, and the tier's
+  daily budget is spent — the refusal reads *"The Developer tier allows 10 refresh calls a day and 89 are recorded"*. The
+  mapping is therefore proved against payloads, not against a filled store; `WI-0256` records the budget defect and
+  `WI-0242` opens once one ticker has been re-read.
+* **The concept map is the taxonomy's common core**, not its whole surface: 24 slugs across `us-gaap` and `ifrs-full`.
+  A filer that tags a fact under a name outside that set reads as absent, which is the honest outcome.
+* **`ApplyDefaultDecimalPrecision`'s blind spot was not fixed**, only worked around: six existing nullable decimal columns
+  remain `decimal(18,2)`. Widening them is its own item and its own migration.
+* **The image was not rebuilt**: the change is server-side only, the schema is applied by an operator, and the served
+  bundle is unchanged.

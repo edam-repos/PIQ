@@ -25,14 +25,43 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
         ["Revenues"] = "revenue",
         ["RevenueFromContractWithCustomerExcludingAssessedTax"] = "revenue",
         ["SalesRevenueNet"] = "revenue",
+        ["Revenue"] = "revenue",
         ["GrossProfit"] = "grossProfit",
         ["OperatingIncomeLoss"] = "operatingIncome",
         ["NetIncomeLoss"] = "netIncome",
+        ["ProfitLoss"] = "netIncome",
         ["EarningsPerShareDiluted"] = "eps",
+        ["EarningsPerShare"] = "eps",
         ["ResearchAndDevelopmentExpense"] = "rdExpense",
         ["PaymentsToAcquirePropertyPlantAndEquipment"] = "capex",
         ["NetCashProvidedByUsedInOperatingActivities"] = "operatingCashFlow",
+
+        // The balance-sheet and per-share facts a valuation reads (WAVE-4.2, DEC-174). Names shared by both taxonomies
+        // ("Assets", "Liabilities") appear once because one map serves both blocks.
+        ["Assets"] = "assets",
+        ["Liabilities"] = "liabilities",
+        ["LongTermDebtNoncurrent"] = "debtLongTerm",
+        ["LongTermDebtCurrent"] = "debtCurrent",
+        ["DebtCurrent"] = "debtCurrent",
+        ["BorrowingsNoncurrent"] = "debtLongTerm",
+        ["BorrowingsCurrent"] = "debtCurrent",
+        ["CashAndCashEquivalentsAtCarryingValue"] = "cash",
+        ["CashAndCashEquivalents"] = "cash",
+        ["DepreciationDepletionAndAmortization"] = "depreciation",
+        ["DepreciationAmortizationAndAccretionNet"] = "depreciation",
+        ["DepreciationAndAmortisationExpense"] = "depreciation",
+        ["CommonStockSharesOutstanding"] = "shares",
+        ["NumberOfSharesOutstanding"] = "shares",
+        ["CommonStockDividendsPerShareDeclared"] = "dividendsPerShare",
+        ["DividendsPaidPerShare"] = "dividendsPerShare",
     };
+
+    /// <summary>
+    /// Concept blocks a statement may be read from, in order. A domestic filer tags its facts in <c>us-gaap</c>; a foreign
+    /// private issuer files a <c>20-F</c> and tags them in <c>ifrs-full</c> (<c>WAVE-4.2</c>, <c>DEC-174</c>), which is why
+    /// <c>TSM</c> held 1 241 bars and no statements.
+    /// </summary>
+    private static readonly string[] ConceptTaxonomies = ["us-gaap", "ifrs-full"];
 
     private static readonly HashSet<string> RevenueConceptNames = new(StringComparer.Ordinal)
     {
@@ -46,6 +75,11 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
         "10-K",
         "10-Q",
         "8-K",
+        // A foreign private issuer's annual and interim reports (WAVE-4.2, DEC-174). Without them a tracked ticker with a
+        // full price history and a filed statement gets no statement at all.
+        "20-F",
+        "40-F",
+        "6-K",
     };
 
     /// <inheritdoc />
@@ -79,10 +113,11 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             ?? throw new ProviderPayloadException(
                 $"SEC company facts payload for '{symbol}' carries no facts element.");
 
-        var gaap = ProviderPayload.PropertyOrNull(facts, "us-gaap");
-        if (gaap is not { ValueKind: JsonValueKind.Object } concepts)
+        var concepts = ConceptBlock(facts);
+
+        if (concepts is null)
         {
-            return Empty(response, symbol, "The payload carries no us-gaap concept block.");
+            return Empty(response, symbol, "The payload carries no us-gaap or ifrs-full concept block.");
         }
 
         // One row per period END DATE, because that is what the row's deterministic identity is built from: a payload that
@@ -91,7 +126,7 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
         var byPeriod = new Dictionary<DateOnly, Dictionary<string, decimal>>();
         var fiscalByPeriod = new Dictionary<DateOnly, (int? Year, string? Quarter)>();
 
-        foreach (var concept in concepts.EnumerateObject())
+        foreach (var concept in concepts.Value.EnumerateObject())
         {
             if (!CompanyFactConcepts.TryGetValue(concept.Name, out var slug))
             {
@@ -175,6 +210,17 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             values.TryGetValue("capex", out var capex);
             values.TryGetValue("operatingCashFlow", out var operatingCashFlow);
 
+            // The balance-sheet facts are optional by nature: a filer may tag none, some or all of them (WAVE-4.2).
+            values.TryGetValue("assets", out var assets);
+            values.TryGetValue("liabilities", out var liabilities);
+            values.TryGetValue("cash", out var cash);
+            values.TryGetValue("depreciation", out var depreciation);
+            values.TryGetValue("shares", out var shares);
+            values.TryGetValue("dividendsPerShare", out var dividendsPerShare);
+
+            var debtLongTerm = values.TryGetValue("debtLongTerm", out var longTerm) ? longTerm : (decimal?)null;
+            var debtCurrent = values.TryGetValue("debtCurrent", out var current) ? current : (decimal?)null;
+
             periods.Add(new FinancialPeriod
             {
                 FinancialPeriodId = DeterministicGuid.Create(
@@ -193,6 +239,13 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                 CapEx = capex,
                 FreeCashFlow = operatingCashFlow == 0m ? 0m : operatingCashFlow - capex,
                 COGS = revenue - grossProfit,
+                TotalAssets = values.ContainsKey("assets") ? assets : null,
+                TotalLiabilities = values.ContainsKey("liabilities") ? liabilities : null,
+                TotalDebt = debtLongTerm is null && debtCurrent is null ? null : debtLongTerm.GetValueOrDefault() + debtCurrent.GetValueOrDefault(),
+                CashAndEquivalents = values.ContainsKey("cash") ? cash : null,
+                DepreciationAndAmortization = values.ContainsKey("depreciation") ? depreciation : null,
+                SharesOutstanding = values.ContainsKey("shares") ? shares : null,
+                DividendsPerShare = values.ContainsKey("dividendsPerShare") ? dividendsPerShare : null,
             });
         }
 
@@ -210,6 +263,25 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                 response.Payload),
             Warnings = warnings,
         };
+    }
+
+    /// <summary>
+    /// Finds the concept block a statement can be read from: <c>us-gaap</c> first, then <c>ifrs-full</c>
+    /// (<c>WAVE-4.2</c>, <c>DEC-174</c>).
+    /// </summary>
+    /// <param name="facts">The payload's <c>facts</c> element.</param>
+    /// <returns>The block, or <c>null</c> when the payload carries neither.</returns>
+    private static JsonElement? ConceptBlock(JsonElement facts)
+    {
+        foreach (var taxonomy in ConceptTaxonomies)
+        {
+            if (ProviderPayload.PropertyOrNull(facts, taxonomy) is { ValueKind: JsonValueKind.Object } block)
+            {
+                return block;
+            }
+        }
+
+        return null;
     }
 
     private static NormalizationOutcome ReadSegmentInstance(ProviderResponse response)

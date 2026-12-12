@@ -486,6 +486,13 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
                 existing.FreeCashFlow = period.FreeCashFlow;
                 existing.GuidanceGrowthPercent = period.GuidanceGrowthPercent;
                 existing.COGS = period.COGS;
+                existing.TotalAssets = period.TotalAssets;
+                existing.TotalLiabilities = period.TotalLiabilities;
+                existing.TotalDebt = period.TotalDebt;
+                existing.CashAndEquivalents = period.CashAndEquivalents;
+                existing.DepreciationAndAmortization = period.DepreciationAndAmortization;
+                existing.SharesOutstanding = period.SharesOutstanding;
+                existing.DividendsPerShare = period.DividendsPerShare;
                 return WriteOutcome.Updated;
             }
 

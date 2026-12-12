@@ -188,7 +188,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.55` | The Schedule Should Not Pay for What Cannot Be Filled | `EPIC-105`, `EPIC-104` | 1 | `DONE` |
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.1` | What a Valuation May Read (`PIQ 09`) | `EPIC-401` | 2 | `DONE` |
-| **Stage 4** | `WAVE-4.2` | The Balance Sheet the Methods Need (`PIQ 09`) | `EPIC-401` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.2` | The Balance Sheet the Methods Need (`PIQ 09`) | `EPIC-401` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 | `PROPOSED` |
@@ -3794,7 +3794,7 @@ Every wave and every item is `PROPOSED`; no gate has been claimed and no code, s
 | Wave ID | Epic ID | Epic Title | Focus Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | `WAVE-4.1` | `EPIC-401` | The Valuation Input Record | Read what the record holds for each of PIQ 09's methods and name every absence. No provider call, no schema change | `DONE` |
-| `WAVE-4.2` | `EPIC-401` | The Balance Sheet the Methods Need | Seven nullable statement facts (assets, liabilities, debt, cash, D&A, shares, DPS), the SEC mapping and the derivations that unblock EV, EBITDA and the asset floor. **Significant** | `PROPOSED` |
+| `WAVE-4.2` | `EPIC-401` | The Balance Sheet the Methods Need | Seven nullable statement facts (assets, liabilities, debt, cash, D&A, shares, DPS), the SEC mapping and the derivations that unblock EV, EBITDA and the asset floor. **Significant** | `DONE` |
 | `WAVE-4.3` | `EPIC-401` | The Authored Assumptions | The analyst's own parameters, per method and per scenario, versioned, immutable and audited, with no defaults anywhere | `PROPOSED` |
 | `WAVE-4.4` | `EPIC-402` | The Four Methods | DCF with a measured sensitivity grid, the peer multiples, the Gordon DDM and the asset-based floor — each computing or naming its absence | `PROPOSED` |
 | `WAVE-4.5` | `EPIC-403` | The Spectrum and the Recorded Assessment | Bear/base/bull per method, the equal-weighted scenario composite, the authored probabilities, dispersion and disagreement — recorded as one row with a fingerprint | `PROPOSED` |
@@ -3909,12 +3909,16 @@ sign-off is needed to open.
 *Focus*: three of PIQ 09's four fundamental methods cannot be computed at all without statement facts the canonical
 model does not carry. This wave adds them as **nullable** columns, maps them from the provider, and derives enterprise
 value, EBITDA and the per-share figure with their provenance. **No package, no capability, no route of its own.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0241` complete and validated 2026-12-12 (validation:
+`docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-4-2.md`). Release **0 warnings / 0 errors**;
+unit **850 / 0**; integration **198 / 0**; seam **7**; migration **10** applied on the host instance **and** on the
+hosted store. **`WI-0242` is carried forward** rather than half-built: see the residual.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0241` | `P2` | `FinancialPeriod` carries the seven statement facts the methods read | `PROPOSED` |
-| `WI-0242` | `P2` | EV, EBITDA and the per-share conversion, each with its provenance | `PROPOSED` |
+| `WI-0241` | `P2` | `FinancialPeriod` carries the seven statement facts the methods read | `DONE` |
+| `WI-0242` | `P2` | EV, EBITDA and the per-share conversion, each with its provenance | `PROPOSED` (carried) |
+| `WI-0256` | `P2` | The tier's daily budget records 89 calls against an allowance of 10 | `PROPOSED` |
 
 ### `WI-0241` — `FinancialPeriod` carries the seven statement facts the methods read
 
@@ -3936,9 +3940,19 @@ value, EBITDA and the per-share figure with their provenance. **No package, no c
   declares `HasPrecision(18, 4)` explicitly**, because `ApplyDefaultDecimalPrecision` matches `typeof(decimal)` only and
   would leave a nullable column at EF's `decimal(18,2)`; Release **0 warnings / 0 errors**; no existing column changes
   type or nullability, and the migration's `Down` restores the schema.
-* *Status*: `READY` (2026-12-12 — `DEC-174` accepted, so the wave may open here)
+* *Status*: `DONE` (2026-12-12)
+* *Evidence*: seven `decimal?` columns on `FinancialPeriod`; explicit `HasPrecision(18, 4)` per column in
+  `FinancialStatementConfigurations`; the concept map grown from ten slugs to twenty-four across **both taxonomies**
+  (us-gaap and ifrs-full, with the long-term + current debt sum and the shares/DPS fallbacks); `FiledForms` widened to
+  `20-F`, `40-F` and `6-K`; `ConceptBlock` reads `us-gaap` then `ifrs-full`; the existing-row copy in
+  `CanonicalIngestionService` carries all seven; migration `20261212201117_WAVE42_StatementBalanceFacts` applies on the
+  host instance **and** on the hosted store (`Server=localhost,1435`), the tenth in both. **3 unit facts**
+  (`SecEdgarBalanceFactsTests`: the seven mapped with the debt sum, an absent fact staying `null`, and an `ifrs-full`
+  payload with no `us-gaap` block read at all); unit **847 → 850**, integration **198 / 0**. The live re-read that would
+  fill the columns is **blocked by the tier budget** (`WI-0256`), which is why the derivation is carried rather than
+  guessed.
 
-### `WI-0242` — EV, EBITDA and the per-share conversion, each with its provenance
+### `WI-0242` — EV, EBITDA and the per-share conversion, each with its provenance — **carried**
 
 * *Description*: with the columns in place the quantities the multiples and the asset floor need can be derived:
   enterprise value = market cap (last close × shares) + total debt − cash, EBITDA = operating income + D&A, and the
@@ -3949,17 +3963,46 @@ value, EBITDA and the per-share figure with their provenance. **No package, no c
   EBITDA with D&A present and absent, and per-share with shares absent; market cap falls back to last close × shares
   and **says so** in the provenance; the input read exposes all three; no served field is named a target, a fair value
   or a recommendation.
+* *Status*: `PROPOSED` — **carried out of `WAVE-4.2`, not started.** The columns landed, but no statement row holds a
+  value in them yet: the only way to fill them is a refresh or fill, and the tier's daily budget is spent (`WI-0256`).
+  Building the derivation now would define enterprise value, EBITDA and per-share across five tickers whose inputs are
+  all `null`, and the criteria above would be provable only against synthetic rows. It opens `WAVE-4.4` once a re-read
+  has filled at least one ticker — the arithmetic is small, the proof is what needs the data.
+
+### `WI-0256` — The tier's daily budget records 89 calls against an allowance of 10
+
+* *Description*: the hosted record's refresh was refused on 2026-12-12 with *"The Developer tier allows 10 refresh calls a
+  day and 89 are recorded; this act needs 1 and the day's budget renews at 2026-12-13 00:00:00Z."* Either the counter
+  accumulates across days instead of resetting, or one act records more than one call, or the allowance is read from a
+  different place than the counter writes. The message is precise; the number is not credible, and it is now the single
+  thing blocking every data-filling act in the stage.
+* *Acceptance Criteria*: the count and the allowance are read from one place and one basis (day, UTC); a refusal names
+  the calls recorded **for the current day** and the allowance it is compared with; a probe over two days (or a clock
+  the host controls) shows the counter starting a new day at zero; the existing tests that assert the refusal keep
+  passing, and one new fact pins the day boundary.
 * *Status*: `PROPOSED`
-
----
-
-### WAVE-4.3: The Assumptions Are Authored and Versioned (`EPIC-401`)
 
 *Session Context*: `Session: Stage-4-Wave-4.3`. Entry item `WI-0243`, last allocated `WI-0242`. **`Significant`**: a
 new recorded aggregate and a migration.
 *Focus*: PIQ 09's parameters belong to the analyst, not the platform. This wave records them as an immutable, versioned
 set with an author and a reason — the `MoifWeightSet` posture (`DEC-115`) — and proves every refusal. **No defaults,
 no inference, no new capability** (`D6`).
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0243` | `P2` | The authored assumption set, versioned and audited | `PROPOSED` |
+| `WI-0244` | `P3` | The assumption routes and their refusals | `PROPOSED` |
+
+---
+
+### WAVE-4.3: The Assumptions Are Authored and Versioned (`EPIC-401`)
+
+*Session Context*: `Session: Stage-4-Wave-4.3`. Entry item `WI-0243`, last allocated `WI-0256` (with `WI-0242` carried
+in from `WAVE-4.2`, which is where the derivation opens). **`Significant`**: a new recorded aggregate and a migration.
+*Focus*: PIQ 09's parameters belong to the analyst, not the platform. This wave records them as an immutable, versioned
+set with an author and a reason — the `MoifWeightSet` posture (`DEC-115`) — and proves every refusal. **No defaults, no
+inference, no new capability** (`D6`).
 *Wave Status*: `PROPOSED` — not opened.
 
 | WI | Priority | Title | Status |
