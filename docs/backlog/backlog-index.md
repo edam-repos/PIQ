@@ -195,6 +195,8 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `PROPOSED` |
 
 ---
 
@@ -3801,6 +3803,8 @@ Every wave and every item is `PROPOSED`; no gate has been claimed and no code, s
 | `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | The margin of safety, the maximum price and the tranche/instalment plan: arithmetic over authored numbers, labelled, and never an order | `PROPOSED` |
 | `WAVE-4.7` | `EPIC-405` | The Valuation Surface | The workbench and detail panels, the range strip, the sensitivity grid and the provenance footer, with render evidence | `PROPOSED` |
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `PROPOSED` |
+| `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `PROPOSED` |
+| `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `PROPOSED` |
 
 **Session plan.** One wave, one session, in order; each session opens at the item marked `READY` once the wave before it
 has closed. `WAVE-4.4` is the only three-item wave and may split into `WAVE-4.4-Refinement` for `WI-0247` if its budget
@@ -3817,6 +3821,8 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.6` | `WAVE-4.6` | single wave: the buy arithmetic and the plan |
 | `Session: Stage-4-Wave-4.7` | `WAVE-4.7` | single wave: the surface and its render evidence |
 | `Session: Stage-4-Wave-4.8` | `WAVE-4.8` | single wave: reassessment and provenance |
+| `Session: Stage-4-Wave-4.9` | `WAVE-4.9` | single wave: the rule set and the detector. **Scheduled first among the `PROPOSED` waves** on the lead's direction (2026-12-12) — wave numbers are labels, the delivery order is this table's, as `WAVE-1.21` ran before `WAVE-1.19` |
+| `Session: Stage-4-Wave-4.10` | `WAVE-4.10` | single wave: the overlay, once the detector serves a geometry |
 
 ---
 
@@ -4138,9 +4144,11 @@ that makes the number reproducible from its own inputs. **The assessment moves n
 
 *Session Context*: `Session: Stage-4-Wave-4.6`. Entry item `WI-0250`, last allocated `WI-0249`. **`Significant`**: the
 plan is a new recorded table and a migration.
-*Focus*: PIQ 09 §5.4 and §5.5 as arithmetic over the analyst's own numbers — the margin of safety, the maximum price,
-the tranche ladder and the instalment plan — with the charter boundary written into the contract. **No order, no
-broker, no fill, no position** (`D9`).
+*Focus*: PIQ 09 §5.4 and §2 as arithmetic over the analyst's own numbers — the margin of safety, the maximum price, the
+tranche ladder and the instalment plan — with the charter boundary written into the contract. **Note the updated
+document moved Step 5**: §5.5 is now *pattern-based entry timing* (delivered in `WAVE-4.9`/`WAVE-4.10`), and the
+execution tactics survive as §2's methods only, no longer as the workflow's step. **No order, no broker, no fill, no
+position** (`D9`).
 *Wave Status*: `PROPOSED` — not opened.
 
 | WI | Priority | Title | Status |
@@ -4253,6 +4261,89 @@ alert, no signal.**
 
 ---
 
+### WAVE-4.9: The Cup and the Handle (`EPIC-407`)
+
+*Session Context*: `Session: Stage-4-Wave-4.9` — opened by `DEC-175`, which admits **pattern-based analytics** as the
+updated PIQ 09 §3.5 defines them and supersedes the plan's `D3`. Entry item `WI-0257`, last allocated `WI-0256`.
+*Focus*: the specification's update adds a method that is not a valuation. This wave measures the shape over recorded
+bars and reports a **state**, its geometry and its projections — every tolerance named, the document's own wherever it
+gives one and the platform's wherever it does not. **No schema, no provider call, no package, no new capability.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0257` | `P2` | The cup-and-handle rule set, with every tolerance attributable | `PROPOSED` |
+| `WI-0258` | `P2` | The detector: a state, the geometry, and the first condition that failed | `PROPOSED` |
+| `WI-0259` | `P2` | The projections and the boundary: pivot, target, stop distance, and never in the composite | `PROPOSED` |
+
+### `WI-0257` — The cup-and-handle rule set, with every tolerance attributable
+
+* *Description*: §3.5 gives four numbers — the handle retraces **⅓ to ½ of the cup depth**, the breakout volume is
+  **+40% or more above the 50-session average**, the stop sits **5% to 8% below the pivot**, the target is **pivot + cup
+  depth** — and leaves everything else open: what depth makes a cup, how long it must last, how equal the two rims must
+  be, what distinguishes a rounded base from a V, how long a handle may run, and what ratio counts as declining volume.
+  This item records **both** in one immutable rule set, each tolerance carrying its `source` — `document` or `platform`
+  — plus an identity and a content fingerprint. Nothing is a hidden constant.
+* *Acceptance Criteria*: every tolerance has a value and a source; the four document figures are exactly the document's;
+  the rule set's fingerprint is stable for the same values and changes when any value changes; overriding one tolerance
+  changes the fingerprint and the response names every value actually used; a unit fact asserts no tolerance is
+  unset or defaulted at the point of use.
+* *Status*: `PROPOSED`
+
+### `WI-0258` — The detector: a state, the geometry, and the first condition that failed
+
+* *Description*: the detector over recorded sessions — the highest high in the first and last third of the window (the
+  rims, with the symmetry tolerance), the lowest low between them (the bottom), the depth, the U-shape test (sessions
+  within 15% of the bottom), the prior uptrend into the left rim, then the handle (its low, its retracement inside
+  ⅓–½ of the depth, its declining volume, its length) and finally the pivot, cleared by a close above the right rim on
+  ≥ 1.40× the 50-session average volume. It returns `CupForming`, `HandleForming`, `PivotCleared` or `NotAPattern` with
+  the **first** condition that failed. Pure: no clock, no I/O, the window and the rule set passed in.
+* *Acceptance Criteria*: unit facts for each of the four states over a hand-built series; a V-shaped base →
+  `NotAPattern` naming the U-shape; a handle retracing 60% of the depth → naming the retracement; a handle on rising
+  volume → naming the volume condition; a window shorter than the rule set's minimum → a **named absence**, not
+  `NotAPattern`; every detection carries the rule-set identity and a fingerprint of the bars it read.
+* *Status*: `PROPOSED`
+
+### `WI-0259` — The projections and the boundary: pivot, target, stop distance, and never in the composite
+
+* *Description*: the projections §3.5 defines — the **projected target** as pivot + cup depth, the **stop distance** as
+  `(pivot − handle low) ÷ pivot` and valid only inside the document's 5–8% band, and the **breakout volume ratio** — served
+  by `GET /api/opportunities/{id}/technical/cup-and-handle` under `Opportunity.Read`. The boundary is the item's other
+  half: the pattern never enters the valuation composite, never moves a valuation, and is served as a geometry with its
+  projections labelled as the pattern's own.
+* *Acceptance Criteria*: **200** with the state, the geometry, the projections, the rule set and the fingerprint;
+  **404** unknown id; **401** anonymous; the target equals pivot + depth exactly; a stop distance outside 5–8% is
+  reported as out of band rather than quietly adjusted; a unit fact asserts the composite calculator's signature cannot
+  take a pattern (the boundary is structural, not a comment); no provider call.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.10: The Pattern on the Chart (`EPIC-407`)
+
+*Session Context*: `Session: Stage-4-Wave-4.10`. Entry item `WI-0260`, last allocated `WI-0259`.
+*Focus*: draw the geometry on the price chart that already renders the bars — the two rims, the cup bottom, the handle,
+  the pivot line and the projected target — only when a detection says so. **No package, no client-side arithmetic**
+  (`DEC-035`).
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0260` | `P3` | The shape drawn over the bars it was measured on | `PROPOSED` |
+
+### `WI-0260` — The shape drawn over the bars it was measured on
+
+* *Description*: `PiqPriceChart` gains an overlay that draws exactly the points the detection served — the rims, the
+  bottom, the handle's low, the pivot line and the projected target — labelled with the rule-set version and the state.
+  Nothing is recomputed in the browser; when the detection says `NotAPattern` or is absent, nothing is drawn.
+* *Acceptance Criteria*: the overlay draws the served points and no others (a contract fact asserts the payload's
+  geometry is what the interop receives); no overlay on `NotAPattern` or on a named absence; the render check asserts the
+  overlay's presence on a seeded series and its absence otherwise; the drawing uses the existing theme tokens
+  (`piq-price-chart.js`); no package in the publish.
+* *Status*: `PROPOSED`
+
+---
+
 ## 7. Traceability Matrix & ID Reference
 
 ```
@@ -4336,6 +4427,8 @@ Business Goal (IIM Platform)
       ├── WAVE-4.6: The Buy Arithmetic and the Staged Plan (EPIC-404 -> WI-0250, WI-0251)
       ├── WAVE-4.7: The Valuation Surface (EPIC-405 -> WI-0252, WI-0253)
       └── WAVE-4.8: What Changed, and What Did Not (EPIC-406 -> WI-0254, WI-0255)
+      ├── WAVE-4.9: The Cup and the Handle (`DEC-175` -> WI-0257..WI-0259)
+      └── WAVE-4.10: The Pattern on the Chart (EPIC-407 -> WI-0260)
 ```
 
 ---

@@ -4,7 +4,10 @@
 sessions — approve the migration too"), recorded as `DEC-173` and `DEC-174`; **`WAVE-4.1` is `DONE`** (closure:
 `docs/handoff/Wave-4-1.md`), and `WAVE-4.2` opens at `WI-0241` (`READY`).
 **Source**: `docs/overview/PIQ 09 Ticker Price Calculation Methods.docx` · **Design**: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`
-**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.8` · item range `WI-0239` … `WI-0255` (17 items)
+**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.10` · item range `WI-0239` … `WI-0260` (22 items, 2 of them
+carried)
+**Updated 2026-12-12** for the PIQ 09 revision: §3.5 *Pattern-Based Analytics (Cup and Handle)* is added, matrix and
+workflow Step 5 are rewritten, and `DEC-175` admits the pattern as a recorded geometry (`WAVE-4.9`/`WAVE-4.10`).
 **Backlog**: `docs/backlog/backlog-index.md` § *Stage 4* — the eight wave sections and their `PROPOSED` items.
 
 > **Read this first.** Nothing in this stage may be designed before `D1` (§6) is accepted by the lead, because `D1` is
@@ -43,9 +46,11 @@ silently resolved.
 | `WAVE-4.3` | `EPIC-401` | The Assumptions Are Authored and Versioned | `WI-0243`, `WI-0244` | L · **Significant** | an authored set is immutable, versioned, audit-attributed, and refuses every blank parameter |
 | `WAVE-4.4` | `EPIC-402` | The Four Methods | `WI-0245`, `WI-0246`, `WI-0247` | L | DCF (with a measured sensitivity), multiples, DDM and asset-based each compute or name their absence |
 | `WAVE-4.5` | `EPIC-403` | The Spectrum and the Recorded Assessment | `WI-0248`, `WI-0249` | M | one recorded row reproduces the whole spectrum from its own inputs and fingerprint |
-| `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | `WI-0250`, `WI-0251` | M | the maximum price and the plan are arithmetic over authored numbers, labelled, with no order |
+| `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | `WI-0250`, `WI-0251` | M | the maximum price and the staged plan are arithmetic over authored numbers, labelled, with no order — the tactics of §2 now that §5.5 belongs to the pattern |
 | `WAVE-4.7` | `EPIC-405` | The Valuation Surface | `WI-0252`, `WI-0253` | L | the panels render the assessment and its provenance, and the render check asserts them |
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | `WI-0254`, `WI-0255` | M | a reassessment names what moved and what did not; an external figure is labelled external |
+| `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | `WI-0257`–`WI-0259` | M | the shape is measured over recorded bars and served as a **state** with its geometry, its projections and every tolerance named |
+| `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | `WI-0260` | S | the geometry is drawn over the bars it was measured on, and nothing is drawn when it is not a pattern |
 
 **Why this order.** Each wave consumes only what the wave before it produced: the input read proves the gap, the schema
 fills it, the authored set gives the methods their parameters, the methods give the spectrum its numbers, the spectrum
@@ -63,7 +68,8 @@ lead stops at the surface, everything before it still stands.
 
 | Not in this stage | Why | Where it lives |
 | :--- | :--- | :--- |
-| Technical indicators, entry timing signals | PIQ 09 §2 says technical analysis does not measure value; the recorded moving-average line already exists | `WI-0102` (delivered) |
+| Technical **indicators** (moving averages, trendlines, volume profiles) | the updated §2 keeps them as context, not as a price method; the recorded moving-average line already exists | `WI-0102` (delivered) |
+| A pattern treated as a signal, a rating or an entry order | `DEC-175`: the pattern says *when*, the fundamentals say *whether* — and the platform says neither as advice | `AGENTS.md` §1, `DEC-111` |
 | A synthetic ledger with fills, positions, paper P&L | not in PIQ 09; the backtest already replays rules over recorded bars | `DEC-103`, `DEC-105` |
 | Real orders, broker integration, routing | the platform's core non-goal | `AGENTS.md` §1 |
 | Portfolio-level valuation or weights | there is no portfolio entity (`DEC-106`) | `WI-0137` |
@@ -115,6 +121,8 @@ priority:
 | Equal-weight, stated-basis analytics | `SectorConcentration` (`DEC-106`, `DEC-107`) | the composite's equal-weight rule is the same written basis |
 | Capability gate and audit | `PiqCapabilities`, `SecurityAuditEvent`, `Actor(http)`, `PiqClientCapabilities` | `Thesis.Modify` for authoring, `Analytics.Execute` for computing, `Opportunity.Read` for reading |
 | Client shell, panels, collapse, tables, theme tokens, diagnostics | `PiqMainLayout`, `section.piq-panel`, `piq-collapse.js`, `.piq-table`, `PiqDiagnostics` | the new panels use these; **no new chart package** (`DEC-132`) |
+| The price chart and the moving-average line | `PiqPriceChart` (TradingView candles), `js/piq-price-chart.js`, `MovingAverageSeries` (`DEC-078`) | where the Cup and Handle is drawn (`WAVE-4.10`); the pattern's geometry arrives from the server, exactly as the MA line's does |
+| A recorded rule set with its fingerprint | `BacktestRuleSet`, `RecordedBacktest` (`DEC-103`) | the posture the pattern's tolerances follow (`D10`): immutable, versioned, named in every result |
 | The render gate | `tools/Invoke-ClientRenderCheck.ps1` (`DEC-131`) | the surface's evidence |
 | The fill action that re-reads statements | `POST /api/opportunities/{id}/fill` (`DEC-168`) | how the new columns get filled on an existing row |
 
@@ -164,13 +172,14 @@ decision carrying both). The rest are accepted at the wave open they belong to.
 | :--- | :--- | :--- | :--- |
 | `D1` | Does the platform compute a maximum buy price and a staged plan, as the arithmetic of authored inputs, labelled as the analyst's own? | **yes** — it is the only reading of PIQ 09 that is inside the charter; `DEC-111` is amended for valuation only | before `WAVE-4.1` |
 | `D2` | Is PIQ 09 a new **Stage 4** (`EPIC-401`…`406`, `WAVE-4.1`…`4.8`, `WI-0239`…`WI-0255`)? | **yes** — Stage 3's roadmap is exhausted and this is a new source specification | before `WAVE-4.1` |
-| `D3` | The chart's position: no technical indicators, no price signals | agree | `WAVE-4.1` |
-| `D4` | The peer cohort: tracked tickers in the same sector/industry, minimum 3, dispersion always stated | agree; an explicit id list stays available for a thin sector | `WAVE-4.1` |
+| `D3` | Technical indicators and pattern analytics | **superseded**: `DEC-175` admits **pattern-based analytics** (the Cup and Handle) as a recorded geometry and keeps **indicators** out. `WAVE-4.9`/`4.10` | `WAVE-4.9` |
+| `D4` | The peer cohort: tracked tickers in the same sector/industry, minimum 3, dispersion always stated | agree; an explicit id list stays available for a thin sector | `WAVE-4.1` (`DONE`) |
 | `D5` | The seven nullable statement columns and the SEC mapping (a **Significant** change: ADR + migration) | yes — otherwise three of four methods are unassessable by construction | `WAVE-4.2` |
 | `D6` | Capabilities: `Thesis.Modify` to author, `Analytics.Execute` to compute, `Opportunity.Read` to read; **no new capability** | agree — the analyst runs analytics on the pm's numbers, as the thesis already works | `WAVE-4.3` |
 | `D7` | Equal method weight in v1, recorded in the rationale; authored weights later if wanted | agree | `WAVE-4.5` |
 | `D8` | Does PIQ 09 §1 close `WI-0068`? | yes — the recommendation it waited for is "a range, never a point" | `WAVE-4.1` |
 | `D9` | Confirm no synthetic ledger, no fills, no positions in this stage | agree | `WAVE-4.6` |
+| `D10` | The pattern's tolerances where the document gives none: authored by the analyst, or stated by the platform? | **the platform states them** in one versioned rule set, the document's figures where it gives them and labelled as the platform's where it does not; the analyst may override, and every response records the values used | `WAVE-4.9` |
 
 Each accepted decision is recorded in `docs/handoff/decisions-log.md` **before** the code it governs (`AGENTS.md` §4).
 
@@ -263,14 +272,20 @@ Then: the ADR and the migration in `WAVE-4.2`, with `D5` accepted before the fir
 | `RSK-904` | The authored-parameter burden makes the form unusable | an analyst abandons it and the feature is dead | the form names the parameters the chosen methods need, per method, and refuses only those |
 | `RSK-905` | The "recommendation" boundary erodes wave by wave | the charter's non-goal is the platform's identity | the contract fact that scans payload field names and asserts the disclaimer, in every wave |
 | `RSK-906` | The document's illustrative numbers are chased as acceptance tests | wasted sessions and wrong code | recorded in the architecture record §9, and restated in `WAVE-4.5`'s criteria |
+| `RSK-907` | The pattern detector finds shapes that are not there — the updated §6 warns that automated scans flag false Cup and Handles on V-bases and illiquid names | a detector that cries pattern is worse than none | the U-shape test, the prior-uptrend requirement, the volume condition and the depth floor all refuse rather than approximate; every detection renders its geometry for a reader to check |
+| `RSK-908` | Tolerances get tuned until the pattern appears | that is how a scan becomes a story | the rule set is immutable and fingerprinted; a detection names the version it used, so a tuned set is a different, visible rule set |
 
 ---
 
-## 12. What the lead is asked to do
+## 12. Where the plan stands, and what the lead is asked to do
 
-1. Read §6 and answer `D1` and `D2`. Everything else can wait for its wave.
-2. Say whether the eight-wave shape is right, or cut `WAVE-4.8` (and possibly `WAVE-4.6`) now rather than at a close.
-3. Say whether `WI-0068` closes against PIQ 09 §1 (`D8`).
+`D1` and `D2` were answered on 2026-12-12 and recorded as `DEC-173`; the schema question (`D5`) as `DEC-174`; the
+pattern question (`D3`) as `DEC-175`, after the specification's revision. `WAVE-4.1` and `WAVE-4.2` are `DONE`, with
+`WI-0242` carried and `WI-0256` (the budget counter) blocking every fill.
 
-Until then the backlog rows stay `PROPOSED`, this stage claims no gate, and `Session: Stage-3-Wave-3.55` remains the
-last closed session.
+1. **`WAVE-4.9` is scheduled next**, on the lead's direction ("add the cup and handle method"), ahead of `WAVE-4.3`:
+   the pattern needs nothing the record does not already hold, while the authored parameters and the four calculators
+   wait on `WI-0256` and on data. `WI-0257` is the entry item.
+2. **`WI-0256` is small and unblocks everything else** — the daily budget reports 89 calls against an allowance of 10 —
+   and is the one defect worth doing before any data-dependent wave.
+3. Nothing is in progress; the backlog rows stay `PROPOSED` until a session opens at an item marked `READY`.

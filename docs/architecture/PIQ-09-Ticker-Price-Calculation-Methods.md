@@ -25,8 +25,9 @@ canonical record actually holds, and what the recorded result is allowed to say.
 | 5 | Multi-scenario range analysis | 4, 5.3 | bear / base / bull per method, then a probability-weighted composite | **computable**; the probabilities and the per-scenario parameters are *authored*, never derived |
 | 6 | Margin of safety and the maximum price | 5.4 | `composite × (1 − margin)` | **arithmetic over an authored margin**; the platform computes the multiplication and states whose numbers they are (§2) |
 | 7 | Execution tactics — single purchase, DCA, staged limit orders | 2, 5.5 | how capital is *committed* | **a plan, not an order**: allocations and price levels recorded as an intention. No broker, no order, no fill (§2) |
-| — | Technical analysis | 2 | price/volume pattern timing | **declined as a price method** by the document itself ("does not measure underlying business value"). The recorded bars and the moving-average line already exist (`WI-0102`); no indicator suite is proposed here |
-| — | Critique of commercial tools | 6 | black-box inputs, TTM bias, consensus distortion | **a labelling rule**: a provider's own target price is quoted as an external consensus figure, never as the platform's, and never enters the composite |
+| 8 | **Pattern-based analytics — the Cup and Handle** | 2, 3.5 | a U-shaped cup, a handle that retraces ⅓–½ of the cup, a breakout on heavy volume, then a projected target and a stop | **admitted as a recorded geometric description** over recorded bars: the shape's state, its measured geometry, its projections and the tolerances it was read with. It is *not* a valuation and never enters the composite (§3.9, `DEC-175`) |
+| — | Technical indicators | 2 | moving averages, volume profiles, trendlines | **declined as a price method**: the document keeps them as context, and the recorded moving-average line already exists (`WI-0102`). No indicator suite is proposed |
+| — | Critique of commercial tools | 6 | black-box inputs, TTM bias, consensus distortion, **automated pattern scanning** | **a labelling rule**: a provider's target price is quoted as an external consensus figure, never as the platform's, and an automated pattern scan is the thing §6 warns about — the platform's own detector states its tolerances, refuses a V-shaped base, and reports a state rather than a signal |
 
 The document's premise is load-bearing and is already the platform's own: *there is no reliably knowable optimal buy
 price*. Its consequence — estimate a **range**, compare it with the market, decide the acceptable downside **in
@@ -50,6 +51,7 @@ down, because "Maximum Buy Target Price" is a phrase that reads like a forbidden
 | *Estimate a spectrum of reasonable values* | arithmetic over **recorded** facts and **authored** parameters, served with its basis, its dispersion and an evidence fingerprint | a model-chosen value, a defaulted parameter, a "fair value" the platform asserts on its own authority |
 | *Maximum buy target price = composite × (1 − margin of safety)* | the multiplication of **two numbers the analyst wrote**, labelled as such, with the margin and the composite both visible on the same line | a recommendation, a rating, a direction, or the word "buy" in an imperative the platform authored |
 | *Select and execute tactical order entry* | a **staged plan** — tranche shares and price levels, or an instalment schedule — recorded as an intention the analyst acts on elsewhere | an order, a broker call, a fill, a paper ledger, a "position" |
+| *Pattern-based analytics for entry timing* (§3.5) | a **recorded geometric description**: the shape is present or absent under named tolerances, with its measured rim heights, cup depth, handle retracement, volume condition, pivot, projected target and stop distance | a "buy signal", a "breakout confirmation" in the platform's own voice, a pattern in the valuation composite, or a scan that reports shapes without its tolerances |
 | *Do not alter targets on price moves* (§5.6) | a reassessment that names **what changed** — a new period, a revised assumption, a new close — and what did not | an alert, a signal, a notification that says "act now" |
 
 Three further rules follow, and they are the ones a reviewer should check the code against:
@@ -62,6 +64,11 @@ Three further rules follow, and they are the ones a reviewer should check the co
 3. **The platform states what the number is.** Every served valuation carries its inputs' provenance (source and
    as-of date per input), the assumption-set version it used, and a statement that it is an evaluation of the
    analyst's own inputs and not investment advice.
+4. **A pattern says *when*, and never *whether*** (§3.5's own boundary rule, as updated). The detector reports a state,
+   the geometry it measured and the tolerances it read — `CupForming`, `HandleForming`, `PivotCleared`, `NotAPattern` —
+   with the same refusal vocabulary as every other read. It never produces a signal, a rating or a direction, it never
+   enters the valuation composite, and it never becomes an order. A chart pattern cannot raise a price; only the
+   analyst's authored assumptions can.
 
 **Consequence for `WI-0068`.** The open item "the stock-price prediction recommendation" has a written answer in
 PIQ 09 §1: value is a range and no optimal buy price is knowable. Whether that closes `WI-0068` is the lead's call
@@ -215,6 +222,55 @@ kind of question (`DEC-103`, `DEC-105`).
 
 ---
 
+### 3.9 Pattern-based analytics — the cup and the handle (§3.5, `DEC-175`)
+
+The specification's update adds a method that is not a valuation: it locates a **consolidation shape** in the recorded
+bars and, when the shape is present, states where the breakout would be, what it would project and where the risk would
+sit. The document's own boundary rule is the design constraint — *pattern-based signals must never replace fundamental
+valuation*: the pattern says **when**, the fundamentals say **whether**.
+
+**The geometry, measured over recorded sessions.** No indicator is computed; every quantity below is a maximum or minimum
+over a named window of bars the record already holds.
+
+| Term | Definition | Threshold | Source |
+| :--- | :--- | :--- | :--- |
+| rims (left, right) | the highest high in the first and last third of the cup window | right within **5%** of left | platform — the document says "equal recovery" |
+| cup bottom | the lowest low between the two rims | — | document |
+| cup depth | mean rim − bottom | **≥ 8%** of the rim, over **≥ 35** sessions | platform — the document gives no floor |
+| U-shape, not a V | sessions within **15%** of the bottom, inside the middle of the cup | **≥ 5** such sessions | platform — the document rejects V-shaped spikes |
+| prior uptrend | the rise into the left rim | **≥ 10%** | platform — the document requires "a prior uptrend" |
+| handle low | the lowest low after the right rim, before the pivot | retraces **⅓ to ½ of the cup depth** | **document** |
+| handle volume | mean handle volume vs the cup's last third | declining (≤ that mean) | **document** (direction); the ratio is the platform's |
+| handle length | sessions from the right rim to the pivot | **3–26** | platform |
+| pivot | the right rim's high, cleared by a close above it | — | **document** |
+| breakout volume | the clearing session's volume ÷ the 50-session average up to it | **≥ 1.40×** (+40%) | **document** |
+| projected target | pivot + cup depth | — | **document** |
+| stop distance | (pivot − handle low) ÷ pivot | **5%–8%** for the setup to be a valid one | **document** |
+
+Every tolerance the document states is the document's; every tolerance it leaves open is the **platform's own, and is
+stated as such** — held in a versioned rule set whose identity and fingerprint travel in every response. That
+distinction is the whole point of the method: an automated scan that hides its tolerances is exactly what the updated §6
+now warns against.
+
+**A state, not a signal.** Four states, each served with the measurement that produced it:
+
+* `CupForming` — rims and depth measured; no handle yet.
+* `HandleForming` — a handle inside ⅓–½ of the depth on declining volume; the pivot is not cleared.
+* `PivotCleared` — a close above the pivot on ≥ 1.40× the 50-session average volume. The document calls this a confirmed
+  breakout; the platform reports it as a fact about the recorded tape, in a field whose name says *cleared*, not *buy*.
+* `NotAPattern` — with the first condition that failed named: depth, symmetry, U-shape, prior uptrend, handle
+  retracement, handle volume, or handle length.
+
+**The projections are arithmetic, and they are not a target price.** `pivot + depth` is the document's projection; the
+platform serves it labelled as the pattern's own, beside — never instead of — the valuation's range. The stop is a
+*distance* below the pivot, never an instruction.
+
+**What it may never do.** Enter the composite (the updated §4 table does exactly that, and §9 records why the platform
+will not); raise or lower a valuation; be reported when the recorded window is too short (a named absence); or be served
+without its tolerances and its fingerprint.
+
+---
+
 ## 4. What the record already holds, and what it does not
 
 Measured against the canonical models on 2026-12-12 (file and field names are the code's).
@@ -236,6 +292,9 @@ Measured against the canonical models on 2026-12-12 (file and field names are th
 | Dividends per share (statement) | — | **absent** — no column (bar events are the only source) | — |
 | Preferred equity, intangibles | — | **absent** and not proposed as facts — authored (§3.5) | — |
 | Peer set | `SecurityIdentity.Sector`; explicit ids via `RiskCohort` | **partially held** — only for the tickers that are tracked | — |
+| Pattern geometry (rims, cup bottom, handle low, pivot) | — | **derivable** from the recorded bars (§3.9); nothing to store | derivation |
+| 50-session average volume | `TradeBar.Volume` | **derivable** from the recorded bars | derivation |
+| Pattern tolerances | — | **absent by design** — the rule set's values are the platform's own where the document is silent, versioned and echoed in every response | authored/platform rule set |
 | Growth, discount rate, terminal growth, multiple, probabilities, margin | — | **absent by design** — they are the analyst's, not the platform's | authored |
 
 **The consequence, stated plainly:** of the document's four fundamental methods, **one** (DCF) is computable from
@@ -343,6 +402,7 @@ with the commands that produced them, per the validation index's convention.
 | `POST /api/opportunities/{id}/valuation/assessment` | `Analytics.Execute` | computes and **records** the spectrum for the active set; moves no score and creates no expectation |
 | `GET /api/opportunities/{id}/valuation` | `Opportunity.Read` | the latest assessment, or a named absence saying why there is none |
 | `POST` / `GET /api/opportunities/{id}/valuation/plan` | `Thesis.Modify` / `Opportunity.Read` | the staged plan; no order is placed, and the payload says so |
+| `GET /api/opportunities/{id}/technical/cup-and-handle` | `Opportunity.Read` | the pattern's state, its measured geometry, its projections, the rule set it was read with and the reason when it is not a pattern (§3.9) |
 
 **No new capability is proposed** (`D6`): authoring is the same act as stating the thesis's own numbers
 (`Thesis.Modify`, pm/admin), computing is the analytics the analyst already holds (`Analytics.Execute`), reading is
@@ -357,6 +417,7 @@ assumptions — the same split the thesis already has.
 | :--- | :--- | :--- |
 | Thesis workbench (`/workbench/thesis/{id}`) | the full panel: the assumption form (gated on `Thesis.Modify`), the method × scenario table, the range strip, the sensitivity grid, the composite, the margin-of-safety arithmetic, the tranche ladder, the provenance footer | the thesis is where the analyst's own assumptions already live; a valuation is that thesis priced |
 | Opportunity detail (`/opportunities/{id}`) | a compact block: composite base, the maximum price at the recorded margin, the last close, and the link — or a named absence pointing at the form | the first thing a reader wants when they open a ticker |
+| The price chart (`PiqPriceChart`, TradingView candles) | the pattern drawn over the bars it was measured on: the two rims, the cup bottom, the handle, the pivot line and the projected target — only when a detection says so, and labelled with its rule set | the shape is a geometry, and a geometry belongs on the chart that drew the bars (`WAVE-4.10`) |
 | Diagnostics | one activity per authored set and per assessment (`PiqDiagnostics.BeginActivity`) | the `DEC-147` precedent; an assessment is an action with calls |
 
 No charting package is procured for this: the range strip and the sensitivity grid are tables and a hand-written SVG
@@ -374,6 +435,8 @@ palette contract (`WI-0170`).
 | Say "buy", "sell", "target", "recommendation" or a rating in its own voice | the charter's non-goal | a contract fact asserts the payload exposes no such field and that the disclaimer field is present |
 | Enter an order, hold a position, simulate a fill | not this system's job; a backtest already exists for replay questions | no route, no table, and the plan payload says so |
 | Present a provider's consensus target as its own | PIQ 09 §6's critique | the external figure is labelled and excluded from the composite |
+| Call a chart pattern a signal, a confirmation or a recommendation | the updated §3.5 says *when*, the fundamentals say *whether*; the charter forbids the rest (`DEC-111`) | the detector serves a **state** and its geometry; a contract fact asserts no field is named signal, buy, breakout-confirmation or recommendation |
+| Let a pattern move a valuation | a shape cannot raise a price; only the analyst's authored assumptions can | the pattern route and the composite read different services; a unit fact asserts the composite never reads a pattern |
 | Rewrite a recorded assessment | a value must stay reproducible | the assessment is immutable; a re-run writes a new row |
 
 ---
@@ -391,6 +454,14 @@ Recorded so that the first session does not treat the document's numbers as acce
 2. **The sensitivity claim is a claim.** "±1% discount rate or ±0.5% terminal growth changes the value by 20% to 30%"
    is not a property of the formula; it is a property of a particular input set. The platform measures the grid (§3.2)
    and reports it.
+3. **The updated §4 puts a timing pivot in a valuation table.** The new row reads *"Pattern-Based Technical Pivot
+   (Cup & Handle) | $78.00 (Handle Base) | $98.00 (Handle Pivot) | $120.00 (Pattern Projection)"* — three **price
+   levels**, in the columns the four valuation methods use for **estimated values**. Its geometry is internally
+   consistent (rim 98, cup bottom ~76, so depth 22 and target 98 + 22 = 120), which is exactly why a reader could
+   mistake it for a fifth valuation. It is not one: it is the shape's own arithmetic. The platform serves it beside the
+   spectrum and never inside it, which also means its row cannot be used to reconcile the composite — with five rows the
+   means would be 71.25 / 90.00 / 108.75 for the four methods and 72.60 / 91.60 / 111.00 including the pivot, against
+   the stated 72.50 / 97.50 / 122.50, so the unreconciled table stays unreconciled.
 
 Neither defect blocks anything. Both are the reason the acceptance criteria are written as *"the recorded number is
 reproducible from the recorded inputs"* rather than *"the number matches PIQ 09"*.
@@ -416,6 +487,9 @@ the only one in use). They exist so a closure record can name the requirement a 
 | §5.5 execution tactics | staged plan, DCA | `REQ-910`; `WAVE-4.6` |
 | §5.6 reassessment | on assumptions, not price | `REQ-911`; `WAVE-4.8` |
 | §6 commercial tools | external labelling, TTM bias | `REQ-912`; `WAVE-4.1`, `WAVE-4.8` |
+| §2, §3.5 pattern-based analytics | the cup and the handle as a recorded geometry, with its tolerances | `REQ-913`; `WAVE-4.9` |
+| §3.5 pivot, projection, stop | the breakout pivot, the projected target and the stop distance | `REQ-914`; `WAVE-4.9` |
+| §3.5 boundary rule, §5 step 5 | the pattern says when, never whether; it never enters the composite | `REQ-915`; `WAVE-4.9`, `WAVE-4.10` |
 
 ---
 
@@ -425,13 +499,14 @@ the only one in use). They exist so a closure record can name the requirement a 
 | :--- | :--- | :--- |
 | `D1` | Does the platform compute a *maximum buy price* and a staged plan, as the arithmetic of the analyst's own inputs and parameters? | yes, with the labels in §2; this is the one decision nothing else can proceed without |
 | `D2` | Is PIQ 09 a new **Stage 4** (`WAVE-4.1`…`4.8`, `EPIC-401`…`406`)? | yes — Stage 3's roadmap is exhausted and PIQ 09 is a new source specification |
-| `D3` | Is technical analysis out of the chart, as the document's own §2 argues? | yes — no indicator suite; the recorded moving-average line already exists |
+| `D3` | Is technical analysis out of the chart, as the document's *original* §2 argued? | **superseded by `DEC-175`**: the updated document admits **pattern-based analytics** (the Cup and Handle) with a boundary rule, and keeps **technical indicators** as context only. The detector is in scope; the indicator suite is not |
 | `D4` | What is the peer cohort, and the minimum? | the tracked tickers in the same sector/industry, minimum 3, dispersion always stated |
 | `D5` | Do the seven nullable statement columns land (a `Significant` change: ADR + migration)? | yes, or three of four methods stay unassessable by construction |
 | `D6` | Which capabilities? | reuse `Thesis.Modify` to author, `Analytics.Execute` to compute, `Opportunity.Read` to read; no new capability |
 | `D7` | Equal method weights, or authored ones? | equal in v1, stated in the rationale; authored weights are a later item |
 | `D8` | Does PIQ 09 §1 close `WI-0068`? | yes — the recommendation it was waiting for is "a range, never a point" |
 | `D9` | Is a synthetic ledger with fills in scope? | no — PIQ 09 asks for a plan, and the backtest already replays fills |
+| `D10` | What are the pattern's tolerances, where the document gives none — authored by the analyst, or stated by the platform? | **the platform states them**, in a versioned rule set whose identity and fingerprint travel in every response; the document's own figures are used wherever it gives one, and every other value is labelled as the platform's. The analyst may override any tolerance, and the response records the values used |
 
 Each accepted decision is recorded in `docs/handoff/decisions-log.md` before the code it governs. The same table, with
 the wave each belongs to, is `docs/handoff/Stage-4-Valuation-Kickoff.md` §6 — that file is the authority for the
