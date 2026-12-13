@@ -154,8 +154,7 @@ public static class TickerGroupEndpoints
             : Results.Problem(title: "The group was refused", detail: result.Problem, statusCode: result.StatusCode)
         : Results.Json(result.Group, statusCode: result.StatusCode);
 
-    private static string Actor(HttpContext http) =>
-        http.User.Identity?.Name is { Length: > 0 } name ? name : "unknown principal";
+    private static string Actor(HttpContext http) => http.User.ToSecurityPrincipal().Name;
 }
 
 /// <summary>The body of a create or rename request.</summary>

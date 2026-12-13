@@ -196,6 +196,10 @@ app.MapPiqValuationEndpoints();
 // work with a group instead of the whole store. Opportunity.Read to read, Opportunity.Update to write (D13).
 app.MapPiqTickerGroupEndpoints();
 
+// The panel registry (WAVE-4.17): a main panel's state is recorded, not decided by markup, so a panel can be written in the
+// open and promoted without a deployment. Read under Opportunity.Read; the change needs Administration.Manage.
+app.MapPiqPanelEndpoints();
+
 // The SPA fallback (WAVE-3.3-Refinement, DEC-124): a navigation path the API does not own answers the bundle's
 // index.html, while an unmatched path under /api stays a JSON 404. Mapped last, so it never shadows a real route.
 app.MapPiqClientFallback();

@@ -4,6 +4,7 @@ using PIQ.Application.Analytics;
 using PIQ.Application.Financials;
 using PIQ.Application.Memory;
 using PIQ.Application.Opportunities;
+using PIQ.Application.Panels;
 using PIQ.Application.Scheduling;
 using PIQ.Application.Search;
 using PIQ.Application.Thesis;
@@ -62,6 +63,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IMoifCalibrationService, MoifCalibrationService>();
         services.TryAddScoped<IValuationInputService, ValuationInputService>();
         services.TryAddScoped<ITickerGroupService, TickerGroupService>();
+        services.TryAddScoped<IPanelRegistryService, PanelRegistryService>();
 
         return services;
     }

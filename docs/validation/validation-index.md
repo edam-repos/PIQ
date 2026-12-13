@@ -4369,3 +4369,27 @@ owns an empty thesis from onboarding, so "no thesis" was never the case for a vi
 * **An empty group plans nothing** — the schedule answers with no entries rather than refusing, which is the truthful
   answer for a group no ticker joined.
 * **The schedule modal's own copy does not yet name the scope**; it shows the counts the scoped read returned.
+
+---
+
+## WAVE-4.17 · Work Items `WI-0274`, `WI-0275` (validated 2026-12-13)
+
+| Claim | Evidence |
+| :--- | :--- |
+| A panel carries a stable key, unique and non-empty | `PiqPanelCatalog.Registered` (six panels, keyed `area.name`); unit `EveryPanelCarriesAUniqueNonEmptyKey` asserts uniqueness, non-emptiness, the `.` and the area prefix |
+| An unregistered key composes nothing | unit `AnUnregisteredKeyResolvesToNothing`: `Find` answers `null` for an unknown key, `null` and whitespace — there is no descriptor to compose a panel with |
+| The gate fails closed | unit theory `TheGateFailsClosed`: visible → everyone; draft → administrator only; unrecognised state → treated as draft; **retired → nobody, not even the administrator**; unknown key → nothing |
+| The state is recorded, not decided by markup | `PanelRegistrations` (key is the primary key) with state, `PreviousState`, principal, instant and reason; migration `20261213195106_WAVE417_PanelRegistry` applied on the host instance **and** the hosted store |
+| Promotion and demotion are audited acts | live: `POST /api/panels/opportunities.groups/state` → `Visible`, recorded by **`Development Administrator`** at 14:56:12 with its reason; a promotion without a reason answers **400** |
+| Only the administrator may promote | live: the portfolio manager's attempt answers **403**; its read of the registry answers **200** |
+| A retired panel reads as such and is offered nowhere | live: `Retired` recorded; the gate answers `false` for it regardless of reader |
+| Gates | Release **0/0**; unit **894 → 904**; integration **207 / 0**; seam **7**; migration **13** |
+
+### Limits
+
+* **The gate is not yet wired into the pages.** The catalog, the rule and the audited promotion exist and are tested, but
+  no page composes through `PiqPanelCatalog.IsRenderable` yet — so today a draft panel is still rendered. That is the one
+  remaining half, registered as `WI-0284` rather than claimed.
+* **The registry is read-only from the UI**: promotion is an API act (`Administration.Manage`) with no panel-management
+  screen; `D15` makes the administrator and developer the same principal.
+* **A panel with no row is a draft by convention**, which is what lets a build ship a panel before anyone promotes it.

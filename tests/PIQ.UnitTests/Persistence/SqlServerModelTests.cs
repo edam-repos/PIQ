@@ -91,9 +91,18 @@ public sealed class SqlServerModelTests
         var root = model.FindEntityType(typeof(PIQ.Domain.Models.OpportunityItem));
         Assert.NotNull(root);
 
+        // The platform has a small number of roots besides the opportunity aggregate: the analyst's ticker groups
+        // (WAVE-4.15) and the panel registry (WAVE-4.17) are organisational records with no owning aggregate, so the
+        // rule "every entity belongs to a root" is stated as "every entity belongs to one of these roots".
+        var otherRoots = new[]
+        {
+            typeof(PIQ.Domain.Models.TickerGroup),
+            typeof(PIQ.Domain.Models.PanelRegistration),
+        };
+
         foreach (var entityType in model.GetEntityTypes())
         {
-            if (entityType == root)
+            if (entityType == root || otherRoots.Contains(entityType.ClrType))
             {
                 continue;
             }

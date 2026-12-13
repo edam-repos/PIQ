@@ -963,6 +963,45 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.ToTable("OptionContracts", (string)null);
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.PanelRegistration", b =>
+                {
+                    b.Property<string>("PanelKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int?>("PreviousState")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("State")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.HasKey("PanelKey");
+
+                    b.ToTable("PanelRegistrations", (string)null);
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.PerformanceRecord", b =>
                 {
                     b.Property<Guid>("Id")

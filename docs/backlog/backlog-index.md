@@ -204,7 +204,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.15` | The Groups | `EPIC-105` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.16` | The Group Editor and Its Consumers | `EPIC-111`, `EPIC-105` | 2 | `PROPOSED` |
-| **Stage 4** | `WAVE-4.17` | The Panel Registry | `EPIC-111` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.17` | The Panel Registry | `EPIC-111` | 2 | `DONE` |
 
 ---
 
@@ -4142,7 +4142,7 @@ in from `WAVE-4.2`, which is where the derivation opens). **`Significant`**: a n
 *Focus*: PIQ 09's parameters belong to the analyst, not the platform. This wave records them as an immutable, versioned
 set with an author and a reason — the `MoifWeightSet` posture (`DEC-115`) — and proves every refusal. **No defaults, no
 inference, no new capability** (`D6`).
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4255,7 +4255,7 @@ method** — the assessment route in `WAVE-4.5` serves them together.
 new recorded assessment table and a migration.
 *Focus*: PIQ 09 §4's three cases as a recorded spectrum and a probability-weighted composite, and the immutable row
 that makes the number reproducible from its own inputs. **The assessment moves no score and creates no expectation.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4300,7 +4300,7 @@ tranche ladder and the instalment plan — with the charter boundary written int
 document moved Step 5**: §5.5 is now *pattern-based entry timing* (delivered in `WAVE-4.9`/`WAVE-4.10`), and the
 execution tactics survive as §2's methods only, no longer as the workflow's step. **No order, no broker, no fill, no
 position** (`D9`).
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4343,7 +4343,7 @@ position** (`D9`).
 *Focus*: the panels where PIQ 09's table actually reads — the thesis workbench and the opportunity detail page — and
 the render evidence that proves they paint. **No package; the range strip is a hand-written SVG over the theme tokens**
 (`DEC-063`, `DEC-132`).
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4382,7 +4382,7 @@ be dropped without breaking a predecessor.
 *Focus*: PIQ 09 §5.6 — reassess on assumption changes, not price moves — made possible by comparing two recorded
 answers, and §6's critique applied to the platform itself: a third-party figure stays external. **No notification, no
 alert, no signal.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4421,7 +4421,7 @@ updated PIQ 09 §3.5 defines them and supersedes the plan's `D3`. Entry item `WI
 *Focus*: the specification's update adds a method that is not a valuation. This wave measures the shape over recorded
 bars and reports a **state**, its geometry and its projections — every tolerance named, the document's own wherever it
 gives one and the platform's wherever it does not. **No schema, no provider call, no package, no new capability.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4478,7 +4478,7 @@ gives one and the platform's wherever it does not. **No schema, no provider call
 *Focus*: draw the geometry on the price chart that already renders the bars — the two rims, the cup bottom, the handle,
   the pivot line and the projected target — only when a detection says so. **No package, no client-side arithmetic**
   (`DEC-035`).
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4505,7 +4505,7 @@ gives one and the platform's wherever it does not. **No schema, no provider call
 multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change), plus
 the block an analyst acts on next (moving-average distance, RSI, the three discount tiers and their allocation shares).
 **No client-side arithmetic** (`DEC-035`), no chart package, no new capability.
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4548,7 +4548,7 @@ is produced** — the platform ships no spreadsheet package today, so the export
 detail.
 *Focus*: a reader who wants Excel gets the recorded assessment in the sample workbook's six-sheet shape, with every number
 traceable to what the platform served. **No new runtime dependency without sign-off.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4710,7 +4710,7 @@ easy to read layout but this is not managed all around and it should be."* Entry
 **geometrically** rather than by eye. The audit already found the cause: `.piq-actions` is used in two pages and defined
 in **no** rule, so a cluster inherits whatever `gap` its parent happens to carry — `0.35rem` in one panel, `0.85rem` in
 another, nothing where the buttons are plain inline elements. **No package, no new component.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -4884,6 +4884,18 @@ validated 2026-12-13 (validation: `docs/validation/validation-index.md`). Releas
 
 ---
 
+
+### `WI-0284` — The pages compose through the gate
+
+* *Description*: `WAVE-4.17` built the registry, the catalog and the rule, but no page asks it yet, so a draft panel still
+  renders. The pages must read `/api/panels`, resolve each panel's key through `PiqPanelCatalog.IsRenderable`, and compose
+  nothing — not even call its read — when the gate says no.
+* *Acceptance Criteria*: every main panel is wrapped in a gate component that resolves its key against the catalog and the
+  recorded state; a draft is absent from the DOM for a non-administrator and its read is not called (asserted by the render
+  gate, which counts both); a promoted panel appears without a deployment; a retired panel appears for nobody; the render
+  gate asserts all three states on the two pages that carry panels.
+* *Status*: `PROPOSED`
+
 ### WAVE-4.17: The Panel Registry (`EPIC-111`)
 
 *Session Context*: `Session: Stage-4-Wave-4.17` — opened on the lead's direction (2026-12-13): *"all shown main panels
@@ -4895,12 +4907,12 @@ registry, so `DEC-178` comes first.
 a deployment and without a per-user matrix. **A panel is a DI item, not a block of markup**: it is registered with the
 container and carries its state, so an unregistered or inactive panel has no instance to render at all — the gate fails
 closed rather than trusting a page to check a table. **No new page, no new capability unless `D15` says otherwise.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0274` | `P2` | The registry: a stable key per panel, a recorded state, and the promotion audit | `PROPOSED` |
-| `WI-0275` | `P2` | The gate: a draft is not rendered, its read is not called, and the promotion is an audited act | `PROPOSED` |
+| `WI-0274` | `P2` | The registry: a stable key per panel, a recorded state, and the promotion audit | `DONE` |
+| `WI-0275` | `P2` | The gate: a draft is not rendered, its read is not called, and the promotion is an audited act | `DONE` |
 
 ### `WI-0274` — The registry: a stable key per panel, a recorded state, and the promotion audit
 

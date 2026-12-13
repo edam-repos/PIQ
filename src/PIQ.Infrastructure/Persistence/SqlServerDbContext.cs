@@ -24,6 +24,9 @@ public class SqlServerDbContext : DbContext
     /// <summary>The analyst's ticker groups (WAVE-4.15, WI-0270).</summary>
     public DbSet<TickerGroup> TickerGroups => Set<TickerGroup>();
 
+    /// <summary>Each main panel's recorded state (WAVE-4.17, WI-0274).</summary>
+    public DbSet<PanelRegistration> PanelRegistrations => Set<PanelRegistration>();
+
     /// <summary>The membership of tracked tickers in those groups.</summary>
     public DbSet<TickerGroupMember> TickerGroupMembers => Set<TickerGroupMember>();
 
