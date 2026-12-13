@@ -202,7 +202,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.13` | Only What Exists | `EPIC-105`, `EPIC-111` | 4 | `DONE` |
 | **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 | `PROPOSED` |
-| **Stage 4** | `WAVE-4.15` | The Groups | `EPIC-105` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.15` | The Groups | `EPIC-105` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.16` | The Group Editor and Its Consumers | `EPIC-111`, `EPIC-105` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.17` | The Panel Registry | `EPIC-111` | 2 | `PROPOSED` |
 
@@ -3817,7 +3817,7 @@ Every wave and every item is `PROPOSED`; no gate has been claimed and no code, s
 | `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `PROPOSED` |
 | `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | **One** server-side visibility predicate — a real ticker shape, not the platform fixture, an identity that resolved — applied to every read that lists or addresses an opportunity, so no user-facing surface ever shows a row that is not a useful security | `DONE` |
 | `WAVE-4.14` | `EPIC-111` | The Space Between Controls | One rule for the space between controls that follow one another, applied to every panel and asserted geometrically by the render check — today `.piq-actions` is used twice and defined nowhere, so each cluster inherits whatever gap its parent happens to have | `PROPOSED` |
-| `WAVE-4.15` | `EPIC-105` | The Groups | A named set of tracked tickers, many-to-many, with an active / inactive / retired state and an audit — so a reader can work with a group instead of the whole store | `PROPOSED` |
+| `WAVE-4.15` | `EPIC-105` | The Groups | A named set of tracked tickers, many-to-many, with an active / inactive / retired state and an audit — so a reader can work with a group instead of the whole store | `DONE` |
 | `WAVE-4.16` | `EPIC-111`, `EPIC-105` | The Group Editor and Its Consumers | The editor as an **icon and a modal** — never a panel competing with the work — and the reads that take a group: the list, the fill schedule, the board and the cohorts | `PROPOSED` |
 | `WAVE-4.17` | `EPIC-111` | The Panel Registry | Every main panel carries a stable key and a recorded state — `Draft`, `Visible`, `Retired` — so a panel under construction is seen by admin and dev only, and promoting it to general use is an audited act rather than a deployment | `PROPOSED` |
 
@@ -4787,12 +4787,15 @@ allocated `WI-0269`. **`Significant`**: a new aggregate and a migration (`DEC-17
 *Focus*: a **group** is a named set of tracked tickers — many-to-many, with a state and an audit — so a reader can work
 with "the four I follow" instead of the whole store. It is **not** a portfolio (`DEC-106` stands): no positions, no
 weights, no capital. **No provider call, no capability of its own unless `D13` says otherwise.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0270` and `WI-0271` complete and validated 2026-12-13 (validation:
+`docs/validation/validation-index.md`; decision: `DEC-177`). Release **0 warnings / 0 errors**; unit **894 / 0**;
+integration **204 → 207**; seam **7**; migration **11** applied on the host instance **and** on the hosted store. **The
+editor is `WAVE-4.16`**: until it lands a group is reachable by API only.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0270` | `P2` | The group record: a name, its members, its state and its audit | `PROPOSED` |
-| `WI-0271` | `P3` | The group routes, and the lifecycle they enforce | `PROPOSED` |
+| `WI-0270` | `P2` | The group record: a name, its members, its state and its audit | `DONE` |
+| `WI-0271` | `P3` | The group routes, and the lifecycle they enforce | `DONE` |
 
 ### `WI-0270` — The group record: a name, its members, its state and its audit
 

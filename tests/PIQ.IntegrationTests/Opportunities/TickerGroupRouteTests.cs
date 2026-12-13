@@ -1,0 +1,156 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using PIQ.Application.Opportunities;
+using PIQ.IntegrationTests.Security;
+using PIQ.IntegrationTests.Support;
+
+namespace PIQ.IntegrationTests.Opportunities;
+
+/// <summary>
+/// Proves <c>WAVE-4.15</c> over HTTP: a group is created, named uniquely, filled with tracked tickers, moved through its
+/// lifecycle, refused when retired, and restored to the state it held before (<c>WI-0270</c>, <c>WI-0271</c>).
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class TickerGroupRouteTests : IClassFixture<PiqWebApplicationFactory>
+{
+    private static readonly JsonSerializerOptions Options = CreateOptions();
+
+    private readonly PiqWebApplicationFactory _factory;
+
+    /// <summary>Creates the suite.</summary>
+    /// <param name="factory">Host with the production persistence wiring.</param>
+    public TickerGroupRouteTests(PiqWebApplicationFactory factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        _factory = factory;
+    }
+
+    [Fact]
+    public async Task AGroupIsCreatedNamedUniquelyAndFilledWithTrackedTickers()
+    {
+        var name = UniqueName();
+        using var client = await PmAsync();
+
+        var created = await client.PostAsJsonAsync("/api/ticker-groups", new { name, description = "the four I follow" });
+        var body = await created.Content.ReadAsStringAsync();
+        Assert.True(created.StatusCode == HttpStatusCode.Created, $"{(int)created.StatusCode}: {body}");
+
+        var group = JsonSerializer.Deserialize<TickerGroupView>(body, Options);
+        Assert.NotNull(group);
+        Assert.Equal(name, group!.Name);
+        Assert.Equal("Active", group.State);
+        Assert.Empty(group.MemberOpportunityIds);
+
+        // The name is unique case-insensitively.
+        var duplicate = await client.PostAsJsonAsync("/api/ticker-groups", new { name = name.ToUpperInvariant() });
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Contains(name, await duplicate.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        // A tracked ticker joins it, and joining twice is one membership.
+        var first = await FirstVisibleAsync(client);
+        var added = await client.PostAsJsonAsync($"/api/ticker-groups/{group.GroupId}/members", new { opportunityId = first });
+        Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+
+        var again = await client.PostAsJsonAsync($"/api/ticker-groups/{group.GroupId}/members", new { opportunityId = first });
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+
+        var read = await client.GetFromJsonAsync<TickerGroupView>($"/api/ticker-groups/{group.GroupId}", Options);
+        Assert.NotNull(read);
+        Assert.Single(read!.MemberOpportunityIds);
+
+        await client.DeleteAsync($"/api/ticker-groups/{group.GroupId}/members/{first}");
+        var emptied = await client.GetFromJsonAsync<TickerGroupView>($"/api/ticker-groups/{group.GroupId}", Options);
+        Assert.Empty(emptied!.MemberOpportunityIds);
+    }
+
+    [Fact]
+    public async Task ARetiredGroupIsReadOnlyUntilItIsRestoredToWhereItWas()
+    {
+        var name = UniqueName();
+        using var client = await PmAsync();
+
+        var created = await client.PostAsJsonAsync("/api/ticker-groups", new { name });
+        var group = JsonSerializer.Deserialize<TickerGroupView>(await created.Content.ReadAsStringAsync(), Options);
+        Assert.NotNull(group);
+
+        // Inactive first, so the restore has a state to return to.
+        var inactive = await client.PostAsJsonAsync(
+            $"/api/ticker-groups/{group!.GroupId}/state",
+            new { state = "Inactive" });
+        Assert.Equal(HttpStatusCode.OK, inactive.StatusCode);
+
+        // Retiring needs a reason.
+        var noReason = await client.PostAsJsonAsync(
+            $"/api/ticker-groups/{group.GroupId}/state",
+            new { state = "Retired" });
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+
+        var retired = await client.PostAsJsonAsync(
+            $"/api/ticker-groups/{group.GroupId}/state",
+            new { state = "Retired", reason = "the thesis closed" });
+        Assert.Equal(HttpStatusCode.OK, retired.StatusCode);
+
+        var retiredGroup = JsonSerializer.Deserialize<TickerGroupView>(await retired.Content.ReadAsStringAsync(), Options);
+        Assert.Equal("Retired", retiredGroup!.State);
+        Assert.Equal("the thesis closed", retiredGroup.RetiredReason);
+
+        // A write against a retired group answers 409 naming the state.
+        var rename = await client.PutAsJsonAsync($"/api/ticker-groups/{group.GroupId}", new { name = $"{name}-renamed" });
+        Assert.Equal(HttpStatusCode.Conflict, rename.StatusCode);
+        Assert.Contains("retired", await rename.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        // Retired groups leave the default list and come back with the flag.
+        var listed = await client.GetFromJsonAsync<TickerGroupView[]>("/api/ticker-groups?includeRetired=true", Options);
+        Assert.Contains(listed!, entry => entry.GroupId == group.GroupId);
+
+        // Restoring returns it to the state it held before it was retired.
+        var restored = await client.PostAsJsonAsync(
+            $"/api/ticker-groups/{group.GroupId}/state",
+            new { state = "Active" });
+        var restoredGroup = JsonSerializer.Deserialize<TickerGroupView>(await restored.Content.ReadAsStringAsync(), Options);
+        Assert.Equal("Inactive", restoredGroup!.State);
+        Assert.Null(restoredGroup.RetiredReason);
+    }
+
+    [Fact]
+    public async Task AnAnalystReadsGroupsAndCannotWriteThem()
+    {
+        using var reader = await CanonicalSeed.CreateAuthenticatedClientAsync(
+            _factory,
+            PiqWebApplicationFactory.AnalystUserName,
+            PiqWebApplicationFactory.AnalystPassword);
+
+        var listed = await reader.GetAsync("/api/ticker-groups");
+        Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+
+        var refused = await reader.PostAsJsonAsync("/api/ticker-groups", new { name = UniqueName() });
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+    }
+
+    private static string UniqueName() => $"Groups {Guid.NewGuid():N}"[..20];
+
+    private static async Task<Guid> FirstVisibleAsync(HttpClient client)
+    {
+        var page = await client.GetFromJsonAsync<PIQ.Application.Opportunities.OpportunityPageModel>(
+            "/api/opportunities?take=1",
+            Options);
+
+        return page!.Items[0].OpportunityId;
+    }
+
+    private Task<HttpClient> PmAsync() =>
+        CanonicalSeed.CreateAuthenticatedClientAsync(
+            _factory,
+            PiqWebApplicationFactory.PortfolioManagerUserName,
+            PiqWebApplicationFactory.PortfolioManagerPassword);
+
+    private static JsonSerializerOptions CreateOptions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter());
+
+        return options;
+    }
+}

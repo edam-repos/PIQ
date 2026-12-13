@@ -192,6 +192,10 @@ app.MapPiqForecastVarianceEndpoints();
 // no provider, no parameter, no migration.
 app.MapPiqValuationEndpoints();
 
+// The analyst's ticker groups (WAVE-4.15, WI-0270/WI-0271): named sets of tracked tickers with a lifecycle, so a reader can
+// work with a group instead of the whole store. Opportunity.Read to read, Opportunity.Update to write (D13).
+app.MapPiqTickerGroupEndpoints();
+
 // The SPA fallback (WAVE-3.3-Refinement, DEC-124): a navigation path the API does not own answers the bundle's
 // index.html, while an unmatched path under /api stays a JSON 404. Mapped last, so it never shadows a real route.
 app.MapPiqClientFallback();

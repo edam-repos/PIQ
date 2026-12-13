@@ -1216,6 +1216,83 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.ToTable("ThesisLifecycleTransitions", (string)null);
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.TickerGroup", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int?>("PreviousState")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RetiredReason")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("State")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("StateChangedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("StateChangedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("GroupId");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TickerGroups_Name");
+
+                    b.ToTable("TickerGroups", (string)null);
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.TickerGroupMember", b =>
+                {
+                    b.Property<Guid>("TickerGroupMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("AddedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TickerGroupMemberId");
+
+                    b.HasIndex("GroupId", "OpportunityId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TickerGroupMembers_Group_Opportunity");
+
+                    b.ToTable("TickerGroupMembers", (string)null);
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.TradeBar", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2015,6 +2092,15 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.TickerGroupMember", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.TickerGroup", null)
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.TradeBar", b =>
                 {
                     b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
@@ -2055,6 +2141,11 @@ namespace PIQ.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Thesis")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.TickerGroup", b =>
+                {
+                    b.Navigation("Members");
                 });
 #pragma warning restore 612, 618
         }

@@ -3949,3 +3949,27 @@ current or deferred — planned **0** with no provider call.
 **Rationale.** "Harmless redelivery" and "the row can never learn a fact" are not the same promise. The first is about duplicates; the second is a silent, permanent gap. Re-applying identical values is a no-op the database already knows how to do.
 
 **Consequences.** A statement re-read now fills columns added since the row was written — proved live: `AMZN` went from no balance-sheet facts to total assets **1 243 390 M**, debt **179 952 M**, cash **55 783 M**, D&A **79 353 M** and shares **10 811 M**, which is what made enterprise value (**2 852 757 M**) and EBITDA (**183 719 M**) computable at all. The cost is a re-write of the row on every redelivery rather than a skip; ingestion is a scheduled, low-frequency path, and the provenance ledger is unchanged.
+
+### DEC-177 — A ticker group is a named set of tracked tickers with a lifecycle, not a portfolio
+
+*Date*: 2026-12-13 (`WAVE-4.15`) · *Status*: Accepted (Level-1 direction, human lead — "I asked for a way to build ticker groups"; the `go` that opened `WAVE-4.15`)
+
+**Context.** Nothing in the platform let a reader work with a subset of the tracked tickers: a cohort existed only as a
+transient list of ids in a query string (`RiskCohort`, 2–10 ids), and the list, the fill schedule and the board all
+operated on the whole store. The lead asked for groups — a ticker in one or more groups, a group active or inactive, a
+group retired when no longer needed — and for the editor to be an icon and a modal rather than a panel.
+
+**Decision.** A `TickerGroup` is a named set of tracked tickers: a name unique case-insensitively (1–64 characters), a
+description, a lifecycle (`Active`, `Inactive`, `Retired`), the author and instant of its creation, and the principal and
+reason of its last state change. Membership is a join row unique per group and opportunity, so one ticker sits in many
+groups and a group holds many, but never the same ticker twice. Retiring requires a reason and makes the group read-only;
+**restoring returns it to the state it held before it was retired** (`PreviousState`), and the reason is cleared. Writes
+need `Opportunity.Update` (`D13`); reads need `Opportunity.Read`. A member must be a security a reader could see
+(`WAVE-4.13`), so a group cannot collect rows no one may open.
+
+**A group is not a portfolio.** It has no positions, no weights and no capital; `DEC-106` stands. It names tickers so a
+reader can scope their work, and nothing here prices or executes anything.
+
+**Consequences.** Two tables and a migration (`20261213192256_WAVE415_TickerGroups`, applied on the host instance and on the
+hosted store), seven routes under `/api/ticker-groups`, and `ITickerGroupService` behind them. The editor and the reads that
+take a group are `WAVE-4.16` (`WI-0272`, `WI-0273`); until they land, a group is reachable by API only.

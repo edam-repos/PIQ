@@ -21,6 +21,12 @@ public class SqlServerDbContext : DbContext
     /// <summary>Canonical opportunity aggregate roots.</summary>
     public DbSet<OpportunityItem> Opportunities => Set<OpportunityItem>();
 
+    /// <summary>The analyst's ticker groups (WAVE-4.15, WI-0270).</summary>
+    public DbSet<TickerGroup> TickerGroups => Set<TickerGroup>();
+
+    /// <summary>The membership of tracked tickers in those groups.</summary>
+    public DbSet<TickerGroupMember> TickerGroupMembers => Set<TickerGroupMember>();
+
     /// <summary>Living investment theses (one per opportunity).</summary>
     public DbSet<InvestmentThesis> Theses => Set<InvestmentThesis>();
 

@@ -4276,3 +4276,30 @@ The gate drives every data page from one opportunity. It used the platform fixtu
 (`?take=1`), `tools/Seed-RenderFixture.ps1` seeds that subject's bars, attribution and contracts (`-Symbol` defaults to
 `AAPL`), and the workbench thesis is given its assumption when the subject's thesis carries none — every tracked ticker
 owns an empty thesis from onboarding, so "no thesis" was never the case for a visible subject.
+
+---
+
+## WAVE-4.15 · Work Items `WI-0270`, `WI-0271` (validated 2026-12-13)
+
+| Claim | Evidence |
+| :--- | :--- |
+| A group is created with a name, a description and an active state | live: `POST /api/ticker-groups` → **201**, `name="Banks 78092"`, `state=Active` |
+| The name is unique case-insensitively | integration `AGroupIsCreatedNamedUniquelyAndFilledWithTrackedTickers`: a second create with the name upper-cased answers **409** and names it; live probe agrees |
+| One ticker sits in many groups, a group holds many, and adding twice is one membership | integration: two add requests for the same ticker, `MemberOpportunityIds` has **one**; live probe: `AAPL` and `AMZN` in one group, `members: 2` |
+| A member must be a security a reader could see | service refuses with **404** and the reason when `OpportunityVisibility` hides the row |
+| Retiring needs a reason and makes the group read-only | integration: **400** without a reason, **200** with one; a rename afterwards answers **409** naming the state; live probe agrees |
+| Restoring returns the state it held before | integration: retired from `Inactive`, restored → **`Inactive`**; live probe: retired from `Active`, restored → **`Active`** |
+| Retired groups leave the list and come back with the flag | integration: `?includeRetired=true` contains it |
+| An analyst reads and cannot write | integration: `GET` **200**, `POST` **403** |
+| The schema lands | migration `20261213192256_WAVE415_TickerGroups` applied on the host instance and on the hosted store (**11** in both) |
+| Gates | Release **0/0**; unit **894 / 0**; integration **204 → 207**; seam **7** |
+
+### Limits
+
+* **The editor is not built.** `WAVE-4.16` (`WI-0272`, `WI-0273`) is the icon, the modal and the reads that take a group;
+  until it lands a group is reachable by API only, which is why the answer to "where do I find it" is still "nowhere in the
+  UI".
+* **The image was not rebuilt** for these routes; the hosted container still serves `3.3.79`, which predates them. The
+  probe ran on a locally started API against the hosted store.
+* **A group is not scoped yet**: the list, the schedule and the board do not accept a `groupId` (`WI-0272`), so the only
+  thing a group does today is exist and be maintained.
