@@ -4,7 +4,7 @@
 sessions — approve the migration too"), recorded as `DEC-173` and `DEC-174`; **`WAVE-4.1` is `DONE`** (closure:
 `docs/handoff/Wave-4-1.md`), and `WAVE-4.2` opens at `WI-0241` (`READY`).
 **Source**: `docs/overview/PIQ 09 Ticker Price Calculation Methods.docx` · **Design**: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`
-**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.16` · item range `WI-0239` … `WI-0273` (35 items, 2 of them
+**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.17` · item range `WI-0239` … `WI-0275` (37 items, 2 of them
 carried)
 **Updated 2026-12-12** for the PIQ 09 revision: §3.5 *Pattern-Based Analytics (Cup and Handle)* is added, matrix and
 workflow Step 5 are rewritten, and `DEC-175` admits the pattern as a recorded geometry (`WAVE-4.9`/`WAVE-4.10`).
@@ -194,6 +194,7 @@ decision carrying both). The rest are accepted at the wave open they belong to.
 | `D12` | How is the workbook produced, given the platform ships no spreadsheet package? | **a CSV export** first (no dependency), assembled by the reader; a package (`ClosedXML` or Python `XlsxWriter`) only on a separate sign-off | `WAVE-4.12` |
 | `D13` | Who may create and edit a group, given the analyst is read-mostly? | **`Opportunity.Update`** (pm/admin): a group is shared organizational data, not a browser preference. An analyst reads groups, and the editor names the capability instead of offering a button the server refuses. A **personal, owner-scoped** model would need an ownership column and its own decision | `WAVE-4.15` |
 | `D14` | Is retirement reversible? | **yes** — retire keeps the membership and the reason for the record, takes the group out of every selector, and a restore returns it to its previous state (the archive posture, `DEC-146`) | `WAVE-4.15` |
+| `D15` | Is "dev" a separate identity, or does `Administration.Manage` cover both? | **admin covers both** for now: promotion is an administrator act. A `Development.Manage` capability would be its own decision and its own column | `WAVE-4.17` |`n| `D14` | Is retirement reversible? | **yes** — retire keeps the membership and the reason for the record, takes the group out of every selector, and a restore returns it to its previous state (the archive posture, `DEC-146`) | `WAVE-4.15` |
 
 Each accepted decision is recorded in `docs/handoff/decisions-log.md` **before** the code it governs (`AGENTS.md` §4).
 

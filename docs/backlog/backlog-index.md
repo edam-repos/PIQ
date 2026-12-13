@@ -203,6 +203,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.15` | The Groups | `EPIC-105` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.16` | The Group Editor and Its Consumers | `EPIC-111`, `EPIC-105` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.17` | The Panel Registry | `EPIC-111` | 2 | `PROPOSED` |
 
 ---
 
@@ -3817,6 +3818,7 @@ Every wave and every item is `PROPOSED`; no gate has been claimed and no code, s
 | `WAVE-4.14` | `EPIC-111` | The Space Between Controls | One rule for the space between controls that follow one another, applied to every panel and asserted geometrically by the render check — today `.piq-actions` is used twice and defined nowhere, so each cluster inherits whatever gap its parent happens to have | `PROPOSED` |
 | `WAVE-4.15` | `EPIC-105` | The Groups | A named set of tracked tickers, many-to-many, with an active / inactive / retired state and an audit — so a reader can work with a group instead of the whole store | `PROPOSED` |
 | `WAVE-4.16` | `EPIC-111`, `EPIC-105` | The Group Editor and Its Consumers | The editor as an **icon and a modal** — never a panel competing with the work — and the reads that take a group: the list, the fill schedule, the board and the cohorts | `PROPOSED` |
+| `WAVE-4.17` | `EPIC-111` | The Panel Registry | Every main panel carries a stable key and a recorded state — `Draft`, `Visible`, `Retired` — so a panel under construction is seen by admin and dev only, and promoting it to general use is an audited act rather than a deployment | `PROPOSED` |
 
 **Session plan.** One wave, one session, in order; each session opens at the item marked `READY` once the wave before it
 has closed. `WAVE-4.4` is the only three-item wave and may split into `WAVE-4.4-Refinement` for `WI-0247` if its budget
@@ -3841,6 +3843,7 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.14` | `WAVE-4.14` | single wave: the spacing rule, the audit and the geometric assertion |
 | `Session: Stage-4-Wave-4.15` | `WAVE-4.15` | single wave: the record, the state and the routes; **`Significant`** (a table and a migration), so `DEC-176` comes first |
 | `Session: Stage-4-Wave-4.16` | `WAVE-4.16` | single wave: the icon, the modal, and the reads that take a group |
+| `Session: Stage-4-Wave-4.17` | `WAVE-4.17` | single wave: the registry, the key on every panel and the gate that proves a draft cannot leak |
 
 ---
 
@@ -4632,6 +4635,52 @@ the editor is reachable by an icon only, never occupying a panel of its own. **N
 
 ---
 
+### WAVE-4.17: The Panel Registry (`EPIC-111`)
+
+*Session Context*: `Session: Stage-4-Wave-4.17` — opened on the lead's direction (2026-12-13): *"all shown main panels
+be uniquely and (only for the admin and dev) be shown all the time, those panels will be hidden for all other users until
+is promoted by admin or dev as visible."* Entry item `WI-0274`, last allocated `WI-0273`. **`Significant`**: a recorded
+registry, so `DEC-177` comes first.
+*Focus*: every main panel carries a **stable key** and a recorded state — `Draft` (admin/dev only), `Visible` (everyone),
+`Retired` (nobody, kept for the record) — so a panel can be developed in the open and promoted when it is usable, without
+a deployment and without a per-user matrix. **No new page, no new capability unless `D15` says otherwise.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0274` | `P2` | The registry: a stable key per panel, a recorded state, and the promotion audit | `PROPOSED` |
+| `WI-0275` | `P2` | The gate: a draft is not rendered, its read is not called, and the promotion is an audited act | `PROPOSED` |
+
+### `WI-0274` — The registry: a stable key per panel, a recorded state, and the promotion audit
+
+* *Description*: today a panel is whatever markup a page happens to contain, and `piq-collapse.js` already gives every
+`section.piq-zone` / `section.piq-panel` a per-page identity for its collapse memory. This item turns that into the
+registry: each main panel declares a **stable key** (`dashboard.moif-radar`, `opportunities.fill-schedule`,
+`valuation.board`, …) that does **not** change when the title does, and the server records the key, the title, its area,
+a state (`Draft`, `Visible`, `Retired`), and who promoted it, when and why. The key is the same attribute the collapse
+module uses, so one name serves both and cannot drift.
+* *Acceptance Criteria*: every main panel carries a unique key, and a unit fact asserts the keys are unique and
+non-empty; the registry read returns each panel with its state and the last promotion; a panel's state changes without a
+deployment; the promotion records the principal, the instant and the reason, and a demotion records the same; a retired
+panel reads as such and is offered nowhere; the migration is applied with both counts recorded.
+* *Status*: `PROPOSED`
+
+### `WI-0275` — The gate: a draft is not rendered, its read is not called, and the promotion is an audited act
+
+* *Description*: the client asks the registry once per navigation and renders only what the account may see — an `admin`
+  (the "dev" of `D15`) sees every panel including `Draft`, every other account sees `Visible` only. A hidden panel is
+  **omitted from the DOM**, not rendered invisible, so its read is never called and half-working data cannot leak. The
+  render check proves it: the same route measured as `admin` and as `analyst` differs by exactly the draft panels, and no
+  request is made for a hidden panel's read.
+* *Acceptance Criteria*: an `admin` sees a `Draft` panel and an `analyst` does not; the analyst's page makes **no** API
+  call for the hidden panel's read (asserted by the render check's request log, not by inspection); the gate seeds or
+  runs as `admin` for the panels it asserts, and that change is stated in the validation record; promoting a panel makes
+  it appear for the analyst on the next navigation without a deploy; a retired panel appears for nobody and is not
+  requested; the render check asserts the admin/analyst difference as its own number.
+* *Status*: `PROPOSED`
+
+---
+
 ## 7. Traceability Matrix & ID Reference
 
 ```
@@ -4722,7 +4771,8 @@ Business Goal (IIM Platform)
       ├── WAVE-4.13: Only What Exists (EPIC-105, EPIC-111 -> WI-0265..WI-0267)
       ├── WAVE-4.14: The Space Between Controls (EPIC-111 -> WI-0268, WI-0269)
       ├── WAVE-4.15: The Groups (DEC-176 -> WI-0270, WI-0271)
-      └── WAVE-4.16: The Group Editor and Its Consumers (EPIC-111, EPIC-105 -> WI-0272, WI-0273)
+      ├── WAVE-4.16: The Group Editor and Its Consumers (EPIC-111, EPIC-105 -> WI-0272, WI-0273)
+      └── WAVE-4.17: The Panel Registry (DEC-177 -> WI-0274, WI-0275)
 ```
 
 ---
