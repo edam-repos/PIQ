@@ -4720,6 +4720,19 @@ another, nothing where the buttons are plain inline elements. **No package, no n
 
 ### `WI-0269` — Apply it everywhere, and assert the geometry
 
+### `WI-0280` — The geometric assertion, and the panel clusters that need it
+
+* *Description*: the spacing rule is written and two clusters take it; what remains is the half that proves it — a render
+  assertion that measures the gap between two adjacent controls and the rhythm between a cluster and the text above it — and
+  the markup work on the control rows the audit named (`OpportunityDetail`'s refresh, backfill, filings, fill and purge
+  actions; the settings dialog's footer). Those pages are asserted by the gate, so the change and its measurement belong in
+  one session.
+* *Acceptance Criteria*: the render check asserts the measured pixels of a cluster's `gap` and its `margin-block` as
+  numbers (1 px tolerance against `--piq-control-gap` and `--piq-block-rhythm`); every audited cluster is wrapped in
+  `.piq-actions` or takes the rule through its container; no cluster measures less than the token; both identities that can
+  see the pages pass; the counts are recorded.
+* *Status*: `PROPOSED`
+
 * *Description*: make every cluster take the rule — the two `piq-actions` rows, the action rows in the detail, thesis,
   dashboard and workbench panels, the settings dialog and the schedule — and remove the ad-hoc inline margins the audit
   found. The render check asserts the **measured** gap between two adjacent controls and the distance from the cluster to
@@ -4727,7 +4740,15 @@ another, nothing where the buttons are plain inline elements. **No package, no n
 * *Acceptance Criteria*: every audited cluster measures the rule's gap (a tolerance of 1 px) on the asserted routes; a
   control that follows text measures the block rhythm, not zero; no `style="margin` remains on a control; the render
   check reports the measured pixels as a number in its assertions; both themes hold, since the rule is spacing and not
-  colour (`DEC-127`).
+* *Status*: `IN PROGRESS` (2026-12-13) — **half delivered, honestly**
+* *Delivered now*: the rule is in the stylesheet (`WI-0268`) and the two existing `.piq-actions` rows take it; **no inline
+  `style="…margin…"` remains on any control** (0 matches across pages, components and layout); the two tokens are spacing
+  only, defined on `:root`, so both themes hold by construction rather than by a second rule.
+* *Not delivered, and why*: the **geometric assertion** — the render check does not yet measure a cluster's gap or the
+  rhythm between a cluster and the text above it — and the **application to the panels' control rows**, which needs markup
+  work on the detail page's refresh/backfill/filings/fill actions and on the settings dialog. Each of those pages is
+  asserted by the render gate, so the change has to be made and measured together, and the gate takes a full run per
+  identity. Registering the remainder as `WI-0280` is more honest than calling this done on half its criteria.
 * *Status*: `PROPOSED`
 
 ---
