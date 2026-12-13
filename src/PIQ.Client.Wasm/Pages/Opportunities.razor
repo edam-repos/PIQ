@@ -73,6 +73,20 @@ else
             <span>Show archived</span>
         </label>
 
+        @* WAVE-4.16 (WI-0273): the group editor is an icon and a modal, exactly as the lead asked for the schedule — the
+           working area is the list, and grouping is a thing you do to it, not a panel that outranks it. *@
+        <button type="button"
+                class="piq-icon-button piq-archive-filter"
+                data-action="ticker-groups"
+                aria-label="Ticker groups"
+                title="Ticker groups — named sets of the tickers you track"
+                @onclick="OpenGroupsAsync">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none"
+                 stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 5.5h5l1.5 2h5.5v5.5H2z" />
+                <path d="M2 5.5V3h4l1.5 2" />
+            </svg>
+        </button>
         @* The lead, twice: the fill schedule "should not be placed right there as if it were more important than other
            panels" and "only shown as an icon that does not disturb the other working areas". So it is a glyph in the
            toolbar — the page's working area is the tabulation — and the plan opens in a modal. *@
@@ -326,6 +340,107 @@ else
     </div>
 }
 
+@if (groupsOpen)
+{
+    var visibleItems = result is { IsSuccess: true, Value: { } loadedPage } ? loadedPage.Items : [];
+
+    <div class="piq-modal-backdrop" @onclick="CloseGroups">
+        <section class="piq-modal"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="ticker-groups-title"
+                 data-action="ticker-groups-dialog"
+                 @onclick:stopPropagation="true">
+            <header class="piq-modal-header">
+                <h2 id="ticker-groups-title">Ticker groups</h2>
+                <button type="button" class="piq-button" data-action="ticker-groups-close" @onclick="CloseGroups" title="Close the groups">Close</button>
+            </header>
+
+            <div class="piq-modal-section">
+                <p class="piq-muted">
+                    A group is a named set of the tickers you track: one ticker may sit in several, a group can be paused
+                    (inactive) and is retired when it is no longer needed. It is not a portfolio — no positions, no weights,
+                    no capital.
+                </p>
+
+                @if (groupsNote is { Length: > 0 } note)
+                {
+                    <p class="piq-muted piq-refresh-note" role="alert">@note</p>
+                }
+
+                @if (CanChangeTracking)
+                {
+                    <p class="piq-actions">
+                        <input type="text" class="piq-input" placeholder="New group name" @bind="newGroupName" aria-label="New group name" />
+                        <button type="button" class="piq-button" data-action="create-ticker-group" disabled="@string.IsNullOrWhiteSpace(newGroupName)" @onclick="CreateGroupAsync">Create</button>
+                    </p>
+                }
+
+                @if (groups.Count == 0)
+                {
+                    <p class="piq-muted">No group exists yet.</p>
+                }
+                else
+                {
+                    <dl class="piq-modal-facts">
+                        <dt>Groups</dt>
+                        <dd>@groups.Count (@groups.Count(group => group.State == "Active") active)</dd>
+                        <dt>In this group</dt>
+                        <dd>@(selectedGroup is null ? "—" : $"{selectedGroup.MemberOpportunityIds.Count} of {visibleItems.Count} tickers")</dd>
+                    </dl>
+
+                    <ul class="piq-fill-plan-steps">
+                        @foreach (var group in groups)
+                        {
+                            <li data-group="@group.Name">
+                                <button type="button" class="piq-button @(selectedGroup?.GroupId == group.GroupId ? "is-selected" : null)" data-action="select-ticker-group" @onclick="() => SelectGroup(group)">
+                                    @group.Name
+                                </button>
+                                <span class="piq-muted">@group.State · @group.MemberOpportunityIds.Count ticker(s)</span>
+                            </li>
+                        }
+                    </ul>
+
+                    @if (selectedGroup is { } chosen)
+                    {
+                        <h3>@chosen.Name</h3>
+
+                        @if (CanChangeTracking && chosen.State != "Retired")
+                        {
+                            <ul class="piq-fill-plan-steps">
+                                @foreach (var item in visibleItems)
+                                {
+                                    var isMember = chosen.MemberOpportunityIds.Contains(item.OpportunityId);
+                                    <li data-symbol="@item.Symbol">
+                                        <label class="piq-archive-filter">
+                                            <input type="checkbox" checked="@isMember" @onchange="() => ToggleMemberAsync(chosen, item.OpportunityId, isMember)" />
+                                            <span>@item.Symbol</span>
+                                        </label>
+                                    </li>
+                                }
+                            </ul>
+                        }
+
+                        @if (CanChangeTracking)
+                        {
+                            <p class="piq-actions">
+                                <button type="button" class="piq-button" data-action="group-deactivate" disabled='@(chosen.State == "Retired")' @onclick='() => SetGroupStateAsync(chosen, "Inactive")'>Pause</button>
+                                <button type="button" class="piq-button" data-action="group-activate" disabled='@(chosen.State == "Active")' @onclick='() => SetGroupStateAsync(chosen, "Active")'>Activate</button>
+                                <input type="text" class="piq-input" placeholder="Why retire it?" @bind="retireReason" aria-label="Why retire the group" />
+                                <button type="button" class="piq-button" data-action="group-retire" disabled='@(chosen.State == "Retired" || string.IsNullOrWhiteSpace(retireReason))' @onclick='() => SetGroupStateAsync(chosen, "Retired")'>Retire</button>
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="piq-muted">Your account can read groups but not change them: managing them needs the <code>Opportunity.Update</code> capability.</p>
+                        }
+                    }
+                }
+            </div>
+        </section>
+    </div>
+}
+
 @code {
     private PiqResult<OpportunityPage>? result;
     private bool loading;
@@ -365,6 +480,79 @@ else
     /// <summary>Whether the reader holds the capability the schedule's run needs (<c>WAVE-3.54</c>).</summary>
     private bool CanManageSchedule => Session.Credentials.Can(PiqClientCapabilities.AdministrationManage);
 
+    private IReadOnlyList<TickerGroup> groups = [];
+    private TickerGroup? selectedGroup;
+    private bool groupsOpen;
+    private string? groupsNote;
+    private string newGroupName = string.Empty;
+    private string retireReason = string.Empty;
+
+    private async Task OpenGroupsAsync()
+    {
+        groupsOpen = true;
+        groupsNote = null;
+        await LoadGroupsAsync();
+    }
+
+    private void CloseGroups()
+    {
+        groupsOpen = false;
+        selectedGroup = null;
+        groupsNote = null;
+    }
+
+    private void SelectGroup(TickerGroup group) => selectedGroup = group;
+
+    private async Task LoadGroupsAsync()
+    {
+        var answer = await Api.GetTickerGroupsAsync(includeRetired: true);
+
+        if (answer.IsSuccess && answer.Value is { } loaded)
+        {
+            groups = loaded;
+            selectedGroup = selectedGroup is null ? loaded.FirstOrDefault() : loaded.FirstOrDefault(group => group.GroupId == selectedGroup.GroupId) ?? loaded.FirstOrDefault();
+            return;
+        }
+
+        groups = [];
+        groupsNote = answer.ProblemDetail ?? "The groups could not be read.";
+    }
+
+    private async Task CreateGroupAsync()
+    {
+        var answer = await Api.CreateTickerGroupAsync(newGroupName.Trim(), null);
+        groupsNote = answer.IsSuccess ? $"Group '{answer.Value?.Name}' created." : answer.ProblemDetail ?? "The group was refused.";
+
+        if (answer.IsSuccess)
+        {
+            newGroupName = string.Empty;
+        }
+
+        await LoadGroupsAsync();
+    }
+
+    private async Task ToggleMemberAsync(TickerGroup group, Guid opportunityId, bool wasMember)
+    {
+        var answer = wasMember
+            ? await Api.RemoveTickerGroupMemberAsync(group.GroupId, opportunityId)
+            : await Api.AddTickerGroupMemberAsync(group.GroupId, opportunityId);
+
+        groupsNote = answer.IsSuccess ? null : answer.ProblemDetail ?? "The change was refused.";
+        await LoadGroupsAsync();
+    }
+
+    private async Task SetGroupStateAsync(TickerGroup group, string state)
+    {
+        var answer = await Api.SetTickerGroupStateAsync(group.GroupId, state, state == "Retired" ? retireReason.Trim() : null);
+        groupsNote = answer.IsSuccess ? null : answer.ProblemDetail ?? "The change was refused.";
+
+        if (answer.IsSuccess)
+        {
+            retireReason = string.Empty;
+        }
+
+        await LoadGroupsAsync();
+    }
     private FillSchedule? schedule;
 
     private void CloseSchedule() => scheduleOpen = false;

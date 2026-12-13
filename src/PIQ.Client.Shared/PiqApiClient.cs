@@ -1000,6 +1000,109 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
 
+    /// <summary>Lists the ticker groups (<c>WAVE-4.16</c>, <c>WI-0273</c>), retired ones only when asked.</summary>
+    /// <param name="includeRetired">Whether retired groups are listed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The groups, or the platform's reason.</returns>
+    public Task<PiqResult<IReadOnlyList<TickerGroup>>> GetTickerGroupsAsync(
+        bool includeRetired = false,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<IReadOnlyList<TickerGroup>>(
+            $"api/ticker-groups?includeRetired={(includeRetired ? "true" : "false")}",
+            cancellationToken);
+
+    /// <summary>Creates a group. Requires <c>Opportunity.Update</c>.</summary>
+    /// <param name="name">Name, unique case-insensitively.</param>
+    /// <param name="description">What it is for.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The group, or the platform's reason.</returns>
+    public Task<PiqResult<TickerGroup>> CreateTickerGroupAsync(
+        string name,
+        string? description,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInJsonAsync<TickerGroup>(
+            new HttpRequestMessage(HttpMethod.Post, "api/ticker-groups")
+            {
+                Content = JsonContent.Create(new TickerGroupBody(name, description)),
+            },
+            "Not signed in. Sign in to manage groups.",
+            cancellationToken);
+
+    /// <summary>Adds a tracked ticker to a group. Requires <c>Opportunity.Update</c>.</summary>
+    /// <param name="groupId">Group identity.</param>
+    /// <param name="opportunityId">The ticker to add.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The group after the change, or the platform's reason.</returns>
+    public Task<PiqResult<TickerGroup>> AddTickerGroupMemberAsync(
+        Guid groupId,
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInJsonAsync<TickerGroup>(
+            new HttpRequestMessage(HttpMethod.Post, $"api/ticker-groups/{groupId}/members")
+            {
+                Content = JsonContent.Create(new TickerGroupMemberBody(opportunityId)),
+            },
+            "Not signed in. Sign in to manage groups.",
+            cancellationToken);
+
+    /// <summary>Removes a tracked ticker from a group. Requires <c>Opportunity.Update</c>.</summary>
+    /// <param name="groupId">Group identity.</param>
+    /// <param name="opportunityId">The ticker to remove.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The group after the change, or the platform's reason.</returns>
+    public Task<PiqResult<TickerGroup>> RemoveTickerGroupMemberAsync(
+        Guid groupId,
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInJsonAsync<TickerGroup>(
+            new HttpRequestMessage(HttpMethod.Delete, $"api/ticker-groups/{groupId}/members/{opportunityId}"),
+            "Not signed in. Sign in to manage groups.",
+            cancellationToken);
+
+    /// <summary>Moves a group through its lifecycle. Requires <c>Opportunity.Update</c>.</summary>
+    /// <param name="groupId">Group identity.</param>
+    /// <param name="state"><c>Active</c>, <c>Inactive</c> or <c>Retired</c>.</param>
+    /// <param name="reason">Why, required when retiring.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The group after the change, or the platform's reason.</returns>
+    public Task<PiqResult<TickerGroup>> SetTickerGroupStateAsync(
+        Guid groupId,
+        string state,
+        string? reason,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInJsonAsync<TickerGroup>(
+            new HttpRequestMessage(HttpMethod.Post, $"api/ticker-groups/{groupId}/state")
+            {
+                Content = JsonContent.Create(new TickerGroupStateBody(state, reason)),
+            },
+            "Not signed in. Sign in to manage groups.",
+            cancellationToken);
+
+    /// <summary>Sends a signed-in request that carries or expects JSON.</summary>
+    private async Task<PiqResult<TResponse>> SendSignedInJsonAsync<TResponse>(
+        HttpRequestMessage request,
+        string notSignedIn,
+        CancellationToken cancellationToken)
+    {
+        if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
+        {
+            return PiqResult<TResponse>.Failure(0, notSignedIn);
+        }
+
+        using (request)
+        {
+            request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer",
+                _credentials.AccessToken);
+
+            return await SendAsync<TResponse, TResponse>(
+                    request,
+                    (statusCode, body) => PiqResult<TResponse>.Success(body, statusCode),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
     private async Task<PiqResult<T>> SendSignedInAsync<T>(string path, CancellationToken cancellationToken)    {
         if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
         {

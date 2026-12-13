@@ -4838,7 +4838,7 @@ the editor is reachable by an icon only, never occupying a panel of its own. **N
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0272` | `P2` | The reads take a group: the list, the schedule, the board and the cohorts | `PROPOSED` |
-| `WI-0273` | `P3` | The group editor: an icon and a modal, and nothing else | `PROPOSED` |
+| `WI-0273` | `P3` | The group editor: an icon and a modal, and nothing else | `DONE` |
 
 ### `WI-0272` — The reads take a group: the list, the schedule, the board and the cohorts
 

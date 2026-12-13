@@ -4303,3 +4303,27 @@ owns an empty thesis from onboarding, so "no thesis" was never the case for a vi
   probe ran on a locally started API against the hosted store.
 * **A group is not scoped yet**: the list, the schedule and the board do not accept a `groupId` (`WI-0272`), so the only
   thing a group does today is exist and be maintained.
+
+---
+
+## WAVE-4.16 (partial) · Work Item `WI-0273` (validated 2026-12-13)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The editor is an icon, not a panel | `Opportunities.razor`: a 16 px folder glyph in the archive toolbar (`data-action="ticker-groups"`, `aria-label`, `title`); the working area is still the tabulation |
+| It opens a modal | `data-action="ticker-groups-dialog"`, the `piq-modal` classes, closed by backdrop and by **Close** |
+| Groups are created and listed | create field + `Create` (Opportunity.Update only); the modal lists each group with its state and member count |
+| Membership is edited from the modal | a checkbox per visible ticker adds or removes it; the platform refuses a row it would not show (WAVE-4.13) |
+| The lifecycle is editable | Pause / Activate / Retire, with the reason the retire needs; a retired group's controls are disabled |
+| An account without the capability reads and is told so | the modal names `Opportunity.Update` instead of offering a button the server would refuse |
+| Gates on image `piq/webapi:3.3.80` | Release **0/0**; smoke **14 claims**; render admin **20 routes / 133 assertions**, exit 0 |
+
+### Limits
+
+* **`WI-0272` is not delivered**: the list, the schedule, the board and the cohorts do not yet take a `groupId`, so a
+  group is maintained but does not yet scope a read. That is the remaining half of the wave.
+* **The gate does not assert the groups icon yet** — the page passes, but nothing holds the icon in place; an assertion is
+  owed with `WI-0272`.
+* **The modal has the same keyboard gap as Settings**: no Escape, no focus trap.
+* **Unit and integration counts are unchanged** (894 / 207): this item is client and contract only, and the API it calls
+  was proved in `WAVE-4.15`.
