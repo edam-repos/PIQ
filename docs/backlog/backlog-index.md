@@ -191,7 +191,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.2` | The Balance Sheet the Methods Need (`PIQ 09`) | `EPIC-401` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.2-Refinement` | The Tier Budget's Basis (`WI-0256`) | `EPIC-401` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 3 | `DONE` |
-| **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `IN PROGRESS` |
 | **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 | `PROPOSED` |
@@ -3833,7 +3833,7 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.2` | `WAVE-4.2` | single wave: a `Significant` schema change and its proof |
 | `Session: Stage-4-Wave-4.2-Refinement` | `WAVE-4.2-Refinement` | a refinement of a closed wave rather than a re-opening (`AGENTS.md` §7): the budget's basis, found by measuring the defect's premise (closed `DONE`) |
 | `Session: Stage-4-Wave-4.3` | `WAVE-4.3` | single wave: the authored contract, the second `Significant` change |
-| `Session: Stage-4-Wave-4.4` | `WAVE-4.4` | single wave: the four calculators; may split at `WI-0246` |
+| `Session: Stage-4-Wave-4.4` | `WAVE-4.4` | single wave: the four calculators; **the split is taken at `WI-0246`** — `WI-0245` (DCF) closed in `Session: Stage-4-Wave-4.4..4.4`, `WI-0246` and `WI-0247` continue in `Session: Stage-4-Wave-4.4..4.4-Refinement` |
 | `Session: Stage-4-Wave-4.5` | `WAVE-4.5` | single wave: the spectrum and its recorded row |
 | `Session: Stage-4-Wave-4.6` | `WAVE-4.6` | single wave: the buy arithmetic and the plan |
 | `Session: Stage-4-Wave-4.7` | `WAVE-4.7` | single wave: the surface and its render evidence |
@@ -4242,18 +4242,21 @@ migration is the **13th**, not the 14th; both figures are recorded with the comm
 
 ### WAVE-4.4: The Four Methods (`EPIC-402`)
 
-*Session Context*: `Session: Stage-4-Wave-4.4`. Entry item `WI-0245`, last allocated `WI-0244`. Three items — the
-only wave that may split, into `WAVE-4.4-Refinement` for `WI-0247`, if its budget is spent.
+*Session Context*: `Session: Stage-4-Wave-4.4` (and its continuation `Session: Stage-4-Wave-4.4..4.4`). Entry item
+`WI-0245`, last allocated `WI-0244`. Three items — the only wave that may split. **The split was taken at `WI-0246`**:
+`WI-0245` closed in `Session: Stage-4-Wave-4.4..4.4` on 2026-12-13 (`DEC-181`), and `WI-0246`/`WI-0247` continue in
+`Session: Stage-4-Wave-4.4..4.4-Refinement`.
 *Focus*: PIQ 09 §3's four methods as pure, tested arithmetic in `src/PIQ.Domain/Analytics/`, each computing a value or
 naming its absence, with the sensitivity the document says must always accompany a point output. **No route per
 method** — the assessment route in `WAVE-4.5` serves them together.
-*Wave Status*: `IN PROGRESS` — `WI-0242` delivered 2026-12-13 (the derived quantities) and **the authored parameters now
-exist** (`WAVE-4.3`, migration 13): `WI-0245`…`WI-0247` are unblocked and are this stage's next work. `WI-0276`/`WI-0277`
-remain the two residuals that keep the live derivation mostly absent.
+*Wave Status*: `IN PROGRESS` — `WI-0245` delivered 2026-12-13 (the discounted cash flow and its measured sensitivity grid,
+`DEC-181`); unit **959 → 973**, integration **218 → 222**, image `piq/webapi:3.3.88`, no migration. `WI-0246` and `WI-0247`
+continue in **`WAVE-4.4-Refinement`** — the split the kickoff declared at the start, taken at this session's close because the
+DCF was the session's work. `WI-0276`/`WI-0277` remain the two residuals that keep the live derivation mostly absent.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0245` | `P2` | DCF, and the sensitivity the document only claims | `PROPOSED` |
+| `WI-0245` | `P2` | DCF, and the sensitivity the document only claims | `DONE` |
 | `WI-0246` | `P2` | The multiples over the recorded cohort | `PROPOSED` |
 | `WI-0247` | `P2` | The dividend discount and the asset-based floor | `PROPOSED` |
 
@@ -4269,7 +4272,24 @@ remain the two residuals that keep the live derivation mostly absent.
   per-share value from a known share count; `r ≤ g_term` → absence with its reason; a horizon outside 1–15 → absence;
   the grid returns nine cells and the measured spread; the base cell equals the reported value; the served value is
   rounded once, at the boundary.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `ValuationMethodInputs` (the one input record, `DEC-181`) and `DiscountedCashFlowCalculator`
+  (`src/PIQ.Domain/Analytics/`): a pure function of the aggregates and the authored set, projecting `FCF₀ × (1 + g)^t` with a
+  **repeated decimal multiplication** (no floating-point exponent), discounting to a Gordon terminal value, dividing by the
+  share count and rounding **once** at four decimals. **14 unit facts** (`DiscountedCashFlowTests`): the hand-computed
+  example (free cash flow 200, growth 8%, discount 10%, three years, terminal 2.5%, ten shares → final flow **251.9424**,
+  present value of the forecast **578.4451**, terminal **3443.2128** worth **2586.9367** today, enterprise value
+  **3165.3818**, per share **316.5382**); the nine-cell grid with its base cell equal to the reported value; the four
+  **measured** single-input moves (**+15.5278%** at r − 100 bp, **−11.8716%** at r + 100 bp, **+6.2647%** at g + 50 bp,
+  **−5.4816%** at g − 50 bp) reported as numbers rather than the document's "20% to 30%"; a cell and a scenario whose
+  discount rate reaches the terminal growth as absences naming both rates; a non-positive base, a missing share count and a
+  horizon outside 1–15 as absences naming the fact; the rounding boundary; and the version/fingerprint travelling in the
+  basis. **4 integration facts** (`DiscountedCashFlowInputTests`, through the assembler against the real store): the same
+  ticker seeded with four quarters (free cash flow 200, derived shares 10) and the same authored set gives **exactly the
+  hand-computed numbers** live, a second authored version is the one read (`version 2`, a higher discount rate and a lower
+  value), an opportunity with **no** authored set is a named absence rather than a figure, and an unknown identifier is not
+  a read. `IValuationMethodInputService` (the one new application service) is the assembler. No route: the assessment is
+  `WAVE-4.5`'s.
 
 ### `WI-0246` — The multiples over the recorded cohort
 

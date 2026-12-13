@@ -63,6 +63,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IMoifCalibrationService, MoifCalibrationService>();
         services.TryAddScoped<IValuationInputService, ValuationInputService>();
         services.TryAddScoped<IValuationAssumptionService, ValuationAssumptionService>();
+        services.TryAddScoped<IValuationMethodInputService, ValuationMethodInputService>();
         services.TryAddScoped<ITickerGroupService, TickerGroupService>();
         services.TryAddScoped<IPanelRegistryService, PanelRegistryService>();
 

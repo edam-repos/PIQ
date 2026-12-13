@@ -8,15 +8,15 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-4-Wave-4.16-Refinement` |
-| **Wave range covered** | `WAVE-4.16-Refinement` — a refinement of a closed wave rather than a re-opening (`AGENTS.md` §7): the group editor's membership list, opened on the lead's report that a checkbox per row is unusable at a hundred tickers and that the candidates must be **browsable by name** |
-| **Work-item range** | `WI-0285` (delivered). **Next**: `Session: Stage-4-Wave-4.4` in a **new session** — `WI-0245` (DCF and the measured sensitivity grid), kickoff at `docs/handoff/Wave-4-4-Kickoff.md` |
-| **Wave status** | **`DONE`** — the picker is a search over the whole tracked store: a term matches the symbol **or** the company name, the list is bounded to twenty with the count of what matched, each row shows the ticker and its expanded name, and the group's own members are listed with their names and a Remove action. Release **0/0** · unit **952 → 959** · integration **213 → 218** · render **admin 21/140**, `analyst` 19/103 · smoke **14** · seam **7** · image **`piq/webapi:3.3.87`** · no migration |
+| **Session** | `Session: Stage-4-Wave-4.4..4.4` |
+| **Wave range covered** | `WAVE-4.4` — **`IN PROGRESS`**: the wave that turns the authored parameters into arithmetic. This is its **third session** (the first delivered `WI-0242`, the second `WI-0276`), and it delivered `WI-0245`, the discounted cash flow and the sensitivity grid the document only claims; `WI-0246` and `WI-0247` continue in `Session: Stage-4-Wave-4.4..4.4-Refinement`. The session id is written in the seam's range form because both `Stage-4-Wave-4.4` and its `-Refinement` are already history rows for this wave, and a session id is never reused |
+| **Work-item range** | `WI-0245` (delivered). **Next**: `WI-0246` in `Session: Stage-4-Wave-4.4..4.4-Refinement`, then `WI-0247`; kickoff at `docs/handoff/Wave-4-4-Refinement-Kickoff.md` |
+| **Wave status** | **`IN PROGRESS`** — `WI-0245` complete: one input record for the four methods, the DCF as a pure function over it, and the nine-cell grid that **measures** the document's "20% to 30%" claim instead of repeating it. Release **0/0** · unit **959 → 973** · integration **218 → 222** · render **admin 21/140** (unchanged) · smoke **14** · seam **7** · image **`piq/webapi:3.3.88`** · no migration |
 | **Last updated** | 2026-12-13 |
-| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.16-Refinement`); (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-180` is current, `DEC-178` was written from `WAVE-4.17`'s record); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.16-Refinement` is the newest); (6) the newest record `docs/handoff/Wave-4-16-Refinement.md`; (7) the code: `src/PIQ.WebAPI/Endpoints/`, `src/PIQ.Application/`, `src/PIQ.Domain/`, `src/PIQ.Client.Wasm/Pages/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100 (Settings → About shows the bundle build). **Current numbers:** Release **0/0** · unit **959** · integration **218** · render **admin 21/140**, `pm` not re-run (it holds the same capability as admin, so the picker route applies to it), `analyst` 19/103 · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.87` · **90 of 100 waves `DONE`**, **206 of 273 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **9 of 19** waves |
-| **Completed in this session** | **The membership picker** (`WI-0285`, `DEC-180`): `OpportunityQueryFilter.Search` matches the symbol **or** the company name, case-insensitively, applied after the archive and visibility predicates so a term can never surface a hidden row; `search` on `GET /api/opportunities` and on the client's read (trimmed, URI-encoded); `TickerGroupView.Members` carries each member's symbol and name in one query; the editor's checkbox wall became a debounced search field with twenty bounded matches (each with its expanded name), a count line, and the group's members with Remove. Live in the browser: the fixture was found by symbol, ticked into a throwaway group with its name shown, then removed; an analyst sees no picker and the capability it needs. Unit **952 → 959**, integration **213 → 218**, render **admin 21/140** and `analyst` 19/103, image `piq/webapi:3.3.87` |
-| **Next work item** | **`WI-0245`** — DCF and the sensitivity grid the document only claims (entry of `WAVE-4.4`). Unblocked: the authored set exists (`WAVE-4.3`) and the record is derived. Then `WI-0246` (the multiples over the authored cohort) and `WI-0247` (DDM and the asset floor, the item that may split into `WAVE-4.4-Refinement`) |
-| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3` plus the presentation waves `4.13`, `4.15`, `4.16`, `4.16-Refinement` and `4.17` are `DONE`. `WAVE-4.4` is next, then `WAVE-4.5` (the recorded assessment). Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
+| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.4`); (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-181` is current); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.4` is the newest); (6) the newest records `docs/handoff/Wave-4-16-Refinement.md` and `docs/handoff/Wave-4-4-Refinement-Kickoff.md` (the next session's seed); (7) the code: `src/PIQ.Domain/Analytics/` (the calculators), `src/PIQ.Application/Analytics/`, `src/PIQ.WebAPI/Endpoints/`, `src/PIQ.Client.Wasm/Pages/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100. **Current numbers:** Release **0/0** · unit **973** · integration **222** · render **admin 21/140**, `analyst` 19/103 (not re-run: no page changed) · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.88` · **90 of 100 waves `DONE`**, **207 of 273 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **9 of 19** waves |
+| **Completed in this session** | **The discounted cash flow and its measured grid** (`WI-0245`, `DEC-181`): `ValuationMethodInputs` (the aggregates, the three authored scenarios, the set-level parameters and the set's version and fingerprint) and `DiscountedCashFlowCalculator`, a pure function that projects `FCF₀ × (1 + g)^t`, discounts to a Gordon terminal value and divides by the share count — with the **nine-cell grid** (±100 bp on the discount rate, ±50 bp on terminal growth), a cell whose rate reaches the terminal growth as an **absence**, the base cell equal to the reported value, and the four single-input moves reported as measured numbers. `IValuationMethodInputService` assembles the inputs; the document's EV ÷ shares simplification is named in every answer. Live on the seeded record (free cash flow **200**, derived shares **10**): **316.5382** per share, and measured moves of **+15.5278% / −11.8716%** on the discount rate and **+6.2647% / −5.4816%** on terminal growth · unit **959 → 973**, integration **218 → 222** |
+| **Next work item** | **`WI-0246`** — the multiples over the recorded (or authored) cohort, in `Session: Stage-4-Wave-4.4-Refinement`. The day-one decisions are the cohort argument, admitting `EV/EBITDA` as a third authored metric, and the EV → equity bridge for that multiple; `WI-0247` (DDM and the asset floor) follows in the same session |
+| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3` and the presentation waves `4.13`, `4.15`, `4.16`, `4.16-Refinement`, `4.17` are `DONE`, and `WAVE-4.4` is `IN PROGRESS` with one of three items delivered. Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
 
 ---
 
@@ -222,7 +222,7 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
                          PiqTraceStorage, PiqTracePreference, PiqChartTheme) · wwwroot/js (theme, trace level, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     959 tests      tests/PIQ.IntegrationTests/ 218 tests
+tests/PIQ.UnitTests/     973 tests      tests/PIQ.IntegrationTests/ 222 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
@@ -403,6 +403,18 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
   (`TickerGroupView.Members`), which is what lets the *In this group* list show names and remove a member without searching
   for it; `MemberOpportunityIds` and `MemberCount` are projections of it, so nothing else changed shape. A reader without
   `Opportunity.Update` sees no picker at all and is told the capability it would need.
+- **The four methods read one record, and a DCF answers with a measured grid** (`WI-0245`, `DEC-181`). `ValuationMethodInputs`
+  carries the record's aggregates, the three authored scenarios, the set-level parameters and the set's **version and
+  fingerprint**; a calculator is a pure function of it, so the same numbers come out of a unit fact and out of the real store.
+  The discounted cash flow reports the projected flow, both present values, the enterprise value and the per-share value, or
+  a **named absence** (no positive trailing free cash flow, no share count, a horizon outside 1–15, or a discount rate at or
+  below the terminal growth). The sensitivity grid is nine cells per scenario, ±100 bp on the rate against ±50 bp on terminal
+  growth, with a cell that falls to the terminal growth as an absence; the **base cell is the reported value**, and the four
+  single-input moves are served as numbers — on the seeded record they are **+15.5% / −11.9%** and **+6.3% / −5.5%**, not the
+  document's 20% to 30%, and the answer says what it measured rather than repeating the claim. The document's own
+  simplification — enterprise value ÷ shares with **no net-debt bridge** — is named in every answer. Rounding happens once, at
+  the boundary (four decimals), and the discount factors are a repeated decimal multiplication rather than a floating-point
+  exponent.
 - **A local API run needs the Event Log provider filtered out** (see §2): sandbox constraint, not a product defect.
 - **The valuation assumptions are authored, versioned and compute nothing yet** (`DEC-179`). A set records the analyst's own
   numbers — horizon, terminal growth, margin, preferred equity, intangibles, three method weights, three scenarios and the
@@ -418,6 +430,24 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
   a P/E one. An explicit `?peers=` still overrides, because a query value is a question, not a record.
 
 ## 5. Next Steps
+
+**`WAVE-4.4` started: the arithmetic exists** (`WI-0245`, `DEC-181`). The wave turns the authored parameters into values,
+and its entry item — the discounted cash flow — is done. `ValuationMethodInputs` is the one record the four methods read
+(the aggregates, the three authored scenarios, the set-level parameters, the set's version and fingerprint), so each
+calculator is a pure function that can be checked by hand and that cannot quietly choose a parameter. The DCF projects
+`FCF₀ × (1 + g)^t` with a **repeated decimal multiplication**, discounts a Gordon terminal value to today, divides by the
+share count and rounds **once** at four decimals; its answer carries the projected flow, both present values, the enterprise
+value and the per-share value — or a named absence. The **nine-cell grid** (±100 bp on the rate, ±50 bp on terminal growth)
+gives a cell whose rate reaches the terminal growth an absence, keeps the base cell equal to the reported value, and serves
+the four single-input moves as measurements: on the seeded record (free cash flow 200, derived shares 10, authored at 8%
+growth, 10% discount, three years and 2.5% terminal growth) the value is **316.5382** per share and the moves are
+**+15.5278% / −11.8716%** on the discount rate and **+6.2647% / −5.4816%** on terminal growth. The document claims 20% to 30%;
+the platform reports what it measured and does not tune an input to reach the claim. The DCF's inherited simplification —
+enterprise value ÷ shares, no net-debt bridge — is named in the answer rather than silently corrected. Evidence: **14 unit +
+4 integration facts**, unit **959 → 973**, integration **218 → 222**, render unchanged at admin **21/140**, image
+`piq/webapi:3.3.88`, no migration. **The wave is `IN PROGRESS`**: `WI-0246` (the multiples) and `WI-0247` (the dividend
+discount and the asset floor) continue in `Session: Stage-4-Wave-4.4..4.4-Refinement`, the split the kickoff declared before the
+wave opened.
 
 **`WAVE-4.16-Refinement` made the group editor usable at a hundred tickers** (`WI-0285`, `DEC-180`). The lead's report was
 exact: the membership list was one checkbox per row **the list page had loaded**, so it could not reach past the first fifty,
@@ -678,6 +708,7 @@ anything.
 | `Stage-3-Wave-3.27` | Data — a tracked ticker can be refreshed (`WI-0206`) | **`DONE`** — `DEC-151`; closure `docs/handoff/Wave-3-27.md`; API + page, image `piq/webapi:3.3.28` |
 | `Stage-4-Wave-4.3` | Valuations — the authored, versioned assumption set and the authored peer cohort (`WI-0243`, `WI-0244`, `WI-0261`) | **`DONE`** — `DEC-179`; closure `docs/handoff/Wave-4-3.md`; migration **13** on both stores, image `piq/webapi:3.3.86` |
 | `Stage-4-Wave-4.16-Refinement` | UI — the membership picker searches the store and shows each ticker's name (`WI-0285`) | **`DONE`** — `DEC-180`; record `docs/handoff/Wave-4-16-Refinement.md`; client + API, image `piq/webapi:3.3.87` |
+| `Stage-4-Wave-4.4..4.4` | Valuation — the discounted cash flow and its measured grid (`WI-0245`) | **`IN PROGRESS`** — `DEC-181`; wave continues at `WI-0246` in `docs/handoff/Wave-4-4-Refinement-Kickoff.md`; image `piq/webapi:3.3.88` |
 | next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-36-Kickoff.md` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
@@ -735,6 +766,15 @@ write path), `WI-0113` (a catalog read), `WI-0115` (the memory narrative), `WI-0
 
 ## 7. Discovered Items Logged, Not Executed
 
+**`WAVE-4.4`'s entry item logged no new work item**: the DCF found no platform defect and needed no new storage. It did
+record a **finding about the source document**, which is recorded as a measurement rather than a defect: PIQ 09 §3.1 claims
+that a ±1% move in the discount rate or a ±0.5% move in terminal growth changes the value "by 20% to 30%", and on the seeded
+input set the platform measured **+15.5% / −11.9%** and **+6.3% / −5.5%**. That is not an error in the document — it is a claim
+about one input set — and the answer says so (`DEC-181`, validation § `WAVE-4.4`). One question is left open for `WAVE-4.5`:
+whether the composite should exclude a method value that is not positive (a negative DCF cannot arise from a non-positive
+base, which is an absence, but a multiples or floor value can be negative); that is the composite's rule to settle, not this
+calculator's.
+
 **`WAVE-4.16-Refinement` logged no new work item**; it found two tool-level defects while proving the fix. **A plain `@bind`
 listens to `change`, not `input`**, so the render script's first run set the *New group name* field, dispatched `input`, and
 watched the Create button stay disabled — the verdict was `no-group`, not a mystery. **`[InlineData(null)]` breaks the
@@ -775,5 +815,8 @@ them by theme, each with the trigger that would make it worth doing.
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`),
 the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — closed by
 `DEC-132`).
+
+
+
 
 

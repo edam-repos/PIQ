@@ -4526,3 +4526,47 @@ filter and a hand-written control). *Decision*: `DEC-180`. **No migration, no pa
   no paging control inside the picker, because the search is the paging.
 * **The member list renders every member of the selected group** (it scrolls past 12rem). A group with hundreds of members
   would still be one long list — bounded by what an analyst put in it, not by what the store holds.
+
+---
+
+## WAVE-4.4 · Work Item `WI-0245` — the discounted cash flow and its measured grid (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.4` — opened on the lead's *"OK, work on wi-0245"*, the entry item of the wave that turns the
+authored parameters into arithmetic. *Tier*: `Standard` (pure calculators, no table, no route, no package). *Decision*:
+`DEC-181`. **No migration** (13 on both stores, unchanged).
+
+| Claim | Evidence |
+| :--- | :--- |
+| One input record, four methods | `ValuationMethodInputs` (aggregates + the three authored scenarios + the set-level parameters + the set's version and fingerprint); `DiscountedCashFlowCalculator` is a pure function of it — no service, no clock, no configuration, so the same numbers come out of a unit fact and out of the real store |
+| The arithmetic is the document's | `FCF₀ × (1 + g)^t` discounted at the scenario's rate, plus a Gordon terminal value `FCF_n × (1 + g_term) / (r − g_term)` discounted to today, divided by the share count; the discount factors are a **repeated decimal multiplication**, not a floating-point exponent |
+| A hand-computed example | unit `TheDiscountedCashFlowMatchesAHandComputedExample`: free cash flow **200**, growth **8%**, discount **10%**, three years, terminal **2.5%**, ten shares → final flow **251.9424**, present value of the forecast **578.4451**, terminal value **3443.2128** worth **2586.9367** today, enterprise value **3165.3818**, per share **316.5382** |
+| The grid is nine cells and the base is the reported value | unit `TheGridHoldsNineCellsAndTheBaseCellIsTheReportedValue`: nine cells in discount-major order, one base cell at (0, 0) whose value **equals** the scenario's, a higher discount rate worth less and a higher terminal growth worth more |
+| The document's claim is measured, not repeated | unit `TheDocumentsSpreadClaimIsMeasuredAndTheFourSingleMovesAreReported`: **+15.5278%** at r − 100 bp, **−11.8716%** at r + 100 bp, **+6.2647%** at g + 50 bp, **−5.4816%** at g − 50 bp; the note says *"PIQ 09 §3.1 claims such a move changes the value by 20% to 30%; that is a claim about one input set, and this is what this record measured."* |
+| `r ≤ g_term` is an absence, not a large number | unit: the scenario is absent naming **0.025000** against **0.025000**; a grid cell whose rate reaches the terminal growth is absent with its own reason, and a scenario at 3% against 2.5% has **5 of 9** cells assessable (the whole −100 bp column plus the cell at equality) |
+| Every other absence names its fact | unit: a non-positive base names the free cash flow; no share count names the share count; a horizon of 0, −2 or 16 names the 1–15 band |
+| Rounded once, at the boundary | unit `TheValueIsRoundedOnceAtTheBoundaryAndNeverBefore`: a seven-year projection at 11.3% growth and 8.7% discount is served with at most four decimals and equals its own four-decimal round; every served component likewise |
+| The record's facts and the set's version travel | unit `EveryScenarioIsComputedAndTheVersionTravelsWithTheAnswer` (three scenarios, version 3 and its fingerprint in the basis) and integration: `version 1`, then `version 2` after a restatement |
+| It computes on the real store | integration `TheDcfComputesOnTheRecordedTickerAndTheAuthoredSet`: four seeded quarters (free cash flow **200**, derived shares **10**) and an authored set at growth 8%, discount 10%, three years, terminal 2.5% produce **exactly** the hand-computed numbers, live, through `IValuationMethodInputService` |
+| A second version is the one the methods read | integration `ASecondVersionIsTheOneTheMethodsRead`: a higher base discount rate is read as `version 2` and values the same flows lower |
+| No set is a named absence | integration `NoAuthoredSetIsANamedAbsenceRatherThanAFigure` (names `Thesis.Modify`), and an unknown identifier is not a read at all |
+| The document's simplification is named | `SimplificationNote` travels in every answer: *"divides the firm's discounted free cash flow by the share count directly … with no net-debt bridge"* — the platform implements the formula as written and says so |
+| Gates | Release **0/0**; unit **959 → 973**; integration **218 → 222**; render **admin 21 routes / 140 assertions** (unchanged: no page changed); smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.88`** (id `sha256:a7fd0fa8…`, **158 695 090 B**), run by the hosted group; migration **13** unchanged |
+
+### A finding, recorded rather than tuned
+
+The document's "20% to 30%" is a claim that a ±1% move in the discount rate or a ±0.5% move in terminal growth changes the
+value by that much. On this input set the measured moves are **+15.5% / −11.9%** on the discount rate and **+6.3% / −5.5%** on
+terminal growth — smaller. The platform reports what it measured and does not tune an input to reach the document's range; a
+different input set (a longer horizon, a lower discount rate) would produce a different spread, and the grid is the evidence
+either way.
+
+### Limits
+
+* **No route.** The four methods are served together by the assessment route (`WAVE-4.5`); this wave ships calculators and
+  their facts, so the only way to exercise them today is a suite or the assembler through the container.
+* **The per-share value has no net-debt bridge** (`SimplificationNote`): a DCF values the firm, and the document divides that
+  by the share count. Adding the bridge is a different method and would need its own decision.
+* **Sensitivity is computed per scenario**, so the assessment will have three grids. The base case's is the one a surface
+  shows; the other two are free because the same function produced them.
+* **`WAVE-4.4` is not closed.** `WI-0246` (the multiples over the authored cohort) and `WI-0247` (the dividend discount and
+  the asset floor) continue in `Session: Stage-4-Wave-4.4-Refinement`, the split the kickoff declared at the start.

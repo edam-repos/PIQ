@@ -4148,4 +4148,54 @@ for the filter's normalization and the client's request line, integration facts 
 hidden cases, and a render assertion for the field, a filtered result and an include/exclude round trip. **No table, no
 migration, no package, no new capability.**
 
+### DEC-181 — The four methods read one input shape, and a DCF answers with a measured grid
+
+*Date*: 2026-12-13 (`WAVE-4.4`, governing `WI-0245`…`WI-0247`) · *Status*: Accepted (Level-1 direction already recorded —
+`DEC-173` makes the parameters authored and `DEC-179` records them; this decision settles how the calculators consume them,
+and is executed by `WI-0245`)
+
+**Context.** `WAVE-4.1` and `WAVE-4.2` made the record's facts derivable; `WAVE-4.3` made the analyst's numbers a recorded,
+versioned set. Nothing computes yet. The kickoff asked for four day-one answers before the first calculator: the input shape,
+what an absence means, what a sensitivity cell means, and how the document's own claims are treated.
+
+**Decision.**
+
+1. **One input record, four methods.** `ValuationMethodInputs` carries the record's aggregates, the three authored scenarios,
+   the set-level parameters (horizon, terminal growth, margin, preferred equity, intangibles, the three weights) and the
+   set's **version and fingerprint**. A calculator is a pure function of that record: no service, no clock, no configuration,
+   so it can be proved against a hand-computed example and no method can read a parameter another cannot see. A **cohort** is
+   a read rather than a parameter, so a method that needs one takes it as its own argument (`WI-0246`) — the shared record is
+   the *authored* contract, not a bag of every input.
+2. **An absence is a result, with the fact that is missing.** A method returns a value or a named absence; it never returns a
+   zero, a default or "approximately". The discounted cash flow's conditions are the document's own (§3.2: no
+   trailing-twelve-month free cash flow, `r ≤ g_term`, a horizon outside 1–15, no share count) **plus a non-positive free
+   cash flow**, which is what `ValuationCoverage` already states: a base the record cannot support does not get compounded.
+3. **The sensitivity grid is nine cells per scenario, and it measures.** ±100 basis points on the scenario's discount rate
+   against ±50 on the set's terminal growth. A cell whose discount rate falls to or below its terminal growth is an **absence
+   with its reason**, never a large number. The base cell is the scenario's own value — computed by the same function, so the
+   two are structurally equal — and each other cell carries its measured change against it. The **four single-input moves**
+   (r ± 100 bp, g_term ± 50 bp) are reported as their own numbers, because that is exactly the document's claim; the note
+   says what was measured and never restates "20% to 30%" as a fact of the platform's.
+4. **Rounding happens once, at the boundary.** Projection and discounting run in full decimal precision, the discount factors
+   are a repeated decimal multiplication rather than a floating-point exponent, and only the served values are rounded — four
+   decimals for money and for percentages.
+5. **The document's simplification is named, not hidden.** PIQ 09 §3.2 divides the *firm's* discounted free cash flow by the
+   share count, with no net-debt bridge from enterprise value to equity value. The platform implements the formula as written
+   and states the simplification in every answer; a bridge would be a different method and needs its own decision.
+6. **No route per method.** The assessment route is `WAVE-4.5`'s; this wave ships calculators, one assembler
+   (`IValuationMethodInputService`, the only new application service) and their facts. Nothing here recommends, targets or
+   prices an order.
+
+**Rationale.** A valuation the platform cannot reproduce is an opinion with a decimal point. Splitting the inputs from the
+arithmetic is what makes the arithmetic checkable by hand, testable without a database, and attributable to a set version;
+and reporting the grid rather than the document's claim is the difference between measuring a sensitivity and repeating one.
+
+**Consequences.** `ValuationMethodInputs` and `DiscountedCashFlowCalculator` in `src/PIQ.Domain/Analytics/`,
+`ValuationMethodInputService` in `src/PIQ.Application/Analytics/`. Fourteen unit facts (the hand-computed example, the grid,
+the four measured moves, the absences, the rounding, the version) and four integration facts that compute on the real store:
+the seeded ticker's trailing-twelve-month free cash flow of **200** with a derived share count of **10**, authored at growth
+8%, discount 10%, a three-year horizon and 2.5% terminal growth, gives **316.5382** per share (enterprise value 3165.3818) and
+measured moves of **+15.5278%** at r − 100 bp, **−11.8716%** at r + 100 bp, **+6.2647%** at g + 50 bp and **−5.4816%** at
+g − 50 bp — this input set moves the value by roughly 5% to 16%, not the document's 20% to 30%. No migration. `WAVE-4.4`
+continues at `WI-0246` in `WAVE-4.4-Refinement`.
 
