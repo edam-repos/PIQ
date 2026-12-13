@@ -72,6 +72,26 @@ else
             <input id="show-archived" type="checkbox" @bind="showArchived" @bind:after="LoadAsync" />
             <span>Show archived</span>
         </label>
+
+        @* The lead, twice: the fill schedule "should not be placed right there as if it were more important than other
+           panels" and "only shown as an icon that does not disturb the other working areas". So it is a glyph in the
+           toolbar — the page's working area is the tabulation — and the plan opens in a modal. *@
+        @if (schedule is { } plan)
+        {
+            <button type="button"
+                    class="piq-icon-button piq-archive-filter"
+                    data-action="fill-schedule"
+                    data-piq-schedule-planned="@plan.PlannedCost"
+                    aria-label="Fill schedule (@plan.PlannedCost planned, @plan.BudgetRemaining remaining)"
+                    title="Fill schedule — @plan.PlannedCost call(s) planned, @plan.BudgetRemaining remaining"
+                    @onclick="() => scheduleOpen = true">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none"
+                     stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                    <rect x="2" y="2" width="12" height="12" rx="2" />
+                    <path d="M5 6h6M5 8.5h6M5 11h3" />
+                </svg>
+            </button>
+        }
     </div>
 
     @if (!CanChangeTracking)
@@ -88,25 +108,7 @@ else
 
 @if (result is { IsSuccess: true, Value: { } page } && page.Items.Count > 0)
 {
-    @* WAVE-4.14 (the lead, 2026-12-13): the schedule belongs in a MODAL, not in the page's working area. It was a panel
-       above the tabulation carrying a flat list of tickers — the same symbols the table already shows, one decision word
-       each, which is why it read as noise. The entry point is one button; the modal holds the budget, the counts and the
-       entries that can be acted on. Excluded rows are COUNTED, not listed: a row that is not a security is not something
-       to act on, and naming it here is the confusion the visibility rule exists to remove. *@
-    @if (schedule is { } plan)
-    {
-        <p class="piq-actions">
-            <button type="button"
-                    class="piq-button"
-                    data-action="fill-schedule"
-                    data-piq-schedule-planned="@plan.PlannedCost"
-                    title="The tier's calls are a shared budget: plan and spend them across the tickers"
-                    @onclick="() => scheduleOpen = true">
-                Fill schedule
-            </button>
-            <span class="piq-muted">@plan.PlannedCost planned · @plan.BudgetRemaining remaining</span>
-        </p>
-    }
+
     <div class="piq-table-wrap">
         <table class="piq-table">
             <thead>

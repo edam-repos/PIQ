@@ -4674,6 +4674,27 @@ unit **894 / 0**; integration **204 / 0**; render **admin 20 routes / 132 assert
 
 ---
 
+### `WI-0281` — The fill schedule is an icon and a modal, never a panel
+
+* *Description*: the lead, twice: the tier-aware fill schedule *"should not be placed right there as if it were more
+  important than other panels"*, and *"only shown as an icon that does not disturb the other working areas"*. It was a
+  panel above the tabulation carrying a flat list of the same symbols the table already shows — and the fixture among them.
+* *Acceptance Criteria*: the page renders no `section.piq-fill-schedule`; the entry point is a glyph in the toolbar with an
+  accessible name; the plan, its cost, the counts and the run control live in a modal; excluded rows are counted rather
+  than listed; the render check asserts both the absence and the control.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `Opportunities.razor` drops the panel and puts a 16 px glyph in the archive toolbar
+  (`data-action="fill-schedule"`, `aria-label` and `title` naming the planned cost and the remainder); the modal
+  (`piq-modal-backdrop`/`piq-modal`, the Settings dialog's classes) states what the schedule is — *the subscription's calls
+  are a shared budget, reading the plan costs nothing, running it is an administrator act* — shows planned/remaining/
+  renewal and runnable-of-total as a definition list, lists only the entries a reader can act on, and **counts** the
+  excluded rows instead of naming them. Image **`piq/webapi:3.3.78`** deployed; the render gate asserts
+  `.piq-fill-schedule` = **0 elements** and `[data-action=fill-schedule]` = **1**, and passes on all three identities:
+  **admin 20 routes / 133 assertions**, `pm` **19 / 127**, `analyst` **18 / 98**.
+* *Residual*: the modal closes on the backdrop and on **Close**, not on Escape, and focus is not trapped — the same
+  keyboard gap `PiqSettingsDialog` has, and its own item if the lead wants it.
+
+---
 ### WAVE-4.14: The Space Between Controls (`EPIC-111`)
 
 *Session Context*: `Session: Stage-4-Wave-4.14` — opened on the lead's report (2026-12-13): *"a control that may follow
