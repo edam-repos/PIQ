@@ -189,6 +189,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 3** | `WAVE-3.35` | A Guard the Probe Can See | `EPIC-104`, `EPIC-111` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.1` | What a Valuation May Read (`PIQ 09`) | `EPIC-401` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.2` | The Balance Sheet the Methods Need (`PIQ 09`) | `EPIC-401` | 2 (+1 discovered) | `DONE` |
+| **Stage 4** | `WAVE-4.2-Refinement` | The Tier Budget's Basis (`WI-0256`) | `EPIC-401` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 3 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 | `PROPOSED` |
@@ -3829,7 +3830,7 @@ breaking a predecessor.
 | :--- | :--- | :--- |
 | `Session: Stage-4-Wave-4.1` | `WAVE-4.1` | single wave: the input read, which proves the gap `WAVE-4.2` fills |
 | `Session: Stage-4-Wave-4.2` | `WAVE-4.2` | single wave: a `Significant` schema change and its proof |
-| `Session: Stage-4-Wave-4.3` | `WAVE-4.3` | single wave: the authored contract, the second `Significant` change |
+| `Session: Stage-4-Wave-4.2-Refinement` | `WAVE-4.2-Refinement` | a refinement of a closed wave rather than a re-opening (`AGENTS.md` §7): the budget's basis, found by measuring the defect's premise | `DONE` |`n| `Session: Stage-4-Wave-4.3` | `WAVE-4.3` | single wave: the authored contract, the second `Significant` change |
 | `Session: Stage-4-Wave-4.4` | `WAVE-4.4` | single wave: the four calculators; may split at `WI-0246` |
 | `Session: Stage-4-Wave-4.5` | `WAVE-4.5` | single wave: the spectrum and its recorded row |
 | `Session: Stage-4-Wave-4.6` | `WAVE-4.6` | single wave: the buy arithmetic and the plan |
@@ -3945,7 +3946,7 @@ hosted store. **`WI-0242` is carried forward** rather than half-built: see the r
 | :--- | :--- | :--- | :--- |
 | `WI-0241` | `P2` | `FinancialPeriod` carries the seven statement facts the methods read | `DONE` |
 | `WI-0242` | `P2` | EV, EBITDA and the per-share conversion, each with its provenance | `PROPOSED` (carried) |
-| `WI-0256` | `P2` | The tier's daily budget records 89 calls against an allowance of 10 | `PROPOSED` |
+| `WI-0256` | `P2` | The tier's budget counts the calls the tier pays for | `DONE` (in `WAVE-4.2-Refinement`) |
 
 ### `WI-0241` — `FinancialPeriod` carries the seven statement facts the methods read
 
@@ -3996,18 +3997,49 @@ hosted store. **`WI-0242` is carried forward** rather than half-built: see the r
   all `null`, and the criteria above would be provable only against synthetic rows. It opens `WAVE-4.4` once a re-read
   has filled at least one ticker — the arithmetic is small, the proof is what needs the data.
 
-### `WI-0256` — The tier's daily budget records 89 calls against an allowance of 10
+---
 
-* *Description*: the hosted record's refresh was refused on 2026-12-12 with *"The Developer tier allows 10 refresh calls a
-  day and 89 are recorded; this act needs 1 and the day's budget renews at 2026-12-13 00:00:00Z."* Either the counter
-  accumulates across days instead of resetting, or one act records more than one call, or the allowance is read from a
-  different place than the counter writes. The message is precise; the number is not credible, and it is now the single
-  thing blocking every data-filling act in the stage.
-* *Acceptance Criteria*: the count and the allowance are read from one place and one basis (day, UTC); a refusal names
-  the calls recorded **for the current day** and the allowance it is compared with; a probe over two days (or a clock
-  the host controls) shows the counter starting a new day at zero; the existing tests that assert the refusal keep
-  passing, and one new fact pins the day boundary.
-* *Status*: `PROPOSED`
+### WAVE-4.2-Refinement: The Tier Budget's Basis (`EPIC-401`)
+
+*Session Context*: `Session: Stage-4-Wave-4.2-Refinement` — a refinement session over a closed wave (`AGENTS.md` §7), opened
+2026-12-13 on the lead's *"lets work on WI-0256 now"* after the defect's premise was re-measured. Entry and only item
+`WI-0256`.
+*Focus*: a budget must count the calls the tier pays for. The harness writes one `ConnectorIngestionRun` per ingested
+payload under the label `integration-test`; it contacts no provider and spends no quota, yet the budget counted it, so a
+suite run spent the operator's day. **No schema, no capability, no migration.**
+*Wave Status*: `DONE` — `WI-0256` complete and validated 2026-12-13 (validation: `docs/validation/validation-index.md`;
+closure record: `docs/handoff/Wave-4-2-Refinement.md`). Release **0 warnings / 0 errors**; unit **859 / 0**; integration
+**200 / 0**; seam **7**.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0256` | `P2` | The tier's budget counts the calls the tier pays for | `DONE` |
+
+### `WI-0256` — The tier's budget counts the calls the tier pays for
+
+* *Description*: the refresh was refused on 2026-12-12 with *"The Developer tier allows 10 refresh calls a day and 89 are
+  recorded"*. It was registered on the premise that either the counter never reset or one act recorded many calls;
+  **the measurement disproved both** — the next morning the day stood at **zero** runs, and a run row is one provider
+  call. What it found instead is a **basis** error: the budget counted every run in the store, and the integration harness
+  writes one per ingested payload under the label `integration-test`. Measured on the dev store for 2026-12-12:
+  **1 604** harness rows against **6** real ones, so the suite spent the operator's day and every refresh was refused
+  until midnight. This item excludes the harness's labels from the day and the month, and makes a refusal name what
+  consumed the window.
+* *Acceptance Criteria*: the count and the allowance are read from one place and one basis (day, UTC); a run labelled
+  `integration-test`, `smoke-test`, `render-fixture` or `seed` is not billable; a run with **no** label *is* billable,
+  because a call the platform cannot attribute is still a call; a refusal names the calls recorded for the current day,
+  broken down by label, and says the harness does not count; the existing refusal assertions keep passing.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `RefreshPolicyService.HarnessJobIds` + `IsBillableCall`; `DecideAsync` groups the window's runs by label and
+  sums only the billable ones, and the refusal now reads *"…and N are recorded (label N, …); this act needs M … Harness
+  runs do not count."* **9 unit facts** (`AHarnessRunIsNotATierCallAndAnUnlabelledOneIs`, a theory over all eight labels
+  and the unlabelled case) and **2 integration facts** (`RefreshBudgetBasisTests`: fifty harness rows move the day by
+  zero while two real calls move it by two; a refusal with a forced one-call ceiling names the billable label and does
+  not name `integration-test`). Unit **850 → 859**, integration **198 → 200**.
+* *Correction recorded.* The item's title and premise were *"the budget records 89 calls against an allowance of 10"*,
+  assuming a counter that never reset. The window was correct all along; the **basis** was not. The title was corrected
+  with the evidence rather than the symptom, and the original wording is quoted above so the record shows what was
+  believed and what was true.
 
 ---
 
@@ -4643,7 +4675,9 @@ is promoted by admin or dev as visible."* Entry item `WI-0274`, last allocated `
 registry, so `DEC-177` comes first.
 *Focus*: every main panel carries a **stable key** and a recorded state — `Draft` (admin/dev only), `Visible` (everyone),
 `Retired` (nobody, kept for the record) — so a panel can be developed in the open and promoted when it is usable, without
-a deployment and without a per-user matrix. **No new page, no new capability unless `D15` says otherwise.**
+a deployment and without a per-user matrix. **A panel is a DI item, not a block of markup**: it is registered with the
+container and carries its state, so an unregistered or inactive panel has no instance to render at all — the gate fails
+closed rather than trusting a page to check a table. **No new page, no new capability unless `D15` says otherwise.**
 *Wave Status*: `PROPOSED` — not opened.
 
 | WI | Priority | Title | Status |
@@ -4659,7 +4693,9 @@ registry: each main panel declares a **stable key** (`dashboard.moif-radar`, `op
 `valuation.board`, …) that does **not** change when the title does, and the server records the key, the title, its area,
 a state (`Draft`, `Visible`, `Retired`), and who promoted it, when and why. The key is the same attribute the collapse
 module uses, so one name serves both and cannot drift.
-* *Acceptance Criteria*: every main panel carries a unique key, and a unit fact asserts the keys are unique and
+* *Acceptance Criteria*: every main panel is a **registered DI item** and resolves to exactly one descriptor, and a unit
+fact proves an **unregistered** key composes nothing — no panel is instantiated unless it was registered and is active;
+every main panel carries a unique key, and a unit fact asserts the keys are unique and
 non-empty; the registry read returns each panel with its state and the last promotion; a panel's state changes without a
 deployment; the promotion records the principal, the instant and the reason, and a demotion records the same; a retired
 panel reads as such and is offered nowhere; the migration is applied with both counts recorded.
@@ -4672,11 +4708,12 @@ panel reads as such and is offered nowhere; the migration is applied with both c
   **omitted from the DOM**, not rendered invisible, so its read is never called and half-working data cannot leak. The
   render check proves it: the same route measured as `admin` and as `analyst` differs by exactly the draft panels, and no
   request is made for a hidden panel's read.
-* *Acceptance Criteria*: an `admin` sees a `Draft` panel and an `analyst` does not; the analyst's page makes **no** API
-  call for the hidden panel's read (asserted by the render check's request log, not by inspection); the gate seeds or
-  runs as `admin` for the panels it asserts, and that change is stated in the validation record; promoting a panel makes
-  it appear for the analyst on the next navigation without a deploy; a retired panel appears for nobody and is not
-  requested; the render check asserts the admin/analyst difference as its own number.
+* *Acceptance Criteria*: the surface composes **only** descriptors that are registered **and** active — the renderer
+  iterates the registry, never a hand-written list of panels; an `admin` sees a `Draft` panel and an `analyst` does not;
+  the analyst's page makes **no** API call for the hidden panel's read (asserted by the render check's request log, not by
+  inspection); the gate seeds or runs as `admin` for the panels it asserts, and that change is stated in the validation
+  record; promoting a panel makes it appear for the analyst on the next navigation without a deploy; a retired panel
+  appears for nobody and is not requested; the render check asserts the admin/analyst difference as its own number.
 * *Status*: `PROPOSED`
 
 ---
@@ -4758,6 +4795,7 @@ Business Goal (IIM Platform)
  └── Stage 4: Valuation Discipline (PIQ 09, `PROPOSED`)
       ├── WAVE-4.1: What a Valuation May Read (EPIC-401 -> WI-0239, WI-0240)
       ├── WAVE-4.2: The Balance Sheet the Methods Need (EPIC-401 -> WI-0241, WI-0242)
+      ├── WAVE-4.2-Refinement: The Tier Budget's Basis (`WI-0256`)
       ├── WAVE-4.3: The Assumptions Are Authored and Versioned (EPIC-401 -> WI-0243, WI-0244)
       ├── WAVE-4.4: The Four Methods (EPIC-402 -> WI-0245..WI-0247)
       ├── WAVE-4.5: The Spectrum and the Recorded Assessment (EPIC-403 -> WI-0248, WI-0249)

@@ -4047,3 +4047,31 @@ reader) was corrected here; the suite's first run in this session reported it as
   remain `decimal(18,2)`. Widening them is its own item and its own migration.
 * **The image was not rebuilt**: the change is server-side only, the schema is applied by an operator, and the served
   bundle is unchanged.
+
+---
+
+## WAVE-4.2-Refinement · Work Item `WI-0256` (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.2-Refinement` — the lead: *"lets work on WI-0256 now"*, after the defect's premise was re-measured.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The day window was never the defect | measured 2026-12-13: **0** runs started that day, so the budget had renewed as designed |
+| The basis was: the harness spends the tier's day | dev store, 2026-12-12: **1 604** runs labelled `integration-test` against **6** real ones; the hosted store's rows were all real acts (`refresh:…`, `backfill:…`, `piq-eod-indexing-daily`) |
+| A harness run is not billable, and an unlabelled one is | unit `AHarnessRunIsNotATierCallAndAnUnlabelledOneIs` — a theory over `integration-test`, `smoke-test`, `render-fixture`, `seed`, three real labels, `null` and empty |
+| Fifty harness rows move the day by zero; two real calls move it by two | integration `TheHarnessRunsDoNotSpendTheDayButAPrincipalsCallDoes` (before/after on `IRefreshPolicy.DecideAsync`, rows removed in `finally`) |
+| A refusal names what consumed the day, biggest first, and says the harness does not count | integration `ARefusalNamesWhatConsumedTheDayAndLeavesTheHarnessOut`: forced one-call ceiling, the reason contains `refresh:{marker}` and *"Harness runs do not count"*, and does **not** contain `integration-test` |
+| The existing budget rules still hold | `RefreshPolicyRouteTests` and the refresh/fill routes pass unchanged; unit **859 / 0**, integration **200 / 0** |
+| Gates | Release **0 warnings / 0 errors**; seam **7**; no migration, no package, no capability |
+
+### Limits
+
+* **The monthly window counts the same basis**, and its refusal does not yet carry the breakdown the daily one now does.
+  The day is where the operator hits the wall first, so the month keeps its one-line sentence.
+* **A new harness label must be added to `HarnessJobIds`** or it will count. The set is deliberately explicit and small:
+  a label the platform does not recognise is treated as a real call, which is the safe direction for a budget.
+* **The dev store still holds 1 604 harness rows** from 2026-12-12 and thousands from earlier days. They are excluded from
+  the budget by label, and they are the record of what the suite ingested; nothing prunes them (a retention item, if the
+  store ever needs one).
+* **The hosted store's budget is spent by real acts** — 79 refreshes by one principal on one day — which is the tier
+  working, not a defect. `WI-0136` (a wider provider tier) is the procurement that changes it.
