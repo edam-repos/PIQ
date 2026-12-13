@@ -8,15 +8,15 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-4-Wave-4.3` |
-| **Wave range covered** | `WAVE-4.3` — single wave: the authored assumption set, its routes and the authored peer cohort. It is the gate on the valuation chain: until it landed, every method had its inputs except the ones only the analyst can give |
-| **Work-item range** | `WI-0243`, `WI-0244`, `WI-0261` (delivered). **Next**: `Session: Stage-4-Wave-4.4` in a **new session** — `WI-0245` (DCF and the measured sensitivity grid), kickoff at `docs/handoff/Wave-4-4-Kickoff.md` |
-| **Wave status** | **`DONE`** — the analyst's parameters are a recorded, versioned set: three tables, migration **13** on both stores (**53** tables), one current set per opportunity enforced by a filtered unique index, a replacement that supersedes and never edits, and every refusal proved as a status and a parameter. Release **0/0** · unit **904 → 952** · integration **207 → 213** · render **admin 20/135** · smoke **14** · seam **7** · image **`piq/webapi:3.3.86`** |
+| **Session** | `Session: Stage-4-Wave-4.16-Refinement` |
+| **Wave range covered** | `WAVE-4.16-Refinement` — a refinement of a closed wave rather than a re-opening (`AGENTS.md` §7): the group editor's membership list, opened on the lead's report that a checkbox per row is unusable at a hundred tickers and that the candidates must be **browsable by name** |
+| **Work-item range** | `WI-0285` (delivered). **Next**: `Session: Stage-4-Wave-4.4` in a **new session** — `WI-0245` (DCF and the measured sensitivity grid), kickoff at `docs/handoff/Wave-4-4-Kickoff.md` |
+| **Wave status** | **`DONE`** — the picker is a search over the whole tracked store: a term matches the symbol **or** the company name, the list is bounded to twenty with the count of what matched, each row shows the ticker and its expanded name, and the group's own members are listed with their names and a Remove action. Release **0/0** · unit **952 → 959** · integration **213 → 218** · render **admin 21/140**, `analyst` 19/103 · smoke **14** · seam **7** · image **`piq/webapi:3.3.87`** · no migration |
 | **Last updated** | 2026-12-13 |
-| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.3`); (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-179` is current, `DEC-178` was written from `WAVE-4.17`'s record); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.3` is the newest); (6) the newest closure record `docs/handoff/Wave-4-3.md`; (7) the code: `src/PIQ.WebAPI/Endpoints/`, `src/PIQ.Application/`, `src/PIQ.Domain/`, `src/PIQ.Client.Wasm/Pages/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100 (Settings → About shows the bundle build). **Current numbers:** Release **0/0** · unit **952** · integration **213** · render **admin 20/135**, `pm` 19/129, `analyst` 18/100 (not re-run: no page markup changed) · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.86` · **88 of 99 waves `DONE`**, **202 of 272 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **7 of 18** waves |
-| **Completed in this session** | **The authored assumption set** (`WI-0243`, `WI-0244`, `WI-0261`, `DEC-179`): `ValuationAssumptionSet` + `ValuationScenario` + `ValuationPeerReference`, a **pure** validator (`ValuationAssumptionRules`) shared by the API, the service and the tests, migration `20261213202757_WAVE43_ValuationAssumptions`, `GET`/`POST /api/opportunities/{id}/valuation/assumptions` under `Opportunity.Read`/`Thesis.Modify`, and an authored peer cohort the cohort read now prefers and names. Live on the hosted store: `AAPL` v1 → v2 (**201** each), v1 still readable by number, the probability sum refused naming **1.100000**, a blank parameter refused naming it, `r ≤ g_term` naming both rates, analyst **403**, and the cohort basis naming *assumption set version 4* with a **P/E median 22.5** over n = 3 · unit **904 → 952**, integration **207 → 213**, migration **12 → 13** |
-| **Next work item** | **`WI-0245`** — DCF and the sensitivity grid the document only claims (entry of `WAVE-4.4`). It is unblocked: a set exists to compute with, and the four methods read nothing the platform has to invent. Then `WI-0246` (the multiples over the authored cohort) and `WI-0247` (DDM and the asset floor, the item that may split into `WAVE-4.4-Refinement`) |
-| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3` and the `WAVE-4.17`/`4.13`/`4.15` presentation waves are `DONE`. `WAVE-4.4` is next, then `WAVE-4.5` (the recorded assessment) — the composite is unblocked because a set now exists. Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
+| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.16-Refinement`); (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-180` is current, `DEC-178` was written from `WAVE-4.17`'s record); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.16-Refinement` is the newest); (6) the newest record `docs/handoff/Wave-4-16-Refinement.md`; (7) the code: `src/PIQ.WebAPI/Endpoints/`, `src/PIQ.Application/`, `src/PIQ.Domain/`, `src/PIQ.Client.Wasm/Pages/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100 (Settings → About shows the bundle build). **Current numbers:** Release **0/0** · unit **959** · integration **218** · render **admin 21/140**, `pm` not re-run (it holds the same capability as admin, so the picker route applies to it), `analyst` 19/103 · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.87` · **90 of 100 waves `DONE`**, **206 of 273 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **9 of 19** waves |
+| **Completed in this session** | **The membership picker** (`WI-0285`, `DEC-180`): `OpportunityQueryFilter.Search` matches the symbol **or** the company name, case-insensitively, applied after the archive and visibility predicates so a term can never surface a hidden row; `search` on `GET /api/opportunities` and on the client's read (trimmed, URI-encoded); `TickerGroupView.Members` carries each member's symbol and name in one query; the editor's checkbox wall became a debounced search field with twenty bounded matches (each with its expanded name), a count line, and the group's members with Remove. Live in the browser: the fixture was found by symbol, ticked into a throwaway group with its name shown, then removed; an analyst sees no picker and the capability it needs. Unit **952 → 959**, integration **213 → 218**, render **admin 21/140** and `analyst` 19/103, image `piq/webapi:3.3.87` |
+| **Next work item** | **`WI-0245`** — DCF and the sensitivity grid the document only claims (entry of `WAVE-4.4`). Unblocked: the authored set exists (`WAVE-4.3`) and the record is derived. Then `WI-0246` (the multiples over the authored cohort) and `WI-0247` (DDM and the asset floor, the item that may split into `WAVE-4.4-Refinement`) |
+| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3` plus the presentation waves `4.13`, `4.15`, `4.16`, `4.16-Refinement` and `4.17` are `DONE`. `WAVE-4.4` is next, then `WAVE-4.5` (the recorded assessment). Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
 
 ---
 
@@ -222,7 +222,7 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
                          PiqTraceStorage, PiqTracePreference, PiqChartTheme) · wwwroot/js (theme, trace level, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     952 tests      tests/PIQ.IntegrationTests/ 213 tests
+tests/PIQ.UnitTests/     959 tests      tests/PIQ.IntegrationTests/ 218 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
@@ -395,6 +395,14 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
   registration, before the test host's override is composed. A real defect, not a suite property.
 - **The system of record was empty during the host checks.** The integration suite seeds and cleans its own data; the
   hosted store holds only the `SMOKE-ZZ` fixture between runs.
+- **The group editor's picker is a search over the store** (`WI-0285`, `DEC-180`). The membership list is not the list page's
+  loaded rows: a term is matched by the **read** (`OpportunityQueryFilter.Search`, on the symbol **or** the company name,
+  case-insensitively, applied after the archive and visibility predicates), the matches are **bounded to twenty** with the
+  count of what matched, and each row shows the ticker beside its expanded name. Typing is debounced 250 ms and a superseded
+  read is cancelled, so a keystroke burst is one read. The group's own read carries its members' symbols and names
+  (`TickerGroupView.Members`), which is what lets the *In this group* list show names and remove a member without searching
+  for it; `MemberOpportunityIds` and `MemberCount` are projections of it, so nothing else changed shape. A reader without
+  `Opportunity.Update` sees no picker at all and is told the capability it would need.
 - **A local API run needs the Event Log provider filtered out** (see §2): sandbox constraint, not a product defect.
 - **The valuation assumptions are authored, versioned and compute nothing yet** (`DEC-179`). A set records the analyst's own
   numbers — horizon, terminal growth, margin, preferred equity, intangibles, three method weights, three scenarios and the
@@ -410,6 +418,20 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
   a P/E one. An explicit `?peers=` still overrides, because a query value is a question, not a record.
 
 ## 5. Next Steps
+
+**`WAVE-4.16-Refinement` made the group editor usable at a hundred tickers** (`WI-0285`, `DEC-180`). The lead's report was
+exact: the membership list was one checkbox per row **the list page had loaded**, so it could not reach past the first fifty,
+it repeated whatever group filter the toolbar had, and at a hundred rows it was a wall of symbols. The fix is a read, not a
+layout: `GET /api/opportunities?search=` matches the ticker's symbol **or** its company name, case-insensitively, in the same
+predicate the page and its total share and **after** the visibility rule — so a term can never surface a row the reader may
+not see, and a term that matches nothing answers an empty page rather than the store. The picker is hand-written (`DEC-132`):
+a debounced field, twenty bounded matches each with its expanded name, a count line that says how many matched, a checkbox to
+include or exclude, and the group's own members listed with their names and a Remove action (from `TickerGroupView.Members`,
+resolved in one query). Proved in the browser: the fixture was found by symbol, ticked into a throwaway group with its name
+shown, then removed; an analyst sees no picker and the capability it needs. Evidence: **7 unit + 5 integration facts**, unit
+**952 → 959**, integration **213 → 218**, render **admin 21/140** and **analyst 19/103**, image `piq/webapi:3.3.87`, no
+migration. The first render run **failed** (`no-group`): a plain `@bind` listens to `change`, not `input`, so the field had
+to dispatch both — and `[InlineData(null)]` was found to crash the in-process runner while reporting a failure.
 
 **`WAVE-4.3` made the analyst's numbers a recorded, versioned set** (`WI-0243`, `WI-0244`, `WI-0261`, `DEC-179`). Stage 4's
 blocker was never the arithmetic: it was that every growth rate, discount rate, terminal growth, peer multiple,
@@ -655,6 +677,7 @@ anything.
 | `Stage-3-Wave-3.27-Refinement` | Data — the host names its data sources (`WI-0209`) | **`DONE`** — `DEC-151` executed; record `docs/handoff/Wave-3-27-Refinement.md`; API + Settings, image `piq/webapi:3.3.29` |
 | `Stage-3-Wave-3.27` | Data — a tracked ticker can be refreshed (`WI-0206`) | **`DONE`** — `DEC-151`; closure `docs/handoff/Wave-3-27.md`; API + page, image `piq/webapi:3.3.28` |
 | `Stage-4-Wave-4.3` | Valuations — the authored, versioned assumption set and the authored peer cohort (`WI-0243`, `WI-0244`, `WI-0261`) | **`DONE`** — `DEC-179`; closure `docs/handoff/Wave-4-3.md`; migration **13** on both stores, image `piq/webapi:3.3.86` |
+| `Stage-4-Wave-4.16-Refinement` | UI — the membership picker searches the store and shows each ticker's name (`WI-0285`) | **`DONE`** — `DEC-180`; record `docs/handoff/Wave-4-16-Refinement.md`; client + API, image `piq/webapi:3.3.87` |
 | next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-36-Kickoff.md` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
@@ -712,6 +735,15 @@ write path), `WI-0113` (a catalog read), `WI-0115` (the memory narrative), `WI-0
 
 ## 7. Discovered Items Logged, Not Executed
 
+**`WAVE-4.16-Refinement` logged no new work item**; it found two tool-level defects while proving the fix. **A plain `@bind`
+listens to `change`, not `input`**, so the render script's first run set the *New group name* field, dispatched `input`, and
+watched the Create button stay disabled — the verdict was `no-group`, not a mystery. **`[InlineData(null)]` breaks the
+in-process runner**: xunit binds a lone `null` to the `params object[]` itself, so the row arrives as a null array and
+`tools/piq-test-runner` throws a `NullReferenceException` while *reporting* the failure (`Program.cs:108`) instead of naming
+it; the test was rewritten as its own fact. The runner is a tool, not a suite (`DEC-050`), so this is recorded rather than
+repaired. The admin render run also leaves one empty `Render <timestamp>` group per run in the disposable hosted store — the
+round trip needs a group it can fill and empty without touching an analyst's.
+
 **`WAVE-4.3` logged no new work item**, and it repaired five documentation defects rather than absorbing work: nine wave
 sections in §6 of the backlog (`WAVE-4.5`…`WAVE-4.12`, `WAVE-4.14`) had inherited `WAVE-4.17`'s "`DONE`" status line from a
 scripted replace; the session-plan row carried a literal `` `n `` and two rows in one; the kickoff's migration count was
@@ -743,3 +775,5 @@ them by theme, each with the trigger that would make it worth doing.
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`),
 the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — closed by
 `DEC-132`).
+
+

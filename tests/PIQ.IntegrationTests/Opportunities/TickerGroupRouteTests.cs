@@ -129,6 +129,51 @@ public sealed class TickerGroupRouteTests : IClassFixture<PiqWebApplicationFacto
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
     }
 
+    [Fact]
+    public async Task AGroupReadCarriesEachMembersSymbolAndName()
+    {
+        var symbol = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var opportunityId = await CanonicalSeed.CreateOpportunityAsync(_factory, symbol);
+            await CanonicalSeed.IngestTickerProfileAsync(
+                _factory,
+                opportunityId,
+                symbol,
+                "Sector-" + Guid.NewGuid().ToString("N")[..8],
+                companyName: "Contoso Widgets Group");
+
+            using var client = await PmAsync();
+
+            var created = await client.PostAsJsonAsync("/api/ticker-groups", new { name = UniqueName() });
+            var group = JsonSerializer.Deserialize<TickerGroupView>(
+                await created.Content.ReadAsStringAsync(),
+                Options);
+
+            Assert.NotNull(group);
+            await client.PostAsJsonAsync($"/api/ticker-groups/{group!.GroupId}/members", new { opportunityId });
+
+            // WAVE-4.16-Refinement (WI-0285): the picker lists a group's members from the group's own read, with the
+            // expanded name — so it never depends on what the list page happened to load.
+            var read = await client.GetFromJsonAsync<TickerGroupView>(
+                $"/api/ticker-groups/{group.GroupId}",
+                Options);
+
+            Assert.NotNull(read);
+            var member = Assert.Single(read!.Members);
+            Assert.Equal(opportunityId, member.OpportunityId);
+            Assert.Equal(symbol, member.Symbol);
+            Assert.Equal("Contoso Widgets Group", member.CompanyName);
+            Assert.Equal(1, read.MemberCount);
+            Assert.Equal([opportunityId], read.MemberOpportunityIds);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
+        }
+    }
+
     private static string UniqueName() => $"Groups {Guid.NewGuid():N}"[..20];
 
     private static async Task<Guid> FirstVisibleAsync(HttpClient client)

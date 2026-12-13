@@ -4105,3 +4105,47 @@ validator (so the API, the service and the tests cannot disagree about what a va
 persists what it accepted, two routes serve it, and `WAVE-4.5`'s composite gains the inputs it has been missing. Nothing is
 deleted and nothing is recomputed: a superseded set is readable for ever, and the assessment that names it stays
 reproducible.
+
+### DEC-180 — The membership picker searches the store: a read filter, not a component
+
+*Date*: 2026-12-13 (`WAVE-4.16-Refinement`) · *Status*: Accepted (Level-1 direction, human lead — *"in the 'Ticker groups'
+I see the list of candidate to add or remove for a group by clicking on a checkbox, the issue here is that when I have one
+hundred or more tickers this static list is unusable, it must be a combo-box or search area where I can browse through the
+tickers with their expanded name"*)
+
+**Context.** The editor rendered `visibleItems` — the rows the **list page** had loaded (the first fifty, narrowed by
+whatever group filter the toolbar had selected) — as one checkbox each. So the picker could not reach a ticker past page
+one, it silently repeated the list's filter, and at a hundred tickers it became a wall of symbols with no way to find one.
+That is a read problem wearing a layout costume: the page had no way to ask the store for "the tickers whose symbol or
+name contains this".
+
+**Decision.**
+
+1. **The search is a read filter.** `OpportunityQueryFilter.Search` matches the **symbol or the company name**,
+   case-insensitively, and is applied where every other filter is applied, so a page and its total cannot disagree about
+   what matched. It composes with `groupId`, `includeArchived`, `skip`/`take` and the one visibility predicate
+   (`WAVE-4.13`), so the picker cannot offer a row the service would refuse.
+2. **The picker is hand-written** (`DEC-132`): a search field, a **bounded** result list (twenty matches) with the count of
+   what matched, and the group's members listed beside it. No component package, no client-side copy of the store.
+3. **The group read carries its members with their names.** `TickerGroupView.Members` holds each member's identifier,
+   **symbol** and **company name**, so "in this group" does not depend on the page and a member can be removed without
+   searching for it. `MemberOpportunityIds` stays as a projection of it, so a reader that only wanted ids keeps its
+   contract.
+4. **Typing is debounced and a stale answer is discarded.** Two hundred and fifty milliseconds, with the previous read
+   cancelled, because one read per keystroke on a thousand-ticker store is a load nobody asked for and an answer that can
+   arrive out of order.
+5. **An empty search is the first twenty by symbol**, with the matched count, so the picker is browsable without typing —
+   the combo-box behaviour the lead asked for, without a closed dropdown that hides what is not typed for.
+
+**Rationale.** At a hundred tickers, browsing *is* searching. A picker that loads everything and filters in the browser
+would be the same design with a larger memory bill and a hard cap at the route's 500 rows; a read filter is the only shape
+that still works at a thousand. Keeping the members' names in the group's own read is what makes the two halves of the
+question — "who is in it" and "who could be" — answerable without a second, page-shaped guess.
+
+**Consequences.** An optional `search` on `GET /api/opportunities` and a `Members` collection on the group read and its
+client contract; the editor's checkbox wall replaced by search, bounded results, and a member list with Remove; unit facts
+for the filter's normalization and the client's request line, integration facts for symbol / company-name / no-match /
+hidden cases, and a render assertion for the field, a filtered result and an include/exclude round trip. **No table, no
+migration, no package, no new capability.**
+
+

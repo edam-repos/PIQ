@@ -103,12 +103,16 @@ public sealed class PiqApiClient
         int take = 50,
         bool includeArchived = false,
         Guid? groupId = null,
+        string? search = null,
         CancellationToken cancellationToken = default)
     {
         // The flag is only sent when it is true, so the ordinary read stays the ordinary route.
         var path = $"api/opportunities?skip={skip}&take={take}"
                    + (includeArchived ? "&includeArchived=true" : string.Empty)
-                   + (groupId is { } scoped ? $"&groupId={scoped}" : string.Empty);
+                   + (groupId is { } scoped ? $"&groupId={scoped}" : string.Empty)
+                   + (string.IsNullOrWhiteSpace(search)
+                       ? string.Empty
+                       : $"&search={Uri.EscapeDataString(search.Trim())}");
 
         return SendSignedInAsync<OpportunityPage>(path, cancellationToken);
     }

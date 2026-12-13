@@ -25,6 +25,7 @@ public static class OpportunityEndpoints
                 string? symbol,
                 string? sector,
                 string? industry,
+                string? search,
                 int? skip,
                 int? take,
                 bool? includeArchived,
@@ -45,7 +46,8 @@ public static class OpportunityEndpoints
                             take ?? 100,
                             includeArchived ?? false,
                             includeHidden ?? false,
-                            groupId),
+                            groupId,
+                            search),
                         cancellationToken)
                     .ConfigureAwait(false);
 
@@ -54,8 +56,9 @@ public static class OpportunityEndpoints
             .RequireAuthorization(PiqCapabilities.OpportunityRead)
             .WithName("ListOpportunities")
             .WithSummary(
-                "Lists canonical opportunities, filterable by ticker, sector, industry and archive state. " +
-                "Requires the Opportunity.Read capability.");
+                "Lists canonical opportunities, filterable by ticker, sector, industry, archive state, group and free " +
+                "text ('search' matches the symbol or the company name, case-insensitively). Requires the " +
+                "Opportunity.Read capability.");
 
         // WAVE-3.19 (DEC-144): the one way a ticker becomes a tracked opportunity. The repository does not create rows;
         // ingestion does, when the request carries an empty identifier, so this route resolves the provider payload and

@@ -204,6 +204,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.15` | The Groups | `EPIC-105` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.16` | The Group Editor and Its Consumers | `EPIC-111`, `EPIC-105` | 2 | `DONE` |
+| **Stage 4** | `WAVE-4.16-Refinement` | The Group Editor's Membership List | `EPIC-111` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.17` | The Panel Registry | `EPIC-111` | 2 | `DONE` |
 
 ---
@@ -3845,6 +3846,7 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.14` | `WAVE-4.14` | single wave: the spacing rule, the audit and the geometric assertion |
 | `Session: Stage-4-Wave-4.15` | `WAVE-4.15` | single wave: the record, the state and the routes; **`Significant`** (a table and a migration), so `DEC-176` comes first |
 | `Session: Stage-4-Wave-4.16` | `WAVE-4.16` | single wave: the icon, the modal, and the reads that take a group |
+| `Session: Stage-4-Wave-4.16-Refinement` | `WAVE-4.16-Refinement` | a refinement of a closed wave rather than a re-opening (`AGENTS.md` §7): the membership picker at a hundred tickers |
 | `Session: Stage-4-Wave-4.17` | `WAVE-4.17` | single wave: the registry, the key on every panel and the gate that proves a draft cannot leak |
 
 ---
@@ -4873,32 +4875,23 @@ editor is `WAVE-4.16`**: until it lands a group is reachable by API only.
 ---
 
 ### WAVE-4.16: The Group Editor and Its Consumers (`EPIC-111`, `EPIC-105`)
-### `WI-0283` — The schedule, the board and the cohorts take a group
-
-* *Description*: `WI-0272` gave the **list** a `groupId`; the fill schedule still plans across the whole store, and the
-  board and the cohort reads do not know groups at all, so a group scopes what you look at but not what the platform
-  spends or prices.
-* *Acceptance Criteria*: `GET/POST /api/opportunities/fill/schedule` accept `groupId` and plan only the group's tickers
-  (refusing an empty group with a named reason); `ITrackedTickerReader.ReadTickersAsync` takes the group so every consumer
-  inherits it; the board and the cohort read accept `groupId` when they exist; the schedule modal passes the selected
-  group; a unit fact pins the reader's filter and an integration fact pins the scoped schedule.
-* *Status*: `PROPOSED`
-
 
 *Session Context*: `Session: Stage-4-Wave-4.16` — opened on the same direction: the editor *"should not be placed right
 there as if it were more important than other panels"*, so it is **an icon that opens a modal**, and the reads take a
-group. Entry item `WI-0272`, last allocated `WI-0271`.
+group. Entry item `WI-0272`, last allocated `WI-0273`; `WI-0283` joined it from `WAVE-4.15`'s probe.
 *Focus*: the group becomes the thing the work is scoped to — the list, the fill schedule, the board and the cohorts — and
 the editor is reachable by an icon only, never occupying a panel of its own. **No package, no page of its own.**
-*Wave Status*: DONE — WI-0273 (the icon and the modal) and WI-0272 (the list taking a groupId) complete and
+*Wave Status*: `DONE` — `WI-0272`, `WI-0273` and `WI-0283` complete and validated 2026-12-13 (validation:
+`docs/validation/validation-index.md`, the `WAVE-4.16` and `WI-0283` sections). Release **0/0**; unit **894 / 0**;
+integration **207 / 0**; render **admin 20 routes / 135 assertions**; smoke **14 claims**; seam **7**; image
+**`piq/webapi:3.3.82`**. **The group editor's membership list is unrefined** — it renders one checkbox per loaded row, so a
+store of a hundred or more tickers cannot be browsed (`WI-0285`, `WAVE-4.16-Refinement`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| WI-0272 | P2 | The reads take a group: the list, the schedule, the board and the cohorts | DONE |
-validated 2026-12-13 (validation: `docs/validation/validation-index.md`). Release **0/0**; unit **894 / 0**; integration
-**207 / 0**; render **admin 20 routes / 135 assertions**; smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.81`**.
-`WI-0283` carries the reads that still do not take a group (the schedule, the board, the cohorts).
+| `WI-0272` | `P2` | The reads take a group: the list, the schedule, the board and the cohorts | `DONE` |
 | `WI-0273` | `P3` | The group editor: an icon and a modal, and nothing else | `DONE` |
+| `WI-0283` | `P2` | The schedule takes a group | `DONE` |
 
 ### `WI-0272` — The reads take a group: the list, the schedule, the board and the cohorts
 
@@ -4911,7 +4904,12 @@ validated 2026-12-13 (validation: `docs/validation/validation-index.md`). Releas
   inactive means) and a retired one is a **404**; a cohort route given a group uses its members and reports the count;
   the fill schedule's plan is computed over the group's tickers only; a group with no members answers an empty result
   with a note, not an error.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: the **list** takes it — `OpportunityQueryFilter.GroupId`, applied in `OpportunityRepository.Apply` so a page
+  and its total agree (`WI-0272`'s half), and the toolbar's select reloads the page through it. Live: 5 tickers unfiltered,
+  *Banks* holds 2, the scoped read answers `totalCount=2 symbols=AAPL,AMZN`, an unknown group answers 0. The schedule and
+  the cohort reads took their half in `WI-0283`; the board and the cohort routes that do not exist yet inherit it when they
+  land (`WI-0262`, `WAVE-4.11`).
 
 ### `WI-0273` — The group editor: an icon and a modal, and nothing else
 
@@ -4926,7 +4924,80 @@ validated 2026-12-13 (validation: `docs/validation/validation-index.md`). Releas
   capability sees the groups **read-only** with the capability named, never a button the server refuses (`WI-0200`'s
   precedent); a retired group is not offered in the read selectors; the render check asserts the icon, the modal opening,
   one edit and the read-only state.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: the folder icon (`data-action="ticker-groups"`) opens `data-action="ticker-groups-dialog"`; two render
+  assertions hold both controls (`[data-action=ticker-groups]` ≥ 1, `[data-action=group-filter]` ≥ 1), render **admin
+  20 routes / 135 assertions**, image `piq/webapi:3.3.81`. The **membership list inside it is the defect this wave records
+  rather than fixes**: one checkbox per *loaded* row, so it is unusable at a hundred tickers and it cannot even see past the
+  page's first fifty — `WI-0285`.
+### `WI-0283` — The schedule takes a group
+
+* *Description*: `WI-0272` gave the **list** a `groupId`; the fill schedule still planned across the whole store, so a group
+  scoped what you look at but not what the platform spends. This item put the scope in the one reader every consumer
+  shares, so no caller can forget it.
+* *Acceptance Criteria*: `GET`/`POST /api/opportunities/fill/schedule` accept `groupId` and plan only the group's tickers;
+  `ITrackedTickerReader.ReadTickersAsync` takes the group so every consumer inherits it; the schedule modal passes the
+  selected group; a unit fact pins the reader's filter and an integration fact pins the scoped schedule.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `ITrackedTickerReader.ReadTickersAsync(ct, groupId)` restricts its query to the group's members, so the
+  schedule read and the run both inherit it; live on image `3.3.82` the whole store plans **6** entries and group *"Banks
+  78092"* plans **2** (`AAPL`, `AMZN`). Validation: `docs/validation/validation-index.md`, `WI-0283`. The board and the
+  cohort reads that take no group yet are `WI-0262` (`WAVE-4.11`) and inherit the reader when they land.
+
+---
+
+### WAVE-4.16-Refinement: The Group Editor's Membership List (`EPIC-111`)
+
+*Session Context*: `Session: Stage-4-Wave-4.16-Refinement` — opened on the lead's report (2026-12-13): *"in the 'Ticker
+groups' I see the list of candidate to add or remove for a group by clicking on a checkbox, the issue here is that when I
+have one hundred or more tickers this static list is unusable, it must be a combo-box or search area where I can browse
+through the tickers with their expanded name to select from and include or exclude those from the group being edited."*
+Entry and only item `WI-0285`. A refinement of a closed wave rather than a re-opening (`AGENTS.md` §7). **`Standard`**:
+an optional read filter and a hand-written control — no table, no migration, no package, no new capability.
+*Focus*: the membership picker becomes a **search over the whole store** instead of a checkbox per row of the page: type a
+symbol or a company name, read the matches with their expanded names, tick to include and untick to exclude, and see the
+group's members as a list with Remove. **The result list is bounded and counted** — twenty matches at a time with the
+number that matched — so a hundred tickers are browsable and the reader always knows whether the list is the whole store or
+the top of it.
+*Wave Status*: `DONE` — `WI-0285` complete and validated 2026-12-13 (`DEC-180`); release **0/0**; unit **952 → 959**;
+integration **213 → 218**; render **admin 21 routes / 140 assertions**, analyst **19 / 103**; smoke **14 claims**; seam
+**7**; image **`piq/webapi:3.3.87`**; **no migration** (13 on both stores, unchanged). Validation:
+`docs/validation/validation-index.md` (`WAVE-4.16-Refinement`); record: `docs/handoff/Wave-4-16-Refinement.md`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0285` | `P2` | The membership picker searches the store, and shows each ticker's name | `DONE` |
+
+### `WI-0285` — The membership picker searches the store, and shows each ticker's name
+
+* *Description*: the editor renders one checkbox per row the **list page** loaded, so it cannot reach a ticker past the
+  page's first fifty, it repeats whatever the list's group filter happens to be showing, and a store of a hundred tickers
+  turns it into a wall of symbols. This item replaces it with a picker: a search field over the whole tracked store
+  (`GET /api/opportunities?search=`), a result list carrying **symbol and company name** (bounded to twenty with the matched
+  count), a checkbox per result that includes or excludes the ticker, and the group's own members as a list with a Remove
+  action and their names — read from the group, not from the page.
+* *Acceptance Criteria*: the picker searches by symbol fragment **and** by company name, case-insensitively, over the whole
+  tracked store (not the loaded page); each result shows the expanded company name beside the symbol; a search that matches
+  nothing says so rather than showing an empty list; the result count says how many matched and bounds the rendered rows; the
+  group's members are listed with their names and each can be removed without searching; the list route's `search` composes
+  with `groupId` and never returns a hidden row; a unit fact pins the filter's normalization and the client's request line;
+  integration facts pin symbol, company-name, empty and hidden cases; the render check asserts the field, a filtered result
+  with its name, and an include and an exclude round trip.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `OpportunityQueryFilter.Search` (`HasSearch`, trimmed by `Normalized`) applied in
+  `OpportunityRepository.Apply` **after** the archive and visibility predicates, so a term can never surface a hidden row;
+  `search` on `GET /api/opportunities` and on `PiqApiClient.GetOpportunitiesAsync` (trimmed and `Uri.EscapeDataString`-encoded);
+  `TickerGroupView.Members` carrying each member's identifier, symbol and company name, resolved in **one** query
+  (`MemberOpportunityIds`/`MemberCount` remain as projections, so every existing reader is unchanged). The picker: a search
+  field (debounced 250 ms, a superseded read cancelled), a bounded result list of **20** with a count line that says
+  *"20 of N matching — refine the search to see the rest"*, a checkbox per match showing symbol **and** company name, the
+  group's members listed with their names and a Remove action, and a named empty state. **7 unit facts** (6 filter facts in
+  `OpportunityQueryFilterTests`, the encoded request line in `PiqApiClientTests`, and a contract fact binding `members`).
+  **5 integration facts** (`OpportunitySearchTests`: symbol, company name, nothing-matches, composing with a group, and a
+  hidden row excluded while `includeHidden=true` reaches it; plus `TickerGroupRouteTests`' members fact). Render: **admin 21
+  routes / 140 assertions** — the new route creates a throwaway group, types the fixture's symbol, ticks the match, sees the
+  member with its name and removes it, writing a verdict onto the dialog at each step so a silent no-op fails; **analyst
+  19 / 103** asserts the read-only editor (no picker, capability named).
 
 ---
 
@@ -5703,4 +5774,5 @@ migration**, and every result stating what it is not (`DEC-106`, `DEC-107`).
 closed; `WI-0104` stays `PROPOSED`. Closure record: `docs/handoff/Wave-2-3-2-4.md`; evidence:
 `docs/validation/validation-index.md` § `WAVE-2.3..2.4`; discoveries `WI-0137` (a recorded portfolio model), `WI-0138`
 (an options ingestion path) and `WI-0139` (a risk surface over the reads) logged `PROPOSED`.
+
 

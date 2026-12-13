@@ -140,8 +140,20 @@ public sealed class OpportunityRepository : IOpportunityRepository
             query = query.Where(opportunity => opportunity.Identity.Industry == industry);
         }
 
+        // WAVE-4.16-Refinement (WI-0285, DEC-180): the picker's search. It matches the symbol or the company name, so a
+        // reader who remembers "Microsoft" finds MSFT and a reader who remembers "MSFT" finds it too. It is applied here,
+        // in the one predicate the page and its total share, and after the archive and visibility filters, so a search can
+        // never surface a row the reader may not see.
+        if (filter.Search is { Length: > 0 } search)
+        {
+            query = query.Where(opportunity =>
+                opportunity.Identity.Symbol.Contains(search) ||
+                opportunity.Identity.CompanyName.Contains(search));
+        }
+
         return query;
     }
 
     private static string Normalize(string symbol) => symbol.Trim().ToUpperInvariant();
 }
+

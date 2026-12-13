@@ -361,8 +361,6 @@ else
 
 @if (groupsOpen && CanShowPanel("opportunities.groups"))
 {
-    var visibleItems = result is { IsSuccess: true, Value: { } loadedPage } ? loadedPage.Items : [];
-
     <div class="piq-modal-backdrop" @onclick="CloseGroups">
         <section class="piq-modal"
                  role="dialog"
@@ -405,7 +403,7 @@ else
                         <dt>Groups</dt>
                         <dd>@groups.Count (@groups.Count(group => group.State == "Active") active)</dd>
                         <dt>In this group</dt>
-                        <dd>@(selectedGroup is null ? "—" : $"{selectedGroup.MemberOpportunityIds.Count} of {visibleItems.Count} tickers")</dd>
+                        <dd>@(selectedGroup is null ? "—" : $"{selectedGroup.MemberCount} ticker(s)")</dd>
                     </dl>
 
                     <ul class="piq-fill-plan-steps">
@@ -426,15 +424,69 @@ else
 
                         @if (CanChangeTracking && chosen.State != "Retired")
                         {
-                            <ul class="piq-fill-plan-steps">
-                                @foreach (var item in visibleItems)
+                            @* WAVE-4.16-Refinement (WI-0285, DEC-180): the picker searches the whole tracked store, not the
+                               rows the list page happened to load, so a hundred tickers are browsable and a ticker past the
+                               page's first fifty can still be added. Each result carries its expanded name. *@
+                            <div class="piq-group-picker">
+                                <input type="search"
+                                       class="piq-input"
+                                       data-action="group-member-search"
+                                       placeholder="Search tickers by symbol or company name"
+                                       aria-label="Search the tracked tickers to add to this group"
+                                       @bind="memberSearch"
+                                       @bind:event="oninput"
+                                       @bind:after="SearchMembersAsync" />
+                                <span class="piq-muted" data-action="group-member-search-count">@MemberSearchSummary</span>
+                            </div>
+
+                            @if (memberSearchProblem is { Length: > 0 } searchProblem)
+                            {
+                                <p class="piq-muted piq-refresh-note" role="alert">@searchProblem</p>
+                            }
+                            else if (memberSearchResults.Count == 0)
+                            {
+                                <p class="piq-muted" data-action="group-member-empty">
+                                    @(string.IsNullOrWhiteSpace(memberSearch)
+                                        ? "No tracked ticker is available to add."
+                                        : $"No tracked ticker matches “{memberSearch.Trim()}”.")
+                                </p>
+                            }
+                            else
+                            {
+                                <ul class="piq-fill-plan-steps piq-group-results" data-action="group-member-results">
+                                    @foreach (var item in memberSearchResults)
+                                    {
+                                        var isMember = chosen.MemberOpportunityIds.Contains(item.OpportunityId);
+                                        <li data-symbol="@item.Symbol" class="piq-group-row">
+                                            <label class="piq-archive-filter">
+                                                <input type="checkbox" checked="@isMember" @onchange="() => ToggleMemberAsync(chosen, item.OpportunityId, isMember)" />
+                                                <span class="piq-group-symbol">@item.Symbol</span>
+                                                <span class="piq-group-name">@item.CompanyName</span>
+                                            </label>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        }
+
+                        <h4 class="piq-group-heading">In this group (@chosen.MemberCount)</h4>
+
+                        @if (chosen.Members.Count == 0)
+                        {
+                            <p class="piq-muted" data-action="group-members-empty">No ticker is in this group yet.</p>
+                        }
+                        else
+                        {
+                            <ul class="piq-group-members" data-action="group-members">
+                                @foreach (var member in chosen.Members)
                                 {
-                                    var isMember = chosen.MemberOpportunityIds.Contains(item.OpportunityId);
-                                    <li data-symbol="@item.Symbol">
-                                        <label class="piq-archive-filter">
-                                            <input type="checkbox" checked="@isMember" @onchange="() => ToggleMemberAsync(chosen, item.OpportunityId, isMember)" />
-                                            <span>@item.Symbol</span>
-                                        </label>
+                                    <li data-member="@member.Symbol" class="piq-group-row">
+                                        <span class="piq-group-symbol">@member.Symbol</span>
+                                        <span class="piq-group-name">@member.CompanyName</span>
+                                        @if (CanChangeTracking && chosen.State != "Retired")
+                                        {
+                                            <button type="button" class="piq-button" data-action="group-member-remove" @onclick="() => ToggleMemberAsync(chosen, member.OpportunityId, true)">Remove</button>
+                                        }
                                     </li>
                                 }
                             </ul>
@@ -506,6 +558,18 @@ else
     private string newGroupName = string.Empty;
     private string retireReason = string.Empty;
     private Guid? selectedGroupId;
+
+    /// <summary>How many matches the picker renders at once (<c>WI-0285</c>); the count line says how many matched.</summary>
+    private const int MemberSearchTake = 20;
+
+    /// <summary>How long typing settles before the picker asks the store (<c>DEC-180</c> point 4).</summary>
+    private const int MemberSearchDebounceMilliseconds = 250;
+
+    private string memberSearch = string.Empty;
+    private IReadOnlyList<OpportunitySummary> memberSearchResults = [];
+    private int memberSearchTotal;
+    private string? memberSearchProblem;
+    private CancellationTokenSource? memberSearchCancellation;
     private readonly Dictionary<string, string> panelStates = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -543,6 +607,7 @@ else
         groupsOpen = true;
         groupsNote = null;
         await LoadGroupsAsync();
+        await SearchMembersAsync();
     }
 
     private void CloseGroups()
@@ -550,6 +615,11 @@ else
         groupsOpen = false;
         selectedGroup = null;
         groupsNote = null;
+        memberSearch = string.Empty;
+        memberSearchResults = [];
+        memberSearchTotal = 0;
+        memberSearchProblem = null;
+        memberSearchCancellation?.Cancel();
     }
 
     private void SelectGroup(TickerGroup group) => selectedGroup = group;
@@ -590,6 +660,71 @@ else
 
         groupsNote = answer.IsSuccess ? null : answer.ProblemDetail ?? "The change was refused.";
         await LoadGroupsAsync();
+    }
+
+    /// <summary>
+    /// Reads the picker's matches from the store (<c>WAVE-4.16-Refinement</c>, <c>WI-0285</c>, <c>DEC-180</c>): the term
+    /// goes to the route, which matches the symbol or the company name, and the read is debounced because one request per
+    /// keystroke is a load nobody asked for. A read a later keystroke has superseded is discarded, so results can never
+    /// arrive out of order.
+    /// </summary>
+    private async Task SearchMembersAsync()
+    {
+        var term = memberSearch;
+        var previous = memberSearchCancellation;
+        var cancellation = new CancellationTokenSource();
+        memberSearchCancellation = cancellation;
+        previous?.Cancel();
+        previous?.Dispose();
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(term))
+            {
+                await Task.Delay(MemberSearchDebounceMilliseconds, cancellation.Token);
+            }
+
+            var answer = await Api.GetOpportunitiesAsync(
+                0,
+                MemberSearchTake,
+                search: term,
+                cancellationToken: cancellation.Token);
+
+            if (cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            memberSearchProblem = answer.IsSuccess ? null : answer.ProblemDetail ?? "The tickers could not be read.";
+            memberSearchResults = answer is { IsSuccess: true, Value: { } page } ? page.Items : [];
+            memberSearchTotal = answer is { IsSuccess: true, Value: { } loaded } ? loaded.TotalCount : 0;
+        }
+        catch (OperationCanceledException)
+        {
+            // A later keystroke superseded this read; its answer is the one that counts.
+        }
+    }
+
+    /// <summary>
+    /// What the picker's count line says (<c>WI-0285</c>): how many matched, and whether the rendered rows are all of
+    /// them — so twenty results are never mistaken for twenty tickers.
+    /// </summary>
+    private string MemberSearchSummary
+    {
+        get
+        {
+            if (memberSearchResults.Count == 0)
+            {
+                return string.IsNullOrWhiteSpace(memberSearch) ? "No tracked ticker to show." : "No match.";
+            }
+
+            var shown = memberSearchResults.Count;
+            var total = Math.Max(memberSearchTotal, shown);
+
+            return total <= shown
+                ? $"{shown} tracked ticker{(shown == 1 ? string.Empty : "s")}"
+                : $"{shown} of {total} matching — refine the search to see the rest";
+        }
     }
 
     private async Task SetGroupStateAsync(TickerGroup group, string state)
@@ -674,7 +809,12 @@ else
     /// Stops listening when the component is torn down. Without this the session container keeps a handler for a
     /// component the renderer has already released (WI-0045).
     /// </summary>
-    public void Dispose() => Session.Changed -= OnSessionChanged;
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        memberSearchCancellation?.Cancel();
+        memberSearchCancellation?.Dispose();
+    }
 
     private void OnSessionChanged() => _ = InvokeAsync(async () =>
     {

@@ -79,8 +79,8 @@ dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug      # the suites
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
 pwsh -File tools/Run-PiqTests.ps1 -Suite Unit
 pwsh -File tools/Run-PiqTests.ps1 -Suite Integration
-pwsh -File tools/Build-PiqImage.ps1 -Tag piq/webapi:3.3.87
-# then bump compose.hosted.yaml's pinned tag to 3.3.87, or the container keeps running the previous image:
+pwsh -File tools/Build-PiqImage.ps1 -Tag piq/webapi:3.3.88
+# then bump compose.hosted.yaml's pinned tag to 3.3.88, or the container keeps running the previous image:
 docker compose -f compose.hosted.yaml up -d --force-recreate api
 pwsh -File tools/Invoke-HostedSmokeTest.ps1
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin
@@ -89,7 +89,7 @@ pwsh -File tools/Verify-SessionSeam.ps1
 
 ## Known traps (paid for so far)
 
-* **`compose.hosted.yaml` pins the image tag.** Building `3.3.87` and recreating the container without editing the pin runs
+* **`compose.hosted.yaml` pins the image tag.** Building `3.3.88` and recreating the container without editing the pin runs
   the **previous** image — the new route answers `404 No API route matches this path`, which reads like a routing bug and is
   a stale image. Found in `WAVE-4.3`; check `docker inspect piq-hosted-api --format "{{.Config.Image}}"` after any recreate.
 * **`dotnet ef` with `--no-build` uses the Debug output**, so after editing only Release it reports pending model changes
@@ -107,6 +107,16 @@ pwsh -File tools/Verify-SessionSeam.ps1
 * **The scheduler spends the developer allowance** before an operator can act; probe with
   `Refresh__Subscription=Professional`.
 * A Razor attribute with nested double quotes must use **single-quoted** attributes.
+* **A plain `@bind` listens to `change`, not `input`.** A control that must react per keystroke says `@bind:event="oninput"`;
+  anything driving a `@bind` field from a script must dispatch **both** `input` and `change`, and should wait for the
+  dependent button to become enabled before clicking it. Found in `WAVE-4.16-Refinement` (the first render run failed
+  `no-group`, and the failure looked like a missing group rather than a disabled button).
+* **`[InlineData(null)]` crashes the in-process runner.** xunit binds a lone `null` to the `params object[]` itself, so the
+  row is a null array and `tools/piq-test-runner` throws a `NullReferenceException` while *reporting* the failure
+  (`Program.cs:108`) instead of naming it. Write a separate `[Fact]`. Found in `WAVE-4.16-Refinement`.
+* **`String.Replace` in a PowerShell edit replaces every occurrence.** A one-line anchor that appears twice in
+  `Invoke-ClientRenderCheck.ps1` duplicated an entire route block and corrupted a neighbouring assertion; prefer the `edit`
+  tool with a unique anchor, and parse the script (`Parser::ParseFile`) afterwards.
 
 ## Definition of Done
 

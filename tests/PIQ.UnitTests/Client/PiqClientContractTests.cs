@@ -418,4 +418,39 @@ public sealed class PiqClientContractTests
         Assert.Equal(0.61m, contract.Delta);
         Assert.Null(read.Note);
     }
+
+    [Fact]
+    public void AGroupBindsItsMembersWithTheirSymbolsAndNames()
+    {
+        // WAVE-4.16-Refinement (WI-0285): the editor lists a group's members from the group's own read, so the payload has
+        // to carry the name beside the identifier — and the ids stay available as a projection for the callers that ask
+        // only "is this ticker in it".
+        const string group = """
+            {
+              "groupId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+              "name": "Banks",
+              "description": "the four I follow",
+              "state": "Active",
+              "createdBy": "Development Portfolio Manager",
+              "createdAt": "2026-12-13T19:45:00+00:00",
+              "members": [
+                {
+                  "opportunityId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+                  "symbol": "AAPL",
+                  "companyName": "Apple Inc."
+                }
+              ],
+              "retiredReason": null
+            }
+            """;
+
+        var read = JsonSerializer.Deserialize<PIQ.Client.Shared.TickerGroup>(group, PiqClientJson.Options);
+
+        Assert.NotNull(read);
+        var member = Assert.Single(read!.Members);
+        Assert.Equal("AAPL", member.Symbol);
+        Assert.Equal("Apple Inc.", member.CompanyName);
+        Assert.Equal(1, read.MemberCount);
+        Assert.Equal([member.OpportunityId], read.MemberOpportunityIds);
+    }
 }

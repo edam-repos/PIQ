@@ -759,10 +759,99 @@ $routes += @(
     }
 )
 
+# WAVE-4.16-Refinement (WI-0285, DEC-180): the group picker is a search over the store, and it needs Opportunity.Update like
+# the archive routes do. The route drives it the way a reader does — open the editor, create a throwaway group, select it,
+# type the fixture's symbol, tick the match, then remove it from the group's own list — and each step writes its verdict onto
+# the dialog, so a step that silently did nothing fails the gate instead of passing on the end state alone.
+$groupPickerAction = @"
+(async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const waitFor = async (probe, limit = 15000) => { const start = Date.now(); while (Date.now() - start < limit) { const value = probe(); if (value) { return value; } await sleep(50); } return null; };
+  const dialog = () => document.querySelector('[data-action=ticker-groups-dialog]');
+  const mark = (value) => { const element = dialog(); if (element) { element.setAttribute('data-verdict', value); } return value; };
+  const symbol = '$symbol';
+  document.querySelector('[data-action=ticker-groups]').click();
+  if (!await waitFor(() => document.querySelector('[data-action=group-member-search]'))) { return mark('no-picker'); }
+  const name = 'Render ' + Date.now();
+  const nameInput = dialog().querySelector('input[aria-label="New group name"]');
+  const create = document.querySelector('[data-action=create-ticker-group]');
+  if (!nameInput || !create) { return mark('no-create'); }
+  nameInput.value = name;
+  nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+  nameInput.dispatchEvent(new Event('change', { bubbles: true }));
+  await sleep(200);
+  if (!await waitFor(() => !create.disabled)) { return mark('create-disabled'); }
+  create.click();
+  const button = await waitFor(() => Array.from(document.querySelectorAll('[data-action=select-ticker-group]')).find((candidate) => candidate.innerText.trim() === name));
+  if (!button) { return mark('no-group'); }
+  button.click();
+  await sleep(200);
+  const search = document.querySelector('[data-action=group-member-search]');
+  if (!search) { return mark('no-search'); }
+  search.value = symbol;
+  search.dispatchEvent(new Event('input', { bubbles: true }));
+  const row = await waitFor(() => document.querySelector('[data-action=group-member-results] li[data-symbol="' + symbol + '"]'));
+  if (!row) { return mark('no-row'); }
+  const box = row.querySelector('input[type=checkbox]');
+  if (!box) { return mark('no-checkbox'); }
+  box.click();
+  const memberRow = await waitFor(() => document.querySelector('[data-action=group-members] li[data-member="' + symbol + '"]'));
+  if (!memberRow) { return mark('not-added'); }
+  const named = ((memberRow.querySelector('.piq-group-name') || {}).innerText || '').trim().length > 0;
+  const remove = memberRow.querySelector('[data-action=group-member-remove]');
+  if (!remove) { return mark('no-remove'); }
+  remove.click();
+  const gone = await waitFor(() => document.querySelector('[data-action=group-members] li[data-member="' + symbol + '"]') === null);
+  return mark(gone ? (named ? 'added-named-removed' : 'added-unnamed-removed') : 'not-removed');
+})()
+"@
+
+$groupPickerRoutes = @(
+    @{
+        name       = 'opportunities-groups'
+        path       = '/'
+        waitFor    = 'tbody tr'
+        assertions = @(
+            @{ type = 'count'; selector = '[data-action=ticker-groups]'; atLeast = 1; description = 'the group editor opens from one icon (WI-0273)' }
+        )
+        then = @{
+            action     = $groupPickerAction
+            restore    = "document.querySelector('[data-action=ticker-groups-close]').click(); true"
+            assertions = @(
+                @{ type = 'attribute'; selector = '[data-action=ticker-groups-dialog]'; name = 'data-verdict'; equals = 'added-named-removed'; description = 'a ticker is searched for, added from its match with its name, and removed from the group list (WI-0285)' }
+                @{ type = 'count'; selector = '[data-action=group-member-search]'; atLeast = 1; description = 'the picker is a search field, not a wall of checkboxes (DEC-180)' }
+                @{ type = 'count'; selector = '[data-action=group-member-results] li'; atLeast = 0; atMost = 20; description = 'the matches stay bounded and counted (DEC-180)' }
+                @{ type = 'expression'; expression = "(() => { const row = document.querySelector('[data-action=group-member-results] li'); if (!row) { return 'none'; } const label = (row.querySelector('.piq-group-symbol') || {}).innerText || ''; const name = (row.querySelector('.piq-group-name') || {}).innerText || ''; return (label.trim() ? 'symbol' : 'no-symbol') + '|' + (name.trim() && name.trim() !== label.trim() ? 'name' : 'no-name'); })()"; equals = 'symbol|name'; description = 'a match shows the ticker and its expanded name (WI-0285)' }
+            )
+        }
+    }
+)
+
+$groupReadOnlyRoutes = @(
+    @{
+        name       = 'opportunities-groups-read-only'
+        path       = '/'
+        waitFor    = 'tbody tr'
+        assertions = @(
+            @{ type = 'count'; selector = '[data-action=ticker-groups]'; atLeast = 1; description = 'the editor is reachable for a reader who may only read groups' }
+        )
+        then = @{
+            action     = "new Promise((resolve) => { document.querySelector('[data-action=ticker-groups]').click(); const timer = setInterval(() => { if (document.querySelector('[data-action=ticker-groups-dialog]')) { clearInterval(timer); resolve(true); } }, 50); })"
+            restore    = "document.querySelector('[data-action=ticker-groups-close]').click(); true"
+            assertions = @(
+                @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=group-member-search]').length"; equals = 0; description = 'an account without Opportunity.Update is offered no membership picker (WI-0200 precedent)' }
+                @{ type = 'text'; selector = '.piq-modal'; contains = 'Opportunity.Update'; description = 'the modal names the capability the picker needs' }
+            )
+        }
+    }
+)
+
 if ($canArchive) {
     $routes += $archiveRoutes
+    $routes += $groupPickerRoutes
 } else {
     Write-Host "  archive   the '$Identity' identity holds no Opportunity.Update; the two archive routes are skipped." -ForegroundColor DarkYellow
+    $routes += $groupReadOnlyRoutes
 
     # WAVE-3.21 refinement: a principal without the capability must not be offered the action at all — the defect the lead
     # hit was an analyst's click being refused while the row stayed, which reads as "archiving is broken".

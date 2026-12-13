@@ -2003,3 +2003,72 @@ article.piq-content.piq-content-wide {
 .piq-fill-plan-name {
     font-weight: 600;
 }
+
+/* WAVE-4.16-Refinement (WI-0285, DEC-180): the group picker searches the whole tracked store and every row carries the
+   ticker's expanded name, so a hundred tickers are browsable. The member list scrolls rather than growing the modal. */
+.piq-group-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--piq-control-gap);
+    margin: 0.75rem 0 0.5rem;
+}
+
+.piq-group-picker .piq-input {
+    flex: 1 1 16rem;
+    min-width: 12rem;
+}
+
+.piq-group-heading {
+    margin: var(--piq-block-rhythm) 0 0.35rem;
+    font-size: 0.95rem;
+}
+
+.piq-group-results,
+.piq-group-members {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 16rem;
+    overflow: auto;
+}
+
+.piq-group-members {
+    max-height: 12rem;
+}
+
+.piq-group-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--piq-control-gap);
+    padding: 0.15rem 0;
+    min-width: 0;
+}
+
+.piq-group-row .piq-archive-filter {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.piq-group-symbol {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    min-width: 4.75rem;
+    flex: 0 0 auto;
+}
+
+.piq-group-name {
+    color: var(--piq-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.piq-group-members .piq-group-row {
+    border-top: 1px solid var(--piq-border);
+}
+
+.piq-group-members .piq-button {
+    flex: 0 0 auto;
+}

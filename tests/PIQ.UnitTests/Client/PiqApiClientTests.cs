@@ -54,6 +54,25 @@ public sealed class PiqApiClientTests
     }
 
     [Fact]
+    public async Task ThePickerSearchTravelsInTheQueryAndIsEncoded()
+    {
+        var handler = new RecordingHandler(PageJson);
+        var credentials = new PiqCredentials();
+        credentials.Remember("app-token", "bearer-token", "Development Analyst", Array.Empty<string>());
+        var client = new PiqApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5100/") }, credentials, new PiqDiagnostics());
+
+        var result = await client.GetOpportunitiesAsync(0, 20, search: "  Contoso Widgets  ");
+
+        Assert.True(result.IsSuccess);
+
+        // WAVE-4.16-Refinement (WI-0285): the picker's term is trimmed and encoded, so a company name with a space arrives
+        // as one query value rather than three.
+        Assert.Equal(
+            "/api/opportunities?skip=0&take=20&search=Contoso%20Widgets",
+            handler.LastRequest!.RequestUri!.PathAndQuery);
+    }
+
+    [Fact]
     public async Task ARefusedTokenIsReportedAsARefusalRatherThanAnEmptyPage()
     {
         var handler = new RecordingHandler("{}", HttpStatusCode.Unauthorized);

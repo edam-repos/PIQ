@@ -5,6 +5,16 @@ using PIQ.Infrastructure.Persistence;
 
 namespace PIQ.Application.Opportunities;
 
+/// <summary>
+/// One ticker a group holds, as the read serves it (<c>WAVE-4.16-Refinement</c>, <c>WI-0285</c>): the identifier the
+/// membership routes take, the <b>symbol</b> and the <b>company name</b>, so the editor can show a group's members without
+/// loading the whole store and a reader can recognise "Microsoft" beside "MSFT".
+/// </summary>
+/// <param name="OpportunityId">Canonical identifier of the tracked ticker.</param>
+/// <param name="Symbol">Ticker the opportunity is filed under.</param>
+/// <param name="CompanyName">The company's expanded name, as the security identity records it.</param>
+public sealed record TickerGroupMemberView(Guid OpportunityId, string Symbol, string CompanyName);
+
 /// <summary>One ticker group as the API serves it (<c>WAVE-4.15</c>).</summary>
 /// <param name="GroupId">Group identity.</param>
 /// <param name="Name">The name the analyst gave it.</param>
@@ -12,7 +22,7 @@ namespace PIQ.Application.Opportunities;
 /// <param name="State"><c>Active</c>, <c>Inactive</c> or <c>Retired</c>.</param>
 /// <param name="CreatedBy">Principal that created it.</param>
 /// <param name="CreatedAt">Instant it was created.</param>
-/// <param name="MemberOpportunityIds">The tickers it holds.</param>
+/// <param name="Members">The tickers it holds, with their symbols and names.</param>
 /// <param name="RetiredReason">Why it was retired, when it was.</param>
 public sealed record TickerGroupView(
     Guid GroupId,
@@ -21,8 +31,15 @@ public sealed record TickerGroupView(
     string State,
     string CreatedBy,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<Guid> MemberOpportunityIds,
-    string? RetiredReason);
+    IReadOnlyList<TickerGroupMemberView> Members,
+    string? RetiredReason)
+{
+    /// <summary>The members' identifiers, kept as a projection so a reader that only wants ids is unchanged.</summary>
+    public IReadOnlyList<Guid> MemberOpportunityIds => Members.Select(member => member.OpportunityId).ToArray();
+
+    /// <summary>How many tickers the group holds.</summary>
+    public int MemberCount => Members.Count;
+}
 
 /// <summary>The answer to one group operation: a group, or the status and reason a caller is refused with.</summary>
 /// <param name="StatusCode">The status the route answers with.</param>
@@ -143,7 +160,12 @@ public sealed class TickerGroupService : ITickerGroupService
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return groups.Select(Map).ToArray();
+        var identities = await ResolveAsync(
+                groups.SelectMany(group => group.Members).Select(member => member.OpportunityId),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return groups.Select(group => Map(group, identities)).ToArray();
     }
 
     /// <inheritdoc />
@@ -153,7 +175,7 @@ public sealed class TickerGroupService : ITickerGroupService
 
         return group is null
             ? NotFound(groupId)
-            : new TickerGroupResult(200, Map(group), null);
+            : new TickerGroupResult(200, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
     }
 
     /// <inheritdoc />
@@ -191,7 +213,7 @@ public sealed class TickerGroupService : ITickerGroupService
         _db.TickerGroups.Add(group);
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new TickerGroupResult(201, Map(group), null);
+        return new TickerGroupResult(201, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
     }
 
     /// <inheritdoc />
@@ -211,7 +233,7 @@ public sealed class TickerGroupService : ITickerGroupService
 
         if (group.State == TickerGroupState.Retired)
         {
-            return Retired(group);
+            return await RetiredAsync(group, cancellationToken).ConfigureAwait(false);
         }
 
         var normalized = Normalize(name);
@@ -230,7 +252,7 @@ public sealed class TickerGroupService : ITickerGroupService
         group.Description = Truncate(description?.Trim());
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new TickerGroupResult(200, Map(group), null);
+        return new TickerGroupResult(200, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
     }
 
     /// <inheritdoc />
@@ -249,7 +271,7 @@ public sealed class TickerGroupService : ITickerGroupService
 
         if (group.State == TickerGroupState.Retired)
         {
-            return Retired(group);
+            return await RetiredAsync(group, cancellationToken).ConfigureAwait(false);
         }
 
         var identity = await _db.Opportunities
@@ -275,7 +297,7 @@ public sealed class TickerGroupService : ITickerGroupService
 
         if (group.Members.Any(member => member.OpportunityId == opportunityId))
         {
-            return new TickerGroupResult(200, Map(group), null);
+            return new TickerGroupResult(200, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
         }
 
         group.Members.Add(new TickerGroupMember
@@ -289,7 +311,7 @@ public sealed class TickerGroupService : ITickerGroupService
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new TickerGroupResult(200, Map(group), null);
+        return new TickerGroupResult(200, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
     }
 
     /// <inheritdoc />
@@ -308,7 +330,7 @@ public sealed class TickerGroupService : ITickerGroupService
 
         if (group.State == TickerGroupState.Retired)
         {
-            return Retired(group);
+            return await RetiredAsync(group, cancellationToken).ConfigureAwait(false);
         }
 
         var member = group.Members.FirstOrDefault(candidate => candidate.OpportunityId == opportunityId);
@@ -316,13 +338,13 @@ public sealed class TickerGroupService : ITickerGroupService
         if (member is null)
         {
             // Removing what is not there is the state the caller asked for: one answer, whoever repeats it.
-            return new TickerGroupResult(200, Map(group), null);
+            return new TickerGroupResult(200, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
         }
 
         group.Members.Remove(member);
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new TickerGroupResult(200, Map(group), null);
+        return new TickerGroupResult(200, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
     }
 
     /// <inheritdoc />
@@ -354,7 +376,7 @@ public sealed class TickerGroupService : ITickerGroupService
 
             if (group.State == TickerGroupState.Retired)
             {
-                return new TickerGroupResult(200, Map(group), null);
+                return new TickerGroupResult(200, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
             }
 
             group.PreviousState = group.State;
@@ -374,7 +396,7 @@ public sealed class TickerGroupService : ITickerGroupService
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new TickerGroupResult(200, Map(group), null);
+        return new TickerGroupResult(200, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
     }
 
     private async Task<TickerGroup?> FindAsync(Guid groupId, CancellationToken cancellationToken) =>
@@ -417,13 +439,65 @@ public sealed class TickerGroupService : ITickerGroupService
     private static TickerGroupResult NotFound(Guid groupId) =>
         new(404, null, $"No ticker group is recorded with identifier '{groupId}'.");
 
-    private static TickerGroupResult Retired(TickerGroup group) =>
+    private async Task<TickerGroupResult> RetiredAsync(TickerGroup group, CancellationToken cancellationToken) =>
         new(
             409,
-            Map(group),
+            await MapAsync(group, cancellationToken).ConfigureAwait(false),
             "The group is retired: it is read-only until it is restored.");
 
-    private static TickerGroupView Map(TickerGroup group) =>
+    /// <summary>
+    /// Maps a group with its members resolved to their symbols and names (<c>WAVE-4.16-Refinement</c>, <c>WI-0285</c>).
+    /// </summary>
+    private async Task<TickerGroupView> MapAsync(TickerGroup group, CancellationToken cancellationToken)
+    {
+        var identities = await ResolveAsync(
+                group.Members.Select(member => member.OpportunityId),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return Map(group, identities);
+    }
+
+    /// <summary>
+    /// Reads the symbol and company name of every named ticker in one query, so a group's members never cost a read each.
+    /// </summary>
+    /// <remarks>
+    /// A membership row whose opportunity no longer exists is still listed, with the identifier as its label: the group
+    /// records the membership, and dropping it silently would hide a row the reader may want to remove.
+    /// </remarks>
+    private async Task<Dictionary<Guid, TickerGroupMemberView>> ResolveAsync(
+        IEnumerable<Guid> opportunityIds,
+        CancellationToken cancellationToken)
+    {
+        var distinct = opportunityIds.Distinct().ToArray();
+        var resolved = new Dictionary<Guid, TickerGroupMemberView>(distinct.Length);
+
+        if (distinct.Length == 0)
+        {
+            return resolved;
+        }
+
+        var rows = await _db.Opportunities
+            .AsNoTracking()
+            .Where(opportunity => distinct.Contains(opportunity.OpportunityId))
+            .Select(opportunity => new
+            {
+                opportunity.OpportunityId,
+                opportunity.Identity.Symbol,
+                opportunity.Identity.CompanyName,
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var row in rows)
+        {
+            resolved[row.OpportunityId] = new TickerGroupMemberView(row.OpportunityId, row.Symbol, row.CompanyName);
+        }
+
+        return resolved;
+    }
+
+    private static TickerGroupView Map(TickerGroup group, IReadOnlyDictionary<Guid, TickerGroupMemberView> identities) =>
         new(
             group.GroupId,
             group.Name,
@@ -431,6 +505,14 @@ public sealed class TickerGroupService : ITickerGroupService
             group.State.ToString(),
             group.CreatedBy,
             group.CreatedAt,
-            group.Members.Select(member => member.OpportunityId).OrderBy(id => id).ToArray(),
+            group.Members
+                .Select(member => identities.TryGetValue(member.OpportunityId, out var identity)
+                    ? identity
+                    : new TickerGroupMemberView(member.OpportunityId, member.OpportunityId.ToString("N")[..8].ToUpperInvariant(), "No recorded identity"))
+                .OrderBy(member => member.Symbol, StringComparer.Ordinal)
+                .ToArray(),
             group.RetiredReason);
 }
+
+
+

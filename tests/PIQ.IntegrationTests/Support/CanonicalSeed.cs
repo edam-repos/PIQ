@@ -128,7 +128,8 @@ internal static class CanonicalSeed
         Guid opportunityId,
         string symbol,
         string sector,
-        string industry = "Software")
+        string industry = "Software",
+        string? companyName = null)
     {
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentException.ThrowIfNullOrWhiteSpace(sector);
@@ -148,7 +149,7 @@ internal static class CanonicalSeed
                   "quotes": [
                     {
                       "symbol": "{{symbol}}",
-                      "longname": "{{symbol}} Holdings",
+                      "longname": "{{(companyName ?? symbol + " Holdings")}}",
                       "shortname": "{{symbol}}",
                       "exchDisp": "NASDAQ",
                       "quoteType": "EQUITY",
@@ -742,4 +743,5 @@ internal static class CanonicalSeed
             "integration-test"),
     };
 }
+
 

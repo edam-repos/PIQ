@@ -4480,3 +4480,49 @@ whole valuation chain. *Tier*: `Significant` (a new recorded aggregate and a mig
   `docker compose -f compose.hosted.yaml down -v` destroys them; they are evidence, not data.
 * **The depositary ratio remains configuration** (`WI-0278`): an authored ratio is not part of this set, and a set cannot
   state one.
+
+---
+
+## WAVE-4.16-Refinement · Work Item `WI-0285` (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.16-Refinement` — a refinement of a closed wave rather than a re-opening (`AGENTS.md` §7), opened
+on the lead's report: *"in the 'Ticker groups' I see the list of candidate to add or remove for a group by clicking on a
+checkbox, the issue here is that when I have one hundred or more tickers this static list is unusable, it must be a combo-box
+or search area where I can browse through the tickers with their expanded name."* *Tier*: `Standard` (an optional read
+filter and a hand-written control). *Decision*: `DEC-180`. **No migration, no package, no new capability.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| The defect was a read, not a layout | the editor rendered `visibleItems` — the list page's loaded rows (first fifty, filtered by the toolbar's group) — one checkbox each, so a ticker past page one could not be added and a hundred rows were unusable |
+| The term matches the symbol **or** the company name, case-insensitively | `OpportunityQueryFilter.Search` → `OpportunityRepository.Apply`: `Symbol.Contains(term) || Identity.CompanyName.Contains(term)`; integration `ATermMatchesTheSymbolOrTheCompanyNameCaseInsensitively` searches `widgets` (lower case) and finds the row named *Contoso Widgets Group*, asserting every returned row carries the term |
+| A term that matches nothing is an empty page, not the store | integration `ATermThatMatchesNothingAnswersAnEmptyPageRatherThanTheWholeStore`: `items` empty, `totalCount` **0** |
+| It composes with a group, and a page agrees with its total | integration `TheTermComposesWithAGroup`: two members, one term, one row, `Items.Count == TotalCount` |
+| A hidden row stays hidden | integration `TheTermNeverSurfacesARowTheVisibilityRuleHides`: a row whose exchange was cleared is **not** served for `search=hidden contoso` (total **0**) and **is** served with `includeHidden=true` — the search is applied after the one visibility predicate, so it cannot bypass it |
+| The picker is bounded and says so | the result list takes **20**; the count line reads *"20 of N matching — refine the search to see the rest"* when the store holds more, and *"N tracked tickers"* when it does not |
+| A group's read carries its members' names | `TickerGroupView.Members` (identifier, symbol, company name) resolved in one query; integration `AGroupReadCarriesEachMembersSymbolAndName` asserts `AAPL`-style symbol **and** *Contoso Widgets Group*; `MemberOpportunityIds`/`MemberCount` are projections, so the earlier readers are unchanged |
+| Typing is debounced and a stale answer is discarded | 250 ms with the previous read cancelled (`memberSearchCancellation`), so a keystroke burst is one read and an older answer cannot overwrite a newer one |
+| The client sends one encoded query value | unit `ThePickerSearchTravelsInTheQueryAndIsEncoded`: `GetOpportunitiesAsync(0, 20, search: "  Contoso Widgets  ")` asks for `/api/opportunities?skip=0&take=20&search=Contoso%20Widgets` |
+| The picker round trip works in a browser | render `opportunities-groups` (**admin**): the editor opens, a throwaway group is created and selected, the fixture's symbol is typed, the match is **ticked** (the member appears in *In this group* **with its name**), then **removed** and the group reads empty — each step writes a `data-verdict` the assertion compares, so a silent no-op fails |
+| A reader without the capability gets no picker | render `opportunities-groups-read-only` (**analyst**): the editor opens, the search field is **absent** and the modal names `Opportunity.Update` (`WI-0200`'s precedent) |
+| Gates | Release **0/0**; unit **952 → 959**; integration **213 → 218**; render **admin 21 routes / 140 assertions**, **analyst 19 / 103**; smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.87`** (id `sha256:41106128…`, **158 663 786 B**), run by the hosted group (`compose.hosted.yaml` 3.3.86 → 3.3.87); migration **13** unchanged on both stores |
+
+### Defects found while proving it
+
+* **A `@bind` field is not driven by an `input` event.** The render script's first run set the *New group name* field and
+  dispatched `input`, which Blazor's plain `@bind` does not listen to — the Create button stayed disabled and the verdict was
+  `no-group`. The script now dispatches `change` and waits for the button to enable; the **picker** itself is `@bind:event="oninput"`,
+  which is why typing worked and creation did not. A page control that must react per keystroke has to say so.
+* **`[InlineData(null)]` breaks the in-process runner.** xunit binds a lone `null` to the `params object[]` itself, so the row
+  arrives as a null array; the runner then throws a `NullReferenceException` while *reporting* the failure instead of naming
+  it (`tools/piq-test-runner/Program.cs:108`). Written as a separate fact instead. The runner's own reporting is now a known
+  trap (it is a tool, not a suite; `DEC-050`).
+
+### Limits
+
+* **The hosted store accumulates throwaway groups.** Each admin render run creates one empty group named `Render <timestamp>`
+  (two so far) so the round trip is deterministic and cannot disturb an analyst's group. They are harmless and empty;
+  `docker compose -f compose.hosted.yaml down -v` destroys them, and a group with no members scopes nothing.
+* **The picker renders twenty matches, not a virtualised list.** At a thousand tickers the reader refines the term; there is
+  no paging control inside the picker, because the search is the paging.
+* **The member list renders every member of the selected group** (it scrolls past 12rem). A group with hundreds of members
+  would still be one long list — bounded by what an analyst put in it, not by what the store holds.
