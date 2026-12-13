@@ -862,6 +862,7 @@ $groupEditorRoutes = @(
                 @{ type = 'count'; selector = '[data-action=groups-save]'; atLeast = 1; atMost = 1; description = 'membership is written by one Save action, not by every tick' }
                 @{ type = 'expression'; expression = "(() => { const save = document.querySelector('[data-action=groups-save]'); return save ? save.disabled : 'missing'; })()"; equals = $true; description = 'after the round trip nothing is pending, so Save is disabled (DEC-182)' }
                 @{ type = 'text'; selector = '[data-action=groups-save-state]'; contains = 'matches the record'; description = 'the footer says the membership matches the record' }
+                @{ type = 'expression'; expression = "(() => { const field = document.querySelector('[data-action=group-member-search]'); const button = document.querySelector('[data-action=groups-save]'); if (!field || !button) { return 'missing'; } const style = getComputedStyle(field); const bare = style.borderTopStyle === 'none' || style.borderRadius === '0px' || style.paddingLeft === '0px' || style.minHeight === 'auto'; const sameAsButton = Math.abs(field.getBoundingClientRect().height - button.getBoundingClientRect().height) <= 4; return (bare ? 'bare' : 'styled') + '|' + (sameAsButton ? 'same-height' : 'height=' + Math.round(field.getBoundingClientRect().height) + '/' + Math.round(button.getBoundingClientRect().height)) + '|' + style.borderRadius; })()"; equals = 'styled|same-height|8px'; description = 'the search field carries the platform control style and the same height as the button beside it (WI-0287)' }
                 @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=group-members] li').length"; equals = 0; description = 'the fixture left the group, which the reused group needs to stay empty between runs' }
             )
         }
@@ -997,6 +998,7 @@ if ($failed.Count -gt 0) {
 Write-Host ("PASS — {0} routes rendered, {1} assertions held. The PNGs are in $outDir (git-ignored)." -f `
     @($result.routes).Count, @($rows).Count) -ForegroundColor Green
 exit 0
+
 
 
 

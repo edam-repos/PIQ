@@ -56,7 +56,7 @@ services:
     build:
       context: .artifacts/publish/webapi
       dockerfile: ../../deploy/Dockerfile
-    image: piq/webapi:3.3.89
+    image: piq/webapi:3.3.90
     container_name: piq-hosted-api
     restart: unless-stopped
     depends_on:
@@ -130,6 +130,7 @@ networks:
   piq:
     name: piq
     external: true
+
 
 
 

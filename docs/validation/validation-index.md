@@ -4605,3 +4605,28 @@ based on ease of use and proper styling consistent with the current framework. *
   in the same sense as the timestamps were, and it is retired-able in one click.
 * **The Save is one call, but the reload is two** (the group read and, on entry, the picker's first read); the diagnostics
   panel groups them under one action label.
+
+---
+
+## WAVE-4.18-Refinement · Work Item `WI-0287` — one control style (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.18-Refinement` — opened on the lead's report that *"the input boxes are just plain rectangles and not
+styled, those should be consistent with the styling of other rendered UI controls"*, the day after `WAVE-4.18` rebuilt the
+editor. *Tier*: `Trivial` (one stylesheet rule and one render assertion).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The fields had no style of their own | `.piq-input` — the class every text field, search box and filter on the page uses — had **no rule at all**, so the group editor's filter, create field and search box rendered as browser-default rectangles beside fully styled buttons |
+| One rule now serves every field | `.piq-input, .piq-field input, .piq-field select, .piq-field-input` share one rule: `--piq-surface-2`, `1px solid var(--piq-border)`, `8px` radius, `min-height: 1.9rem`, `0.35rem 0.6rem` padding, `0.85rem` font, `box-sizing: border-box`, a 120 ms transition |
+| It behaves like a control, not a box | `:hover` → `--piq-accent-strong`; `:focus` → accent border plus `0 0 0 3px var(--piq-accent-tint)` with no browser outline; `::placeholder` in `--piq-muted`; `:disabled` on `--piq-row-alt`; the browser's native search decoration suppressed; a checkbox takes `accent-color` everywhere |
+| It is the same height as the button beside it | render assertion `styled\|same-height\|8px`: solid border, `8px` radius, real padding, a minimum height, and a height within **4 px** of the Save button in the same footer |
+| The old rules are gone, not layered | the two `.piq-field` blocks (one on `--piq-surface`, one on `--piq-surface-2`, two places in the file) are **deleted** and folded into the one rule — a second definition is how the drift started |
+| The form pages did not change appearance | their values are the ones the folded rule carries; the render gate's form and settings routes still pass |
+| Gates | Release **0/0**; unit **973 / 0**; integration **225 / 0**; render **admin 21 routes / 147 assertions**, **analyst 19 / 104**; smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.90`**; migration **13** unchanged |
+
+### Limits
+
+* **The control rule is one file's worth of consistency, not a design system.** Every future control must use `.piq-input`
+  (or one of the folded selectors); the render assertion pins the group picker's field, not every field in the application.
+* **Native `select` arrows differ per platform.** The rule suppresses the native appearance on text and search inputs; a
+  `select` keeps its platform arrow because replacing it would need a drawn icon and that is a component decision.

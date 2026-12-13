@@ -207,6 +207,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.16-Refinement` | The Group Editor's Membership List | `EPIC-111` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.17` | The Panel Registry | `EPIC-111` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.18` | The Group Editor, Rebuilt | `EPIC-111` | 1 | `DONE` |
+| **Stage 4** | `WAVE-4.18-Refinement` | One Control Style | `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -3850,6 +3851,7 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.16-Refinement` | `WAVE-4.16-Refinement` | a refinement of a closed wave rather than a re-opening (`AGENTS.md` §7): the membership picker at a hundred tickers |
 | `Session: Stage-4-Wave-4.17` | `WAVE-4.17` | single wave: the registry, the key on every panel and the gate that proves a draft cannot leak |
 | `Session: Stage-4-Wave-4.18` | `WAVE-4.18` | a wave added because the group editor grew again (`AGENTS.md` §7): the two-tab redesign, the bounded picker and one Save |
+| `Session: Stage-4-Wave-4.18-Refinement` | `WAVE-4.18-Refinement` | a refinement of a closed wave (`AGENTS.md` §7): the inputs rendered as bare rectangles beside styled buttons |
 
 ---
 
@@ -5076,6 +5078,46 @@ integration **222 → 225**; render **admin 21 routes / 146 assertions**, `analy
   directions and is idempotent; a row nobody may see is refused 404 naming it; a retired group is **409** and an unknown group
   **404**), render **admin 21/146** and **analyst 19/104**, smoke **14**, seam **7**, image `piq/webapi:3.3.89`.
 
+
+---
+
+### WAVE-4.18-Refinement: One Control Style (`EPIC-111`)
+
+*Session Context*: `Session: Stage-4-Wave-4.18-Refinement` — opened on the lead's report (2026-12-13): *"the input boxes are
+just plain rectangles and not styled, those should be consistent with the styling of other rendered UI controls."* A
+refinement of a closed wave rather than a re-opening (`AGENTS.md` §7). Entry and only item `WI-0287`. **`Trivial`** — one
+stylesheet rule and one render assertion; no code path, no route, no table, no package.
+*Focus*: **one** control style for every text field, search box, select and form control, so a control looks the same
+wherever it is rendered and beside the buttons it sits with.
+*Wave Status*: `DONE` — `WI-0287` complete and validated 2026-12-13; release **0/0**; unit **973 / 0**; integration
+**225 / 0**; render **admin 21 routes / 147 assertions**, `analyst` **19 / 104**; smoke **14 claims**; seam **7**; image
+**`piq/webapi:3.3.90`**; no migration. Validation: `docs/validation/validation-index.md` (`WAVE-4.18-Refinement`).
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0287` | `P1` | One control style for every input, beside the buttons it sits with | `DONE` |
+
+### `WI-0287` — One control style for every input, beside the buttons it sits with
+
+* *Description*: `.piq-input` — the class every text field on the page uses — had **no styling at all**, so the group editor's
+  filter, create field and search box rendered as browser-default rectangles inside a modal whose buttons were fully styled;
+  meanwhile `.piq-field input`, `.piq-field select` and `.piq-field-input` carried two nearly identical rules in two places,
+  one on `--piq-surface` and one on `--piq-surface-2`. This item folds them into **one** control rule and gives `.piq-input`
+  the platform's surface, border, radius, height, focus ring, placeholder and disabled state.
+* *Acceptance Criteria*: one rule styles every text/search/select control; the field and its neighbouring button have the
+  same height within a few pixels; focus is an accent border plus a soft ring rather than the browser outline; the browser's
+  native search decoration is suppressed; a checkbox takes the accent colour everywhere; the existing form pages are
+  unchanged in appearance; the render gate asserts the computed style.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `.piq-input, .piq-field input, .piq-field select, .piq-field-input` share one rule — `--piq-surface-2`, `1px
+  solid var(--piq-border)`, `8px` radius, `1.9rem` minimum height, `0.35rem 0.6rem` padding, `0.85rem` font, `border-box`,
+  a 120 ms border/shadow transition — with `:hover` (`--piq-accent-strong`), `:focus` (accent border + `0 0 0 3px var(--piq-accent-tint)`,
+  no outline), `::placeholder` in `--piq-muted`, `:disabled` on `--piq-row-alt`, and a global `input[type=checkbox]` accent. The
+  two old `.piq-field` blocks are removed rather than overridden. Render assertion `styled|same-height|8px`: the picker's
+  search field has a solid border, an `8px` radius, real padding and a minimum height, and sits within 4 px of the Save
+  button beside it.
+* *Note*: the two old `.piq-field` rules are **deleted**, not overridden — a second definition of the same control is how the drift started.
+
 ---
 
 
@@ -5851,5 +5893,6 @@ migration**, and every result stating what it is not (`DEC-106`, `DEC-107`).
 closed; `WI-0104` stays `PROPOSED`. Closure record: `docs/handoff/Wave-2-3-2-4.md`; evidence:
 `docs/validation/validation-index.md` § `WAVE-2.3..2.4`; discoveries `WI-0137` (a recorded portfolio model), `WI-0138`
 (an options ingestion path) and `WI-0139` (a risk surface over the reads) logged `PROPOSED`.
+
 
 

@@ -8,15 +8,15 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-4-Wave-4.18` |
-| **Wave range covered** | `WAVE-4.18` — a wave added because the group editor grew again (`AGENTS.md` §7): the editor rebuilt as two tabs around one working group, opened on the lead's report that the design was *"horrible … very difficult to understand; styling is a disaster … the static list is still there"* |
-| **Work-item range** | `WI-0286` (delivered). **Next**: `WI-0246` in `Session: Stage-4-Wave-4.4..4.4-Refinement` — `WAVE-4.4` continues with the multiples, then `WI-0247`; seed `docs/handoff/Wave-4-4-Refinement-Kickoff.md` |
-| **Wave status** | **`DONE`** — the group editor is two tabs (*Groups* / *Members*), the picker is bounded to twenty matches with names, membership is staged and written by **one** Save through the new `PUT …/members` (one transaction), the two junk `Render <timestamp>` groups are retired, and the render gate reuses one `Render fixture` group. Release **0/0** · unit **973** · integration **222 → 225** · render **admin 21/146**, `analyst` 19/104 · smoke **14** · seam **7** · image **`piq/webapi:3.3.89`** · no migration |
+| **Session** | `Session: Stage-4-Wave-4.18-Refinement` |
+| **Wave range covered** | `WAVE-4.18-Refinement` — a refinement of the closed `WAVE-4.18` (`AGENTS.md` §7), opened on the lead's report that the editor's input boxes *"are just plain rectangles and not styled"* and must be *"consistent with the styling of other rendered UI controls"* |
+| **Work-item range** | `WI-0287` (delivered). **Next**: `WI-0246` in `Session: Stage-4-Wave-4.4..4.4-Refinement` — `WAVE-4.4` continues with the multiples, then `WI-0247`; seed `docs/handoff/Wave-4-4-Refinement-Kickoff.md` |
+| **Wave status** | **`DONE`** — one control style now governs every text field, search box, select and form control: the same surface, border, radius, height, focus ring and placeholder as the buttons they sit beside. `.piq-input` had **no rule at all**; it has one, and the two duplicate `.piq-field` rules are deleted. Release **0/0** · unit **973** · integration **225** · render **admin 21/147**, `analyst` 19/104 · smoke **14** · seam **7** · image **`piq/webapi:3.3.90`** · no migration |
 | **Last updated** | 2026-12-13 |
-| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.18`); (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-182` is current); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.18` is the newest); (6) the newest records `docs/handoff/Wave-4-18.md` and `docs/handoff/Wave-4-4-Refinement-Kickoff.md` (the next session's seed); (7) the code: `src/PIQ.Client.Wasm/Pages/Opportunities.razor` (the editor), `src/PIQ.Domain/Analytics/` (the valuation calculators), `src/PIQ.WebAPI/Endpoints/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100. **Current numbers:** Release **0/0** · unit **973** · integration **225** · render **admin 21/146**, `analyst` 19/104 · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.89` · **91 of 101 waves `DONE`**, **208 of 274 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **10 of 20** waves |
-| **Completed in this session** | **The group editor, rebuilt** (`WI-0286`, `DEC-182`): two tabs around one working group — *Groups* (name filter, create, *Show retired*, a listbox with state and member count, the lifecycle row) and *Members* (the store-wide picker bounded to **20** matches with symbol **and** company name on the left, the group's membership with Remove on the right, both scrolling). Membership is **staged**: the footer names *N to add · M to remove*, **one Save** writes it via `PUT /api/ticker-groups/{id}/members` (the service reconciles the whole list in one transaction), Discard restores, and switching group or creating one while dirty is refused. `role="tablist"`/`tab`/`tabpanel` with `aria-selected`, roving `tabindex`, Arrow/Home/End; `.piq-groups-*` styles from the 28 tokens. The two `Render <timestamp>` junk groups are **retired**, and the gate now reuses one `Render fixture` group. Render **admin 21/146** (5 → 11 group assertions), `analyst` 19/104, integration **222 → 225** |
+| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.18-Refinement`); (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-182` is current); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.18-Refinement` is the newest); (6) the newest records `docs/handoff/Wave-4-18.md` and `docs/handoff/Wave-4-4-Refinement-Kickoff.md` (the next session's seed); (7) the code: `src/PIQ.Client.Wasm/wwwroot/css/app.css` (the one control style at the end of the file), `src/PIQ.Client.Wasm/Pages/Opportunities.razor`, `src/PIQ.Domain/Analytics/`, `src/PIQ.WebAPI/Endpoints/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100. **Current numbers:** Release **0/0** · unit **973** · integration **225** · render **admin 21/147**, `analyst` 19/104 · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.90` · **92 of 102 waves `DONE`**, **209 of 275 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **11 of 21** waves |
+| **Completed in this session** | **One control style** (`WI-0287`): `.piq-input` — the class every text field, search box and filter on the page uses — had **no CSS rule at all**, so the group editor's controls rendered as browser-default rectangles beside fully styled buttons; and `.piq-field` carried two near-identical rules in two places, one on each surface token. Both are deleted and folded into one rule (surface-2, 1 px border, 8 px radius, 1.9 rem minimum height, padding, 0.85 rem font, border-box, a 120 ms transition) with hover, a focus ring (`0 0 0 3px var(--piq-accent-tint)`, no browser outline), placeholder, disabled, native search chrome suppressed and a global checkbox accent. Render assertion `styled|same-height|8px` proves the picker field carries it and sits within 4 px of the Save button beside it |
 | **Next work item** | **`WI-0246`** — the multiples over the recorded (or authored) cohort, in `Session: Stage-4-Wave-4.4..4.4-Refinement`. Day-one decisions: the cohort arrives as an argument, admit `EV/EBITDA` as a third authored metric, and settle the EV → equity bridge explicitly (`DEC-183`). Then `WI-0247` (DDM and the asset floor) |
-| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3`, `WAVE-4.13`, `WAVE-4.15`, `WAVE-4.16`, `WAVE-4.16-Refinement`, `WAVE-4.17` and `WAVE-4.18` are `DONE`, `WAVE-4.4` is `IN PROGRESS` (one of three items). Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
+| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3`, `WAVE-4.13`, `WAVE-4.15`, `WAVE-4.16`, `WAVE-4.16-Refinement`, `WAVE-4.17`, `WAVE-4.18` and its refinement are `DONE`, `WAVE-4.4` is `IN PROGRESS` (one of three items). Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
 
 ---
 
@@ -425,6 +425,12 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
   one while dirty is refused rather than silently dropping the change. There is **no delete route**: a group is retired, never
   deleted, which is why the render gate reuses one `Render fixture` group instead of creating one per run (the two old
   timestamp groups are retired, and retired groups are behind a toggle).
+- **One control style governs every field** (`WI-0287`). `.piq-input` — used by every text field, search box and filter — had
+  no CSS rule and rendered as a browser-default rectangle; `.piq-field` carried two near-identical rules in two places. There
+  is now **one** rule (surface-2, 1 px border, 8 px radius, 1.9 rem minimum height, the buttons' 0.85 rem font, a 120 ms
+  transition, an accent border with a 3 px tinted focus ring, a muted placeholder and a disabled state), and a checkbox takes
+  the accent colour globally. A new control uses `.piq-input`; a second definition of the same control is how the drift
+  started, so there is deliberately no second definition.
 - **A local API run needs the Event Log provider filtered out** (see §2): sandbox constraint, not a product defect.
 - **The valuation assumptions are authored, versioned and compute nothing yet** (`DEC-179`). A set records the analyst's own
   numbers — horizon, terminal growth, margin, preferred equity, intangibles, three method weights, three scenarios and the
@@ -440,6 +446,17 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
   a P/E one. An explicit `?peers=` still overrides, because a query value is a question, not a record.
 
 ## 5. Next Steps
+
+**`WAVE-4.18-Refinement` gave the controls one style** (`WI-0287`). The lead's report was exact: the inputs were
+"plain rectangles". `.piq-input`, the class every text field, search box and filter on the page carries, had **no CSS rule at
+all** — the browser drew it — while the buttons beside it were fully styled and `.piq-field` had grown two near-identical rules
+in two places, one on each surface token. Both are deleted and folded into **one** rule: `--piq-surface-2`, a 1 px
+`--piq-border`, an 8 px radius, a 1.9 rem minimum height, padding, the buttons' 0.85 rem font, `border-box` and a 120 ms
+transition, with `:hover` (`--piq-accent-strong`), `:focus` (accent border plus `0 0 0 3px var(--piq-accent-tint)`, no browser
+outline), a muted placeholder, a disabled state, the native search decoration suppressed and a global checkbox accent. The
+render gate now proves it numerically: `styled|same-height|8px` — solid border, 8 px radius, real padding, and a height within
+4 px of the Save button in the same footer. Evidence: render **admin 21/147**, `analyst` 19/104, unit **973**, integration
+**225**, image `piq/webapi:3.3.90`, no migration, no decision (a trivial fix inside an existing design).
 
 **`WAVE-4.18` rebuilt the group editor** (`WI-0286`, `DEC-182`). It had grown by addition — a group list, a create field, a
 lifecycle row, a picker and a member list stacked in one scroll — and two of its three defects were the gate's fault, not the
@@ -853,6 +870,7 @@ them by theme, each with the trigger that would make it worth doing.
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`),
 the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — closed by
 `DEC-132`).
+
 
 
 

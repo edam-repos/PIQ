@@ -869,18 +869,7 @@ code {
     color: var(--piq-muted);
 }
 
-.piq-field input {
-    background: var(--piq-surface);
-    border: 1px solid var(--piq-border);
-    border-radius: 8px;
-    color: var(--piq-text);
-    padding: 0.45rem 0.6rem;
-}
-
-.piq-field input:focus {
-    border-color: var(--piq-accent);
-    outline: 1px solid var(--piq-accent);
-}
+/* Folded into the one control style at the end of this file (WAVE-4.18-Refinement, WI-0287). */
 
 .piq-add-opportunity {
     margin-bottom: 1rem;
@@ -1370,20 +1359,7 @@ code {
    two grids share. No colour is chosen here: every tone class comes from PiqScoreScale via PiqScoreScale.CssClass.
    --------------------------------------------------------------------------------------------------------------- */
 
-.piq-field select,
-.piq-field-input {
-    background: var(--piq-surface-2);
-    border: 1px solid var(--piq-border);
-    border-radius: 8px;
-    color: var(--piq-text);
-    padding: 0.45rem 0.6rem;
-}
-
-.piq-field select:focus,
-.piq-field-input:focus {
-    border-color: var(--piq-accent);
-    outline: 1px solid var(--piq-accent);
-}
+/* Folded into the one control style at the end of this file (WAVE-4.18-Refinement, WI-0287). */
 
 .piq-form button[type="submit"] {
     justify-self: start;
@@ -2311,3 +2287,67 @@ article.piq-content.piq-content-wide {
 .piq-groups-status code {
     font-size: 0.75rem;
 }
+/* WAVE-4.18-Refinement (WI-0287): ONE control style. The text fields had no styling of their own — `.piq-input` was
+   a bare rectangle beside buttons that were fully styled — while the form fields had grown two nearly identical rules in two
+   places. Every text input, search box, select and form control now shares the same surface, border, radius, height, focus
+   ring and placeholder, so a control looks the same wherever it is rendered. */
+.piq-input,
+.piq-field input,
+.piq-field select,
+.piq-field-input {
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--piq-surface-2);
+    border: 1px solid var(--piq-border);
+    border-radius: 8px;
+    box-sizing: border-box;
+    color: var(--piq-text);
+    font: inherit;
+    font-size: 0.85rem;
+    min-height: 1.9rem;
+    padding: 0.35rem 0.6rem;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.piq-input::placeholder,
+.piq-field input::placeholder {
+    color: var(--piq-muted);
+    opacity: 1;
+}
+
+.piq-input:hover,
+.piq-field input:hover,
+.piq-field select:hover,
+.piq-field-input:hover {
+    border-color: var(--piq-accent-strong);
+}
+
+.piq-input:focus,
+.piq-field input:focus,
+.piq-field select:focus,
+.piq-field-input:focus {
+    border-color: var(--piq-accent);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--piq-accent-tint);
+}
+
+.piq-input:disabled {
+    background: var(--piq-row-alt);
+    color: var(--piq-muted);
+    cursor: not-allowed;
+}
+
+/* A search field keeps the platform's own chrome: the browser's native buttons fight the control style. */
+.piq-input[type="search"]::-webkit-search-decoration,
+.piq-input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+}
+
+/* A checkbox is a control too, and it takes the accent colour everywhere rather than only inside two components. */
+input[type="checkbox"] {
+    accent-color: var(--piq-accent);
+    height: 1rem;
+    vertical-align: middle;
+    width: 1rem;
+}
+
