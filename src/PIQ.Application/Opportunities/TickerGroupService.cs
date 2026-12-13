@@ -98,6 +98,22 @@ public interface ITickerGroupService
     /// <returns>The group, or a <c>404</c>/<c>409</c>.</returns>
     Task<TickerGroupResult> RemoveMemberAsync(Guid groupId, Guid opportunityId, string actor, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sets a group's membership to exactly this list (<c>WAVE-4.18</c>, <c>WI-0286</c>, <c>DEC-182</c>): the missing tickers
+    /// are added, the extra ones removed, in one transaction. This is what the editor's <b>Save membership</b> calls, so a
+    /// staged selection is one write rather than one call per ticker.
+    /// </summary>
+    /// <param name="groupId">Group identity.</param>
+    /// <param name="opportunityIds">The tickers the group should hold; an empty list empties it.</param>
+    /// <param name="actor">Principal making the change; recorded on every membership added.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The group after the change, or a <c>400</c>/<c>404</c>/<c>409</c>.</returns>
+    Task<TickerGroupResult> SetMembersAsync(
+        Guid groupId,
+        IReadOnlyList<Guid> opportunityIds,
+        string actor,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Moves a group through its lifecycle: activate, deactivate, retire (with a reason) or restore.</summary>
     /// <param name="groupId">Group identity.</param>
     /// <param name="state">State to move to.</param>
@@ -348,6 +364,84 @@ public sealed class TickerGroupService : ITickerGroupService
     }
 
     /// <inheritdoc />
+    public async Task<TickerGroupResult> SetMembersAsync(
+        Guid groupId,
+        IReadOnlyList<Guid> opportunityIds,
+        string actor,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(opportunityIds);
+
+        var group = await FindAsync(groupId, cancellationToken).ConfigureAwait(false);
+
+        if (group is null)
+        {
+            return NotFound(groupId);
+        }
+
+        if (group.State == TickerGroupState.Retired)
+        {
+            return await RetiredAsync(group, cancellationToken).ConfigureAwait(false);
+        }
+
+        var requested = opportunityIds.Distinct().ToArray();
+
+        if (requested.Length > 0)
+        {
+            var resolved = await _db.Opportunities
+                .AsNoTracking()
+                .Where(opportunity => requested.Contains(opportunity.OpportunityId))
+                .Select(opportunity => new { opportunity.OpportunityId, opportunity.Identity })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            var missing = requested.Except(resolved.Select(row => row.OpportunityId)).FirstOrDefault();
+
+            if (missing != default)
+            {
+                return new(404, null, $"No opportunity is recorded with identifier '{missing}'.");
+            }
+
+            foreach (var row in resolved)
+            {
+                // A member must be a security a reader could see (WAVE-4.13): a group is a set of tickers, not of rows.
+                if (!OpportunityVisibility.IsVisible(row.Identity))
+                {
+                    return new(
+                        404,
+                        null,
+                        $"'{row.Identity.Symbol}' cannot join a group: {OpportunityVisibility.Ineligibility(row.Identity)}.");
+                }
+            }
+        }
+
+        var held = group.Members.Select(member => member.OpportunityId).ToHashSet();
+        var now = _timeProvider.GetUtcNow();
+
+        foreach (var member in group.Members.Where(member => !requested.Contains(member.OpportunityId)).ToArray())
+        {
+            group.Members.Remove(member);
+        }
+
+        foreach (var opportunityId in requested.Where(id => !held.Contains(id)))
+        {
+            group.Members.Add(new TickerGroupMember
+            {
+                TickerGroupMemberId = Guid.NewGuid(),
+                GroupId = groupId,
+                OpportunityId = opportunityId,
+                AddedBy = actor,
+                AddedAt = now,
+            });
+        }
+
+        // One transaction for the whole reconciliation: the group is never half-membership (DEC-182 point 3).
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return new(200, await MapAsync(group, cancellationToken).ConfigureAwait(false), null);
+    }
+
+    /// <inheritdoc />
     public async Task<TickerGroupResult> SetStateAsync(
         Guid groupId,
         TickerGroupState state,
@@ -513,6 +607,7 @@ public sealed class TickerGroupService : ITickerGroupService
                 .ToArray(),
             group.RetiredReason);
 }
+
 
 
 

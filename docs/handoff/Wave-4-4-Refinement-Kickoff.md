@@ -55,7 +55,7 @@ so it starts from plumbing that is already proved. Its session id uses the seam'
 3. **The equity bridge, again.** P/E and P/S produce equity values directly; EV/EBITDA produces an **enterprise** value. The
    document does not state a bridge. Recommendation: implement `EV − (total debt − cash)` as the bridge for EV/EBITDA **and
    name it**, because unlike the DCF (where §3.2 says `value = PV / shares` explicitly) nothing in the document says the EV
-   multiple is an equity value; record the asymmetry in `DEC-182` so it is a decision rather than an inconsistency.
+   multiple is an equity value; record the asymmetry in `DEC-183` so it is a decision rather than an inconsistency.
 4. **Whether `WI-0247` fits.** It is the smaller half; decide at the start whether the session carries both.
 
 ## Verified commands
@@ -104,7 +104,9 @@ absence per scenario.
 1. Read `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md` §3.3–3.5 (the multiples, the Gordon value and the
    floor) and `docs/handoff/Wave-4-3.md` (what the set carries) plus `docs/validation/validation-index.md` (`WAVE-4.4`,
    `WI-0245`) for the pattern.
-2. Write the day-one decision (`DEC-182`) for the cohort argument, the third authored metric and the EV → equity bridge —
+2. Write the day-one decision (`DEC-183`) for the cohort argument, the third authored metric and the EV → equity bridge —
    **before** the first calculator.
 3. Build `WI-0246` only: the multiples calculator and its facts, then stop, commit, and record the numbers before `WI-0247`.
+
+
 

@@ -759,54 +759,89 @@ $routes += @(
     }
 )
 
-# WAVE-4.16-Refinement (WI-0285, DEC-180): the group picker is a search over the store, and it needs Opportunity.Update like
-# the archive routes do. The route drives it the way a reader does — open the editor, create a throwaway group, select it,
-# type the fixture's symbol, tick the match, then remove it from the group's own list — and each step writes its verdict onto
-# the dialog, so a step that silently did nothing fails the gate instead of passing on the end state alone.
-$groupPickerAction = @"
+# WAVE-4.18 (WI-0286, DEC-182): the group editor is two tabs around one working group. The route drives it the way a reader
+# does — open it, reuse (or create) the one group named `Render fixture`, pick a ticker from the left pane, save, remove it
+# and save again — and each step writes its verdict onto the dialog, so a step that silently did nothing fails the gate.
+# The group is REUSED, never created per run: an earlier version left a `Render <timestamp>` group behind on every run with no
+# way to delete it (there is no delete route), which is exactly the "repeated groups" the lead saw.
+$groupEditorAction = @"
 (async () => {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const waitFor = async (probe, limit = 15000) => { const start = Date.now(); while (Date.now() - start < limit) { const value = probe(); if (value) { return value; } await sleep(50); } return null; };
   const dialog = () => document.querySelector('[data-action=ticker-groups-dialog]');
   const mark = (value) => { const element = dialog(); if (element) { element.setAttribute('data-verdict', value); } return value; };
   const symbol = '$symbol';
+  const name = 'Render fixture';
+
   document.querySelector('[data-action=ticker-groups]').click();
-  if (!await waitFor(() => document.querySelector('[data-action=group-member-search]'))) { return mark('no-picker'); }
-  const name = 'Render ' + Date.now();
-  const nameInput = dialog().querySelector('input[aria-label="New group name"]');
-  const create = document.querySelector('[data-action=create-ticker-group]');
-  if (!nameInput || !create) { return mark('no-create'); }
-  nameInput.value = name;
-  nameInput.dispatchEvent(new Event('input', { bubbles: true }));
-  nameInput.dispatchEvent(new Event('change', { bubbles: true }));
-  await sleep(200);
-  if (!await waitFor(() => !create.disabled)) { return mark('create-disabled'); }
-  create.click();
-  const button = await waitFor(() => Array.from(document.querySelectorAll('[data-action=select-ticker-group]')).find((candidate) => candidate.innerText.trim() === name));
-  if (!button) { return mark('no-group'); }
-  button.click();
-  await sleep(200);
-  const search = document.querySelector('[data-action=group-member-search]');
-  if (!search) { return mark('no-search'); }
+  if (!await waitFor(() => document.querySelector('[data-action=groups-tab-members]'))) { return mark('no-tabs'); }
+  if (!await waitFor(() => document.querySelector('[data-action=groups-list]'))) { return mark('no-list'); }
+
+  const existing = Array.from(document.querySelectorAll('[data-action=groups-list] [data-group]')).find((button) => button.getAttribute('data-group') === name);
+
+  if (existing) {
+    existing.click();
+    await sleep(150);
+    const next = document.querySelector('[data-action=groups-open-members]');
+    if (!next) { return mark('no-next'); }
+    next.click();
+  } else {
+    const field = document.querySelector('[data-action=new-group-name]');
+    const create = document.querySelector('[data-action=create-ticker-group]');
+    if (!field || !create) { return mark('no-create'); }
+    field.value = name;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(200);
+    if (create.disabled) { return mark('create-disabled'); }
+    create.click();
+  }
+
+  const search = await waitFor(() => document.querySelector('[data-action=group-member-search]'));
+  if (!search) { return mark('no-picker'); }
+
+  // The group is reused between runs, so anything a previous run left in it is removed and saved first: the route must not
+  // depend on what the store happened to hold.
+  const leftovers = Array.from(document.querySelectorAll('[data-action=group-members] [data-action=group-member-remove]'));
+  if (leftovers.length > 0) {
+    leftovers.forEach((button) => button.click());
+    await sleep(250);
+    const reset = document.querySelector('[data-action=groups-save]');
+    if (!reset || reset.disabled) { return mark('reset-disabled'); }
+    reset.click();
+    if (!await waitFor(() => document.querySelector('[data-action=groups-save]').disabled)) { return mark('reset-failed'); }
+  }
+
   search.value = symbol;
   search.dispatchEvent(new Event('input', { bubbles: true }));
-  const row = await waitFor(() => document.querySelector('[data-action=group-member-results] li[data-symbol="' + symbol + '"]'));
-  if (!row) { return mark('no-row'); }
-  const box = row.querySelector('input[type=checkbox]');
-  if (!box) { return mark('no-checkbox'); }
-  box.click();
-  const memberRow = await waitFor(() => document.querySelector('[data-action=group-members] li[data-member="' + symbol + '"]'));
-  if (!memberRow) { return mark('not-added'); }
-  const named = ((memberRow.querySelector('.piq-group-name') || {}).innerText || '').trim().length > 0;
-  const remove = memberRow.querySelector('[data-action=group-member-remove]');
+
+  const option = await waitFor(() => document.querySelector('[data-action=group-member-results] li[data-symbol="' + symbol + '"] input[type=checkbox]'));
+  if (!option) { return mark('no-match'); }
+  option.click();
+
+  if (!await waitFor(() => document.querySelector('[data-action=group-members] li[data-member="' + symbol + '"]'))) { return mark('not-picked'); }
+
+  const save = document.querySelector('[data-action=groups-save]');
+  if (!save || save.disabled) { return mark('save-disabled'); }
+  save.click();
+
+  if (!await waitFor(() => document.querySelector('[data-action=group-members] li[data-member="' + symbol + '"]') && document.querySelector('[data-action=groups-save]').disabled)) { return mark('not-saved'); }
+
+  const remove = document.querySelector('[data-action=group-members] li[data-member="' + symbol + '"] [data-action=group-member-remove]');
   if (!remove) { return mark('no-remove'); }
   remove.click();
-  const gone = await waitFor(() => document.querySelector('[data-action=group-members] li[data-member="' + symbol + '"]') === null);
-  return mark(gone ? (named ? 'added-named-removed' : 'added-unnamed-removed') : 'not-removed');
+
+  const second = document.querySelector('[data-action=groups-save]');
+  if (!second || second.disabled) { return mark('second-save-disabled'); }
+  second.click();
+
+  if (!await waitFor(() => document.querySelector('[data-action=group-members] li[data-member="' + symbol + '"]') === null && document.querySelector('[data-action=groups-save]').disabled)) { return mark('not-cleared'); }
+
+  return mark('reused-and-rebalanced');
 })()
 "@
 
-$groupPickerRoutes = @(
+$groupEditorRoutes = @(
     @{
         name       = 'opportunities-groups'
         path       = '/'
@@ -815,13 +850,19 @@ $groupPickerRoutes = @(
             @{ type = 'count'; selector = '[data-action=ticker-groups]'; atLeast = 1; description = 'the group editor opens from one icon (WI-0273)' }
         )
         then = @{
-            action     = $groupPickerAction
+            action     = $groupEditorAction
             restore    = "document.querySelector('[data-action=ticker-groups-close]').click(); true"
             assertions = @(
-                @{ type = 'attribute'; selector = '[data-action=ticker-groups-dialog]'; name = 'data-verdict'; equals = 'added-named-removed'; description = 'a ticker is searched for, added from its match with its name, and removed from the group list (WI-0285)' }
-                @{ type = 'count'; selector = '[data-action=group-member-search]'; atLeast = 1; description = 'the picker is a search field, not a wall of checkboxes (DEC-180)' }
-                @{ type = 'count'; selector = '[data-action=group-member-results] li'; atLeast = 0; atMost = 20; description = 'the matches stay bounded and counted (DEC-180)' }
-                @{ type = 'expression'; expression = "(() => { const row = document.querySelector('[data-action=group-member-results] li'); if (!row) { return 'none'; } const label = (row.querySelector('.piq-group-symbol') || {}).innerText || ''; const name = (row.querySelector('.piq-group-name') || {}).innerText || ''; return (label.trim() ? 'symbol' : 'no-symbol') + '|' + (name.trim() && name.trim() !== label.trim() ? 'name' : 'no-name'); })()"; equals = 'symbol|name'; description = 'a match shows the ticker and its expanded name (WI-0285)' }
+                @{ type = 'attribute'; selector = '[data-action=ticker-groups-dialog]'; name = 'data-verdict'; equals = 'reused-and-rebalanced'; description = 'a ticker is picked from the left pane, saved, removed from the right pane and saved again (WI-0286)' }
+                @{ type = 'expression'; expression = "(() => { const dialog = document.querySelector('[data-action=ticker-groups-dialog]'); return dialog && dialog.classList.contains('piq-modal-wide') ? 'wide' : 'narrow'; })()"; equals = 'wide'; description = 'the editor is the wide modal, not the narrow one it inherited (DEC-182)' }
+                @{ type = 'count'; selector = '[role=tab][data-action=groups-tab-list], [role=tab][data-action=groups-tab-members]'; atLeast = 2; atMost = 2; description = 'the editor is exactly two tabs (DEC-182)' }
+                @{ type = 'expression'; expression = "(() => { const tabs = Array.from(document.querySelectorAll('[role=tab]')); const selected = tabs.filter((tab) => tab.getAttribute('aria-selected') === 'true'); return tabs.length + '|' + selected.length + '|' + (selected[0] ? selected[0].getAttribute('data-action') : 'none'); })()"; equals = '2|1|groups-tab-members'; description = 'one tab is selected and it is the Members tab the action ended on' }
+                @{ type = 'count'; selector = '[data-action=groups-panel-members]'; atLeast = 1; description = 'the Members panel is the one rendered' }
+                @{ type = 'count'; selector = '.piq-groups-pane'; atLeast = 2; atMost = 2; description = 'the Members panel is two panes: the picker and the group (DEC-182)' }
+                @{ type = 'count'; selector = '[data-action=groups-save]'; atLeast = 1; atMost = 1; description = 'membership is written by one Save action, not by every tick' }
+                @{ type = 'expression'; expression = "(() => { const save = document.querySelector('[data-action=groups-save]'); return save ? save.disabled : 'missing'; })()"; equals = $true; description = 'after the round trip nothing is pending, so Save is disabled (DEC-182)' }
+                @{ type = 'text'; selector = '[data-action=groups-save-state]'; contains = 'matches the record'; description = 'the footer says the membership matches the record' }
+                @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=group-members] li').length"; equals = 0; description = 'the fixture left the group, which the reused group needs to stay empty between runs' }
             )
         }
     }
@@ -836,11 +877,12 @@ $groupReadOnlyRoutes = @(
             @{ type = 'count'; selector = '[data-action=ticker-groups]'; atLeast = 1; description = 'the editor is reachable for a reader who may only read groups' }
         )
         then = @{
-            action     = "new Promise((resolve) => { document.querySelector('[data-action=ticker-groups]').click(); const timer = setInterval(() => { if (document.querySelector('[data-action=ticker-groups-dialog]')) { clearInterval(timer); resolve(true); } }, 50); })"
+            action     = "new Promise((resolve) => { document.querySelector('[data-action=ticker-groups]').click(); const timer = setInterval(() => { const tab = document.querySelector('[data-action=groups-tab-members]'); if (tab) { clearInterval(timer); tab.click(); setTimeout(() => resolve(true), 300); } }, 50); })"
             restore    = "document.querySelector('[data-action=ticker-groups-close]').click(); true"
             assertions = @(
-                @{ type = 'expression'; expression = "document.querySelectorAll('[data-action=group-member-search]').length"; equals = 0; description = 'an account without Opportunity.Update is offered no membership picker (WI-0200 precedent)' }
-                @{ type = 'text'; selector = '.piq-modal'; contains = 'Opportunity.Update'; description = 'the modal names the capability the picker needs' }
+                @{ type = 'count'; selector = '[data-action=group-member-search]'; atLeast = 0; atMost = 0; description = 'an account without Opportunity.Update is offered no membership picker (WI-0200 precedent)' }
+                @{ type = 'expression'; expression = "(() => { const save = document.querySelector('[data-action=groups-save]'); return save ? 'offered' : 'absent'; })()"; equals = 'absent'; description = 'and no Save action, because there is nothing it could save' }
+                @{ type = 'text'; selector = '[data-action=groups-panel-members]'; contains = 'Opportunity.Update'; description = 'the panel names the capability membership needs' }
             )
         }
     }
@@ -848,7 +890,7 @@ $groupReadOnlyRoutes = @(
 
 if ($canArchive) {
     $routes += $archiveRoutes
-    $routes += $groupPickerRoutes
+    $routes += $groupEditorRoutes
 } else {
     Write-Host "  archive   the '$Identity' identity holds no Opportunity.Update; the two archive routes are skipped." -ForegroundColor DarkYellow
     $routes += $groupReadOnlyRoutes
@@ -955,3 +997,7 @@ if ($failed.Count -gt 0) {
 Write-Host ("PASS — {0} routes rendered, {1} assertions held. The PNGs are in $outDir (git-ignored)." -f `
     @($result.routes).Count, @($rows).Count) -ForegroundColor Green
 exit 0
+
+
+
+

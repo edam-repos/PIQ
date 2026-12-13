@@ -48,7 +48,14 @@ public sealed record TickerGroupBody(string Name, string? Description);
 /// <param name="OpportunityId">The tracked ticker to add.</param>
 public sealed record TickerGroupMemberBody(Guid OpportunityId);
 
+/// <summary>
+/// The body of a membership replace (<c>WAVE-4.18</c>, <c>DEC-182</c>): every ticker the group should hold.
+/// </summary>
+/// <param name="OpportunityIds">The tickers the group should hold; an empty list empties it.</param>
+public sealed record TickerGroupMembersBody(IReadOnlyList<Guid> OpportunityIds);
+
 /// <summary>The body of a lifecycle change.</summary>
 /// <param name="State"><c>Active</c>, <c>Inactive</c> or <c>Retired</c>.</param>
 /// <param name="Reason">Why, required when retiring.</param>
 public sealed record TickerGroupStateBody(string State, string? Reason);
+

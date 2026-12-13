@@ -1,6 +1,7 @@
 @page "/"
 @page "/opportunities"
 @implements IDisposable
+@using Microsoft.AspNetCore.Components.Web
 @inject PiqApiClient Api
 @using PIQ.Client.Shared.Panels
 @inject PiqDiagnostics Diagnostics
@@ -358,11 +359,10 @@ else
         </section>
     </div>
 }
-
 @if (groupsOpen && CanShowPanel("opportunities.groups"))
 {
     <div class="piq-modal-backdrop" @onclick="CloseGroups">
-        <section class="piq-modal"
+        <section class="piq-modal piq-modal-wide"
                  role="dialog"
                  aria-modal="true"
                  aria-labelledby="ticker-groups-title"
@@ -373,144 +373,246 @@ else
                 <button type="button" class="piq-button" data-action="ticker-groups-close" @onclick="CloseGroups" title="Close the groups">Close</button>
             </header>
 
-            <div class="piq-modal-section">
-                <p class="piq-muted">
-                    A group is a named set of the tickers you track: one ticker may sit in several, a group can be paused
-                    (inactive) and is retired when it is no longer needed. It is not a portfolio — no positions, no weights,
-                    no capital.
-                </p>
+            @* WAVE-4.18 (WI-0286, DEC-182): two tabs around one working group. "Groups" answers which group; "Members"
+               answers which tickers. Every list is bounded and scrolls, so neither the store nor the group is rendered whole. *@
+            <div class="piq-groups-tabs" role="tablist" aria-label="Ticker groups editor">
+                <button type="button"
+                        role="tab"
+                        id="groups-tab-list"
+                        data-action="groups-tab-list"
+                        aria-selected='@(groupTab == 0 ? "true" : "false")'
+                        aria-controls="groups-panel-list"
+                        tabindex="@(groupTab == 0 ? 0 : -1)"
+                        class='piq-groups-tab @(groupTab == 0 ? "is-selected" : null)'
+                        @onclick="() => SelectTab(0)"
+                        @onkeydown="e => OnTabKey(e, 0)">Groups</button>
+                <button type="button"
+                        role="tab"
+                        id="groups-tab-members"
+                        data-action="groups-tab-members"
+                        aria-selected='@(groupTab == 1 ? "true" : "false")'
+                        aria-controls="groups-panel-members"
+                        tabindex="@(groupTab == 1 ? 0 : -1)"
+                        class='piq-groups-tab @(groupTab == 1 ? "is-selected" : null)'
+                        @onclick="() => SelectTab(1)"
+                        @onkeydown="e => OnTabKey(e, 1)">Members</button>
+            </div>
 
-                @if (groupsNote is { Length: > 0 } note)
-                {
-                    <p class="piq-muted piq-refresh-note" role="alert">@note</p>
-                }
+            @if (groupsNote is { Length: > 0 } note)
+            {
+                <p class="piq-groups-note" role="alert" data-action="groups-note">@note</p>
+            }
 
-                @if (CanChangeTracking)
-                {
-                    <p class="piq-actions">
-                        <input type="text" class="piq-input" placeholder="New group name" @bind="newGroupName" aria-label="New group name" />
-                        <button type="button" class="piq-button" data-action="create-ticker-group" disabled="@string.IsNullOrWhiteSpace(newGroupName)" @onclick="CreateGroupAsync">Create</button>
-                    </p>
-                }
-
-                @if (groups.Count == 0)
-                {
-                    <p class="piq-muted">No group exists yet.</p>
-                }
-                else
-                {
-                    <dl class="piq-modal-facts">
-                        <dt>Groups</dt>
-                        <dd>@groups.Count (@groups.Count(group => group.State == "Active") active)</dd>
-                        <dt>In this group</dt>
-                        <dd>@(selectedGroup is null ? "—" : $"{selectedGroup.MemberCount} ticker(s)")</dd>
-                    </dl>
-
-                    <ul class="piq-fill-plan-steps">
-                        @foreach (var group in groups)
+            @if (groupTab == 0)
+            {
+                <section role="tabpanel"
+                         id="groups-panel-list"
+                         aria-labelledby="groups-tab-list"
+                         data-action="groups-panel-list"
+                         class="piq-groups-panel">
+                    <div class="piq-groups-toolbar">
+                        <input type="search"
+                               class="piq-input"
+                               data-action="groups-filter"
+                               placeholder="Filter groups by name"
+                               aria-label="Filter groups by name"
+                               @bind="groupFilter"
+                               @bind:event="oninput" />
+                        @if (CanChangeTracking)
                         {
-                            <li data-group="@group.Name">
-                                <button type="button" class="piq-button @(selectedGroup?.GroupId == group.GroupId ? "is-selected" : null)" data-action="select-ticker-group" @onclick="() => SelectGroup(group)">
-                                    @group.Name
-                                </button>
-                                <span class="piq-muted">@group.State · @group.MemberOpportunityIds.Count ticker(s)</span>
-                            </li>
+                            <input type="text"
+                                   class="piq-input"
+                                   data-action="new-group-name"
+                                   placeholder="New group name"
+                                   aria-label="New group name"
+                                   @bind="newGroupName" />
+                            <button type="button"
+                                    class="piq-button piq-button-primary"
+                                    data-action="create-ticker-group"
+                                    disabled="@string.IsNullOrWhiteSpace(newGroupName)"
+                                    @onclick="CreateGroupAsync">Create</button>
                         }
-                    </ul>
+                        <label class="piq-groups-toggle">
+                            <input type="checkbox" data-action="groups-show-retired" @bind="showRetired" />
+                            <span>Show retired</span>
+                        </label>
+                    </div>
 
-                    @if (selectedGroup is { } chosen)
+                    @if (FilteredGroups.Count == 0)
                     {
-                        <h3>@chosen.Name</h3>
+                        <p class="piq-muted piq-groups-empty" data-action="groups-empty">
+                            @(groups.Count == 0
+                                ? "No group exists yet: name one above and press Create."
+                                : "No group matches this filter.")
+                        </p>
+                    }
+                    else
+                    {
+                        <ul class="piq-groups-list" role="listbox" aria-label="Groups" data-action="groups-list">
+                            @foreach (var group in FilteredGroups)
+                            {
+                                        <li>
+                                    <button type="button"
+                                            role="option"
+                                            aria-selected='@(selectedGroup?.GroupId == group.GroupId ? "true" : "false")'
+                                            class='piq-groups-row @(selectedGroup?.GroupId == group.GroupId ? "is-selected" : null) @(group.State == "Retired" ? "is-retired" : null)'
+                                            data-group="@group.Name"
+                                            @onclick="() => SelectGroup(group)">
+                                        <span class="piq-groups-row-name">@group.Name</span>
+                                        <span class="piq-groups-row-meta">@group.State · @group.MemberCount ticker(s)</span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
 
-                        @if (CanChangeTracking && chosen.State != "Retired")
+                    @if (CanChangeTracking && selectedGroup is { } chosen && chosen.State != "Retired")
+                    {
+                        <div class="piq-groups-lifecycle">
+                            <span class="piq-groups-status">@chosen.Name</span>
+                            <button type="button" class="piq-button" data-action="group-deactivate" disabled='@(chosen.State == "Inactive")' @onclick='() => SetGroupStateAsync(chosen, "Inactive")'>Pause</button>
+                            <button type="button" class="piq-button" data-action="group-activate" disabled='@(chosen.State == "Active")' @onclick='() => SetGroupStateAsync(chosen, "Active")'>Activate</button>
+                            <input type="text" class="piq-input" placeholder="Why retire it?" aria-label="Why retire the group" @bind="retireReason" />
+                            <button type="button" class="piq-button" data-action="group-retire" disabled='@(chosen.State == "Retired" || string.IsNullOrWhiteSpace(retireReason))' @onclick='() => SetGroupStateAsync(chosen, "Retired")'>Retire</button>
+                        </div>
+                    }
+
+                    <div class="piq-groups-footer">
+                        @if (selectedGroup is { } pickedGroup)
                         {
-                            @* WAVE-4.16-Refinement (WI-0285, DEC-180): the picker searches the whole tracked store, not the
-                               rows the list page happened to load, so a hundred tickers are browsable and a ticker past the
-                               page's first fifty can still be added. Each result carries its expanded name. *@
-                            <div class="piq-group-picker">
-                                <input type="search"
+                            <span class="piq-groups-status">Selected: <strong>@pickedGroup.Name</strong> · @pickedGroup.MemberCount ticker(s)</span>
+                            <button type="button" class="piq-button piq-button-primary" data-action="groups-open-members" @onclick="() => SelectTab(1)">Members →</button>
+                        }
+                        else
+                        {
+                            <span class="piq-groups-status">Select a group to choose its tickers.</span>
+                        }
+
+                        @if (!CanChangeTracking)
+                        {
+                            <span class="piq-groups-status">Read-only: creating, filling or retiring a group needs <code>Opportunity.Update</code>.</span>
+                        }
+                    </div>
+                </section>
+            }
+            else if (selectedGroup is not { } chosenGroup)
+            {
+                <section role="tabpanel"
+                         id="groups-panel-members"
+                         aria-labelledby="groups-tab-members"
+                         data-action="groups-panel-members"
+                         class="piq-groups-panel">
+                    <p class="piq-muted piq-groups-empty" data-action="groups-members-empty">
+                        Choose a group on the <strong>Groups</strong> tab first.
+                    </p>
+                </section>
+            }
+            else
+            {
+                <section role="tabpanel"
+                         id="groups-panel-members"
+                         aria-labelledby="groups-tab-members"
+                         data-action="groups-panel-members"
+                         class="piq-groups-panel">
+                    <div class="piq-groups-head">
+                        <h3>@chosenGroup.Name</h3>
+                        <span class="piq-groups-delta" data-action="groups-pending">@PendingText</span>
+                    </div>
+
+                    <div class="piq-groups-split">
+                        @if (CanChangeTracking && chosenGroup.State != "Retired")
+                        {
+                            <div class="piq-groups-pane">
+                                <label class="piq-groups-pane-title" for="group-member-search">Add tickers</label>
+                                <input id="group-member-search"
+                                       type="search"
                                        class="piq-input"
                                        data-action="group-member-search"
-                                       placeholder="Search tickers by symbol or company name"
+                                       placeholder="Search by symbol or company name"
                                        aria-label="Search the tracked tickers to add to this group"
                                        @bind="memberSearch"
                                        @bind:event="oninput"
                                        @bind:after="SearchMembersAsync" />
-                                <span class="piq-muted" data-action="group-member-search-count">@MemberSearchSummary</span>
-                            </div>
+                                <p class="piq-groups-count" data-action="group-member-search-count">@MemberSearchSummary</p>
 
-                            @if (memberSearchProblem is { Length: > 0 } searchProblem)
+                                @if (memberSearchProblem is { Length: > 0 } searchProblem)
+                                {
+                                    <p class="piq-muted piq-groups-empty-pane" role="alert">@searchProblem</p>
+                                }
+                                else if (memberSearchResults.Count == 0)
+                                {
+                                    <p class="piq-muted piq-groups-empty-pane" data-action="group-member-empty">
+                                        @(string.IsNullOrWhiteSpace(memberSearch)
+                                            ? "No tracked ticker is available to add."
+                                            : $"No tracked ticker matches “{memberSearch.Trim()}”.")
+                                    </p>
+                                }
+                                else
+                                {
+                                    <ul class="piq-groups-pick" data-action="group-member-results">
+                                        @foreach (var item in memberSearchResults)
+                                        {
+                                            var picked = staged.Contains(item.OpportunityId);
+                                            <li data-symbol="@item.Symbol">
+                                                <label class='piq-groups-option @(picked ? "is-picked" : null)'>
+                                                    <input type="checkbox" checked="@picked" @onchange="() => ToggleStaged(item, !picked)" />
+                                                    <span class="piq-groups-symbol">@item.Symbol</span>
+                                                    <span class="piq-groups-name">@item.CompanyName</span>
+                                                </label>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+                        }
+
+                        <div class="piq-groups-pane">
+                            <span class="piq-groups-pane-title">
+                                In this group
+                                <span class="piq-groups-badge" data-action="group-staged-count">@staged.Count</span>
+                            </span>
+
+                            @if (StagedRows.Count == 0)
                             {
-                                <p class="piq-muted piq-refresh-note" role="alert">@searchProblem</p>
-                            }
-                            else if (memberSearchResults.Count == 0)
-                            {
-                                <p class="piq-muted" data-action="group-member-empty">
-                                    @(string.IsNullOrWhiteSpace(memberSearch)
-                                        ? "No tracked ticker is available to add."
-                                        : $"No tracked ticker matches “{memberSearch.Trim()}”.")
-                                </p>
+                                <p class="piq-muted piq-groups-empty-pane" data-action="group-members-empty">No ticker is in this group yet.</p>
                             }
                             else
                             {
-                                <ul class="piq-fill-plan-steps piq-group-results" data-action="group-member-results">
-                                    @foreach (var item in memberSearchResults)
+                                <ul class="piq-groups-selected" data-action="group-members">
+                                    @foreach (var member in StagedRows)
                                     {
-                                        var isMember = chosen.MemberOpportunityIds.Contains(item.OpportunityId);
-                                        <li data-symbol="@item.Symbol" class="piq-group-row">
-                                            <label class="piq-archive-filter">
-                                                <input type="checkbox" checked="@isMember" @onchange="() => ToggleMemberAsync(chosen, item.OpportunityId, isMember)" />
-                                                <span class="piq-group-symbol">@item.Symbol</span>
-                                                <span class="piq-group-name">@item.CompanyName</span>
-                                            </label>
+                                        <li data-member="@member.Symbol">
+                                            <span class="piq-groups-symbol">@member.Symbol</span>
+                                            <span class="piq-groups-name">@member.Name</span>
+                                            @if (CanChangeTracking && chosenGroup.State != "Retired")
+                                            {
+                                                <button type="button" class="piq-button piq-groups-remove" data-action="group-member-remove" aria-label="Remove @member.Symbol" @onclick="() => Untick(member.OpportunityId)">Remove</button>
+                                            }
                                         </li>
                                     }
                                 </ul>
                             }
-                        }
+                        </div>
+                    </div>
 
-                        <h4 class="piq-group-heading">In this group (@chosen.MemberCount)</h4>
-
-                        @if (chosen.Members.Count == 0)
+                    <div class="piq-groups-footer">
+                        @if (CanChangeTracking && chosenGroup.State != "Retired")
                         {
-                            <p class="piq-muted" data-action="group-members-empty">No ticker is in this group yet.</p>
+                            <span class="piq-groups-status" data-action="groups-save-state">@(IsDirty ? "Membership changed — save to apply it." : "Membership matches the record.")</span>
+                            <button type="button" class="piq-button" data-action="groups-discard" disabled="@(!IsDirty)" @onclick="DiscardChanges">Discard</button>
+                            <button type="button" class="piq-button piq-button-primary" data-action="groups-save" disabled="@(!IsDirty)" @onclick="SaveMembersAsync">Save membership</button>
                         }
                         else
                         {
-                            <ul class="piq-group-members" data-action="group-members">
-                                @foreach (var member in chosen.Members)
-                                {
-                                    <li data-member="@member.Symbol" class="piq-group-row">
-                                        <span class="piq-group-symbol">@member.Symbol</span>
-                                        <span class="piq-group-name">@member.CompanyName</span>
-                                        @if (CanChangeTracking && chosen.State != "Retired")
-                                        {
-                                            <button type="button" class="piq-button" data-action="group-member-remove" @onclick="() => ToggleMemberAsync(chosen, member.OpportunityId, true)">Remove</button>
-                                        }
-                                    </li>
-                                }
-                            </ul>
+                            <span class="piq-groups-status">Your account can read groups but not change them: managing them needs the <code>Opportunity.Update</code> capability.</span>
                         }
-
-                        @if (CanChangeTracking)
-                        {
-                            <p class="piq-actions">
-                                <button type="button" class="piq-button" data-action="group-deactivate" disabled='@(chosen.State == "Retired")' @onclick='() => SetGroupStateAsync(chosen, "Inactive")'>Pause</button>
-                                <button type="button" class="piq-button" data-action="group-activate" disabled='@(chosen.State == "Active")' @onclick='() => SetGroupStateAsync(chosen, "Active")'>Activate</button>
-                                <input type="text" class="piq-input" placeholder="Why retire it?" @bind="retireReason" aria-label="Why retire the group" />
-                                <button type="button" class="piq-button" data-action="group-retire" disabled='@(chosen.State == "Retired" || string.IsNullOrWhiteSpace(retireReason))' @onclick='() => SetGroupStateAsync(chosen, "Retired")'>Retire</button>
-                            </p>
-                        }
-                        else
-                        {
-                            <p class="piq-muted">Your account can read groups but not change them: managing them needs the <code>Opportunity.Update</code> capability.</p>
-                        }
-                    }
-                }
-            </div>
+                    </div>
+                </section>
+            }
         </section>
     </div>
 }
+
 
 @code {
     private PiqResult<OpportunityPage>? result;
@@ -559,6 +661,24 @@ else
     private string retireReason = string.Empty;
     private Guid? selectedGroupId;
 
+    /// <summary>Which editor tab is open: <c>0</c> Groups, <c>1</c> Members (<c>WAVE-4.18</c>, <c>DEC-182</c>).</summary>
+    private int groupTab;
+
+    /// <summary>The reader's filter over group names.</summary>
+    private string groupFilter = string.Empty;
+
+    /// <summary>Whether retired groups are listed; they are kept for the record and offered nowhere else.</summary>
+    private bool showRetired;
+
+    /// <summary>
+    /// The membership the reader has staged but not saved (<c>DEC-182</c>): the right-hand pane shows this, and only
+    /// <b>Save membership</b> writes it. Nothing else in the editor reads it.
+    /// </summary>
+    private readonly HashSet<Guid> staged = [];
+
+    /// <summary>Each staged member's symbol and name, so both panes can show a name without another read.</summary>
+    private readonly Dictionary<Guid, (string Symbol, string Name)> stagedInfo = [];
+
     /// <summary>How many matches the picker renders at once (<c>WI-0285</c>); the count line says how many matched.</summary>
     private const int MemberSearchTake = 20;
 
@@ -601,12 +721,14 @@ else
         selectedGroupId = Guid.TryParse(change.Value?.ToString(), out var parsed) ? parsed : null;
         await LoadAsync();
     }
-
     private async Task OpenGroupsAsync()
     {
         groupsOpen = true;
         groupsNote = null;
+        groupTab = 0;
+        groupFilter = string.Empty;
         await LoadGroupsAsync();
+        SyncStaged();
         await SearchMembersAsync();
     }
 
@@ -620,18 +742,67 @@ else
         memberSearchTotal = 0;
         memberSearchProblem = null;
         memberSearchCancellation?.Cancel();
+        staged.Clear();
+        stagedInfo.Clear();
     }
 
-    private void SelectGroup(TickerGroup group) => selectedGroup = group;
+    /// <summary>
+    /// Switches the editor's tab (<c>WAVE-4.18</c>, <c>DEC-182</c>). The reader's place is kept: the selected group and any
+    /// staged membership survive the move between *Groups* and *Members*.
+    /// </summary>
+    private void SelectTab(int tab)
+    {
+        groupTab = tab;
+
+        // The picker's first read happens when the tab is first opened, so a reader who only browses groups costs no read.
+        if (tab == 1 && memberSearchResults.Count == 0 && memberSearchProblem is null)
+        {
+            _ = SearchMembersAsync();
+        }
+    }
+
+    /// <summary>Arrow-key navigation across the two tabs, which is what a tablist promises the keyboard.</summary>
+    private void OnTabKey(KeyboardEventArgs key, int tab)
+    {
+        switch (key.Key)
+        {
+            case "ArrowRight":
+            case "End":
+                SelectTab(1);
+                break;
+            case "ArrowLeft":
+            case "Home":
+                SelectTab(0);
+                break;
+            default:
+                return;
+        }
+    }
+
+    /// <summary>Selects the group the two tabs share, refusing to lose an unsaved membership.</summary>
+    private void SelectGroup(TickerGroup group)
+    {
+        if (IsDirty)
+        {
+            groupsNote = "The membership you changed is not saved yet: save it on the Members tab, or discard it, then switch group.";
+            return;
+        }
+
+        groupsNote = null;
+        selectedGroup = group;
+        SyncStaged();
+    }
 
     private async Task LoadGroupsAsync()
     {
         var answer = await Api.GetTickerGroupsAsync(includeRetired: true);
 
-        if (answer.IsSuccess && answer.Value is { } loaded)
+        if (answer is { IsSuccess: true, Value: { } loaded })
         {
             groups = loaded;
-            selectedGroup = selectedGroup is null ? loaded.FirstOrDefault() : loaded.FirstOrDefault(group => group.GroupId == selectedGroup.GroupId) ?? loaded.FirstOrDefault();
+            selectedGroup = selectedGroup is null
+                ? loaded.FirstOrDefault()
+                : loaded.FirstOrDefault(group => group.GroupId == selectedGroup.GroupId) ?? loaded.FirstOrDefault();
             return;
         }
 
@@ -639,34 +810,35 @@ else
         groupsNote = answer.ProblemDetail ?? "The groups could not be read.";
     }
 
+    /// <summary>Creates a group, selects it and takes the reader to the tab where its tickers are chosen.</summary>
     private async Task CreateGroupAsync()
     {
-        var answer = await Api.CreateTickerGroupAsync(newGroupName.Trim(), null);
-        groupsNote = answer.IsSuccess ? $"Group '{answer.Value?.Name}' created." : answer.ProblemDetail ?? "The group was refused.";
-
-        if (answer.IsSuccess)
+        if (IsDirty)
         {
-            newGroupName = string.Empty;
+            groupsNote = "Save or discard the membership you changed before creating another group.";
+            return;
         }
 
-        await LoadGroupsAsync();
-    }
+        var answer = await Api.CreateTickerGroupAsync(newGroupName.Trim(), null);
 
-    private async Task ToggleMemberAsync(TickerGroup group, Guid opportunityId, bool wasMember)
-    {
-        var answer = wasMember
-            ? await Api.RemoveTickerGroupMemberAsync(group.GroupId, opportunityId)
-            : await Api.AddTickerGroupMemberAsync(group.GroupId, opportunityId);
+        if (!answer.IsSuccess || answer.Value is not { } created)
+        {
+            groupsNote = answer.ProblemDetail ?? "The group was refused.";
+            return;
+        }
 
-        groupsNote = answer.IsSuccess ? null : answer.ProblemDetail ?? "The change was refused.";
+        newGroupName = string.Empty;
         await LoadGroupsAsync();
+        selectedGroup = groups.FirstOrDefault(group => group.GroupId == created.GroupId) ?? selectedGroup;
+        SyncStaged();
+        groupsNote = $"Group '{created.Name}' created. Choose its tickers on the Members tab.";
+        groupTab = 1;
+        await SearchMembersAsync();
     }
 
     /// <summary>
-    /// Reads the picker's matches from the store (<c>WAVE-4.16-Refinement</c>, <c>WI-0285</c>, <c>DEC-180</c>): the term
-    /// goes to the route, which matches the symbol or the company name, and the read is debounced because one request per
-    /// keystroke is a load nobody asked for. A read a later keystroke has superseded is discarded, so results can never
-    /// arrive out of order.
+    /// Reads the picker's matches from the store (<c>WI-0285</c>): the term goes to the route, which matches the symbol or the
+    /// company name, and the read is debounced because one request per keystroke is a load nobody asked for.
     /// </summary>
     private async Task SearchMembersAsync()
     {
@@ -706,8 +878,149 @@ else
     }
 
     /// <summary>
-    /// What the picker's count line says (<c>WI-0285</c>): how many matched, and whether the rendered rows are all of
-    /// them — so twenty results are never mistaken for twenty tickers.
+    /// Ticks or unticks one ticker in the <b>staged</b> selection (<c>DEC-182</c>): nothing is written until the reader saves,
+    /// which is what lets the two panes show the delta before it is real.
+    /// </summary>
+    private void ToggleStaged(OpportunitySummary item, bool include)
+    {
+        if (include)
+        {
+            staged.Add(item.OpportunityId);
+            stagedInfo[item.OpportunityId] = (item.Symbol, item.CompanyName);
+        }
+        else
+        {
+            staged.Remove(item.OpportunityId);
+        }
+    }
+
+    /// <summary>Removes a ticker from the staged selection from the group's own pane.</summary>
+    private void Untick(Guid opportunityId) => staged.Remove(opportunityId);
+
+    /// <summary>Restores the staged selection from what the store holds.</summary>
+    private void DiscardChanges() => SyncStaged();
+
+    private async Task SaveMembersAsync()
+    {
+        if (selectedGroup is not { } group)
+        {
+            return;
+        }
+
+        var answer = await Api.SetTickerGroupMembersAsync(group.GroupId, staged.ToArray());
+
+        if (!answer.IsSuccess)
+        {
+            groupsNote = answer.ProblemDetail ?? "The membership was refused.";
+            return;
+        }
+
+        await LoadGroupsAsync();
+        SyncStaged();
+        groupsNote = $"'{group.Name}' saved: {staged.Count} ticker(s).";
+    }
+
+    /// <summary>
+    /// Copies the group's recorded membership into the staged selection, with each member's symbol and name so the right-hand
+    /// pane can show them without another read.
+    /// </summary>
+    private void SyncStaged()
+    {
+        staged.Clear();
+        stagedInfo.Clear();
+
+        if (selectedGroup is not { } group)
+        {
+            return;
+        }
+
+        foreach (var member in group.Members)
+        {
+            staged.Add(member.OpportunityId);
+            stagedInfo[member.OpportunityId] = (member.Symbol, member.CompanyName);
+        }
+    }
+
+    private async Task SetGroupStateAsync(TickerGroup group, string state)
+    {
+        var answer = await Api.SetTickerGroupStateAsync(group.GroupId, state, state == "Retired" ? retireReason.Trim() : null);
+        groupsNote = answer.IsSuccess ? null : answer.ProblemDetail ?? "The change was refused.";
+
+        if (answer.IsSuccess)
+        {
+            retireReason = string.Empty;
+        }
+
+        await LoadGroupsAsync();
+        SyncStaged();
+    }
+
+    /// <summary>The groups the list shows: active and inactive by default, retired only when the reader asks for them.</summary>
+    private IReadOnlyList<TickerGroup> FilteredGroups
+    {
+        get
+        {
+            var term = groupFilter.Trim();
+
+            return groups
+                .Where(group => showRetired || group.State != "Retired")
+                .Where(group => term.Length == 0 || group.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        }
+    }
+
+    /// <summary>The staged selection, by symbol, with the names the panes show.</summary>
+    private IReadOnlyList<(Guid OpportunityId, string Symbol, string Name)> StagedRows =>
+        staged
+            .Select(id => stagedInfo.TryGetValue(id, out var info)
+                ? (OpportunityId: id, Symbol: info.Symbol, Name: info.Name)
+                : (OpportunityId: id, Symbol: id.ToString("N")[..8].ToUpperInvariant(), Name: "No recorded identity"))
+            .OrderBy(row => row.Symbol, StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>Whether the staged selection differs from what the group records.</summary>
+    private bool IsDirty =>
+        selectedGroup is { } group &&
+        !staged.SetEquals(group.Members.Select(member => member.OpportunityId));
+
+    /// <summary>What is pending, in the reader's terms: how many tickers join and how many leave.</summary>
+    private string PendingText
+    {
+        get
+        {
+            if (selectedGroup is not { } group)
+            {
+                return string.Empty;
+            }
+
+            var recorded = group.Members.Select(member => member.OpportunityId).ToHashSet();
+            var added = staged.Count(id => !recorded.Contains(id));
+            var removed = recorded.Count(id => !staged.Contains(id));
+
+            if (added == 0 && removed == 0)
+            {
+                return "Membership matches the record.";
+            }
+
+            var parts = new List<string>(2);
+
+            if (added > 0)
+            {
+                parts.Add($"{added} to add");
+            }
+
+            if (removed > 0)
+            {
+                parts.Add($"{removed} to remove");
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    /// <summary>
+    /// What the picker's count line says: how many matched, and whether the rendered rows are all of them — so twenty results
+    /// are never mistaken for twenty tickers.
     /// </summary>
     private string MemberSearchSummary
     {
@@ -725,19 +1038,6 @@ else
                 ? $"{shown} tracked ticker{(shown == 1 ? string.Empty : "s")}"
                 : $"{shown} of {total} matching — refine the search to see the rest";
         }
-    }
-
-    private async Task SetGroupStateAsync(TickerGroup group, string state)
-    {
-        var answer = await Api.SetTickerGroupStateAsync(group.GroupId, state, state == "Retired" ? retireReason.Trim() : null);
-        groupsNote = answer.IsSuccess ? null : answer.ProblemDetail ?? "The change was refused.";
-
-        if (answer.IsSuccess)
-        {
-            retireReason = string.Empty;
-        }
-
-        await LoadGroupsAsync();
     }
     private FillSchedule? schedule;
 
@@ -956,3 +1256,4 @@ else
         }
     }
 }
+

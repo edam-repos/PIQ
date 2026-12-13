@@ -1074,6 +1074,27 @@ public sealed class PiqApiClient
             "Not signed in. Sign in to manage groups.",
             cancellationToken);
 
+    /// <summary>
+    /// Sets a group's membership to exactly this list (<c>WAVE-4.18</c>, <c>WI-0286</c>, <c>DEC-182</c>): the editor's
+    /// <b>Save membership</b> sends the staged selection once, and the service adds the missing tickers and removes the extra
+    /// ones in one transaction. Requires <c>Opportunity.Update</c>.
+    /// </summary>
+    /// <param name="groupId">Group identity.</param>
+    /// <param name="opportunityIds">Every ticker the group should hold; an empty list empties it.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The group after the change, or the platform's reason.</returns>
+    public Task<PiqResult<TickerGroup>> SetTickerGroupMembersAsync(
+        Guid groupId,
+        IReadOnlyList<Guid> opportunityIds,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInJsonAsync<TickerGroup>(
+            new HttpRequestMessage(HttpMethod.Put, $"api/ticker-groups/{groupId}/members")
+            {
+                Content = JsonContent.Create(new TickerGroupMembersBody(opportunityIds)),
+            },
+            "Not signed in. Sign in to manage groups.",
+            cancellationToken);
+
     /// <summary>Moves a group through its lifecycle. Requires <c>Opportunity.Update</c>.</summary>
     /// <param name="groupId">Group identity.</param>
     /// <param name="state"><c>Active</c>, <c>Inactive</c> or <c>Retired</c>.</param>
@@ -1282,3 +1303,4 @@ public sealed record SignedInPrincipal(
     string Name,
     string PrincipalType,
     IReadOnlyList<string> Capabilities);
+

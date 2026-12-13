@@ -130,6 +130,122 @@ public sealed class TickerGroupRouteTests : IClassFixture<PiqWebApplicationFacto
     }
 
     [Fact]
+    public async Task OneCallSetsTheMembershipInBothDirections()
+    {
+        var first = CanonicalSeed.NewSymbol();
+        var second = CanonicalSeed.NewSymbol();
+        var third = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var firstId = await CanonicalSeed.CreateOpportunityAsync(_factory, first);
+            var secondId = await CanonicalSeed.CreateOpportunityAsync(_factory, second);
+            var thirdId = await CanonicalSeed.CreateOpportunityAsync(_factory, third);
+
+            using var client = await PmAsync();
+            var created = await client.PostAsJsonAsync("/api/ticker-groups", new { name = UniqueName() });
+            var group = JsonSerializer.Deserialize<TickerGroupView>(await created.Content.ReadAsStringAsync(), Options);
+            Assert.NotNull(group);
+
+            // WAVE-4.18 (WI-0286, DEC-182): the editor's Save membership is one call that reconciles the whole list.
+            var opened = await client.PutAsJsonAsync(
+                $"/api/ticker-groups/{group!.GroupId}/members",
+                new { opportunityIds = new[] { firstId, secondId } });
+
+            Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+            var afterOpen = JsonSerializer.Deserialize<TickerGroupView>(await opened.Content.ReadAsStringAsync(), Options);
+            Assert.Equal(new[] { firstId, secondId }.OrderBy(id => id).ToArray(), afterOpen!.Members.Select(member => member.OpportunityId).OrderBy(id => id).ToArray());
+            Assert.Equal(2, afterOpen.MemberCount);
+
+            // The same call with a different list adds the missing ticker and removes the extra one, in one transaction.
+            var reconciled = await client.PutAsJsonAsync(
+                $"/api/ticker-groups/{group.GroupId}/members",
+                new { opportunityIds = new[] { secondId, thirdId } });
+
+            Assert.Equal(HttpStatusCode.OK, reconciled.StatusCode);
+            var afterReconcile = JsonSerializer.Deserialize<TickerGroupView>(await reconciled.Content.ReadAsStringAsync(), Options);
+            Assert.Equal(new[] { secondId, thirdId }.OrderBy(id => id).ToArray(), afterReconcile!.Members.Select(member => member.OpportunityId).OrderBy(id => id).ToArray());
+
+            // Repeating it is a no-op that reports the same state.
+            var again = await client.PutAsJsonAsync(
+                $"/api/ticker-groups/{group.GroupId}/members",
+                new { opportunityIds = new[] { secondId, thirdId } });
+
+            Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+            var afterAgain = JsonSerializer.Deserialize<TickerGroupView>(await again.Content.ReadAsStringAsync(), Options);
+            Assert.Equal(2, afterAgain!.MemberCount);
+
+            // An empty list empties the group without deleting it.
+            var emptied = await client.PutAsJsonAsync(
+                $"/api/ticker-groups/{group.GroupId}/members",
+                new { opportunityIds = Array.Empty<Guid>() });
+
+            Assert.Equal(HttpStatusCode.OK, emptied.StatusCode);
+            var afterEmpty = JsonSerializer.Deserialize<TickerGroupView>(await emptied.Content.ReadAsStringAsync(), Options);
+            Assert.Empty(afterEmpty!.Members);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, first);
+            await CanonicalSeed.DeleteAsync(_factory, second);
+            await CanonicalSeed.DeleteAsync(_factory, third);
+        }
+    }
+
+    [Fact]
+    public async Task AMembershipThatNamesARowNobodyMaySeeIsRefused()
+    {
+        var symbol = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var hidden = await CanonicalSeed.CreateOpportunityAsync(_factory, symbol);
+            await CanonicalSeed.SetExchangeAsync(_factory, hidden, null);
+
+            using var client = await PmAsync();
+            var created = await client.PostAsJsonAsync("/api/ticker-groups", new { name = UniqueName() });
+            var group = JsonSerializer.Deserialize<TickerGroupView>(await created.Content.ReadAsStringAsync(), Options);
+
+            var refused = await client.PutAsJsonAsync(
+                $"/api/ticker-groups/{group!.GroupId}/members",
+                new { opportunityIds = new[] { hidden } });
+
+            Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+            Assert.Contains(symbol, await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
+        }
+    }
+
+    [Fact]
+    public async Task ARetiredGroupsMembershipIsReadOnlyAndAnUnknownGroupIsNotFound()
+    {
+        using var client = await PmAsync();
+
+        var created = await client.PostAsJsonAsync("/api/ticker-groups", new { name = UniqueName() });
+        var group = JsonSerializer.Deserialize<TickerGroupView>(await created.Content.ReadAsStringAsync(), Options);
+        Assert.NotNull(group);
+
+        await client.PostAsJsonAsync(
+            $"/api/ticker-groups/{group!.GroupId}/state",
+            new { state = "Retired", reason = "the membership write proof" });
+
+        var retired = await client.PutAsJsonAsync(
+            $"/api/ticker-groups/{group.GroupId}/members",
+            new { opportunityIds = Array.Empty<Guid>() });
+
+        Assert.Equal(HttpStatusCode.Conflict, retired.StatusCode);
+
+        var unknown = await client.PutAsJsonAsync(
+            $"/api/ticker-groups/{Guid.NewGuid()}/members",
+            new { opportunityIds = Array.Empty<Guid>() });
+
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
     public async Task AGroupReadCarriesEachMembersSymbolAndName()
     {
         var symbol = CanonicalSeed.NewSymbol();
@@ -199,3 +315,5 @@ public sealed class TickerGroupRouteTests : IClassFixture<PiqWebApplicationFacto
         return options;
     }
 }
+
+

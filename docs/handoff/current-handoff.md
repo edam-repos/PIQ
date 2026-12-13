@@ -8,15 +8,15 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-4-Wave-4.4..4.4` |
-| **Wave range covered** | `WAVE-4.4` — **`IN PROGRESS`**: the wave that turns the authored parameters into arithmetic. This is its **third session** (the first delivered `WI-0242`, the second `WI-0276`), and it delivered `WI-0245`, the discounted cash flow and the sensitivity grid the document only claims; `WI-0246` and `WI-0247` continue in `Session: Stage-4-Wave-4.4..4.4-Refinement`. The session id is written in the seam's range form because both `Stage-4-Wave-4.4` and its `-Refinement` are already history rows for this wave, and a session id is never reused |
-| **Work-item range** | `WI-0245` (delivered). **Next**: `WI-0246` in `Session: Stage-4-Wave-4.4..4.4-Refinement`, then `WI-0247`; kickoff at `docs/handoff/Wave-4-4-Refinement-Kickoff.md` |
-| **Wave status** | **`IN PROGRESS`** — `WI-0245` complete: one input record for the four methods, the DCF as a pure function over it, and the nine-cell grid that **measures** the document's "20% to 30%" claim instead of repeating it. Release **0/0** · unit **959 → 973** · integration **218 → 222** · render **admin 21/140** (unchanged) · smoke **14** · seam **7** · image **`piq/webapi:3.3.88`** · no migration |
+| **Session** | `Session: Stage-4-Wave-4.18` |
+| **Wave range covered** | `WAVE-4.18` — a wave added because the group editor grew again (`AGENTS.md` §7): the editor rebuilt as two tabs around one working group, opened on the lead's report that the design was *"horrible … very difficult to understand; styling is a disaster … the static list is still there"* |
+| **Work-item range** | `WI-0286` (delivered). **Next**: `WI-0246` in `Session: Stage-4-Wave-4.4..4.4-Refinement` — `WAVE-4.4` continues with the multiples, then `WI-0247`; seed `docs/handoff/Wave-4-4-Refinement-Kickoff.md` |
+| **Wave status** | **`DONE`** — the group editor is two tabs (*Groups* / *Members*), the picker is bounded to twenty matches with names, membership is staged and written by **one** Save through the new `PUT …/members` (one transaction), the two junk `Render <timestamp>` groups are retired, and the render gate reuses one `Render fixture` group. Release **0/0** · unit **973** · integration **222 → 225** · render **admin 21/146**, `analyst` 19/104 · smoke **14** · seam **7** · image **`piq/webapi:3.3.89`** · no migration |
 | **Last updated** | 2026-12-13 |
-| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.4`); (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-181` is current); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.4` is the newest); (6) the newest records `docs/handoff/Wave-4-16-Refinement.md` and `docs/handoff/Wave-4-4-Refinement-Kickoff.md` (the next session's seed); (7) the code: `src/PIQ.Domain/Analytics/` (the calculators), `src/PIQ.Application/Analytics/`, `src/PIQ.WebAPI/Endpoints/`, `src/PIQ.Client.Wasm/Pages/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100. **Current numbers:** Release **0/0** · unit **973** · integration **222** · render **admin 21/140**, `analyst` 19/103 (not re-run: no page changed) · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.88` · **90 of 100 waves `DONE`**, **207 of 273 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **9 of 19** waves |
-| **Completed in this session** | **The discounted cash flow and its measured grid** (`WI-0245`, `DEC-181`): `ValuationMethodInputs` (the aggregates, the three authored scenarios, the set-level parameters and the set's version and fingerprint) and `DiscountedCashFlowCalculator`, a pure function that projects `FCF₀ × (1 + g)^t`, discounts to a Gordon terminal value and divides by the share count — with the **nine-cell grid** (±100 bp on the discount rate, ±50 bp on terminal growth), a cell whose rate reaches the terminal growth as an **absence**, the base cell equal to the reported value, and the four single-input moves reported as measured numbers. `IValuationMethodInputService` assembles the inputs; the document's EV ÷ shares simplification is named in every answer. Live on the seeded record (free cash flow **200**, derived shares **10**): **316.5382** per share, and measured moves of **+15.5278% / −11.8716%** on the discount rate and **+6.2647% / −5.4816%** on terminal growth · unit **959 → 973**, integration **218 → 222** |
-| **Next work item** | **`WI-0246`** — the multiples over the recorded (or authored) cohort, in `Session: Stage-4-Wave-4.4-Refinement`. The day-one decisions are the cohort argument, admitting `EV/EBITDA` as a third authored metric, and the EV → equity bridge for that multiple; `WI-0247` (DDM and the asset floor) follows in the same session |
-| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3` and the presentation waves `4.13`, `4.15`, `4.16`, `4.16-Refinement`, `4.17` are `DONE`, and `WAVE-4.4` is `IN PROGRESS` with one of three items delivered. Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
+| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.18`); (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-182` is current); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.18` is the newest); (6) the newest records `docs/handoff/Wave-4-18.md` and `docs/handoff/Wave-4-4-Refinement-Kickoff.md` (the next session's seed); (7) the code: `src/PIQ.Client.Wasm/Pages/Opportunities.razor` (the editor), `src/PIQ.Domain/Analytics/` (the valuation calculators), `src/PIQ.WebAPI/Endpoints/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100. **Current numbers:** Release **0/0** · unit **973** · integration **225** · render **admin 21/146**, `analyst` 19/104 · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.89` · **91 of 101 waves `DONE`**, **208 of 274 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **10 of 20** waves |
+| **Completed in this session** | **The group editor, rebuilt** (`WI-0286`, `DEC-182`): two tabs around one working group — *Groups* (name filter, create, *Show retired*, a listbox with state and member count, the lifecycle row) and *Members* (the store-wide picker bounded to **20** matches with symbol **and** company name on the left, the group's membership with Remove on the right, both scrolling). Membership is **staged**: the footer names *N to add · M to remove*, **one Save** writes it via `PUT /api/ticker-groups/{id}/members` (the service reconciles the whole list in one transaction), Discard restores, and switching group or creating one while dirty is refused. `role="tablist"`/`tab`/`tabpanel` with `aria-selected`, roving `tabindex`, Arrow/Home/End; `.piq-groups-*` styles from the 28 tokens. The two `Render <timestamp>` junk groups are **retired**, and the gate now reuses one `Render fixture` group. Render **admin 21/146** (5 → 11 group assertions), `analyst` 19/104, integration **222 → 225** |
+| **Next work item** | **`WI-0246`** — the multiples over the recorded (or authored) cohort, in `Session: Stage-4-Wave-4.4..4.4-Refinement`. Day-one decisions: the cohort arrives as an argument, admit `EV/EBITDA` as a third authored metric, and settle the EV → equity bridge explicitly (`DEC-183`). Then `WI-0247` (DDM and the asset floor) |
+| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3`, `WAVE-4.13`, `WAVE-4.15`, `WAVE-4.16`, `WAVE-4.16-Refinement`, `WAVE-4.17` and `WAVE-4.18` are `DONE`, `WAVE-4.4` is `IN PROGRESS` (one of three items). Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
 
 ---
 
@@ -222,7 +222,7 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
                          PiqTraceStorage, PiqTracePreference, PiqChartTheme) · wwwroot/js (theme, trace level, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     973 tests      tests/PIQ.IntegrationTests/ 222 tests
+tests/PIQ.UnitTests/     973 tests      tests/PIQ.IntegrationTests/ 225 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
@@ -415,6 +415,16 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
   simplification — enterprise value ÷ shares with **no net-debt bridge** — is named in every answer. Rounding happens once, at
   the boundary (four decimals), and the discount factors are a repeated decimal multiplication rather than a floating-point
   exponent.
+- **The group editor is two tabs around one working group** (`WI-0286`, `DEC-182`). *Groups* answers which group — a name
+  filter, the create field, a *Show retired* toggle, a listbox with each group's state and member count, and the lifecycle
+  (Pause / Activate / Retire with its reason). *Members* answers which tickers — the store-wide picker on the left, bounded
+  to **twenty** matches with the count of what matched and each row's symbol **and** company name, and the group's own
+  membership on the right with a Remove per row, both panes scrolling. Membership is **staged**: tick and untick change a
+  local selection, the footer says what is pending, **one Save** writes the whole list in one transaction
+  (`PUT /api/ticker-groups/{id}/members` → `SetMembersAsync`), Discard restores the record, and switching group or creating
+  one while dirty is refused rather than silently dropping the change. There is **no delete route**: a group is retired, never
+  deleted, which is why the render gate reuses one `Render fixture` group instead of creating one per run (the two old
+  timestamp groups are retired, and retired groups are behind a toggle).
 - **A local API run needs the Event Log provider filtered out** (see §2): sandbox constraint, not a product defect.
 - **The valuation assumptions are authored, versioned and compute nothing yet** (`DEC-179`). A set records the analyst's own
   numbers — horizon, terminal growth, margin, preferred equity, intangibles, three method weights, three scenarios and the
@@ -430,6 +440,25 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
   a P/E one. An explicit `?peers=` still overrides, because a query value is a question, not a record.
 
 ## 5. Next Steps
+
+**`WAVE-4.18` rebuilt the group editor** (`WI-0286`, `DEC-182`). It had grown by addition — a group list, a create field, a
+lifecycle row, a picker and a member list stacked in one scroll — and two of its three defects were the gate's fault, not the
+markup's: the `Render <timestamp>` groups came from a render run with no delete route to remove them, and the right-hand
+member list rendered **every** member, so the wall of rows simply moved from the left pane to the right one. The editor is now
+**two tabs around one working group**: *Groups* (a name filter, create, *Show retired*, a listbox with state and count, the
+lifecycle row) and *Members* (the store-wide picker bounded to twenty matches with symbol **and** company name on the left, the
+group's membership with Remove on the right, both scrolling). Membership is **staged** — the footer names *N to add · M to
+remove*, **one Save** writes the whole list through the new `PUT /api/ticker-groups/{id}/members` in one transaction, Discard
+restores, and switching group or creating one while dirty is refused with a note — which is what makes a two-pane selector
+honest: the reader sees the delta before it is real. The tabs are `role="tablist"`/`tab`/`tabpanel` with `aria-selected`,
+roving `tabindex` and Arrow/Home/End, and the layout (tab bar, split panes, footer, badges, hover/selected rows) is built from
+the 28 existing tokens in `.piq-groups-*` — no package, no invented colour. The two junk groups are **retired** with a written
+reason and hidden behind the toggle, and the gate now **reuses** one `Render fixture` group, clearing it on entry and leaving
+it empty. Evidence: **3 integration facts** (one call reconciles both directions and is idempotent; a hidden row is refused 404
+naming it; a retired group 409 and an unknown one 404), render **admin 21/146** (the group route went from 5 assertions to 11)
+and **analyst 19/104**, integration **222 → 225**, image `piq/webapi:3.3.89`, no migration. The first gate run **failed**
+(`not-picked`) because the harness clicked "the first match" instead of the fixture's row; the picker's rows now carry
+`data-symbol` and the group is cleared first.
 
 **`WAVE-4.4` started: the arithmetic exists** (`WI-0245`, `DEC-181`). The wave turns the authored parameters into values,
 and its entry item — the discounted cash flow — is done. `ValuationMethodInputs` is the one record the four methods read
@@ -709,6 +738,7 @@ anything.
 | `Stage-4-Wave-4.3` | Valuations — the authored, versioned assumption set and the authored peer cohort (`WI-0243`, `WI-0244`, `WI-0261`) | **`DONE`** — `DEC-179`; closure `docs/handoff/Wave-4-3.md`; migration **13** on both stores, image `piq/webapi:3.3.86` |
 | `Stage-4-Wave-4.16-Refinement` | UI — the membership picker searches the store and shows each ticker's name (`WI-0285`) | **`DONE`** — `DEC-180`; record `docs/handoff/Wave-4-16-Refinement.md`; client + API, image `piq/webapi:3.3.87` |
 | `Stage-4-Wave-4.4..4.4` | Valuation — the discounted cash flow and its measured grid (`WI-0245`) | **`IN PROGRESS`** — `DEC-181`; wave continues at `WI-0246` in `docs/handoff/Wave-4-4-Refinement-Kickoff.md`; image `piq/webapi:3.3.88` |
+| `Stage-4-Wave-4.18` | UI — the group editor rebuilt: two tabs, a bounded picker, one Save (`WI-0286`) | **`DONE`** — `DEC-182`; record `docs/handoff/Wave-4-18.md`; client + one route, image `piq/webapi:3.3.89` |
 | next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-36-Kickoff.md` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
@@ -766,6 +796,14 @@ write path), `WI-0113` (a catalog read), `WI-0115` (the memory narrative), `WI-0
 
 ## 7. Discovered Items Logged, Not Executed
 
+**`WAVE-4.18` logged no new work item**, and it repaired a defect of the gate's own making: the *"repeated groups"* the lead
+saw were two `Render <timestamp>` groups the render check created on **every** run to prove the membership round trip, with no
+delete route to remove them (a group can only be retired). They are now retired with a written reason, hidden behind the
+editor's *Show retired* toggle, and the gate reuses one group named `Render fixture` — clearing it on entry and leaving it
+empty. The general lesson is recorded rather than filed: **a gate that mutates shared state must own exactly one fixture and
+leave it clean**, and a store that offers no delete route makes that mandatory rather than tidy. `Banks 78092` (two tickers)
+remains from the earlier group probes and is one click from retirement.
+
 **`WAVE-4.4`'s entry item logged no new work item**: the DCF found no platform defect and needed no new storage. It did
 record a **finding about the source document**, which is recorded as a measurement rather than a defect: PIQ 09 §3.1 claims
 that a ±1% move in the discount rate or a ±0.5% move in terminal growth changes the value "by 20% to 30%", and on the seeded
@@ -815,6 +853,9 @@ them by theme, each with the trigger that would make it worth doing.
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`),
 the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — closed by
 `DEC-132`).
+
+
+
 
 
 

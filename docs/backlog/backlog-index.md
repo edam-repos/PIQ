@@ -206,6 +206,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.16` | The Group Editor and Its Consumers | `EPIC-111`, `EPIC-105` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.16-Refinement` | The Group Editor's Membership List | `EPIC-111` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.17` | The Panel Registry | `EPIC-111` | 2 | `DONE` |
+| **Stage 4** | `WAVE-4.18` | The Group Editor, Rebuilt | `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -3848,6 +3849,7 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.16` | `WAVE-4.16` | single wave: the icon, the modal, and the reads that take a group |
 | `Session: Stage-4-Wave-4.16-Refinement` | `WAVE-4.16-Refinement` | a refinement of a closed wave rather than a re-opening (`AGENTS.md` §7): the membership picker at a hundred tickers |
 | `Session: Stage-4-Wave-4.17` | `WAVE-4.17` | single wave: the registry, the key on every panel and the gate that proves a draft cannot leak |
+| `Session: Stage-4-Wave-4.18` | `WAVE-4.18` | a wave added because the group editor grew again (`AGENTS.md` §7): the two-tab redesign, the bounded picker and one Save |
 
 ---
 
@@ -5018,6 +5020,61 @@ integration **213 → 218**; render **admin 21 routes / 140 assertions**, analys
   routes / 140 assertions** — the new route creates a throwaway group, types the fixture's symbol, ticks the match, sees the
   member with its name and removes it, writing a verdict onto the dialog at each step so a silent no-op fails; **analyst
   19 / 103** asserts the read-only editor (no picker, capability named).
+
+
+---
+
+### WAVE-4.18: The Group Editor, Rebuilt (`EPIC-111`)
+
+*Session Context*: `Session: Stage-4-Wave-4.18` — opened on the lead's report (2026-12-13): *"the design is horrible;
+repeated groups; very difficult to understand; styling is a disaster and ugly based on no styling at all; the static list is
+still there that will break the instant we have more than 50 ticker … instead remove all and lets build a single check-box
+list of tickers to select from after a group is created or selected, so a tab control will do the trick … all decisions for
+the ticker groups needs to be based on ease of use and proper styling consistent with best practices for the current styling
+framework."* A wave added because the editor grew again rather than extending a closed one (`AGENTS.md` §7). Entry and only
+item `WI-0286`. **`Standard`**: a client rebuild and one route — no table, no migration, no package, no new capability.
+*Focus*: two tabs around one working group, a bounded picker on the left and the group's own membership on the right, a
+staged selection written by **one** Save, and a layout built from the platform's existing tokens.
+*Wave Status*: `DONE` — `WI-0286` complete and validated 2026-12-13 (`DEC-182`); release **0/0**; unit **973 / 0**;
+integration **222 → 225**; render **admin 21 routes / 146 assertions**, `analyst` **19 / 104**; smoke **14 claims**; seam
+**7**; image **`piq/webapi:3.3.89`**; **no migration** (13 on both stores). Validation:
+`docs/validation/validation-index.md` (`WAVE-4.18`); record: `docs/handoff/Wave-4-18.md`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0286` | `P1` | The group editor is two tabs, a bounded picker and one Save | `DONE` |
+
+### `WI-0286` — The group editor is two tabs, a bounded picker and one Save
+
+* *Description*: the editor had grown by addition — a group list, a create field, a lifecycle row, a picker and a member
+  list stacked in one scroll, with no layout and no separation between *which group* and *which tickers*. Two defects made
+  it worse: the render gate created a `Render <timestamp>` group on every run, which the editor could not remove (there is no
+  delete route), and the right-hand member list rendered every member with no bound, moving the wall of rows from the left
+  pane to the right one. This item rebuilds the editor as **two tabs around one working group** (Groups: filter, create,
+  select, lifecycle; Members: search on the left, the group on the right), stages membership until **Save**, and gives the
+  modal a real layout from the existing tokens.
+* *Acceptance Criteria*: the editor is exactly two `role="tab"` panels with one selected and arrow-key navigation; the group
+  list is filterable and lists active/inactive groups with retired ones behind a toggle; a group is created or selected from
+  the first tab and edited on the second; the picker is bounded to twenty matches with the count of what matched; ticking and
+  unticking change a staged selection only, with the pending delta named; **one** Save writes the whole membership through the
+  new `PUT …/members` route; Discard restores the record; switching group (or creating one) with unsaved changes is refused
+  with a note; the right pane scrolls and shows each member's symbol and name; a reader without `Opportunity.Update` sees no
+  picker and no Save and is told which capability they need; the render gate reuses **one** named group and leaves it empty.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: the modal is `piq-modal-wide` with `role="tablist"`/`role="tab"`/`role="tabpanel"`, `aria-selected`,
+  `aria-controls`, roving `tabindex` and arrow/Home/End keys (`OnTabKey`); **Groups** holds a name filter, the create field, a
+  *Show retired* toggle, the filtered list (`role="listbox"`, `role="option"`) and the lifecycle row; **Members** holds a
+  two-pane split (one column under 44rem) with the picker bounded to **20** matches and the staged membership beside it, both
+  scrolling; `IsDirty`/`PendingText` name `N to add · M to remove`, **Save membership** is the only write and is disabled when
+  nothing is pending, Discard restores, and selecting another group (or creating one) while dirty is refused with a note. The
+  write is **one call**: `PUT /api/ticker-groups/{id}/members` → `ITickerGroupService.SetMembersAsync`, which reconciles the
+  whole list in one `SaveChangesAsync` (the per-member routes stay for API compatibility). The gate reuses the one group named
+  `Render fixture` (creating it only when absent), clears it first and leaves it empty; the two `Render <timestamp>` groups an
+  earlier gate left behind are **retired** with a written reason. Styles: `.piq-groups-*` in `app.css`, from the 28 tokens —
+  tab bar with an accent underline, list rows with hover/selected states, a dashed lifecycle divider, a footer with the status
+  on the left and the actions on the right, a badge for the member count. **3 integration facts** (one call reconciles both
+  directions and is idempotent; a row nobody may see is refused 404 naming it; a retired group is **409** and an unknown group
+  **404**), render **admin 21/146** and **analyst 19/104**, smoke **14**, seam **7**, image `piq/webapi:3.3.89`.
 
 ---
 

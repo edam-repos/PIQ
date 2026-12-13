@@ -4199,3 +4199,51 @@ measured moves of **+15.5278%** at r − 100 bp, **−11.8716%** at r + 100 bp, 
 g − 50 bp — this input set moves the value by roughly 5% to 16%, not the document's 20% to 30%. No migration. `WAVE-4.4`
 continues at `WI-0246` in `WAVE-4.4-Refinement`.
 
+### DEC-182 — The group editor is two tabs around one working group, and membership is staged until saved
+
+*Date*: 2026-12-13 (`WAVE-4.18`) · *Status*: Accepted (Level-1 direction, human lead — *"the design is horrible; repeated
+groups; very difficult to understand; styling is a disaster … instead remove all and lets build a single check-box list of
+tickers to select from after a group is created or selected, so a tab control will do the trick … all decisions for the
+ticker groups needs to be based on ease of use and proper styling consistent with best practices for the current styling
+framework"*)
+
+**Context.** The editor grew by addition: a group list, a create field, a lifecycle row, a search picker and a member list
+stacked in one scroll, with no layout and no separation between *which group* and *which tickers*. Two defects made it
+worse: the two `Render <timestamp>` groups the render gate created on every run were indistinguishable junk with no way to
+remove them (there is no delete route), and the right-hand member list rendered **every** member with no bound, so the wall
+of rows simply moved from the left pane to the right one.
+
+**Decision.**
+
+1. **Two tabs, one working group.** *Groups* answers "which group": a filtered list of groups (name, state, member count),
+   the create field, and the selected group's lifecycle actions. *Members* answers "which tickers": a search field over the
+   store on the left, the selected group's membership on the right. Selecting a group is the only state the two share.
+2. **Membership is staged, then saved.** Ticking a box and unticking one change a **local selection**; one **Save
+   membership** writes it. Discard restores what the store holds, switching group with unsaved changes is refused with a
+   note rather than silently dropped, and the footer says what is pending (`3 to add · 1 to remove`). Ease of use: one
+   action, one undo (Discard), no half-applied group.
+3. **One write, not one per ticker.** A new `PUT /api/ticker-groups/{id}/members` takes the **whole** member list and the
+   service reconciles it (add the missing, remove the extra) in one `SaveChangesAsync`. The per-member routes stay for API
+   compatibility; the screen uses the batch. Adding six tickers is one call, one transaction, one diagnostics group.
+4. **Both panes are bounded and scroll independently.** The picker returns twenty matches with the count of what matched;
+   the selection pane scrolls and shows a count, so the size of the store and the size of the group are both visible without
+   rendering either in full.
+5. **Retired groups are behind a toggle, and nothing is deleted.** The list shows active and inactive groups; a *Show
+   retired* control reveals retired ones (read-only). There is no delete route and the editor offers none; the two junk groups
+   from earlier render runs are **retired**, and the gate now reuses one named group instead of creating a new one per run.
+6. **Styling is part of the decision.** The modal gets a real layout from the existing 28 colour tokens and the existing
+   spacing scale — a tab bar, a two-pane split with independent scroll, a sticky footer, row hover/selected states and
+   consistent control sizes — hand-written, no package (`DEC-132`). The tabs are `role="tablist"`/`role="tab"`/
+   `role="tabpanel"` with `aria-selected`, `aria-controls` and arrow-key navigation, because "best practice" includes the
+   keyboard.
+7. **Ease of use is the tie-breaker** wherever the two conflict: one obvious next action per pane, no nested dialogs, no
+   hidden destructive action, and a refusal that says what to do.
+
+**Rationale.** The previous editor was a single scroll of five unrelated jobs; separating "which group" from "which tickers"
+is the whole fix, and staging the membership is what makes a two-pane selector honest — the reader can see the delta before
+it is real, which is exactly what the per-ticker write could not offer.
+
+**Consequences.** `ITickerGroupService.SetMembersAsync` and `PUT …/members`; `PiqApiClient.SetTickerGroupMembersAsync`; the
+`Opportunities` page's editor rebuilt around two tabs and a staged selection; the group pane's styles added to `app.css`;
+the render gate rewritten to drive the tabs and reuse one group. No table, no migration, no package, no new capability.
+

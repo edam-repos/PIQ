@@ -4570,3 +4570,38 @@ either way.
   shows; the other two are free because the same function produced them.
 * **`WAVE-4.4` is not closed.** `WI-0246` (the multiples over the authored cohort) and `WI-0247` (the dividend discount and
   the asset floor) continue in `Session: Stage-4-Wave-4.4-Refinement`, the split the kickoff declared at the start.
+
+---
+
+## WAVE-4.18 · Work Item `WI-0286` — the group editor rebuilt (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.18` — opened on the lead's report that the editor was *"horrible … very difficult to understand;
+styling is a disaster … the static list is still there"*, with the direction that **every** decision for the ticker groups be
+based on ease of use and proper styling consistent with the current framework. *Tier*: `Standard` (client + one route). *Decision*:
+`DEC-182`. **No migration, no package, no new capability.**
+
+| Claim | Evidence |
+| :--- | :--- |
+| Two tabs, one working group | `role="tablist"` with two `role="tab"` controls, `aria-selected`, `aria-controls`, roving `tabindex` and Arrow/Home/End handling (`OnTabKey`); render asserts exactly **2** tabs, exactly **one** selected, and that the panel rendered is the Members one |
+| Tab 1 is *which group* | a name filter, the create field, a *Show retired* toggle, a `role="listbox"` of groups (name, state, member count) and the lifecycle row (Pause / Activate / Retire + reason); the two `Render <timestamp>` junk groups are **retired** with a written reason and hidden behind the toggle |
+| Tab 2 is *which tickers* | a two-pane split: the picker on the left (search over the store, **20** bounded matches with the matched count, a checkbox per ticker showing symbol **and** company name) and the group on the right (symbol, name, Remove), both panes scrolling; render asserts **2** panes |
+| Membership is staged, then saved once | tick/untick change a local set; `PendingText` names `N to add · M to remove`; **one Save** is the only write and is disabled when nothing is pending; render asserts one Save control and that it is disabled after the round trip, with the footer reading *Membership matches the record.* |
+| One call writes the whole membership | `PUT /api/ticker-groups/{id}/members` → `ITickerGroupService.SetMembersAsync` reconciles the list in one `SaveChangesAsync`; integration `OneCallSetsTheMembershipInBothDirections` opens with two tickers, swaps to another pair in **one** call (adds one, removes one), repeats it as a no-op, and empties the group with an empty list |
+| Nobody loses work silently | selecting another group, or creating one, while the selection is dirty is refused with a note; Discard restores the record; switching tabs keeps the selection |
+| A row nobody may see cannot join | integration `AMembershipThatNamesARowNobodyMaySeeIsRefused`: **404** naming the symbol (the visibility rule, `WAVE-4.13`) |
+| A retired group is read-only; an unknown one is absent | integration `ARetiredGroupsMembershipIsReadOnlyAndAnUnknownGroupIsNotFound`: **409** and **404** |
+| A reader without the capability gets no picker | render `opportunities-groups-read-only` (**analyst**): no `group-member-search`, no Save, and the panel names `Opportunity.Update` |
+| The gate leaves no junk | the route reuses one group named `Render fixture` (creating it only if absent), clears it on entry and leaves it **empty**; the earlier per-run groups are retired; the store now holds `Banks 78092` (2 members) plus one retired fixture line per old run |
+| The styling is the framework's | `.piq-groups-*` in `app.css` from the 28 tokens: tab bar with an accent underline, hover/selected list rows, accent-soft staged rows, dashed lifecycle divider, footer with the status left and actions right, a count badge, and one column under 44rem |
+| Gates | Release **0/0**; unit **973 / 0**; integration **222 → 225**; render **admin 21 routes / 146 assertions**, **analyst 19 / 104**; smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.89`** (id `sha256:8f91be43…`, **158 711 609 B**); migration **13** unchanged |
+
+### Limits
+
+* **The list is not paged, it is filtered.** A store of thousands would still render one row per match up to the filter; the
+  group list renders every group (bounded in practice by how many an analyst makes) inside a scrolling pane.
+* **A retired group cannot be deleted.** There is no delete route and none is offered; retiring is the reversible act, which
+  is why the gate must reuse its group rather than create one per run.
+* **`Banks 78092` remains** from the earlier group probes. It holds two tickers and demonstrates the filter; it is not junk
+  in the same sense as the timestamps were, and it is retired-able in one click.
+* **The Save is one call, but the reload is two** (the group read and, on entry, the picker's first read); the diagnostics
+  panel groups them under one action label.

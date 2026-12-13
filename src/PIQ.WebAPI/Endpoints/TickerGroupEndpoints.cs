@@ -116,6 +116,27 @@ public static class TickerGroupEndpoints
             .RequireAuthorization(PiqCapabilities.OpportunityUpdate)
             .WithName("RemoveTickerGroupMember");
 
+        groups.MapPut("/{groupId:guid}/members", async (
+                Guid groupId,
+                TickerGroupMembersWrite request,
+                HttpContext http,
+                ITickerGroupService service,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service
+                    .SetMembersAsync(groupId, request.OpportunityIds ?? [], Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return Answer(result);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityUpdate)
+            .WithName("SetTickerGroupMembers")
+            .WithSummary(
+                "Sets a group's membership to exactly this list: the missing tickers are added and the extra ones removed " +
+                "in one transaction, so a staged selection is one write rather than one call per ticker (WAVE-4.18, " +
+                "DEC-182). An empty list empties the group. A ticker that is not a usable security is refused with 404 and " +
+                "the reason; a retired group answers 409. Requires Opportunity.Update.");
+
         groups.MapPost("/{groupId:guid}/state", async (
                 Guid groupId,
                 TickerGroupStateWrite request,
@@ -165,6 +186,12 @@ public sealed record TickerGroupWrite(string? Name, string? Description);
 /// <summary>The body of an add-member request.</summary>
 /// <param name="OpportunityId">The tracked ticker to add.</param>
 public sealed record TickerGroupMemberWrite(Guid OpportunityId);
+
+/// <summary>
+/// The body of a membership replace (<c>WAVE-4.18</c>, <c>DEC-182</c>): the tickers the group should hold.
+/// </summary>
+/// <param name="OpportunityIds">Every ticker the group should hold; an empty list empties it.</param>
+public sealed record TickerGroupMembersWrite(IReadOnlyList<Guid>? OpportunityIds);
 
 /// <summary>The body of a state change.</summary>
 /// <param name="State"><c>Active</c>, <c>Inactive</c> or <c>Retired</c>.</param>
