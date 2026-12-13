@@ -105,9 +105,16 @@ public sealed class ValuationInputService : IValuationInputService
                 period.Revenue,
                 period.NetIncome,
                 period.EPS,
-                period.FreeCashFlow))
+                period.FreeCashFlow,
+                period.OperatingIncome,
+                period.DepreciationAndAmortization,
+                period.TotalAssets,
+                period.TotalLiabilities,
+                period.TotalDebt,
+                period.CashAndEquivalents,
+                period.SharesOutstanding,
+                period.DividendsPerShare))
             .ToArray();
-
         var series = await _bars
             .ReadRecentAsync(opportunityId, BarReadSize, cancellationToken)
             .ConfigureAwait(false);
@@ -273,8 +280,11 @@ public sealed class ValuationInputService : IValuationInputService
 
     private static IReadOnlyList<ValuationInputModel> Inputs(ValuationAggregates aggregates)
     {
-        const string BalanceSheetAbsence =
-            "The canonical statement row carries no such column: the balance sheet is not ingested, so this fact is absent rather than zero.";
+        const string StockAbsence =
+            "The latest recorded period does not carry this fact, so it is absent rather than zero — a balance sheet is a position at an instant, and this record's instant does not state it.";
+
+        var stocks = aggregates.Stocks;
+        var derivations = ValuationDerivationCalculator.Compute(aggregates);
 
         return
         [
@@ -282,24 +292,30 @@ public sealed class ValuationInputService : IValuationInputService
             Statement("Net income (trailing twelve months)", aggregates.NetIncome, aggregates.LastPeriodEnd, aggregates.Absence),
             Statement("Earnings per share (trailing twelve months)", aggregates.Eps, aggregates.LastPeriodEnd, aggregates.Absence),
             Statement("Free cash flow (trailing twelve months)", aggregates.FreeCashFlow, aggregates.LastPeriodEnd, aggregates.Absence),
+            Statement("Operating income (trailing twelve months)", aggregates.OperatingIncome, aggregates.LastPeriodEnd, aggregates.Absence),
+            Statement("Depreciation and amortisation (trailing twelve months)", aggregates.DepreciationAndAmortization, aggregates.LastPeriodEnd, aggregates.Absence),
             new ValuationInputModel(
                 "Dividends per share (trailing twelve months)",
-                "bar",
+                "recorded",
                 aggregates.DividendsPerShare,
                 aggregates.LastSession,
                 aggregates.DividendsPerShare is null ? "absent" : "recorded",
                 aggregates.DividendsPerShare is null
-                    ? "No dividend event is recorded for this ticker in the trailing twelve months; a non-payer is not a zero."
-                    : null),
+                    ? "No dividend is recorded for this ticker in the trailing twelve months, by the statement line or by the bar events; a non-payer is not a zero."
+                    : null,
+                aggregates.DividendsSource),
             new ValuationInputModel(
-                "Shares outstanding (derived)",
-                "derived",
+                "Shares outstanding",
+                "recorded",
                 aggregates.SharesOutstanding,
-                aggregates.LastPeriodEnd,
-                aggregates.SharesOutstanding is null ? "absent" : "derived",
+                stocks?.AsOf ?? aggregates.LastPeriodEnd,
                 aggregates.SharesOutstanding is null
-                    ? "A share count needs a positive trailing-twelve-month net income and EPS; this record does not hold both."
-                    : null),
+                    ? "absent"
+                    : aggregates.SharesSource == ValuationAggregateCalculator.DerivedSharesSource ? "derived" : "recorded",
+                aggregates.SharesOutstanding is null
+                    ? "No share count is recorded: the statement carries none and net income ÷ EPS is not positive."
+                    : null,
+                aggregates.SharesSource),
             new ValuationInputModel(
                 "Last recorded close",
                 "bar",
@@ -307,14 +323,34 @@ public sealed class ValuationInputService : IValuationInputService
                 aggregates.LastSession,
                 aggregates.LastClose is null ? "absent" : "recorded",
                 aggregates.LastClose is null ? "No daily bar is recorded for this opportunity." : null),
-            Absent("Total assets", "statement", BalanceSheetAbsence),
-            Absent("Total liabilities", "statement", BalanceSheetAbsence),
-            Absent("Total debt", "statement", BalanceSheetAbsence),
-            Absent("Cash and equivalents", "statement", BalanceSheetAbsence),
-            Absent("Depreciation and amortisation", "statement", BalanceSheetAbsence),
-            Absent("Dividends per share (statement line)", "statement", BalanceSheetAbsence),
+            Stock("Total assets", stocks?.TotalAssets, stocks?.AsOf, StockAbsence),
+            Stock("Total liabilities", stocks?.TotalLiabilities, stocks?.AsOf, StockAbsence),
+            Stock("Total debt", stocks?.TotalDebt, stocks?.AsOf, StockAbsence),
+            Stock("Cash and equivalents", stocks?.CashAndEquivalents, stocks?.AsOf, StockAbsence),
+            Derived(derivations.MarketCapitalization, stocks?.AsOf ?? aggregates.LastSession),
+            Derived(derivations.EnterpriseValue, stocks?.AsOf ?? aggregates.LastSession),
+            Derived(derivations.Ebitda, aggregates.LastPeriodEnd),
         ];
     }
+
+    private static ValuationInputModel Derived(ValuationDerivedValue value, DateTime? asOf) =>
+        new(
+            value.Name,
+            "derived",
+            value.Value,
+            asOf,
+            value.Value is null ? "absent" : "derived",
+            value.Absence,
+            value.Basis);
+
+    private static ValuationInputModel Stock(string name, decimal? value, DateTime? asOf, string absence) =>
+        new(
+            name,
+            "statement",
+            value,
+            asOf,
+            value is null ? "absent" : "recorded",
+            value is null ? absence : null);
 
     private static ValuationInputModel Statement(string name, decimal? value, DateTime? asOf, string? absence) =>
         new(
@@ -326,7 +362,4 @@ public sealed class ValuationInputService : IValuationInputService
             value is null
                 ? absence ?? "The record does not hold this statement figure."
                 : null);
-
-    private static ValuationInputModel Absent(string name, string kind, string absence) =>
-        new(name, kind, null, null, "absent", absence);
 }

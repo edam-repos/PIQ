@@ -23,7 +23,7 @@ public static class ValuationCoverageCalculator
             AssessDiscountedCashFlow(aggregates),
             AssessPeerMultiples(aggregates),
             AssessDividendDiscount(aggregates),
-            AssessAssetBased(),
+            AssessAssetBased(aggregates),
         ];
     }
 
@@ -88,12 +88,36 @@ public static class ValuationCoverageCalculator
                 false,
                 "No dividend is recorded for this ticker in the trailing twelve months. A non-payer is not valued at zero: the model does not apply to it.");
 
-    // The canonical statement row carries no total assets or total liabilities yet (WAVE-4.2 adds them), so the floor has
-    // no inputs at all. Written as its own answer so the day the columns land this method stops being absent by fact, not
-    // by omission.
-    private static ValuationMethodCoverage AssessAssetBased() =>
-        new(
-            ValuationMethods.AssetBased,
-            false,
-            "The record carries no total assets or total liabilities, so a net tangible asset value cannot be computed.");
+    // The balance-sheet facts land in WAVE-4.2 and are read as stocks from the latest period (WI-0242): the floor is
+    // assessable exactly when that period carries both sides of the balance sheet and a share count to divide by.
+    private static ValuationMethodCoverage AssessAssetBased(ValuationAggregates aggregates)
+    {
+        var stocks = aggregates.Stocks;
+        var missing = new List<string>(3);
+
+        if (stocks?.TotalAssets is not > 0m)
+        {
+            missing.Add("total assets");
+        }
+
+        if (stocks?.TotalLiabilities is not > 0m)
+        {
+            missing.Add("total liabilities");
+        }
+
+        if (aggregates.SharesOutstanding is not > 0m)
+        {
+            missing.Add("a share count");
+        }
+
+        return missing.Count == 0
+            ? new ValuationMethodCoverage(
+                ValuationMethods.AssetBased,
+                true,
+                "The record supports a net tangible floor from the latest period's total assets and total liabilities and a share count; preferred equity and intangibles remain the analyst's to state.")
+            : new ValuationMethodCoverage(
+                ValuationMethods.AssetBased,
+                false,
+                $"The record does not support a net tangible floor: the latest recorded period lacks {string.Join(", ", missing)}.");
+    }
 }

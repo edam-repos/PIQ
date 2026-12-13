@@ -107,7 +107,14 @@ public sealed record FinancialPeriodModel(
     decimal OperatingIncome,
     decimal NetIncome,
     decimal EPS,
-    decimal FreeCashFlow)
+    decimal FreeCashFlow,
+    decimal? TotalAssets = null,
+    decimal? TotalLiabilities = null,
+    decimal? TotalDebt = null,
+    decimal? CashAndEquivalents = null,
+    decimal? DepreciationAndAmortization = null,
+    decimal? SharesOutstanding = null,
+    decimal? DividendsPerShare = null)
 {
     /// <summary>Projects a reported period onto the read model. One projection, so two services cannot disagree.</summary>
     /// <param name="period">Reported period from the system of record.</param>
@@ -126,7 +133,14 @@ public sealed record FinancialPeriodModel(
             period.OperatingIncome,
             period.NetIncome,
             period.EPS,
-            period.FreeCashFlow);
+            period.FreeCashFlow,
+            period.TotalAssets,
+            period.TotalLiabilities,
+            period.TotalDebt,
+            period.CashAndEquivalents,
+            period.DepreciationAndAmortization,
+            period.SharesOutstanding,
+            period.DividendsPerShare);
     }
 }
 

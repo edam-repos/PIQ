@@ -12,13 +12,15 @@ namespace PIQ.Application.Analytics;
 /// <param name="AsOf">The period end or session the value describes, when it has one.</param>
 /// <param name="Status"><c>recorded</c>, <c>derived</c> or <c>absent</c>.</param>
 /// <param name="Absence">Why the input is absent, or <c>null</c> when it is present.</param>
+/// <param name="Basis">How a derived input was produced, or <c>null</c> for a recorded one.</param>
 public sealed record ValuationInputModel(
     string Name,
     string Kind,
     decimal? Value,
     DateTime? AsOf,
     string Status,
-    string? Absence);
+    string? Absence,
+    string? Basis = null);
 
 /// <summary>
 /// Whether one method can be evaluated, with the platform's reason (<c>WAVE-4.1</c>). A method is never reported as

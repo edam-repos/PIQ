@@ -4075,3 +4075,38 @@ reader) was corrected here; the suite's first run in this session reported it as
   store ever needs one).
 * **The hosted store's budget is spent by real acts** — 79 refreshes by one principal on one day — which is the tier
   working, not a defect. `WI-0136` (a wider provider tier) is the procurement that changes it.
+
+---
+
+## WAVE-4.4 (partial) · Work Item `WI-0242` (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.4`, the derived quantities — the item `WAVE-4.2` carried and `WI-0256` unblocked.
+
+| Claim | Evidence |
+| :--- | :--- |
+| Market capitalisation is the last close × the recorded share count, and says the provider snapshot is not read | unit `TheEnterpriseValueAddsRecordedDebtAndSubtractsRecordedCash` (1 425) and the basis text asserted in the same fact |
+| Enterprise value adds recorded debt and subtracts recorded cash | unit (2 025); integration **1 900** market cap and **2 500** EV from the seeded record |
+| A missing debt or cash figure leaves EV **absent**, naming the component — never a smaller or larger number | unit `AMissingCashFigureLeavesEnterpriseValueAbsentRatherThanLarger`, `AMissingDebtFigureLeavesEnterpriseValueAbsentRatherThanSmaller` |
+| EBITDA is the trailing twelve months of operating income plus depreciation | unit `EbitdaAddsDepreciationToTheTrailingTwelveMonthsOperatingIncome` (560); integration **560**; absent without D&A (`AMissingDepreciationFigureLeavesEbitdaAbsent`) |
+| Balance-sheet facts are **stocks** from the latest period; flows are summed | unit `BalanceSheetFactsAreStocksAndFlowsAreSummed` (assets 5 000 from the last quarter, D&A 80 from four) |
+| A filed share count beats the net-income ÷ EPS derivation, and the source travels | unit `TheStatementShareCountBeatsTheNetIncomeDerivationAndSaysSo`, `WithoutAStatementShareCountTheDerivationIsUsed`; integration share status **derived** |
+| A per-share figure names the source it divided by, and is absent without a count | unit `APerShareFigureNamesTheSourceItDividedBy` (13.3333), `APerShareFigureIsAbsentWithoutAShareCountAndNamesWhy` |
+| The asset floor becomes assessable when the latest period carries both sides and a share count | unit `TheAssetFloorBecomesAssessableWhenTheLatestPeriodCarriesBothSides`; integration asserts it **true** |
+| The read exposes every input with provenance | input read 13 → **16** rows; dividends resolve to the statement's line (**2.00**) with its source in the basis |
+| Gates | Release **0 warnings / 0 errors**; unit **859 → 870**; integration **200 / 0**; seam **7**; no migration, no package |
+
+**Live evidence.** A refresh on the hosted store brought **TSM** from **0 to 12 statement periods, 10 carrying total
+assets** — the `20-F`/`ifrs-full` widening proved on the real record. The four older tickers still read `absent`.
+
+### Limits
+
+* **A re-read does not backfill** (`WI-0276`): ingestion deduplicates by fact fingerprint, so re-reading a statement whose
+  rows exist writes nothing and leaves the new columns `null`. 315 periods, 10 with total assets, all ten from rows
+  written after `WAVE-4.2`. `DEC-174`'s claim that a fill re-reads and fills them is **false as implemented**; the
+  correction is in the backlog item.
+* **`TotalDebt` is null on every row** (`WI-0277`): the concept map holds names the filers do not use for borrowings, so
+  enterprise value stays absent even where assets landed. The absence is named, not faked.
+* **The live probe needed the Professional tier**: the scheduler had already spent the day's ten developer calls
+  (`piq-eod-indexing-daily 19`, `piq-market-data-hourly 10`, `piq-news-hourly 2`) — the corrected refusal named them,
+  which is `WI-0256` doing its job, and a scheduling-versus-operator headroom question that is not yet an item.
+* **The image was not rebuilt** — server-side change, no client, no schema.

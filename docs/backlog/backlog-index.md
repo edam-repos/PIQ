@@ -3945,7 +3945,7 @@ hosted store. **`WI-0242` is carried forward** rather than half-built: see the r
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0241` | `P2` | `FinancialPeriod` carries the seven statement facts the methods read | `DONE` |
-| `WI-0242` | `P2` | EV, EBITDA and the per-share conversion, each with its provenance | `PROPOSED` (carried) |
+| `WI-0242` | `P2` | EV, EBITDA and the per-share conversion, each with its provenance | `DONE` (2026-12-13, block in `WAVE-4.2`) |
 | `WI-0256` | `P2` | The tier's budget counts the calls the tier pays for | `DONE` (in `WAVE-4.2-Refinement`) |
 
 ### `WI-0241` — `FinancialPeriod` carries the seven statement facts the methods read
@@ -3991,11 +3991,48 @@ hosted store. **`WI-0242` is carried forward** rather than half-built: see the r
   EBITDA with D&A present and absent, and per-share with shares absent; market cap falls back to last close × shares
   and **says so** in the provenance; the input read exposes all three; no served field is named a target, a fair value
   or a recommendation.
-* *Status*: `PROPOSED` — **carried out of `WAVE-4.2`, not started.** The columns landed, but no statement row holds a
-  value in them yet: the only way to fill them is a refresh or fill, and the tier's daily budget is spent (`WI-0256`).
-  Building the derivation now would define enterprise value, EBITDA and per-share across five tickers whose inputs are
-  all `null`, and the criteria above would be provable only against synthetic rows. It opens `WAVE-4.4` once a re-read
-  has filled at least one ticker — the arithmetic is small, the proof is what needs the data.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `ValuationDerivationCalculator` (pure: market capitalisation, enterprise value, EBITDA, per-share) and
+  `ValuationStockFacts` on the aggregates — balance-sheet facts are read as **stocks** from the latest period while the
+  flows are summed over the identified run; `FinancialPeriodModel` carries the seven facts so the read can see them; the
+  input read grew from 13 to **16** inputs (operating income, D&A, the resolved share count and dividends with their
+  sources, market capitalisation, enterprise value, EBITDA); asset-based coverage flips to assessable when the latest
+  period carries both sides and a share count. **11 unit facts** (`ValuationDerivationsTests`), and the integration read
+  asserts the seeded path end to end: market capitalisation **1 900**, enterprise value **2 500**, EBITDA **560**,
+  dividends **2.00** from the statement's line, asset-based **assessable**. Unit **859 → 870**, integration **200 / 0**.
+* *Live evidence*: a refresh on the hosted store brought **TSM** from **0 to 12 statement periods, 10 carrying total
+  assets** — the `20-F`/`ifrs-full` widening of `WI-0241` proved on the real record.
+* *Residual — the re-read does not backfill* (`WI-0276`): ingestion deduplicates by fact fingerprint, so re-reading a
+  statement whose rows already exist reports `CanonicalRowsWritten=0` and leaves the new columns `null`. Only **new**
+  periods carry them — which is why `TSM` (12 rows written after the change) has assets and `AAPL`/`MSFT`/`NVDA`/`AMZN`
+  (315 rows from before it) do not. `DEC-174`'s *"a fill re-reads the statements and fills them"* is therefore **false as
+  implemented**, and the record says so.
+* *Residual — the debt concept does not match* (`WI-0277`): `TotalDebt` is `null` on all 315 rows, the ten with assets
+  included, because the concept map holds names the filers do not use for borrowings; enterprise value is absent for that
+  reason, and the absence names it.
+
+### `WI-0276` — A re-read of a recorded statement does not update the row it already has
+
+* *Description*: the ingestion path is idempotent by fact fingerprint (`DEC-033`) and the dedupe short-circuits **before**
+  the aggregate is written, so a re-read of a statement that gained columns writes nothing. That makes a schema addition
+  to `FinancialPeriod` forward-only: existing rows keep `null` for ever and the valuation read names them. Measured: 315
+  periods, 10 with total assets, all ten from rows written after `WAVE-4.2`.
+* *Acceptance Criteria*: a re-read of a statement whose canonical row exists updates the aggregate's facts and reports the
+  rows it changed (an `Updated` count, not zero); the fact-record fingerprint and the aggregate update are reconciled so a
+  genuine restatement still writes a record; a probe re-reads one ticker's statements and shows its balance-sheet columns
+  filled; unit facts for both paths; `DEC-033`'s idempotency claim is restated with the update it now permits.
+* *Status*: `PROPOSED`
+
+### `WI-0277` — The debt concept the filers actually use
+
+* *Description*: `TotalDebt` is `null` on every recorded period, the ten that carry total assets included, because the
+  concept map holds `LongTermDebtNoncurrent`/`LongTermDebtCurrent`/`BorrowingsCurrent`/`BorrowingsNoncurrent` and the
+  filers tag something else. Enterprise value is absent as a result — honest, but the debt line is the one thing between
+  the record and a working EV.
+* *Acceptance Criteria*: the map is widened from the concept names **observed in the stored payloads**, not guessed, with
+  a unit fact per name; a probe shows `TotalDebt` non-null for at least one tracked ticker and enterprise value follows in
+  the same probe; a filer that tags none still reads `absent` with the reason.
+* *Status*: `PROPOSED`
 
 ---
 
@@ -4109,7 +4146,7 @@ only wave that may split, into `WAVE-4.4-Refinement` for `WI-0247`, if its budge
 *Focus*: PIQ 09 §3's four methods as pure, tested arithmetic in `src/PIQ.Domain/Analytics/`, each computing a value or
 naming its absence, with the sensitivity the document says must always accompany a point output. **No route per
 method** — the assessment route in `WAVE-4.5` serves them together.
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `IN PROGRESS` — `WI-0242` delivered 2026-12-13 (the derived quantities); `WI-0245`…`WI-0247` wait on `WAVE-4.3`'s authored parameters, and `WI-0276`/`WI-0277` are the two residuals that keep the live derivation mostly absent.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |

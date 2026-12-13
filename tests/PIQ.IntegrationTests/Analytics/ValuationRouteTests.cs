@@ -69,37 +69,52 @@ public sealed class ValuationRouteTests : IClassFixture<PiqWebApplicationFactory
             Assert.Equal(800m, revenue.Value);
             Assert.Equal("recorded", revenue.Status);
 
-            var shares = Input(model, "Shares outstanding (derived)");
+            var shares = Input(model, "Shares outstanding");
             Assert.Equal(10m, shares.Value);
             Assert.Equal("derived", shares.Status);
 
             var close = Input(model, "Last recorded close");
             Assert.Equal(190m, close.Value);
 
-            // No dividend is recorded for a symbol the seed never paid one to, and that is an absence, not a zero.
+            // The seed's statement carries a dividend line, so the resolved figure is the statement's: four quarters of
+            // 0.50, and the source travels with it (WI-0242).
             var dividend = Input(model, "Dividends per share (trailing twelve months)");
-            Assert.Null(dividend.Value);
-            Assert.Equal("absent", dividend.Status);
-            Assert.NotNull(dividend.Absence);
+            Assert.Equal(2m, dividend.Value);
+            Assert.Equal("recorded", dividend.Status);
+            Assert.Null(dividend.Absence);
+            Assert.Contains("statement", dividend.Basis);
 
-            // The balance-sheet inputs have no column to read yet, and each says so rather than reporting zero.
+            // The statement carries the balance sheet now (WAVE-4.2), and the derivation layer reads it as a stock.
             var assets = Input(model, "Total assets");
-            Assert.Equal("absent", assets.Status);
-            Assert.Contains("balance sheet is not ingested", assets.Absence);
+            Assert.Equal(5_000m, assets.Value);
+            Assert.Equal("recorded", assets.Status);
 
-            Assert.Equal(13, model.Inputs.Count);
+            // 190 close × 10 derived shares = 1 900; + 900 debt − 300 cash = 2 500. EBITDA is 480 + 80 = 560.
+            var marketCap = Input(model, "Market capitalization");
+            Assert.Equal(1_900m, marketCap.Value);
+            Assert.Equal("derived", marketCap.Status);
+
+            var enterpriseValue = Input(model, "Enterprise value");
+            Assert.Equal(2_500m, enterpriseValue.Value);
+            Assert.Null(enterpriseValue.Absence);
+
+            var ebitda = Input(model, "EBITDA");
+            Assert.Equal(560m, ebitda.Value);
+            Assert.Null(ebitda.Absence);
+
+            Assert.Equal(16, model.Inputs.Count);
             Assert.Equal(4, model.Methods.Count);
 
             var dcf = model.Methods.Single(method => method.Method == "DiscountedCashFlow");
             Assert.True(dcf.IsAssessable);
 
+            // A recorded dividend makes the dividend discount model assessable; its parameters remain the analyst's.
             var ddm = model.Methods.Single(method => method.Method == "DividendDiscount");
-            Assert.False(ddm.IsAssessable);
-            Assert.Contains("No dividend is recorded", ddm.Reason);
+            Assert.True(ddm.IsAssessable);
 
+            // With both sides of the balance sheet and a share count, the floor is assessable (WI-0242).
             var assetBased = model.Methods.Single(method => method.Method == "AssetBased");
-            Assert.False(assetBased.IsAssessable);
-            Assert.Contains("total assets", assetBased.Reason);
+            Assert.True(assetBased.IsAssessable);
         }
         finally
         {
@@ -279,8 +294,16 @@ public sealed class ValuationRouteTests : IClassFixture<PiqWebApplicationFactory
 
     private static FinancialPeriod WithNetIncome(FinancialPeriod period)
     {
-        // The seed's builder carries revenue, EPS and free cash flow; the share-count derivation needs net income too.
+        // The seed's builder carries revenue, EPS and free cash flow; the aggregates also read net income (for the
+        // share-count derivation) and the balance sheet, depreciation and dividends the derivation layer needs.
         period.NetIncome = 100m;
+        period.OperatingIncome = 120m;
+        period.TotalAssets = 5_000m;
+        period.TotalLiabilities = 3_000m;
+        period.TotalDebt = 900m;
+        period.CashAndEquivalents = 300m;
+        period.DepreciationAndAmortization = 20m;
+        period.DividendsPerShare = 0.5m;
         return period;
     }
 
