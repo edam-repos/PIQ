@@ -4142,7 +4142,7 @@ in from `WAVE-4.2`, which is where the derivation opens). **`Significant`**: a n
 *Focus*: PIQ 09's parameters belong to the analyst, not the platform. This wave records them as an immutable, versioned
 set with an author and a reason — the `MoifWeightSet` posture (`DEC-115`) — and proves every refusal. **No defaults, no
 inference, no new capability** (`D6`).
-*Wave Status*: `DONE` — `WI-0274` and `WI-0275` complete and validated 2026-12-13 (`DEC-178`); release **0/0**, unit **904 / 0**, integration **207 / 0**, seam **7**, migration **13**. A panel now carries a stable key and a recorded, audited state; the pages do not compose through the gate yet (`WI-0284`).
+*Wave Status*: `PROPOSED` — not opened. `WAVE-4.3` is **`Significant`** (a new versioned aggregate and a migration) and is the entry wave for the next session; its kickoff is `docs/handoff/Wave-4-3-Kickoff.md`.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
