@@ -54,6 +54,17 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
         ["NumberOfSharesOutstanding"] = "shares",
         ["CommonStockDividendsPerShareDeclared"] = "dividendsPerShare",
         ["DividendsPaidPerShare"] = "dividendsPerShare",
+
+        // The names a foreign private issuer's payload actually carries, read from the stored TSM company facts rather
+        // than guessed (WI-0277): IFRS calls the borrowings "LongtermBorrowings" and splits depreciation from
+        // amortisation, and its dividends-per-share concept has a different name again.
+        ["LongtermBorrowings"] = "debtLongTerm",
+        ["CurrentPortionOfLongtermBorrowings"] = "debtCurrent",
+        ["ShorttermBorrowings"] = "debtCurrent",
+        ["DepreciationExpense"] = "depreciationPart",
+        ["AmortisationExpense"] = "amortisationPart",
+        ["DividendsPaidOrdinarySharesPerShare"] = "dividendsPerShare",
+        ["ProfitLossFromOperatingActivities"] = "operatingIncome",
     };
 
     /// <summary>
@@ -62,6 +73,13 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
     /// <c>TSM</c> held 1 241 bars and no statements.
     /// </summary>
     private static readonly string[] ConceptTaxonomies = ["us-gaap", "ifrs-full"];
+
+    /// <summary>
+    /// The currency the platform's prices and valuation arithmetic are in. A payload that carries several units is read so
+    /// that this one wins, because a statement in one currency beside a price in another is a record no later step can
+    /// check (<c>WI-0277</c>).
+    /// </summary>
+    private const string TradedCurrency = "USD";
 
     private static readonly HashSet<string> RevenueConceptNames = new(StringComparer.Ordinal)
     {
@@ -139,7 +157,13 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                 continue;
             }
 
-            foreach (var unit in unitMap.EnumerateObject())
+            // A foreign private issuer reports in its own functional currency and adds a convenience translation, so one
+            // fact can carry TWD and USD. The platform's prices and its valuation arithmetic are in the security's traded
+            // currency, so USD is applied LAST and wins (WI-0277): the alternative is a record whose revenue is in one
+            // currency and whose price is in another, which no later step could detect.
+            foreach (var unit in unitMap.EnumerateObject()
+                         .OrderBy(candidate => string.Equals(candidate.Name, TradedCurrency, StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                         .ThenBy(candidate => candidate.Name, StringComparer.Ordinal))
             {
                 if (unit.Value.ValueKind != JsonValueKind.Array)
                 {
@@ -214,7 +238,17 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             values.TryGetValue("assets", out var assets);
             values.TryGetValue("liabilities", out var liabilities);
             values.TryGetValue("cash", out var cash);
+            // us-gaap tags one depreciation-and-amortisation concept; IFRS splits it in two, so either part is summed with
+            // the other before the single concept is consulted (WI-0277).
             values.TryGetValue("depreciation", out var depreciation);
+            values.TryGetValue("depreciationPart", out var depreciationPart);
+            values.TryGetValue("amortisationPart", out var amortisationPart);
+
+            var depreciationAndAmortisation = values.ContainsKey("depreciation")
+                ? depreciation
+                : values.ContainsKey("depreciationPart") || values.ContainsKey("amortisationPart")
+                    ? depreciationPart + amortisationPart
+                    : (decimal?)null;
             values.TryGetValue("shares", out var shares);
             values.TryGetValue("dividendsPerShare", out var dividendsPerShare);
 
@@ -243,7 +277,7 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
                 TotalLiabilities = values.ContainsKey("liabilities") ? liabilities : null,
                 TotalDebt = debtLongTerm is null && debtCurrent is null ? null : debtLongTerm.GetValueOrDefault() + debtCurrent.GetValueOrDefault(),
                 CashAndEquivalents = values.ContainsKey("cash") ? cash : null,
-                DepreciationAndAmortization = values.ContainsKey("depreciation") ? depreciation : null,
+                DepreciationAndAmortization = depreciationAndAmortisation,
                 SharesOutstanding = values.ContainsKey("shares") ? shares : null,
                 DividendsPerShare = values.ContainsKey("dividendsPerShare") ? dividendsPerShare : null,
             });

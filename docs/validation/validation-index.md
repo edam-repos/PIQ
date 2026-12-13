@@ -4135,3 +4135,31 @@ assets** — the `20-F`/`ifrs-full` widening proved on the real record. The four
   because its borrowings are tagged under a name the map does not hold.
 * **Every redelivery now re-writes its rows** instead of skipping them. Ingestion is a scheduled, low-frequency path and
   the provenance ledger is unchanged, but a payload with thousands of facts costs more on a re-read than it did.
+
+---
+
+## WAVE-4.4 (partial) · Work Item `WI-0277` (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.4-Refinement`, continued — the IFRS names, and the currency they arrive in.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The IFRS borrowings sum into total debt | unit `TheIfrsBorrowingsConceptsSumIntoTotalDebt` (`LongtermBorrowings` 900 + `CurrentPortionOfLongtermBorrowings` 100 = 1 000) |
+| IFRS splits depreciation from amortisation, and both count | unit `TheIfrsSplitDepreciationAndAmortisationAreSummed` (300 + 50 = 350) |
+| The IFRS operating result feeds the same flow as the us-gaap one | unit `TheIfrsOperatingResultFeedsTheSameFlowAsTheUsGaapOne` (40) |
+| The traded currency wins when a fact carries two | unit `TheTradedCurrencyWinsWhenOneFactCarriesTwo` (TWD 3 000 / USD 90 → 90; assets 16 500 / 500 → 500) |
+| A real foreign filer now reads its whole balance sheet in USD | live `POST …/refresh` on `TSM`: revenue **88 268 M**, operating income **40 318.8 M**, D&A **20 213.4 M**, assets **204 079.4 M**, liabilities **73 574 M**, **debt 2 796 M**, cash **64 886.5 M** |
+| EBITDA is a real sum, not depreciation alone | live `TSM` **60 532.2 M** — it read **20 213.4 M** when the operating result was unmapped and defaulted to zero |
+| Enterprise value follows the debt line | live `AMZN` **2 852 757 M** (`WI-0276`'s probe); `TSM`'s stays absent for the ADR reason below |
+| Gates | Release **0 warnings / 0 errors**; unit **873 → 874**; integration **201 / 0**; seam **7**; no migration, no package |
+
+### Limits
+
+* **`TSM`'s market capitalisation and enterprise value remain absent** — deliberately. Its payload reports `25 932 524 521`
+  common shares while the NYSE line is an **ADR of five common shares**, so price × common count overstates the company
+  fivefold. `WI-0278` registers the ratio as an authored fact; until then the refusal is the honest answer.
+* **The 50/200-day and RSI context is untouched by this**; it belongs to `WAVE-4.11`.
+* **A flow a filing omits still reads as zero** for the canonical columns that are not nullable (`OperatingIncome`,
+  `NetIncome`, `EPS`), which is how `TSM`'s EBITDA first equalled its depreciation. The IFRS name is now mapped, but the
+  nullability gap remains for a filing that genuinely omits the concept — a model change, not a mapping one.
+* **Every redelivery re-writes its rows** (`DEC-176`); a 20-F payload is larger than a 10-K's, so a re-read costs more.

@@ -4040,13 +4040,39 @@ hosted store. **`WI-0242` is carried forward** rather than half-built: see the r
 
 ### `WI-0277` — The debt concept the filers actually use
 
-* *Description*: `TotalDebt` is `null` on every recorded period, the ten that carry total assets included, because the
-  concept map holds `LongTermDebtNoncurrent`/`LongTermDebtCurrent`/`BorrowingsCurrent`/`BorrowingsNoncurrent` and the
-  filers tag something else. Enterprise value is absent as a result — honest, but the debt line is the one thing between
-  the record and a working EV.
+* *Description*: **narrowed after `WI-0276`.** The backfill filled the debt line for the us-gaap filers — `AMZN` reads
+  **179 952 M** and enterprise value follows — so the gap was never "no filer": it is the **IFRS** filer, whose payload
+  the map did not speak. `TSM` tags its borrowings as `LongtermBorrowings` and `CurrentPortionOfLongtermBorrowings`, splits
+  depreciation from amortisation, and calls its operating result `ProfitLossFromOperatingActivities`.
 * *Acceptance Criteria*: the map is widened from the concept names **observed in the stored payloads**, not guessed, with
-  a unit fact per name; a probe shows `TotalDebt` non-null for at least one tracked ticker and enterprise value follows in
-  the same probe; a filer that tags none still reads `absent` with the reason.
+  a unit fact per name; a probe shows `TotalDebt` non-null for a tracked ticker and enterprise value follows in the same
+  probe; a filer that tags none still reads `absent` with the reason.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: the four IFRS names above were added to `CompanyFactConcepts`, the split depreciation is summed before the
+  single us-gaap concept is consulted, and **3 unit facts** prove each (`SecEdgarBalanceFactsTests`: the borrowings sum,
+  the split D&A, the IFRS operating result). Unit **873 → 874**.
+* *The currency trap it exposed*: TSM's facts carry **TWD and USD**, and the reader took whichever JSON listed last — so a
+  statement could land in one currency beside a price in another, which no later step could detect. The reader now applies
+  the traded currency **last**, so USD wins (`TradedCurrency`, with its own unit fact).
+* *Live evidence*: `POST …/refresh` on **TSM** reads revenue **88 268 M**, operating income **40 318.8 M**, D&A
+  **20 213.4 M**, total assets **204 079.4 M**, total liabilities **73 574 M**, **total debt 2 796 M**, cash
+  **64 886.5 M** — all in USD — so **EBITDA 60 532.2 M** computes instead of equalling depreciation alone.
+* *Not fixed here — a share count that needs a ratio*: `TSM` reports `dei:EntityCommonStockSharesOutstanding` of
+  **25 932 524 521 common shares** while its NYSE line is an **ADR of five common shares**, so its price times that count
+  would overstate market capitalisation fivefold. The count stays `absent`, market capitalisation and enterprise value
+  with it, and `WI-0278` registers the ratio as an authored fact. Enterprise value **was** proved on a us-gaap filer:
+  `AMZN` **2 852 757 M** (`WI-0276`).
+
+### `WI-0278` — A depositary receipt's share count needs its ratio
+
+* *Description*: a foreign private issuer's payload reports outstanding **common** shares while its US line trades as an
+  ADR with a ratio (TSM: one ADS for five common shares, 25.9 B common against a ~$300 ADS). Using the common count with
+  the ADR price overstates market capitalisation fivefold; using neither leaves enterprise value absent. The platform has
+  no concept for the ratio, so the valuation refuses the share count rather than publish a wrong one.
+* *Acceptance Criteria*: the ratio is a recorded, authored fact per security (never inferred from a price), with a source;
+  a security with a ratio divides its share count by it before the per-share arithmetic; one without a ratio keeps the
+  absence; a unit fact proves an ADR's market capitalisation is price × (shares ÷ ratio); a probe shows `TSM`'s market
+  capitalisation and enterprise value computable and plausible against its recorded assets.
 * *Status*: `PROPOSED`
 
 ---

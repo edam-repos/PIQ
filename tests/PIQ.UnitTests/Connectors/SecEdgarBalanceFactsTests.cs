@@ -100,6 +100,93 @@ public sealed class SecEdgarBalanceFactsTests
         Assert.Equal(5m, period.SharesOutstanding);
     }
 
+    [Fact]
+    public void TheIfrsBorrowingsConceptsSumIntoTotalDebt()
+    {
+        // TSM's names, read from its stored payload rather than guessed (WI-0277).
+        const string payload = """
+            {
+              "entityName": "Test Semiconductor",
+              "facts": {
+                "ifrs-full": {
+                  "Revenue": { "units": { "USD": [ { "end": "2025-12-31", "val": 90, "form": "20-F" } ] } },
+                  "LongtermBorrowings": { "units": { "USD": [ { "end": "2025-12-31", "val": 900, "form": "20-F" } ] } },
+                  "CurrentPortionOfLongtermBorrowings": { "units": { "USD": [ { "end": "2025-12-31", "val": 100, "form": "20-F" } ] } }
+                }
+              }
+            }
+            """;
+
+        var period = Assert.Single(new SecEdgarPayloadReader().Read(Payload(payload)).FinancialPeriods);
+
+        Assert.Equal(1_000m, period.TotalDebt);
+    }
+
+    [Fact]
+    public void TheIfrsSplitDepreciationAndAmortisationAreSummed()
+    {
+        const string payload = """
+            {
+              "entityName": "Test Semiconductor",
+              "facts": {
+                "ifrs-full": {
+                  "Revenue": { "units": { "USD": [ { "end": "2025-12-31", "val": 90, "form": "20-F" } ] } },
+                  "DepreciationExpense": { "units": { "USD": [ { "end": "2025-12-31", "val": 300, "form": "20-F" } ] } },
+                  "AmortisationExpense": { "units": { "USD": [ { "end": "2025-12-31", "val": 50, "form": "20-F" } ] } }
+                }
+              }
+            }
+            """;
+
+        var period = Assert.Single(new SecEdgarPayloadReader().Read(Payload(payload)).FinancialPeriods);
+
+        Assert.Equal(350m, period.DepreciationAndAmortization);
+    }
+
+    [Fact]
+    public void TheTradedCurrencyWinsWhenOneFactCarriesTwo()
+    {
+        // A foreign private issuer reports in its functional currency and adds a convenience translation; storing TWD
+        // beside a USD price is a record nothing downstream could detect (WI-0277).
+        const string payload = """
+            {
+              "entityName": "Test Semiconductor",
+              "facts": {
+                "ifrs-full": {
+                  "Revenue": { "units": { "TWD": [ { "end": "2025-12-31", "val": 3000, "form": "20-F" } ], "USD": [ { "end": "2025-12-31", "val": 90, "form": "20-F" } ] } },
+                  "Assets": { "units": { "TWD": [ { "end": "2025-12-31", "val": 16500, "form": "20-F" } ], "USD": [ { "end": "2025-12-31", "val": 500, "form": "20-F" } ] } }
+                }
+              }
+            }
+            """;
+
+        var period = Assert.Single(new SecEdgarPayloadReader().Read(Payload(payload)).FinancialPeriods);
+
+        Assert.Equal(90m, period.Revenue);
+        Assert.Equal(500m, period.TotalAssets);
+    }
+
+    [Fact]
+    public void TheIfrsOperatingResultFeedsTheSameFlowAsTheUsGaapOne()
+    {
+        const string payload = """
+            {
+              "entityName": "Test Semiconductor",
+              "facts": {
+                "ifrs-full": {
+                  "Revenue": { "units": { "USD": [ { "end": "2025-12-31", "val": 90, "form": "20-F" } ] } },
+                  "ProfitLossFromOperatingActivities": { "units": { "USD": [ { "end": "2025-12-31", "val": 40, "form": "20-F" } ] } }
+                }
+              }
+            }
+            """;
+
+        // A missing operating result used to read as zero, which made EBITDA equal to depreciation alone (WI-0277).
+        var period = Assert.Single(new SecEdgarPayloadReader().Read(Payload(payload)).FinancialPeriods);
+
+        Assert.Equal(40m, period.OperatingIncome);
+    }
+
     private static ProviderResponse Payload(string json) => new()
     {
         ProviderId = SecEdgarConnector.ProviderId,
