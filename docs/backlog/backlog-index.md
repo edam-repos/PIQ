@@ -4688,7 +4688,7 @@ another, nothing where the buttons are plain inline elements. **No package, no n
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0268` | `P3` | The rule, and the audit that finds every cluster | `PROPOSED` |
+| `WI-0268` | `P3` | The rule, and the audit that finds every cluster | `DONE` |
 | `WI-0269` | `P3` | Apply it everywhere, and assert the geometry | `PROPOSED` |
 
 ### `WI-0268` — The rule, and the audit that finds every cluster
@@ -4700,7 +4700,23 @@ another, nothing where the buttons are plain inline elements. **No package, no n
 * *Acceptance Criteria*: the rule is written in `app.css` beside the other tokens, with one `.piq-actions` definition
   (currently used twice and defined nowhere); the audit is recorded as a table — screen, cluster, current gap, verdict —
   with every ad-hoc inline margin named; nothing is changed by this item.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `app.css` now carries the scale beside the palette tokens — `--piq-control-gap: 0.5rem` and
+  `--piq-block-rhythm: 1rem` — and the **one** `.piq-actions` rule that uses them (flex row, `gap`, `margin-block`, and
+  `> * { margin: 0 }` so a control's own margin cannot re-introduce the drift). The audit, measured:
+
+  | Cluster | Where | Current separation | Verdict |
+  | :--- | :--- | :--- | :--- |
+  | Action row | `Dashboard.razor:116` | `.piq-actions` used, **defined nowhere** — inherited its panel's gap | now the rule |
+  | Action row | `Opportunities.razor:105` | same | now the rule |
+  | Every other control pair | inline siblings in panels, the settings dialog, the detail page | whatever the container happened to declare | `WI-0269` |
+  | Inline `style="…margin…"` in Razor | — | **none** (0 matches across pages, components and layout) | clean |
+  | CSS `margin-*` rules | 15 | 2 legitimate (`margin-left: auto` pushes a control right, `margin-top: auto` pins the drawer's bottom group), 13 incidental | `WI-0269` |
+  | Distinct `gap` values in the stylesheet | **16** (0.15, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.75, 0.85, 1, 1.1, 1.25, 1.5 rem and two two-value forms) | the measured cause | collapsed to one token by the rule |
+
+* *What changed, honestly*: the two existing `.piq-actions` rows now take the rule, because a definition that changes
+  nothing is not a rule. No other panel's markup or CSS was touched; the full application is `WI-0269`, which also runs the
+  render gate and measures the pixels.
 
 ### `WI-0269` — Apply it everywhere, and assert the geometry
 

@@ -16,6 +16,14 @@
     --piq-unknown: #6e7781;
     --piq-radius: 10px;
 
+    /* The spacing scale for controls that sit beside one another (WAVE-4.14, WI-0268). The stylesheet had sixteen
+       different gap values and no rule for an action row, so a cluster's separation depended on whichever parent
+       happened to declare a gap — the inconsistency the lead reported. Two tokens and one rule replace that
+       judgement: --piq-control-gap is the space between two controls in a cluster, --piq-block-rhythm is the space
+       between a cluster and the content around it. WI-0269 applies the rule to every cluster and measures it. */
+    --piq-control-gap: 0.5rem;
+    --piq-block-rhythm: 1rem;
+
     /* Derived surfaces: translucent accents, shadows and the few colours that are not a single palette entry. */
     --piq-accent-weak: rgba(31, 111, 235, 0.06);
     --piq-accent-soft: rgba(31, 111, 235, 0.10);
@@ -271,6 +279,22 @@ code {
 
 .piq-icon-button:hover {
     border-color: var(--piq-accent);
+}
+
+/* One action row: controls that follow one another, separated by the control gap, and the row itself set off from the
+   content above it by the block rhythm (WAVE-4.14, WI-0268). The rule exists because `.piq-actions` was used in two pages
+   and defined in no rule at all — each cluster inherited whatever `gap` its parent happened to carry, 0.35rem in one panel
+   and 0.85rem in another. WI-0269 points every cluster at this rule and has the render check measure it. */
+.piq-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--piq-control-gap);
+    margin-block: var(--piq-block-rhythm);
+}
+
+.piq-actions > * {
+    margin: 0;
 }
 
 .piq-button {
