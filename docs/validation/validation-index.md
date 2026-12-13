@@ -4630,3 +4630,33 @@ editor. *Tier*: `Trivial` (one stylesheet rule and one render assertion).
   (or one of the folded selectors); the render assertion pins the group picker's field, not every field in the application.
 * **Native `select` arrows differ per platform.** The rule suppresses the native appearance on text and search inputs; a
   `select` keeps its platform arrow because replacing it would need a drawn icon and that is a component decision.
+
+---
+
+## WAVE-4.19 · Work Item `WI-0288` — the UI styling standard, written once (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.19` — opened on the lead's direction: *"keep a note on the used styling here so it should be applied
+consistently in other forms, panels and windows."* **`Trivial`**: documentation only. **No source change**, so no image and no
+re-run: the gates recorded for `piq/webapi:3.3.90` still hold.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The standard exists in one place | `docs/architecture/PIQ-08-UI-Styling-Standard.md` — 13 sections, from the four rules to the new-surface checklist |
+| It carries the actual tokens | a 32-token table (light and dark share the names) with each token's use, extracted from `app.css` rather than paraphrased |
+| It carries the actual control rule | the `.piq-input` / `.piq-field` rule verbatim, with its hover, focus, placeholder, disabled, search-chrome and checkbox states, and the height discipline against `.piq-button` |
+| It carries the shells | the window (`.piq-modal` / `.piq-modal-wide`, header, footer, Escape/backdrop/Close, no nested dialog) and the tab pattern (`role`/`aria`/roving `tabindex`/arrow keys) |
+| It carries the growth patterns | picker (debounced, bounded to twenty, names, `data-symbol`), selection pane (`data-member`, Remove, scroll, badge), record list (`listbox`/`option`), staging (delta, one Save, refused switch) |
+| It carries the states and the accessibility checklist | empty, loading, refused, read-only (control absent, not disabled), focus visible; labels, dialog/tab ARIA, text-not-colour, keyboard reachability |
+| It carries the proof rules | computed-style and height-parity assertions, the boolean-attribute pitfall, `atLeast`+`atMost`, one fixture per gate |
+| It carries the anti-patterns, each with its cost | no rule at all, a second rule for one control, inline styles, invented colour, a whole store in a panel, CSS hiding a panel, `title` as the only label, a nested dialog |
+| It is discoverable | `AGENTS.md` §10 carries a one-sentence pointer (authority level 1's own document), and `current-handoff.md` and the next kickoff name it |
+| Gates | Release **0/0**; unit **973 / 0**; integration **225 / 0**; render **admin 21 / 147**, `analyst` 19 / 104; smoke **14 claims**; seam **7**; image `piq/webapi:3.3.90` unchanged; migration **13** unchanged |
+
+### Limits
+
+* **A document cannot enforce itself.** The render gate proves the group editor's controls; a new screen is held to the standard
+  by review, and the checklist in §12 is the review.
+* **`MudBlazor`/`Tailwind` are named in `AGENTS.md` §8 but not used.** The delivered client is the hand-written arm (`DEC-132`);
+  the standard documents what exists, and adopting a component system remains its own Level-1 decision.
+* **`.piq-groups-*` is named after its first user.** It is the editor's workspace pattern in practice; a second user should
+  either reuse it or be renamed by the same decision.

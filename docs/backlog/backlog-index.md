@@ -208,6 +208,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.17` | The Panel Registry | `EPIC-111` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.18` | The Group Editor, Rebuilt | `EPIC-111` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.18-Refinement` | One Control Style | `EPIC-111` | 1 | `DONE` |
+| **Stage 4** | `WAVE-4.19` | The UI Styling Standard | `EPIC-111` | 1 | `DONE` |
 
 ---
 
@@ -3852,6 +3853,7 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.17` | `WAVE-4.17` | single wave: the registry, the key on every panel and the gate that proves a draft cannot leak |
 | `Session: Stage-4-Wave-4.18` | `WAVE-4.18` | a wave added because the group editor grew again (`AGENTS.md` §7): the two-tab redesign, the bounded picker and one Save |
 | `Session: Stage-4-Wave-4.18-Refinement` | `WAVE-4.18-Refinement` | a refinement of a closed wave (`AGENTS.md` §7): the inputs rendered as bare rectangles beside styled buttons |
+| `Session: Stage-4-Wave-4.19` | `WAVE-4.19` | a documentation wave inside the active stage: the styling standard written once, pointed at from `AGENTS.md` |
 
 ---
 
@@ -5118,6 +5120,46 @@ wherever it is rendered and beside the buttons it sits with.
   button beside it.
 * *Note*: the two old `.piq-field` rules are **deleted**, not overridden — a second definition of the same control is how the drift started.
 
+
+---
+
+### WAVE-4.19: The UI Styling Standard (`EPIC-111`)
+
+*Session Context*: `Session: Stage-4-Wave-4.19` — opened on the lead's direction (2026-12-13): *"keep a note on the used
+styling here so it should be applied consistently in other forms, panels and windows."* **`Trivial`**: documentation only —
+no code, no route, no table, no package, no image.
+*Focus*: one authored standard for the client's surfaces — the tokens, the single control style, the window and tab shells,
+the bounded-list patterns and the render-gate assertions — written once and pointed at from `AGENTS.md`, so the next form,
+panel or window follows it instead of re-deriving it.
+*Wave Status*: `DONE` — `WI-0288` complete 2026-12-13; **no source change**, so the gates stay the ones recorded for
+`piq/webapi:3.3.90` (Release **0/0**, unit **973**, integration **225**, render **admin 21/147** and `analyst` 19/104, smoke
+**14**, seam **7**). Validation: `docs/validation/validation-index.md` (`WAVE-4.19`).
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0288` | `P1` | One note for the styling, applied to every form, panel and window | `DONE` |
+
+### `WI-0288` — One note for the styling, applied to every form, panel and window
+
+* *Description*: the styling decisions of `WAVE-4.18` and its refinement (the two-tab workspace, the one control style, the
+  window shell, the bounded lists) existed only in the code, in `current-handoff.md`'s paragraphs and in the validation
+  sections. A reader starting a new form or panel had to reverse-engineer them from `app.css` — which is how a control came to
+  be unstyled in the first place. This item writes them down once, in one place, and points `AGENTS.md` at it.
+* *Acceptance Criteria*: one document holds the token table, the one control rule (with the states that belong to it), the
+  button/panel/window/tab/list patterns, the states every surface must have, the accessibility checklist, the render-gate
+  assertions and the anti-patterns each wave paid for; `AGENTS.md` §10 points at it as the standard; the handoff and the next
+  kickoff name it; the document's file paths are correct.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `docs/architecture/PIQ-08-UI-Styling-Standard.md` — 13 sections: the four rules (one definition per control,
+  tokens only, no inline styles, bounded lists), the 32-token table with each token's use, the one control rule with its
+  hover/focus/placeholder/disabled states and the height discipline, the button families, panels and zones, the window shell
+  (`.piq-modal` / `.piq-modal-wide`, header, footer, Escape/backdrop/Close, no nested dialog), the tab pattern with its ARIA
+  and roving `tabindex`, the four growable-list patterns, the five states every surface must have, the accessibility
+  checklist, the render-gate assertions (computed style, height parity, boolean-attribute pitfall, `atLeast`+`atMost`, one
+  fixture per gate), the anti-pattern table (each one names the wave that paid for it), the new-surface checklist, and the
+  file map. `AGENTS.md` §10 carries the one-sentence pointer. No source change, so **no image and no re-run**: the recorded
+  gates for `piq/webapi:3.3.90` still hold.
+
 ---
 
 
@@ -5893,6 +5935,7 @@ migration**, and every result stating what it is not (`DEC-106`, `DEC-107`).
 closed; `WI-0104` stays `PROPOSED`. Closure record: `docs/handoff/Wave-2-3-2-4.md`; evidence:
 `docs/validation/validation-index.md` § `WAVE-2.3..2.4`; discoveries `WI-0137` (a recorded portfolio model), `WI-0138`
 (an options ingestion path) and `WI-0139` (a risk surface over the reads) logged `PROPOSED`.
+
 
 
 

@@ -32,6 +32,10 @@ so it starts from plumbing that is already proved. Its session id uses the seam'
 
 ## Binding constraints
 
+* **Read `docs/architecture/PIQ-08-UI-Styling-Standard.md` first** if this session touches a surface (it should not: the four
+  methods are calculators), and follow it if it ever does — one control style, tokens only, no inline styles, bounded lists.
+* **The four methods are pure arithmetic in `PIQ.Domain/Analytics/`.** No database, no `IConfiguration`, no clock, no provider.
+
 * **Per-share, once.** Every multiple produces an enterprise or equity value that is divided by the share count once and
   rounded once. The `Basis` says which median, which metric and which source produced it.
 * **TTM is a label, not a footnote.** Every multiple the answer serves states that it is trailing-twelve-month and therefore
@@ -107,6 +111,7 @@ absence per scenario.
 2. Write the day-one decision (`DEC-183`) for the cohort argument, the third authored metric and the EV → equity bridge —
    **before** the first calculator.
 3. Build `WI-0246` only: the multiples calculator and its facts, then stop, commit, and record the numbers before `WI-0247`.
+
 
 
 

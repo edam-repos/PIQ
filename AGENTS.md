@@ -264,6 +264,12 @@ A Work Item or Wave is **DONE** only when:
 └── Verify-SessionSeam.ps1            ← [*] mechanical session-boundary check (AGENTS.md §7, DoD)
 ```
 
+**UI styling is governed by one note.** Before rendering a form, panel or window, read
+`docs/architecture/PIQ-08-UI-Styling-Standard.md`: it holds the token set, the one control style, the window and tab shells, the
+bounded-list patterns and the render-gate assertions that prove them. A new screen follows it rather than inventing a colour, a
+control style or a layout; a style claim without a measurement in `tools/Invoke-ClientRenderCheck.ps1` is not evidence
+(`DEC-131`).
+
 #### Discovery & Architecture File Provisioning Rules
 1. **Original Source Location**: The authoritative foundational specification files (PIQ 00 through PIQ 08 in `.docx` format) reside in `/docs/overview/` in the solution repository. AI Coders MUST reference these original Word documents for primary requirements and domain definitions.
 2. **Initial Non-Existence of Architecture Markdown Files**: The AI Coder Agent MUST note that `/docs/architecture/` (or `src/architecture/`) and its corresponding `.md` files may **not exist on initial repository setup**.
@@ -283,3 +289,4 @@ A Work Item or Wave is **DONE** only when:
 ### 11. Accountability
 
 Human software engineers and AI Coder Agents share **equal accountability** for code quality, architectural integrity, data model compliance, security enforcement, testing, and delivery governance. Every contribution remains strictly **backlog-driven, architecture-guided, validation-enforced, and traceable**.
+
