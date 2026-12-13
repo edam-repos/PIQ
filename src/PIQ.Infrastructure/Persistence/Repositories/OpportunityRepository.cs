@@ -108,6 +108,13 @@ public sealed class OpportunityRepository : IOpportunityRepository
             query = query.Where(opportunity => opportunity.ArchivedAt == null);
         }
 
+        // WAVE-4.13 (WI-0265): a row that is not a usable security is not listed — the same predicate every read uses,
+        // asked here so a page and its total cannot disagree about what the list contains. The gates pass IncludeHidden.
+        if (!filter.IncludeHidden)
+        {
+            query = query.Where(OpportunityVisibility.Visible);
+        }
+
         if (!string.IsNullOrWhiteSpace(filter.Symbol))
         {
             var symbol = Normalize(filter.Symbol);

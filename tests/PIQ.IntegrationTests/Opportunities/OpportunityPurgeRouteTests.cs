@@ -71,7 +71,7 @@ public sealed class OpportunityPurgeRouteTests : IClassFixture<PiqWebApplication
             PiqWebApplicationFactory.AnalystUserName,
             PiqWebApplicationFactory.AnalystPassword);
 
-        var list = await reader.GetFromJsonAsync<OpportunityList>("/api/opportunities");
+        var list = await reader.GetFromJsonAsync<OpportunityList>("/api/opportunities?includeHidden=true");
         Assert.NotEmpty(list!.Items);
         var target = list.Items[0];
 

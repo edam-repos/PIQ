@@ -21,13 +21,19 @@ public interface IOpportunityQueryService
     /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The detail view, or <c>null</c> when the opportunity does not exist.</returns>
-    Task<OpportunityDetailModel?> GetAsync(Guid opportunityId, CancellationToken cancellationToken = default);
+    Task<OpportunityDetailModel?> GetAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default,
+        bool includeHidden = false);
 
     /// <summary>Reads one opportunity's detail view by ticker symbol.</summary>
     /// <param name="symbol">Ticker symbol.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The detail view, or <c>null</c> when no opportunity holds that symbol.</returns>
-    Task<OpportunityDetailModel?> GetBySymbolAsync(string symbol, CancellationToken cancellationToken = default);
+    Task<OpportunityDetailModel?> GetBySymbolAsync(
+        string symbol,
+        CancellationToken cancellationToken = default,
+        bool includeHidden = false);
 
     /// <summary>Counts the opportunities a filter matches without materialising them.</summary>
     /// <param name="filter">Composable filter.</param>
@@ -80,25 +86,45 @@ public sealed class OpportunityQueryService : IOpportunityQueryService
     /// <inheritdoc />
     public async Task<OpportunityDetailModel?> GetAsync(
         Guid opportunityId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool includeHidden = false)
     {
         var opportunity = await _opportunities.FindByIdAsync(opportunityId, cancellationToken).ConfigureAwait(false);
 
-        return opportunity is null
-            ? null
-            : await ToDetailAsync(opportunity, cancellationToken).ConfigureAwait(false);
+        if (opportunity is null)
+        {
+            return null;
+        }
+
+        // WAVE-4.13 (WI-0265): a row that is not a usable security is not served by identifier either, so hiding it from
+        // the list does not leave it reachable by link. The gates ask for it explicitly.
+        if (!includeHidden && !OpportunityVisibility.IsVisible(opportunity.Identity))
+        {
+            return null;
+        }
+
+        return await ToDetailAsync(opportunity, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<OpportunityDetailModel?> GetBySymbolAsync(
         string symbol,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool includeHidden = false)
     {
         var opportunity = await _opportunities.FindBySymbolAsync(symbol, cancellationToken).ConfigureAwait(false);
 
-        return opportunity is null
-            ? null
-            : await ToDetailAsync(opportunity, cancellationToken).ConfigureAwait(false);
+        if (opportunity is null)
+        {
+            return null;
+        }
+
+        if (!includeHidden && !OpportunityVisibility.IsVisible(opportunity.Identity))
+        {
+            return null;
+        }
+
+        return await ToDetailAsync(opportunity, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -194,4 +220,3 @@ public sealed class OpportunityQueryService : IOpportunityQueryService
             profile.Trends.Select(trend => trend.Name).ToArray(),
             profile.Risks.Count);
 }
-

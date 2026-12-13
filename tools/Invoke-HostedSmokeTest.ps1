@@ -191,7 +191,7 @@ $pmLogin = Invoke-Http -Method 'Post' -Uri "$BaseUrl/api/security/development-to
 $pmToken = if ($pmLogin.StatusCode -eq 200) { ($pmLogin.Content | ConvertFrom-Json).accessToken } else { $null }
 
 $recordedRead = if ($pmToken) {
-    Invoke-Http -Uri "$BaseUrl/api/opportunities?symbol=$FixtureSymbol" -ApplicationToken $applicationToken -BearerToken $pmToken
+    Invoke-Http -Uri "$BaseUrl/api/opportunities?symbol=$FixtureSymbol&includeHidden=true" -ApplicationToken $applicationToken -BearerToken $pmToken
 }
 else {
     $null

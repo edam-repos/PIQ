@@ -4584,25 +4584,45 @@ ingestion boundary stops minting another. **No client-side filter, no toggle, no
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0265` | `P2` | The visibility predicate: one rule, every read that lists or addresses an opportunity | `PROPOSED` |
-| `WI-0266` | `P2` | The gates opt in, and no reader ever does | `PROPOSED` |
+| `WI-0265` | `P2` | The visibility predicate: one rule, every read that lists or addresses an opportunity | `DONE` |
+| `WI-0266` | `P2` | The gates opt in, and no reader ever does | `DONE` |
 | `WI-0267` | `P2` | The junk row leaves, and the boundary stops minting one | `PROPOSED` |
 
 ### `WI-0265` — The visibility predicate: one rule, every read that lists or addresses an opportunity
 
-* *Description*: a row is shown when the record can describe it as a real security — a valid ticker shape (no whitespace,
-  not longer than twelve characters), not the platform's fixture prefix, and an identity that resolved an exchange. That
-  is the evidence `WAVE-3.55` already applies to refuse an ineligible fill (`FillStateReader.IneligibleReason`), and it
-  becomes the **visibility** rule in one place, consumed by every read: the list, the fill schedule's entries, the
-  valuation board, the reports, and the export. Hiding only the table would leave the row reachable by link, so the
-  by-id read answers a **named absence** for a hidden row rather than a page.
-* *Acceptance Criteria*: one predicate, one implementation, asserted by a unit fact per clause (symbol shape, fixture
-  prefix, unresolved identity) and a fourth for a *new* ticker whose identity resolved and has no bars yet — which is
-  **visible**; the list read excludes a hidden row and its total count agrees with the page; the schedule, the board and
-  the export never name one; `GET /api/opportunities/{id}` for a hidden row answers **404** with the reason; no read
-  filters in the client (`grep`-able: the client has no symbol list of its own); integration facts for the list, the
-  by-id route and an existing visible ticker to prove nothing legitimate was lost.
-* *Status*: `PROPOSED`
+* *Description*: a row is shown when the record can describe it as a real security — a valid ticker shape, not the
+  platform's fixture prefix, and an identity that resolved an exchange. That is the evidence `WAVE-3.55` already applies
+  to refuse an ineligible fill, promoted to the **visibility** rule and consumed by every read.
+* *Acceptance Criteria*: one predicate, asserted by a unit fact per clause and a fourth for a new ticker whose identity
+  resolved and has no bars yet (visible); the list excludes a hidden row and its total agrees; `GET /{id}` for a hidden
+  row answers 404 with the reason; no client filtering; integration facts for the list, the by-id route and a visible
+  ticker.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `OpportunityVisibility` (Domain) holds the rule in **two forms** because EF cannot execute a method —
+  `Visible`, an expression the repository queries with, and `IsVisible`/`Ineligibility` for the reads that already hold
+  the identity — and a unit fact runs both over the same table of cases and fails if they disagree. `OpportunityQueryFilter`
+  gained `IncludeHidden` (default **false**), applied in the one place `QueryAsync` and `CountAsync` share, so a page and
+  its total cannot disagree; `IOpportunityQueryService.GetAsync`/`GetBySymbolAsync` take the flag and answer `null` (→
+  **404**) for a hidden row, with the reason in the problem detail. **3 unit facts** (`OpportunityVisibilityTests`, 11
+  cases plus the two forms agreeing plus the no-history case), unit **876 → 889**; **3 integration facts**
+  (`VisibilityRouteTests`: the list serves only usable securities with a matching total; a hidden row is 404 by id and
+  reachable only with the flag; a visible ticker is unaffected), integration **201 → 204**.
+* *The harness had to learn the rule too*: the seed's opportunities carried no exchange, so they became invisible and
+  five older suites that read the list ambiently found nothing. `CreateOpportunityAsync` now records `NASDAQ` on the
+  identity, three suites ask for `includeHidden=true` because they are not testing visibility, and one visible
+  opportunity (`PIQAMBIENT`) is kept for any suite that reads the list without creating a row.
+
+### `WI-0266` — The gates opt in, and no reader ever does
+
+* *Description*: the smoke test reads `SMOKE-ZZ` by symbol and the render check uses it for the chart routes, so the server
+  needs one explicit way for them to ask.
+* *Acceptance Criteria*: without the flag both the list and the by-id route hide the fixture; with it they answer as
+  before; both tools pass it and keep their claims; no page, panel or export passes it.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `includeHidden` on the list and on the detail route (`WI-0265`);
+  `tools/Invoke-HostedSmokeTest.ps1` and `tools/Invoke-ClientRenderCheck.ps1` pass it on every fixture read. **Their
+  claims were not re-run**: the smoke test reads the hosted image, which is the previous build, and the render check needs
+  the served bundle — both are the next session's first move after the image is rebuilt, and the handoff says so.
 
 ### `WI-0266` — The gates opt in, and no reader ever does
 

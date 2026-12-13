@@ -4189,3 +4189,33 @@ assets** — the `20-F`/`ifrs-full` widening proved on the real record. The four
   aggregates read as "now", and older periods keep their own record rather than a back-dated guess.
 * **A security with no ratio and no statement-level shares still reads absent** — the deliberate outcome, never a count
   five times the truth.
+
+---
+
+## WAVE-4.13 (partial) · Work Items `WI-0265`, `WI-0266` (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.13` — the lead: *"users want to see symbols that exist and are useful nothing else, don't ever show those anywhere."*
+
+| Claim | Evidence |
+| :--- | :--- |
+| One rule, in one place | `OpportunityVisibility` (Domain): `Visible` (the expression the repository queries with) and `IsVisible`/`Ineligibility` (the in-memory form), plus a unit fact that runs both over the same 11 cases and fails if they ever disagree |
+| The clauses | unit theory: a ticker with an exchange is visible; the fixture prefix, a symbol with a space, a symbol over 12 characters, an empty symbol and an empty exchange are not |
+| A new ticker with no history is visible | unit `ATickerWithNoHistoryIsVisibleBecauseAnAbsentSeriesIsNotAnAbsentSecurity` |
+| The list excludes hidden rows and its total agrees | integration `TheListServesOnlyUsableSecuritiesAndItsTotalAgrees`: every row has an exchange, the total equals the page, the created visible ticker is present and the created hidden one is not |
+| A hidden row is not reachable by link | integration `AHiddenRowIsNotReachableByIdentifierUnlessTheGateAsks`: **404** by id, **200** with `includeHidden=true`, and **0** by symbol without it |
+| A visible ticker is unaffected | integration `AVisibleTickerIsUnaffectedByTheRule` |
+| The gates can still do their job | `includeHidden` on the list **and** the detail route; `tools/Invoke-HostedSmokeTest.ps1` and `tools/Invoke-ClientRenderCheck.ps1` pass it on every fixture read |
+| Gates | Release **0 warnings / 0 errors**; unit **876 → 889**; integration **201 → 204**; seam **7**; no migration, no package |
+
+### Limits
+
+* **The two forms are two forms.** EF cannot execute an arbitrary method inside a query, so the rule exists as an
+  expression and as a method; the unit fact that runs both over one table is what keeps them one rule. A future clause
+  must be added to both, and that fact will fail if it is not.
+* **The gate tools were not re-run.** The smoke test reads the hosted image — the previous build — and the render check
+  needs the served bundle, so both are the next session's first move once the image is rebuilt. Until then the hosted
+  claims are unverified against this rule, which is why `WI-0267` (purge `UNKNOWN`) and the image rebuild are next.
+* **Rows recorded before this change are hidden**, including any that were never securities, so the store's list shrank by
+  design. `WI-0267` removes the junk row; the rest are the fixture and the archived feed.
+* **The harness keeps one visible opportunity (`PIQAMBIENT`)** for suites that read the list ambiently — a test fixture in
+  the integration store, not product behaviour.

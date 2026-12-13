@@ -43,6 +43,10 @@ internal static class CanonicalSeed
         var result = await ingestion
             .IngestAsync(new IngestionRequest(ChartPayload(symbol, close)), CancellationToken.None);
 
+        // A real security carries an exchange, and the visibility rule reads it (WI-0265): a harness row without one would
+        // be a row no reader could see, which is right for the fixture and wrong for every suite that asserts a read.
+        await SetExchangeAsync(factory, result.OpportunityId, "NASDAQ");
+
         return result.OpportunityId;
     }
 
@@ -400,6 +404,34 @@ internal static class CanonicalSeed
             FreeCashFlow = freeCashFlow,
         };
 
+    /// <summary>
+    /// Sets (or clears) the recorded exchange of an opportunity's security identity, so a suite can make a row visible or
+    /// hidden without inventing a second ingestion path (<c>WI-0265</c>).
+    /// </summary>
+    /// <param name="factory">Host owning the persistence services.</param>
+    /// <param name="opportunityId">Opportunity to change.</param>
+    /// <param name="exchange">Exchange to record, or <c>null</c> to clear it.</param>
+    public static async Task SetExchangeAsync(PiqWebApplicationFactory factory, Guid opportunityId, string? exchange)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
+
+        // The identity is an owned type, so it is changed through the aggregate rather than a set of its own.
+        var opportunity = await db.Opportunities
+            .FirstOrDefaultAsync(candidate => candidate.OpportunityId == opportunityId)
+            .ConfigureAwait(false);
+
+        if (opportunity is null)
+        {
+            return;
+        }
+
+        opportunity.Identity.Exchange = exchange ?? string.Empty;
+        await db.SaveChangesAsync().ConfigureAwait(false);
+    }
+
     /// <summary>Removes an opportunity and everything that hangs off it. Best effort: symbols are unique.</summary>
     /// <param name="factory">Host owning the persistence services.</param>
     /// <param name="symbol">Ticker of the opportunity to remove.</param>
@@ -437,12 +469,54 @@ internal static class CanonicalSeed
     /// <param name="userName">Local user name.</param>
     /// <param name="password">Local user password.</param>
     /// <returns>A client carrying both the application token and the bearer token.</returns>
+    /// <summary>The symbol of the one visible opportunity the harness keeps for ambient list reads.</summary>
+    public const string AmbientSymbol = "PIQAMBIENT";
+
+    private static readonly System.Threading.SemaphoreSlim AmbientGate = new(1, 1);
+
+    /// <summary>
+    /// Ensures one opportunity that is a usable security exists. Several older suites read the list without creating a row
+    /// of their own; <c>WI-0265</c> hides rows that are not securities, so those suites need a row that is one.
+    /// </summary>
+    /// <param name="factory">Host owning the ingestion service.</param>
+    /// <returns>The ambient opportunity's identifier.</returns>
+    public static async Task<Guid> EnsureAmbientVisibleAsync(PiqWebApplicationFactory factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+
+        using var scope = factory.Services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IOpportunityRepository>();
+
+        if (await repository.FindBySymbolAsync(AmbientSymbol, CancellationToken.None).ConfigureAwait(false) is { } existing)
+        {
+            return existing.OpportunityId;
+        }
+
+        await AmbientGate.WaitAsync().ConfigureAwait(false);
+
+        try
+        {
+            if (await repository.FindBySymbolAsync(AmbientSymbol, CancellationToken.None).ConfigureAwait(false) is { } raced)
+            {
+                return raced.OpportunityId;
+            }
+
+            return await CreateOpportunityAsync(factory, AmbientSymbol).ConfigureAwait(false);
+        }
+        finally
+        {
+            AmbientGate.Release();
+        }
+    }
     public static async Task<HttpClient> CreateAuthenticatedClientAsync(
         PiqWebApplicationFactory factory,
         string userName,
         string password)
     {
         ArgumentNullException.ThrowIfNull(factory);
+
+        // WI-0265: a suite that reads the list without creating a row of its own still finds one visible security.
+        await EnsureAmbientVisibleAsync(factory).ConfigureAwait(false);
 
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add(

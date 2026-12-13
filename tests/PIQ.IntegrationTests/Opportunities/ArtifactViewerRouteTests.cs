@@ -53,7 +53,7 @@ public sealed class ArtifactViewerRouteTests : IClassFixture<PiqWebApplicationFa
             PiqWebApplicationFactory.AnalystUserName,
             PiqWebApplicationFactory.AnalystPassword);
 
-        var list = await client.GetFromJsonAsync<OpportunityList>("/api/opportunities");
+        var list = await client.GetFromJsonAsync<OpportunityList>("/api/opportunities?includeHidden=true");
         Assert.NotEmpty(list!.Items);
 
         var response = await client.GetAsync($"/api/opportunities/{list.Items[0].OpportunityId}/artifacts");
@@ -70,7 +70,7 @@ public sealed class ArtifactViewerRouteTests : IClassFixture<PiqWebApplicationFa
             PiqWebApplicationFactory.AnalystUserName,
             PiqWebApplicationFactory.AnalystPassword);
 
-        var list = await client.GetFromJsonAsync<OpportunityList>("/api/opportunities");
+        var list = await client.GetFromJsonAsync<OpportunityList>("/api/opportunities?includeHidden=true");
         Assert.NotEmpty(list!.Items);
 
         var response = await client.GetAsync(

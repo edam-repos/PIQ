@@ -11,6 +11,10 @@ namespace PIQ.Domain.Interfaces;
 /// <param name="Industry">Exact industry classification, when filtering by industry.</param>
 /// <param name="Skip">Rows to skip, for paging.</param>
 /// <param name="Take">Maximum rows to return.</param>
+/// <param name="IncludeHidden">
+/// Whether rows that are not usable securities — the platform fixture, a symbol that is not a ticker, an identity that
+/// never resolved — are included (<c>WI-0265</c>). Defaults to <c>false</c>; only the gates pass <c>true</c>.
+/// </param>
 /// <param name="IncludeArchived">
 /// Whether archived opportunities are included (<c>WAVE-3.21</c>, <c>DEC-146</c>). Defaults to <c>false</c>: an archived
 /// ticker has left the list. The repository applies it in one place, so a page and its total count cannot disagree.
@@ -21,10 +25,12 @@ public sealed record OpportunityQueryFilter(
     string? Industry = null,
     int Skip = 0,
     int Take = 100,
-    bool IncludeArchived = false)
+    bool IncludeArchived = false,
+    bool IncludeHidden = false)
 {
     /// <summary>Largest page the platform serves in one request.</summary>
     public const int MaxTake = 500;
+
 
     /// <summary>Whether any identity filter is set.</summary>
     public bool HasClassificationFilter =>

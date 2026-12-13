@@ -223,7 +223,7 @@ $authHeaders = @{ 'X-PIQ-Application-Token' = $applicationToken; 'Authorization'
 # first and only falls back to whatever row the store holds. The fixture is read WITH archived rows and repaired before it
 # is used: a run interrupted between archiving and restoring would otherwise strand it, the fallback would bind another
 # row, and the chart routes would fail for a reason that has nothing to do with the page (WAVE-3.21 trap 6).
-$fixture = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&includeArchived=true&take=1" -Headers $authHeaders
+$fixture = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&includeArchived=true&includeHidden=true&take=1" -Headers $authHeaders
 $fixtureRows = if ($fixture.StatusCode -eq 200) { @(($fixture.Content | ConvertFrom-Json).items) } else { @() }
 $fixtureRow = @($fixtureRows) | Where-Object { $_ } | Select-Object -First 1
 
@@ -234,7 +234,7 @@ if ($null -ne $fixtureRow -and $null -ne $fixtureRow.archivedAt) {
     }
 }
 
-$opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&take=1" -Headers $authHeaders
+$opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&includeHidden=true&take=1" -Headers $authHeaders
 $recordedRows = if ($opportunities.StatusCode -eq 200) { @(($opportunities.Content | ConvertFrom-Json).items) } else { @() }
 if ($recordedRows.Count -eq 0) {
     $opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?take=1" -Headers $authHeaders
@@ -279,7 +279,7 @@ if ($canAuthorThesis) {
 # fail for a reason that has nothing to do with the page. The fixture is repaired through the API before the run and
 # again before this script exits; the route's own restore is the evidence, this is the guarantee.
 function Restore-RenderFixture {
-    $fixture = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&includeArchived=true&take=1" -Headers $authHeaders
+    $fixture = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&includeArchived=true&includeHidden=true&take=1" -Headers $authHeaders
     if ($fixture.StatusCode -ne 200) { return }
 
     $row = @(($fixture.Content | ConvertFrom-Json).items) | Where-Object { $_ } | Select-Object -First 1

@@ -60,7 +60,7 @@ public sealed class CatalogAdminRouteTests : IClassFixture<PiqWebApplicationFact
     {
         using var client = await CanonicalSeed.CreateAuthenticatedClientAsync(_factory, AdminUser, AdminPassword);
 
-        var list = await client.GetFromJsonAsync<OpportunityList>("/api/opportunities");
+        var list = await client.GetFromJsonAsync<OpportunityList>("/api/opportunities?includeHidden=true");
         Assert.NotEmpty(list!.Items);
 
         var response = await client.DeleteAsync(
@@ -74,7 +74,7 @@ public sealed class CatalogAdminRouteTests : IClassFixture<PiqWebApplicationFact
     {
         using var client = await CanonicalSeed.CreateAuthenticatedClientAsync(_factory, AdminUser, AdminPassword);
 
-        var list = await client.GetFromJsonAsync<OpportunityList>("/api/opportunities");
+        var list = await client.GetFromJsonAsync<OpportunityList>("/api/opportunities?includeHidden=true");
         Assert.NotEmpty(list!.Items);
 
         // No artifacts are seeded in the test host, so the wrong-confirmation path is proved by the 404 that precedes it; the

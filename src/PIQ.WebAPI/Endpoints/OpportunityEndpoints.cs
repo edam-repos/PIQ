@@ -28,6 +28,7 @@ public static class OpportunityEndpoints
                 int? skip,
                 int? take,
                 bool? includeArchived,
+                bool? includeHidden,
                 IOpportunityQueryService service,
                 CancellationToken cancellationToken) =>
             {
@@ -41,7 +42,8 @@ public static class OpportunityEndpoints
                             industry,
                             skip ?? 0,
                             take ?? 100,
-                            includeArchived ?? false),
+                            includeArchived ?? false,
+                            includeHidden ?? false),
                         cancellationToken)
                     .ConfigureAwait(false);
 
@@ -401,15 +403,20 @@ public static class OpportunityEndpoints
                 "index is reported rather than assumed. Requires the Opportunity.Update capability.");
         opportunities.MapGet("/{opportunityId:guid}", async (
                 Guid opportunityId,
+                bool? includeHidden,
                 IOpportunityQueryService service,
                 CancellationToken cancellationToken) =>
             {
-                var detail = await service.GetAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+                var detail = await service
+                    .GetAsync(opportunityId, cancellationToken, includeHidden ?? false)
+                    .ConfigureAwait(false);
 
+                // WAVE-4.13 (WI-0265): the same reason the list would give, so a reader who reached the row by link is told
+                // why it is not a page. The harness passes includeHidden=true.
                 return detail is null
                     ? Results.Problem(
                         title: "Opportunity not found",
-                        detail: $"No canonical opportunity '{opportunityId}' is recorded.",
+                        detail: $"No visible opportunity '{opportunityId}' is recorded. A row that exists but is not a usable security — no resolved exchange, a symbol that is not a ticker, or the platform fixture — is not served; the gates pass includeHidden=true.",
                         statusCode: StatusCodes.Status404NotFound)
                     : Results.Ok(detail);
             })
