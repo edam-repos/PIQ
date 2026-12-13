@@ -257,7 +257,8 @@ else
 
 @if (scheduleOpen && schedule is { } openPlan)
 {
-    var actionable = openPlan.Entries.Where(entry => entry.Decision != "Excluded").ToArray();
+    var runnable = openPlan.Entries.Count(entry => entry.Decision == "Run");
+    var deferred = openPlan.Entries.Count(entry => entry.Decision == "Deferred");
     var excluded = openPlan.Entries.Count(entry => entry.Decision == "Excluded");
 
     <div class="piq-modal-backdrop" @onclick="CloseSchedule">
@@ -280,41 +281,29 @@ else
                     is an administrator act.
                 </p>
 
+                @* The lead, 2026-12-13: no static ticker list. The count is the message; the table behind this dialog names
+                   the tickers, and repeating them here added a decision word per row and nothing a reader could act on. *@
                 <dl class="piq-modal-facts">
                     <dt>Calls planned</dt>
                     <dd data-piq-schedule-cost>@openPlan.PlannedCost</dd>
                     <dt>Calls remaining</dt>
                     <dd>@openPlan.BudgetRemaining (renews @openPlan.RenewsAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture))</dd>
-                    <dt>Runnable</dt>
-                    <dd>@actionable.Count(entry => entry.Decision == "Run") of @openPlan.Entries.Count</dd>
+                    <dt>Runnable now</dt>
+                    <dd data-piq-schedule-runnable>@runnable of @openPlan.Entries.Count</dd>
+                    <dt>Deferred</dt>
+                    <dd data-piq-schedule-deferred>@deferred</dd>
+                    <dt>Not fillable</dt>
+                    <dd data-piq-schedule-excluded>@excluded</dd>
                 </dl>
 
-                @if (actionable.Length > 0)
+                @if (deferred > 0 || excluded > 0)
                 {
-                    <ul class="piq-fill-plan-steps">
-                        @foreach (var entry in actionable)
-                        {
-                            <li data-symbol="@entry.Symbol">
-                                <span class="piq-fill-plan-name">@entry.Symbol</span>
-                                <span class="piq-muted">
-                                    @(entry.Decision == "Run"
-                                        ? entry.Plan.PlannedCost == 0 ? "already current" : $"{entry.Plan.PlannedCost} call(s)"
-                                        : "deferred")
-                                    @(entry.Reason is { Length: > 0 } reason ? $" — {reason}" : string.Empty)
-                                </span>
-                            </li>
-                        }
-                    </ul>
-                }
-
-                @if (excluded > 0)
-                {
-                    <p class="piq-muted" data-piq-schedule-excluded="@excluded">
-                        @excluded row(s) cannot be filled and are counted, not listed: a row that is not a security is not
-                        something to act on.
+                    <p class="piq-muted">
+                        A <strong>deferred</strong> ticker is one the budget cannot pay for yet — it renews, not fails. A row
+                        that is <strong>not fillable</strong> is not a security, so it is counted here and left out of the
+                        plan rather than named.
                     </p>
                 }
-
                 @if (CanManageSchedule)
                 {
                     <p class="piq-actions">

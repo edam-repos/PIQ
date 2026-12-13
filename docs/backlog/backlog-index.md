@@ -4691,6 +4691,11 @@ unit **894 / 0**; integration **204 / 0**; render **admin 20 routes / 132 assert
   excluded rows instead of naming them. Image **`piq/webapi:3.3.78`** deployed; the render gate asserts
   `.piq-fill-schedule` = **0 elements** and `[data-action=fill-schedule]` = **1**, and passes on all three identities:
   **admin 20 routes / 133 assertions**, `pm` **19 / 127**, `analyst` **18 / 98**.
+* *Second pass, on the lead's word "no static tickers in the modal"*: the symbol list is **gone**. The modal now carries
+  the budget and the **counts** — planned, remaining and renewal, runnable of total, deferred, not fillable — with one
+  sentence saying what a deferred ticker is and why an unfillable row is counted rather than named: *"the count is the
+  message; the table behind this dialog names the tickers."* Image **`piq/webapi:3.3.79`** deployed; the gate passes on
+  all three identities (**admin 20 routes / 133 assertions**, `pm` 19 / 127, `analyst` 18 / 98).
 * *Residual*: the modal closes on the backdrop and on **Close**, not on Escape, and focus is not trapped — the same
   keyboard gap `PiqSettingsDialog` has, and its own item if the lead wants it.
 
