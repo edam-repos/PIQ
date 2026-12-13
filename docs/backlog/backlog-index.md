@@ -200,7 +200,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.11` | The Valuation Board (`PIQ 09` §4–5) | `EPIC-405`, `EPIC-408` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `PROPOSED` |
-| **Stage 4** | `WAVE-4.13` | Only What Exists | `EPIC-105`, `EPIC-111` | 3 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.13` | Only What Exists | `EPIC-105`, `EPIC-111` | 4 | `DONE` |
 | **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.15` | The Groups | `EPIC-105` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.16` | The Group Editor and Its Consumers | `EPIC-111`, `EPIC-105` | 2 | `PROPOSED` |
@@ -3815,7 +3815,7 @@ Every wave and every item is `PROPOSED`; no gate has been claimed and no code, s
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `PROPOSED` |
 | `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | One row per tracked ticker — close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — plus the technical context and the entry tiers, in the shape of the sample workbook | `PROPOSED` |
 | `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `PROPOSED` |
-| `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | **One** server-side visibility predicate — a real ticker shape, not the platform fixture, an identity that resolved — applied to every read that lists or addresses an opportunity, so no user-facing surface ever shows a row that is not a useful security | `PROPOSED` |
+| `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | **One** server-side visibility predicate — a real ticker shape, not the platform fixture, an identity that resolved — applied to every read that lists or addresses an opportunity, so no user-facing surface ever shows a row that is not a useful security | `DONE` |
 | `WAVE-4.14` | `EPIC-111` | The Space Between Controls | One rule for the space between controls that follow one another, applied to every panel and asserted geometrically by the render check — today `.piq-actions` is used twice and defined nowhere, so each cluster inherits whatever gap its parent happens to have | `PROPOSED` |
 | `WAVE-4.15` | `EPIC-105` | The Groups | A named set of tracked tickers, many-to-many, with an active / inactive / retired state and an audit — so a reader can work with a group instead of the whole store | `PROPOSED` |
 | `WAVE-4.16` | `EPIC-111`, `EPIC-105` | The Group Editor and Its Consumers | The editor as an **icon and a modal** — never a panel competing with the work — and the reads that take a group: the list, the fill schedule, the board and the cohorts | `PROPOSED` |
@@ -4580,14 +4580,17 @@ symbols that exist and are useful nothing else, don't ever show those anywhere."
 addresses one obeys it — the list, the fill schedule, the board, the reports and any export. The platform's fixture and
 the junk row leave every user-facing surface; the gates address the fixture explicitly; the junk row is purged and the
 ingestion boundary stops minting another. **No client-side filter, no toggle, no new capability.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: `DONE` — `WI-0265`, `WI-0266`, `WI-0267` and `WI-0279` complete and validated 2026-12-13 (validation:
+`docs/validation/validation-index.md`; closure record: `docs/handoff/Wave-4-13.md`). Release **0 warnings / 0 errors**;
+unit **894 / 0**; integration **204 / 0**; render **admin 20 routes / 132 assertions**, `pm` **19 / 126**, `analyst`
+**18 / 97**; smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.77`**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0265` | `P2` | The visibility predicate: one rule, every read that lists or addresses an opportunity | `DONE` |
 | `WI-0266` | `P2` | The gates opt in, and no reader ever does | `DONE` |
 | `WI-0267` | `P2` | The junk row leaves, and the boundary stops minting one | `DONE` |
-| `WI-0279` | `P2` | The render check's subject is a visible ticker, not the fixture | `PROPOSED` |
+| `WI-0279` | `P2` | The render check's subject is a visible ticker, not the fixture | `DONE` |
 
 ### `WI-0265` — The visibility predicate: one rule, every read that lists or addresses an opportunity
 

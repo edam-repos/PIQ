@@ -4255,3 +4255,24 @@ assets** — the `20-F`/`ifrs-full` widening proved on the real record. The four
 
 The render failures are the rule working: a hidden row cannot appear on a page, and `includeHidden` is an API flag. The
 gate's subject must move to a visible ticker (`WI-0279`), and until it does, `WAVE-4.13` cannot close.
+
+---
+
+## WAVE-4.13 · Work Items `WI-0265`, `WI-0266`, `WI-0267`, `WI-0279` (validated 2026-12-13)
+
+### The gates, on image `piq/webapi:3.3.77`
+
+| Gate | Result |
+| :--- | :--- |
+| `tools/Invoke-HostedSmokeTest.ps1` | **14/14 claims**, including `?symbol=SMOKE-ZZ&includeHidden=true` → `items=1` |
+| `tools/Invoke-ClientRenderCheck.ps1 -Identity admin` | **20 routes / 132 assertions**, exit 0 |
+| `-Identity pm` | **19 / 126**, exit 0 |
+| analyst (default) | **18 / 97**, exit 0 |
+
+### What closed the render gate
+
+The gate drives every data page from one opportunity. It used the platform fixture because `WAVE-3.11` needed seeded bars;
+`WI-0265` hides that fixture, so eight routes failed on its absence. The subject is now the **first visible ticker**
+(`?take=1`), `tools/Seed-RenderFixture.ps1` seeds that subject's bars, attribution and contracts (`-Symbol` defaults to
+`AAPL`), and the workbench thesis is given its assumption when the subject's thesis carries none — every tracked ticker
+owns an empty thesis from onboarding, so "no thesis" was never the case for a visible subject.

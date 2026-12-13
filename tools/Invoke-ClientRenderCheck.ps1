@@ -234,11 +234,10 @@ if ($null -ne $fixtureRow -and $null -ne $fixtureRow.archivedAt) {
     }
 }
 
-$opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?symbol=SMOKE-ZZ&includeHidden=true&take=1" -Headers $authHeaders
-$recordedRows = if ($opportunities.StatusCode -eq 200) { @(($opportunities.Content | ConvertFrom-Json).items) } else { @() }
-if ($recordedRows.Count -eq 0) {
-    $opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?take=1" -Headers $authHeaders
-}
+# WAVE-4.13 (WI-0279): the pages' subject is a ticker a READER can see. The check used to prefer the SMOKE-ZZ fixture
+# because its bars, attribution and contracts were seeded; the visibility rule now hides that fixture from every page, so
+# the subject is the first visible opportunity the list returns, and tools/Seed-RenderFixture.ps1 seeds its evidence there.
+$opportunities = Invoke-Http -Uri "$ApiBaseUrl/api/opportunities?take=1" -Headers $authHeaders
 
 $recorded = if ($opportunities.StatusCode -eq 200) { ($opportunities.Content | ConvertFrom-Json).items } else { @() }
 $recorded = @($recorded) | Where-Object { $_ } | Select-Object -First 1
@@ -252,11 +251,18 @@ if ($null -eq $recorded) {
 $opportunityId = $recorded.opportunityId
 $symbol = $recorded.symbol
 
-# WAVE-3.25 (DEC-150): the workbench route needs a thesis to author and to move, so the fixture is given one when the store
-# has none. It is created once and never changed here — the check authors nothing else.
+# WAVE-3.25 (DEC-150): the workbench route needs a thesis to author and to move, so the subject is given one when the store
+# has none — and given the assumption the evidence control needs when its thesis carries none (WI-0279: every tracked
+# ticker owns an empty thesis from onboarding, so "no thesis" was never the case for a visible subject).
 if ($canAuthorThesis) {
     $fixtureThesis = Invoke-Http -Uri "$ApiBaseUrl/api/thesis/$opportunityId" -Headers $authHeaders
-    if ($fixtureThesis.StatusCode -eq 404) {
+    $fixtureAssumptions = if ($fixtureThesis.StatusCode -eq 200) {
+        @((($fixtureThesis.Content | ConvertFrom-Json).assumptions) | Where-Object { $_ })
+    } else {
+        @()
+    }
+
+    if ($fixtureThesis.StatusCode -eq 404 -or $fixtureAssumptions.Count -eq 0) {
         $fixtureBody = @{
             opportunityId       = $opportunityId
             thesisStatement     = 'The render fixture thesis: stated so the workbench has something to author and to move.'

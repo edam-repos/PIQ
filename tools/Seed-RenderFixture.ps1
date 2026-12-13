@@ -21,7 +21,7 @@
     The system-of-record container of the hosted group. Default `piq-hosted-sor`.
 
 .PARAMETER Symbol
-    The fixture opportunity to attach the rows to. Default `SMOKE-ZZ`, the deployment check's own fixture.
+    The fixture opportunity to attach the rows to. Default `AAPL`, the first ticker the hosted group's list returns and therefore the subject tools/Invoke-ClientRenderCheck.ps1 drives its pages from (WI-0279).
 
 .EXAMPLE
     pwsh -File tools/Seed-RenderFixture.ps1
@@ -29,7 +29,7 @@
 [CmdletBinding()]
 param(
     [string] $SorContainer = 'piq-hosted-sor',
-    [string] $Symbol = 'SMOKE-ZZ',
+    [string] $Symbol = 'AAPL',
     [string] $RepoRoot = (Split-Path -Parent $PSScriptRoot)
 )
 
