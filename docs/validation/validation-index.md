@@ -4242,3 +4242,16 @@ assets** — the `20-F`/`ifrs-full` widening proved on the real record. The four
   which the seeded payloads cannot express.
 * **`UNKNOWN`'s 60 search documents and 8 artifacts are gone with it** — the purge is the destructive act `DEC-153`
   authorizes, and it was performed on the disposable hosted store.
+
+---
+
+### Result of the gate run (2026-12-13, image `3.3.77`)
+
+| Gate | Result |
+| :--- | :--- |
+| `tools/Build-PiqImage.ps1 -Tag piq/webapi:3.3.77` | id `sha256:ef6458b3…`, **158 482 735 B** |
+| `tools/Invoke-HostedSmokeTest.ps1` | **14/14 claims**, including `?symbol=SMOKE-ZZ&includeHidden=true` → `items=1` |
+| `tools/Invoke-ClientRenderCheck.ps1 -Identity admin` | **20 routes / 118 assertions, 8 routes failed** — every failure is an assertion that expects `SMOKE-ZZ` on a *page* (list, detail, dashboard, workbench, archive, restore). Exit **1** |
+
+The render failures are the rule working: a hidden row cannot appear on a page, and `includeHidden` is an API flag. The
+gate's subject must move to a visible ticker (`WI-0279`), and until it does, `WAVE-4.13` cannot close.

@@ -4587,6 +4587,7 @@ ingestion boundary stops minting another. **No client-side filter, no toggle, no
 | `WI-0265` | `P2` | The visibility predicate: one rule, every read that lists or addresses an opportunity | `DONE` |
 | `WI-0266` | `P2` | The gates opt in, and no reader ever does | `DONE` |
 | `WI-0267` | `P2` | The junk row leaves, and the boundary stops minting one | `DONE` |
+| `WI-0279` | `P2` | The render check's subject is a visible ticker, not the fixture | `PROPOSED` |
 
 ### `WI-0265` — The visibility predicate: one rule, every read that lists or addresses an opportunity
 
@@ -4619,10 +4620,26 @@ ingestion boundary stops minting another. **No client-side filter, no toggle, no
 * *Acceptance Criteria*: without the flag both the list and the by-id route hide the fixture; with it they answer as
   before; both tools pass it and keep their claims; no page, panel or export passes it.
 * *Status*: `DONE` (2026-12-13)
-* *Evidence*: `includeHidden` on the list and on the detail route (`WI-0265`);
-  `tools/Invoke-HostedSmokeTest.ps1` and `tools/Invoke-ClientRenderCheck.ps1` pass it on every fixture read. **Their
-  claims were not re-run**: the smoke test reads the hosted image, which is the previous build, and the render check needs
-  the served bundle — both are the next session's first move after the image is rebuilt, and the handoff says so.
+* *Evidence*: `includeHidden` on the list and on the detail route; both tools pass it on every fixture read. Image
+  **`piq/webapi:3.3.77`** built, the hosted API recreated on it, and the smoke test held **14/14 claims** — including
+  `GET /api/opportunities?symbol=SMOKE-ZZ&includeHidden=true` → `items=1`, which is the opt-in working end to end.
+* *The render gate failed, and not on the product*: **8 of 20 routes** failed every assertion that expects `SMOKE-ZZ` on a
+  **page** — the list holding it, the detail page naming it, the dashboard and workbench routes built from its id, the
+  archive and restore actions on its row. The UI hides it by design; `includeHidden` is an API flag and cannot make a
+  hidden row appear on a page. The tool's subject must move to a **visible** ticker and its seeded evidence with it
+  (`WI-0279`).
+
+### `WI-0279` — The render check's subject is a visible ticker, not the fixture
+
+* *Description*: the render gate drives every data page from the platform fixture's identifier, because `WAVE-3.11` needed a
+  row whose bars, attribution and contracts were seeded. `WI-0265` hides that row from every reader, and `includeHidden` is
+  an API flag that cannot change what a page renders, so **8 of 20 routes** now fail on the fixture's absence rather than on
+  a defect.
+* *Acceptance Criteria*: `tools/Seed-RenderFixture.ps1` seeds its bars, attribution and contracts onto a **visible** tracked
+  ticker; `tools/Invoke-ClientRenderCheck.ps1` drives the detail, dashboard, workbench, archive and restore routes from that
+  subject's identifier and asserts its symbol, not `SMOKE-ZZ`; the gate returns to green with its route and assertion counts
+  recorded; no page or export passes `includeHidden`.
+* *Status*: `PROPOSED`
 
 ### `WI-0266` — The gates opt in, and no reader ever does
 
