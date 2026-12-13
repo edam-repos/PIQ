@@ -74,25 +74,31 @@ public sealed class ValuationInputService : IValuationInputService
     private readonly IOpportunityQueryService _opportunities;
     private readonly IFinancialPerformanceService _financials;
     private readonly IOpportunityBarRepository _bars;
+    private readonly IValuationAssumptionService _assumptions;
     private readonly IConfiguration _configuration;
 
     /// <summary>Creates the service.</summary>
     /// <param name="opportunities">Canonical opportunity reads.</param>
     /// <param name="financials">Recorded statement reads.</param>
     /// <param name="bars">Recorded bar reads.</param>
+    /// <param name="assumptions">The analyst's authored parameters, which name the cohort when they name peers (<c>WI-0261</c>).</param>
+    /// <param name="configuration">Host configuration, which carries an operator's depositary ratios.</param>
     public ValuationInputService(
         IOpportunityQueryService opportunities,
         IFinancialPerformanceService financials,
         IOpportunityBarRepository bars,
+        IValuationAssumptionService assumptions,
         IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(opportunities);
         ArgumentNullException.ThrowIfNull(financials);
         ArgumentNullException.ThrowIfNull(bars);
+        ArgumentNullException.ThrowIfNull(assumptions);
 
         _opportunities = opportunities;
         _financials = financials;
         _bars = bars;
+        _assumptions = assumptions;
         _configuration = configuration;
     }
 
@@ -181,6 +187,19 @@ public sealed class ValuationInputService : IValuationInputService
 
         var sector = opportunity.Summary.Sector;
 
+        // WI-0261: the analyst's authored peers are the cohort when the current assumption set names them, because the
+        // companies a valuation should be compared against are usually not the companies this platform tracks. An explicit
+        // ?peers= list still wins: the caller is naming a cohort for this read, and a query value is not an authored record.
+        if (peers is not { Count: > 0 })
+        {
+            var authored = await _assumptions.GetActiveAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+            if (authored is { Peers.Count: > 0 })
+            {
+                return AuthoredCohort(opportunity.Summary, authored);
+            }
+        }
+
         var candidates = peers is { Count: > 0 }
             ? await NamedPeersAsync(peers, cancellationToken).ConfigureAwait(false)
             : await SectorPeersAsync(sector, cancellationToken).ConfigureAwait(false);
@@ -230,8 +249,66 @@ public sealed class ValuationInputService : IValuationInputService
             rows,
             peMedian,
             psMedian,
+            [],
+            [],
             CohortNote);
     }
+
+    /// <summary>
+    /// The cohort the analyst authored (<c>WI-0261</c>): the named peers with their metric, multiple, source, date and caveat,
+    /// and one median per metric — never a P/FFO multiple averaged with a P/E one.
+    /// </summary>
+    private static ValuationCohortModel AuthoredCohort(OpportunitySummaryModel subject, ValuationAssumptionSetModel set)
+    {
+        var references = set.Peers
+            .Where(peer => !string.Equals(peer.Symbol, subject.Symbol, StringComparison.OrdinalIgnoreCase))
+            .Select(peer => new ValuationAuthoredPeerModel(
+                peer.Symbol,
+                peer.Metric,
+                peer.Multiple,
+                peer.Source,
+                peer.AsOf,
+                peer.Caveat))
+            .ToArray();
+
+        var self = references.Length == set.Peers.Count
+            ? string.Empty
+            : $" The subject '{subject.Symbol}' is excluded as its own peer.";
+
+        var medians = references
+            .GroupBy(peer => peer.Metric, StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => PeerMultipleCalculator.Median(
+                group.Key,
+                group.Select(peer => (decimal?)peer.Multiple).ToArray()))
+            .ToArray();
+
+        return new ValuationCohortModel(
+            subject.OpportunityId,
+            subject.Symbol,
+            subject.Sector,
+            $"Cohort authored by the analyst in assumption set version {set.Version} ({set.Author}, " +
+            $"{set.AuthoredAt:yyyy-MM-dd}): {references.Length} named peer reference(s). The tracked cohort was not used, " +
+            $"because the companies a valuation is compared against are usually not the ones this platform tracks." +
+            self,
+            [],
+            NotRead("P/E"),
+            NotRead("P/S"),
+            references,
+            medians,
+            CohortNote);
+    }
+
+    private static PeerMultipleMedian NotRead(string measure) =>
+        new(
+            measure,
+            false,
+            null,
+            0,
+            0,
+            null,
+            null,
+            "The tracked cohort was not read: the opportunity's current assumption set names its own peers, and those are the cohort (WI-0261).");
 
     private async Task<List<OpportunitySummaryModel>> SectorPeersAsync(string sector, CancellationToken cancellationToken)
     {

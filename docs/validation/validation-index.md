@@ -4439,3 +4439,44 @@ an administrator cannot distinguish "the gate works" from "the states never load
   composable — the inconsistency named in the previous record is closed.
 * Both panels are `Visible` on the hosted store, promoted and restored through the registry with a recorded author and
   reason (`Development Administrator`).
+
+---
+
+## WAVE-4.3 · Work Items `WI-0243`, `WI-0244`, `WI-0261` (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.3` — opened on its own kickoff (`docs/handoff/Wave-4-3-Kickoff.md`), the wave that gates the
+whole valuation chain. *Tier*: `Significant` (a new recorded aggregate and a migration). *Decision*: `DEC-179`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The migration count the kickoff carried was **one ahead** | before this wave `dotnet ef migrations list --no-build` printed **12** migrations with no pending marker and `__EFMigrationsHistory` held **12** rows; `sys.tables` was **50**. Recorded rather than inherited: the new migration is the **13th**, not the 14th |
+| One aggregate, three tables | migration `20261213202757_WAVE43_ValuationAssumptions`: `ValuationAssumptionSets`, `ValuationScenarios` (unique per set and kind), `ValuationPeerReferences` (unique per set, symbol and metric) |
+| One current set is the database's rule | **filtered unique index** `IX_ValuationAssumptionSets_Opportunity_Current` on `OpportunityId` where `[SupersededAt] IS NULL`, plus unique `IX_ValuationAssumptionSets_Opportunity_Version` on `(OpportunityId, Version)` — a second current row or a reused ordinal is refused by SQL Server, not only by the service |
+| The schema lands on both stores | `dotnet ef database update` → `Applying migration '20261213202757_WAVE43_ValuationAssumptions'` on the host instance (**13** migrations, **53** tables) and on the hosted store (`Server=localhost,1435`, **13 / 53**, latest id `20261213202757_WAVE43_ValuationAssumptions`) |
+| A create writes version 1, a replacement version 2 | live on the hosted store (`AAPL`): `POST` → **201** `version=1` author *Development Portfolio Manager*, fingerprint `68a54ee1…`, 3 scenarios, 3 peers; a second `POST` with a changed margin → **201** `version=2`, `margin=0.25`, `intangibles=125000000`, fingerprint `febfee57…` |
+| The earlier version stays readable, and the version is part of the answer | live: `GET …/assumptions` → `version=2`, **2** versions, `SupersededBy=Development Portfolio Manager`; `GET …/assumptions?version=1` → `version=1`, `margin=0.2`, its original reason. The second probe run wrote v3/v4 and v3 carries **v1's fingerprint**, because the fingerprint names the content and not the version |
+| Every blank parameter is refused naming it | live: a body without `preferredEquity` → **400**, `errors.preferredEquity[0]` = *"A set must state its preferred equity, even if the answer is zero: an absent term and a stated zero are different claims."* Unit: 14 blank-parameter cases, one per parameter path |
+| Probabilities are refused naming the sum | live: **400**, `errors.probabilities[0]` = *"The three probabilities sum to 1.100000, not 1 (the tolerance is 0.000100)."* |
+| A discount rate at or below terminal growth is refused naming both rates | live: **400**, `errors['scenarios[Base].discountRate'][0]` = *"…Base discounts at 0.100000 against a terminal growth of 0.100000, and a terminal value divides by the difference."* |
+| A non-positive horizon and a probability outside (0, 1] have their own reasons | unit theory: horizons **0**, **−3**, **16** answer `horizonYears` with its own sentence; probabilities **0**, **−0.5**, **1.25** answer `scenarios[Bear].probability` with *"above 0 and at most 1"* |
+| The weights are the analyst's and must sum to 1 | unit: 0.4/0.5/0.3 → `methodWeights` naming **1.200000**; the workbook's PSA weighting **0.7/0/0.3** is accepted (a zero weight is a stated number) |
+| The read is `Opportunity.Read`, the write `Thesis.Modify` | live: analyst `GET` **200**, analyst `POST` **403**; integration: anonymous `GET` and `POST` **401**; unknown opportunity **404** on both |
+| No route calls a provider | the routes read and write the system of record only; the live probe ran with the SEC and Yahoo facts untouched, and the cohort read answered from the authored references |
+| The authored peers are the cohort, and the read says so | live (`AAPL` v4): `basis` names *"assumption set version 4 (Development Portfolio Manager, 2026-12-13)"* and *"The tracked cohort was not used"*; 3 authored peers; **P/E median 22.5** over n = 3 (18.00 – 31.25); the WING caveat verbatim; the tracked `pe` answered *not assessable* with *"The tracked cohort was not read…"* |
+| A peer reference must be traceable | unit: no source, no as-of, a non-positive multiple and an unknown metric are each refused at `peers[0].<field>`; a duplicate is refused naming the peer; the symbol is recorded upper-cased and the metric normalised |
+| The client binds the set and its scenarios | `ValuationAssumptionContracts.cs`; **3 unit facts** bind a two-version payload, its three scenarios and its peer caveat, and bind the **named absence** rather than an empty set |
+| Gates | Release **0 warnings / 0 errors**; unit **904 → 952** (45 rules + 3 contract facts); integration **207 → 213**; render **admin 20 routes / 135 assertions**, exit 0; smoke **14 claims**, exit 0; seam **7**; image **`piq/webapi:3.3.86`** (id `sha256:4e55272e…`, **158 640 228 B**), which the hosted group runs (`compose.hosted.yaml` pinned from 3.3.85 to 3.3.86) |
+
+### Limits
+
+* **No screen binds the set yet.** The routes, the refusals and the client contract exist; the valuation panel is
+  `WAVE-4.7` (`WI-0251`), and the client has no assumption read method because nothing on a page calls it (`DEC-108`'s
+  precedent).
+* **A version's numbers are read one at a time.** `?version=N` serves any recorded version; there is no route that lists
+  every version's numbers in one answer, because nothing has needed one yet — the assessment records the version it used.
+* **The composite does not read the set yet.** `WAVE-4.4` computes the four methods and `WAVE-4.5` composes them; this wave
+  records the inputs and proves their refusals, and claims nothing about a value.
+* **The hosted store now carries real authored sets** (`AAPL` versions 1–4 from the probe) beside the `SMOKE-ZZ` fixture.
+  `docker compose -f compose.hosted.yaml down -v` destroys them; they are evidence, not data.
+* **The depositary ratio remains configuration** (`WI-0278`): an authored ratio is not part of this set, and a set cannot
+  state one.

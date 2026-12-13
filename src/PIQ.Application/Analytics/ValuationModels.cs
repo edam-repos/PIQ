@@ -62,15 +62,38 @@ public sealed record ValuationInputsModel(
     string Note);
 
 /// <summary>
-/// The peer cohort and the medians it supports (<c>WAVE-4.1</c>, PIQ 09 §3.2).
+/// One authored peer reference as the cohort read serves it (<c>WAVE-4.3</c>, <c>WI-0261</c>): the symbol, the metric, the
+/// multiple, where it was read and when, and the caveat the comparison needs — verbatim.
+/// </summary>
+/// <param name="Symbol">The peer's symbol.</param>
+/// <param name="Metric"><c>P/E</c> or <c>P/FFO</c>.</param>
+/// <param name="Multiple">The multiple the analyst recorded.</param>
+/// <param name="Source">Where it was read from.</param>
+/// <param name="AsOf">The date it describes.</param>
+/// <param name="Caveat">The caveat the comparison needs, in the analyst's words.</param>
+public sealed record ValuationAuthoredPeerModel(
+    string Symbol,
+    string Metric,
+    decimal Multiple,
+    string Source,
+    DateTime AsOf,
+    string? Caveat);
+
+/// <summary>
+/// The peer cohort and the medians it supports (<c>WAVE-4.1</c>, PIQ 09 §3.2; authored peers from <c>WAVE-4.3</c>).
 /// </summary>
 /// <param name="OpportunityId">Canonical opportunity identifier.</param>
 /// <param name="Symbol">Ticker the subject is filed under.</param>
 /// <param name="Sector">Recorded sector the cohort was taken over.</param>
-/// <param name="Basis">How the cohort was selected, including who was left out and why.</param>
-/// <param name="Rows">One row per peer, including the peers that could not be measured.</param>
-/// <param name="Pe">The P/E median over the cohort.</param>
-/// <param name="Ps">The P/S median over the cohort.</param>
+/// <param name="Basis">How the cohort was selected — the tracked rows, or the authored set and its version — including who was left out and why.</param>
+/// <param name="Rows">One row per tracked peer, including the peers that could not be measured; empty when the cohort is authored.</param>
+/// <param name="Pe">The P/E median over the tracked cohort.</param>
+/// <param name="Ps">The P/S median over the tracked cohort.</param>
+/// <param name="AuthoredPeers">The authored peer references, when the current assumption set names its own peers.</param>
+/// <param name="AuthoredMedians">
+/// One median per metric the authored references carry, with its count, its range and its reason — so a P/FFO cohort is
+/// never averaged with a P/E one.
+/// </param>
 /// <param name="Note">What a peer median is and is not.</param>
 public sealed record ValuationCohortModel(
     Guid OpportunityId,
@@ -80,4 +103,6 @@ public sealed record ValuationCohortModel(
     IReadOnlyList<PeerMultipleRow> Rows,
     PeerMultipleMedian Pe,
     PeerMultipleMedian Ps,
+    IReadOnlyList<ValuationAuthoredPeerModel> AuthoredPeers,
+    IReadOnlyList<PeerMultipleMedian> AuthoredMedians,
     string Note);

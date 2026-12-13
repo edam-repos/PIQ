@@ -3973,3 +3973,135 @@ reader can scope their work, and nothing here prices or executes anything.
 **Consequences.** Two tables and a migration (`20261213192256_WAVE415_TickerGroups`, applied on the host instance and on the
 hosted store), seven routes under `/api/ticker-groups`, and `ITickerGroupService` behind them. The editor and the reads that
 take a group are `WAVE-4.16` (`WI-0272`, `WI-0273`); until they land, a group is reachable by API only.
+
+### DEC-178 — A panel is a key with a recorded state, and only a promoted panel is shown to everyone
+
+*Date*: 2026-12-13 (`WAVE-4.17`) · *Status*: Accepted (Level-1 direction, human lead — "all shown main panels be uniquely
+and (only for the admin and dev) be shown all the time ... until is promoted by admin or dev as visible"). **Recorded from
+the wave's own closure by the next session**: the decision was taken and executed in `WAVE-4.17`, whose backlog section,
+validation section and history row carry it, but the log entry itself was missed — the number was already in use by the
+record, so it is written here rather than renumbered.
+
+**Context.** Panels appeared on the pages as markup: there was no way to say "this panel is under construction", so a
+half-built panel was either commented out of a page or shown to every reader. The lead asked for a state per panel and a
+gate that only an administrator or developer can lift.
+
+**Decision.**
+
+1. **A panel is a key with a recorded state.** `PanelRegistration` is keyed by the stable panel key
+   (`dashboard.moif-radar`, `opportunities.fill-schedule`, `valuation.board`, …) and holds `State`, `PreviousState`, the
+   principal and instant of the last change, and the reason for it. The states are `Draft`, `Visible` and `Retired`.
+2. **The gate fails closed.** `PiqPanelCatalog.IsRenderable(key, state, isAdmin)` answers `true` only for a `Visible`
+   panel, or for a `Draft` panel read by an administrator or developer; an unknown key and a `Retired` panel resolve to
+   nothing for every reader. A panel absent from the catalog is never rendered by accident.
+3. **Promotion is an audited act, not a deployment.** `GET /api/panels` answers any reader; `POST /api/panels/{key}/state`
+   requires `Administration.Manage` and refuses without a reason (**400**). Nothing is promoted by configuration.
+4. **The pages compose through the gate** (`WI-0284`), so a retired panel leaves the DOM and the gate is proved by
+   falsification rather than by inspection.
+
+**Rationale.** A panel that is visible to everyone before it is finished is a claim the platform cannot support, and a
+panel that can only be hidden by editing markup is a decision made by a build. A recorded state with an author keeps the
+promotion in the audit trail where every other governance act lives.
+
+**Consequences.** One table and a migration (`20261213195106_WAVE417_PanelRegistry`) — the **twelfth** applied; the wave's
+record says "migration 13", one ahead, corrected in `WAVE-4.3`'s validation section — plus `IPanelRegistryService`, two
+routes, `PiqPanelCatalog` and ten unit facts. An administrator cannot prove the gate (a draft looks the same as a promoted
+panel to them), so the gate is proved with a non-administrator identity.
+
+### DEC-179 — The analyst's assumptions are one versioned set of three tables, and a blank parameter is a refusal
+
+*Date*: 2026-12-13 (`WAVE-4.3`) · *Status*: Accepted (Level-1 direction already recorded — `DEC-173` point 2 makes every
+growth rate, discount rate, terminal growth, multiple, probability, margin, preferred-equity figure and intangible
+deduction **authored**; this decision settles the shape they are recorded in and is executed by `WI-0243`…`WI-0261`)
+
+**Context.** The design record's §4 table is blunt: growth, discount rate, terminal growth, peer multiple, probabilities,
+margin of safety and the two document-level terms (preferred equity, intangibles) are **absent by design**, and §5.2 says
+they are *authored evidence* rather than settings — a re-run must reproduce a value from the set it used, and a revision
+must not rewrite history. `WAVE-4.1` and `WAVE-4.2` delivered everything else the methods need: the trailing-twelve-month
+aggregates, the seven balance-sheet facts, market capitalisation, enterprise value and EBITDA. The sample workbook
+(`docs/reference/PIQ-09-Ten-Company-Valuation-Sample.xlsx`) also shows *why* the weights cannot be a platform constant: it
+weights peer/DCF/DDM **0.4/0.4/0.2** for most companies and **0.7/0/0.3** for PSA, because a P/FFO REIT is not valued like
+a software company.
+
+**Decision.**
+
+1. **Three tables, one aggregate.**
+   * `ValuationAssumptionSets` — `AssumptionSetId` (PK), `OpportunityId` (FK to `Opportunities`, cascade), `Version`,
+     `Author`, `AuthoredAt`, `Reason`, `HorizonYears`, `TerminalGrowthRate`, `MarginOfSafety`, `PreferredEquity`,
+     `Intangibles`, `PeerMultipleWeight`, `DiscountedCashFlowWeight`, `DividendDiscountWeight`, `Fingerprint`,
+     `SupersededAt`, `SupersededBy`. Rates and weights are `decimal(18,6)`; the two monetary terms are `decimal(18,4)`.
+   * `ValuationScenarios` — one row per `Bear`, `Base`, `Bull`: `Kind` (stored as its **name**, not its ordinal, `WI-0022`'s
+     rule), `Probability`, `GrowthRate`, `DiscountRate`, `PeerMultiple`, `DividendGrowthRate`
+     (`decimal(18,6)`), unique per set and kind.
+   * `ValuationPeerReferences` — `Symbol` (32), `Metric` (`P/E` or `P/FFO`), `Multiple` (`decimal(18,6)`), `Source` (256),
+     `AsOf` (`date`), `Caveat` (512). The authored peer set of `WI-0261`, versioned with the set it belongs to.
+2. **The version is an ordinal per opportunity, and "active" is derived.** A create writes **version 1**; authoring again
+   writes **version N+1**, stamps the previous row's `SupersededAt`/`SupersededBy` and inserts the new one. A set is never
+   edited and never deleted: the old version stays readable — `GET …/valuation/assumptions?version=N` serves it with the
+   numbers it was authored with, which is what makes a recorded assessment reproducible. **One active set per opportunity
+   is enforced by the database**, not only by the service: a filtered unique index on `OpportunityId` where
+   `SupersededAt IS NULL`, plus a unique `(OpportunityId, Version)` index so an ordinal is never reused. There is no
+   `IsActive` boolean, because a second source of truth for "which set is current" is exactly the sort of thing that
+   drifts.
+3. **Every parameter is required, and a blank is a refusal.** The HTTP contract carries nullable values so that "not
+   stated" is distinguishable from a stated zero; the validator refuses each absent one **naming the parameter**
+   (`scenarios[Base].discountRate`, `methodWeights.peerMultiple`, …). A **zero** remains available *as an authored,
+   visible zero* for preferred equity and intangibles — the document's own §3.5 wording — and a zero method weight means
+   "this method does not count", which is not the same statement as "the analyst did not say".
+   The alternative (require only what a non-zero-weighted method consumes) was weighed and declined: it makes a stored
+   set's meaning depend on a sibling weight, gives two ways to say "not stated", and would put nulls in front of the
+   calculators in `WAVE-4.4`.
+4. **The method weights live on the set, not on a method.** Three weights — `PeerMultipleWeight`,
+   `DiscountedCashFlowWeight`, `DividendDiscountWeight` — because the workbook weights exactly those three and the
+   **asset-based floor is deliberately unweighted**: PIQ 09 §3.4 calls it a liquidation floor, the document's own §4
+   spectrum does not average it in, and a floor averaged with going-concern values would be a fourth opinion pretending
+   to be a fourth measurement. The set records the three; `WAVE-4.4` reports the floor **beside** the composite.
+5. **Two tolerances, one number.** A probability set and a weight set both count as summing to one inside
+   `0.0001` — `MoifWeightSet.SumTolerance`'s value, reused rather than invented twice, because two "sums to one" rules
+   that differ by a hair is how a set validates in one place and refuses in another.
+6. **The refusals, in a fixed order, each with its own reason and its own parameter.**
+   1. a write with no reason → `reason` (every version records why it exists; the reason is not part of the content
+      fingerprint, because two versions with the same numbers are the same numbers whatever the prose says);
+   2. a missing scenario kind → `scenarios`, naming the kind that is absent, and a duplicated one → `scenarios`;
+   3. any blank parameter → the parameter's own path (`scenarios[Base].discountRate`, `methodWeights.peerMultiple`, …);
+   4. a horizon that is not positive, or above the document's 15-year band → `horizonYears`;
+   5. a probability outside `(0, 1]` → that scenario's `probability`;
+   6. probabilities that do not sum to one → `probabilities`, **naming the sum** (and the tolerance);
+   7. a discount rate not **strictly** above the set's terminal growth → that scenario's `discountRate`, naming both
+      rates (the terminal value divides by `r − g_term`, so `r = g_term` has no finite value and `r < g_term` has a
+      negative one);
+   8. a weight outside `[0, 1]`, or weights that do not sum to one → `methodWeights`, **naming the sum**;
+   9. a margin of safety outside `[0, 1)` → `marginOfSafety` (a margin of 1 makes the maximum price zero, and above it the
+      price would be negative);
+   10. a peer reference with no source, no as-of date, a non-positive multiple, or a metric that is neither `P/E` nor
+       `P/FFO` → that reference's own path (`peers[0].source`, …), and a peer named twice → `peers`. A peer's symbol is
+       recorded **upper-cased**, and its metric normalised to `P/E` or `P/FFO`: two spellings of one peer are one peer, and
+       the cohort's "the subject is never its own peer" rule compares symbols.
+7. **Capabilities: `Thesis.Modify` to author, `Opportunity.Read` to read.** The kickoff floated a `Valuation.Manage`
+   capability "or the capability `D6` settles"; `D6` settles it as **no new capability**, and the split is the thesis's
+   own: the portfolio manager authors the numbers, the analyst runs analytics over them and cannot author them.
+8. **The fingerprint is the content's, not the version's.** SHA-256 over the canonical invariant serialization of the
+   parameters (no clock, no locale, no version number), so two versions carrying identical numbers share a fingerprint
+   while still being two versions — and an assessment records the set **id and version** it used, so the number is
+   attributable either way (`DEC-039`'s posture).
+9. **The authored peer set is part of the set.** A changed peer list is a **new version**, not an edit (`WI-0261`), and
+   the cohort read uses the authored references when a set carries them, saying which basis it used; a reference with no
+   number is excluded from the median's count, never counted as zero.
+10. **Nothing here values anything.** No route computes a value, no field is named `target`, `rating` or `recommendation`,
+    and no provider is called. This wave records the analyst's numbers and the arithmetic that will use them is
+    `WAVE-4.4`'s.
+
+**Rationale.** The platform's whole claim in Stage 4 is that a valuation is arithmetic over inputs whose owner is named.
+That claim needs three properties at once: the numbers must be **complete** (a blank is a refusal, never a zero), the
+**version must be in the answer** (or a recorded value cannot be audited), and the **weights must be the analyst's** (or
+the composite silently encodes a house view the platform never stated). The `MoifWeightSet` posture (`DEC-115`) already
+proves the shape works for a contract that changes rarely; this is the same shape with an author, a reason and a
+supersession record, because an assumption set changes often and every change is an opinion someone will be asked about.
+
+**Consequences.** A **thirteenth** migration (`WAVE43_ValuationAssumptions`) — the store held **12** applied
+(`__EFMigrationsHistory`, 50 tables), not the 13 the kickoff inherited, so the new one is the 13th and both counts are
+recorded with the commands that produced them. `ValuationAssumptionRules` in `src/PIQ.Domain/Analytics/` is the pure
+validator (so the API, the service and the tests cannot disagree about what a valid set is), `IValuationAssumptionService`
+persists what it accepted, two routes serve it, and `WAVE-4.5`'s composite gains the inputs it has been missing. Nothing is
+deleted and nothing is recomputed: a superseded set is readable for ever, and the assessment that names it stays
+reproducible.

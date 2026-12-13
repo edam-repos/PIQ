@@ -8,15 +8,15 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-4-Wave-4.17` |
-| **Wave range covered** | `WAVE-4.17` — opened on the lead's "all shown main panels be uniquely and (only for the admin and dev) be shown all the time ... until is promoted by admin or dev as visible": the panel registry and its gate |
-| **Work-item range** | `WI-0274`, `WI-0275`, `WI-0284` (delivered, proved by falsification). **Next**: `WAVE-4.3` in a **new session** — `WI-0243` (the authored, versioned assumption set), kickoff at `docs/handoff/Wave-4-3-Kickoff.md`. Not started here: it is `Significant` and this session's budget could not carry it |
-| **Wave status** | **`DONE`** — the panel registry is complete and proved by falsification: a retired panel leaves the DOM and the gate fails, and it passes again once promoted. Release **0/0** · unit **904** · integration **207** · render **admin 20/135**, `pm` 19/129, `analyst` 18/100 · smoke **14** · seam **7** · image **`piq/webapi:3.3.85`** |
-| **Last updated** | 2026-12-12 |
-| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section; (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-175` is current); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers; (6) the newest closure record `docs/handoff/Wave-3-55.md`; (7) the code: `src/PIQ.WebAPI/Endpoints/`, `src/PIQ.Application/`, `src/PIQ.Domain/`, `src/PIQ.Client.Wasm/Pages/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100 (Settings → About shows the bundle build). **Current numbers:** Release **0/0** · unit **850** · integration **198** · render **admin 20/132**, `pm` 19/126, `analyst` 18/97 (not re-run: no page markup changed) · smoke **14 claims** (not re-run) · seam **7** · image `piq/webapi:3.3.77` · **84 of 99 waves `DONE`**, **211 work items delivered**, `Stage 4` **3 of 18** waves, **11 of 41** items, 2 in progress |
-| **Completed in this session** | **The derived quantities, the backfill, the IFRS names and the ADR ratio** (`WI-0242`, `WI-0276`, `WI-0277`, `WI-0278`): market capitalisation, enterprise value, EBITDA and per-share derived with the component named when one is missing; a redelivery now re-applies the canonical row (`DEC-176`); the reader learned the four IFRS names, the **traded-currency rule** and the **cover-page share count**; and a depositary ratio divides a common-share count before it meets an ADR price. Live: `AMZN` EV **2 852 757 M**; `TSM` shares **5 186 504 904**, market capitalisation **1 716 577 528 143**, EV **1 654 487 028 143** · unit **870 → 876**, integration **201 / 0** |
-| **Next work item** | **`WI-0242`** (carried out of `WAVE-4.2`, entry of `WAVE-4.4`) — EV, EBITDA and the per-share conversion. It is now unblocked: a `POST …/refresh` on a tracked ticker fills the seven new columns, and the derivation can be proved against real values. Then `WI-0265` (`WAVE-4.13`, visibility) and `WI-0257` (`WAVE-4.9`, the Cup and Handle) |
-| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **opened** 2026-12-12 (`DEC-173`), `WAVE-4.1` and `WAVE-4.2` delivered, fifteen waves `PROPOSED` (`WAVE-4.3`…`WAVE-4.17`), including the presentation track the lead asked for after reviewing `docs/reference/PIQ-09-Ten-Company-Valuation-Sample.xlsx` (`WAVE-4.11` the board, `WAVE-4.12` the workbook). **Source revised 2026-12-12**: §3.5 *Pattern-Based Analytics (Cup and Handle)* added, matrix and workflow Step 5 rewritten, and `DEC-175` admits the pattern as a recorded geometry (`WAVE-4.9`, `WAVE-4.10`). Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
+| **Session** | `Session: Stage-4-Wave-4.3` |
+| **Wave range covered** | `WAVE-4.3` — single wave: the authored assumption set, its routes and the authored peer cohort. It is the gate on the valuation chain: until it landed, every method had its inputs except the ones only the analyst can give |
+| **Work-item range** | `WI-0243`, `WI-0244`, `WI-0261` (delivered). **Next**: `Session: Stage-4-Wave-4.4` in a **new session** — `WI-0245` (DCF and the measured sensitivity grid), kickoff at `docs/handoff/Wave-4-4-Kickoff.md` |
+| **Wave status** | **`DONE`** — the analyst's parameters are a recorded, versioned set: three tables, migration **13** on both stores (**53** tables), one current set per opportunity enforced by a filtered unique index, a replacement that supersedes and never edits, and every refusal proved as a status and a parameter. Release **0/0** · unit **904 → 952** · integration **207 → 213** · render **admin 20/135** · smoke **14** · seam **7** · image **`piq/webapi:3.3.86`** |
+| **Last updated** | 2026-12-13 |
+| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.3`); (3) `docs/handoff/handoff-history.md` — one row per session, newest last; (4) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-179` is current, `DEC-178` was written from `WAVE-4.17`'s record); (5) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.3` is the newest); (6) the newest closure record `docs/handoff/Wave-4-3.md`; (7) the code: `src/PIQ.WebAPI/Endpoints/`, `src/PIQ.Application/`, `src/PIQ.Domain/`, `src/PIQ.Client.Wasm/Pages/`; (8) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100 (Settings → About shows the bundle build). **Current numbers:** Release **0/0** · unit **952** · integration **213** · render **admin 20/135**, `pm` 19/129, `analyst` 18/100 (not re-run: no page markup changed) · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.86` · **88 of 99 waves `DONE`**, **202 of 272 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **7 of 18** waves |
+| **Completed in this session** | **The authored assumption set** (`WI-0243`, `WI-0244`, `WI-0261`, `DEC-179`): `ValuationAssumptionSet` + `ValuationScenario` + `ValuationPeerReference`, a **pure** validator (`ValuationAssumptionRules`) shared by the API, the service and the tests, migration `20261213202757_WAVE43_ValuationAssumptions`, `GET`/`POST /api/opportunities/{id}/valuation/assumptions` under `Opportunity.Read`/`Thesis.Modify`, and an authored peer cohort the cohort read now prefers and names. Live on the hosted store: `AAPL` v1 → v2 (**201** each), v1 still readable by number, the probability sum refused naming **1.100000**, a blank parameter refused naming it, `r ≤ g_term` naming both rates, analyst **403**, and the cohort basis naming *assumption set version 4* with a **P/E median 22.5** over n = 3 · unit **904 → 952**, integration **207 → 213**, migration **12 → 13** |
+| **Next work item** | **`WI-0245`** — DCF and the sensitivity grid the document only claims (entry of `WAVE-4.4`). It is unblocked: a set exists to compute with, and the four methods read nothing the platform has to invent. Then `WI-0246` (the multiples over the authored cohort) and `WI-0247` (DDM and the asset floor, the item that may split into `WAVE-4.4-Refinement`) |
+| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3` and the `WAVE-4.17`/`4.13`/`4.15` presentation waves are `DONE`. `WAVE-4.4` is next, then `WAVE-4.5` (the recorded assessment) — the composite is unblocked because a set now exists. Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
 
 ---
 
@@ -208,7 +208,7 @@ src/PIQ.AgentEngine/     Model/ · Channels/ · Audit/ · Guardrails/ · Roles/ 
                          Bus/ (IAgentMessageBus, AgentBusOptions, AgentMessageLedger, InProcessAgentMessageBus,
                                AgentBusTurnPump) · Collaboration/ · AddPiqAgentEngine
 src/PIQ.Messaging.RabbitMq/  MassTransit 8.5.7 + MassTransit.RabbitMQ 8.5.7 (DEC-096)
-src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, 23 entity configurations, 9 migrations;
+src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, the entity configurations, 13 migrations;
                          Repositories/) · Search/ · Catalog/ · Configuration/ (DotEnvFile, EnvironmentPlaceholders,
                          SqlServerDbContextDesignTimeFactory) · Connectors/
 src/PIQ.Application/     AddPiqApplication · Opportunities/ (query, onboarding, archive/restore — DEC-146) · Financials/ · Thesis/ ·
@@ -222,7 +222,7 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
                          PiqTraceStorage, PiqTracePreference, PiqChartTheme) · wwwroot/js (theme, trace level, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     773 tests      tests/PIQ.IntegrationTests/ 170 tests
+tests/PIQ.UnitTests/     952 tests      tests/PIQ.IntegrationTests/ 213 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
@@ -232,7 +232,7 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
                          Wave-3-36-Kickoff.md (the seed after it — purge, unauthorized) ·
                          UI-Session-2-Kickoff.md (the broader UI track) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-150)
+                         decisions-log (DEC-001 … DEC-179)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
@@ -396,8 +396,37 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
 - **The system of record was empty during the host checks.** The integration suite seeds and cleans its own data; the
   hosted store holds only the `SMOKE-ZZ` fixture between runs.
 - **A local API run needs the Event Log provider filtered out** (see §2): sandbox constraint, not a product defect.
+- **The valuation assumptions are authored, versioned and compute nothing yet** (`DEC-179`). A set records the analyst's own
+  numbers — horizon, terminal growth, margin, preferred equity, intangibles, three method weights, three scenarios and the
+  authored peers — with the author, the reason and the instant, and a replacement **supersedes** rather than edits: the old
+  version stays readable for ever and `?version=N` serves it. "Current" is not a flag somebody sets; it is `SupersededAt`
+  being null, enforced by a **filtered unique index**, so two current sets cannot exist even if a future caller tries. The
+  **fingerprint names the content**, not the version (two versions with identical numbers share one), and an assessment
+  will record the set id **and** its version so a value is always attributable. Nothing here prices anything: the four
+  methods are `WAVE-4.4` and the composite is `WAVE-4.5`.
+- **The peer cohort can be the analyst's, and the read says so** (`WI-0261`). When the current set names peers, the cohort
+  read serves them — with each reference's source, date and caveat verbatim — and answers the tracked medians as *not
+  read* with the reason, rather than as an empty fact. Medians are **one per metric**: a P/FFO cohort is never averaged with
+  a P/E one. An explicit `?peers=` still overrides, because a query value is a question, not a record.
 
 ## 5. Next Steps
+
+**`WAVE-4.3` made the analyst's numbers a recorded, versioned set** (`WI-0243`, `WI-0244`, `WI-0261`, `DEC-179`). Stage 4's
+blocker was never the arithmetic: it was that every growth rate, discount rate, terminal growth, peer multiple,
+probability, margin, preferred-equity figure and intangible deduction is the analyst's, and the platform may not state one
+of its own (`DEC-173` point 2). A set is now three tables — the set, its three scenarios and its authored peers — with the
+version as an **ordinal that is never reused** and "current" **derived** from `SupersededAt` and enforced by a filtered
+unique index, so a replacement supersedes and never edits and `?version=N` still serves what it replaced. The validator is a
+pure function in `PIQ.Domain`, which is why the API, the service and the tests agree about what a valid set is: a blank is
+refused **naming the parameter**, the probabilities and the weights must each sum to 1 inside one tolerance (`0.0001`,
+shared with `MoifWeightSet`), `r` must be **strictly** above `g_term`, and the peer references must carry a source and a date
+or they are refused. The cohort read now prefers the analyst's peers and **says which basis it used**, with one median per
+metric so a P/FFO cohort is never averaged with a P/E one. Live on `AAPL`: v1 → v2 (**201**), v1 still readable, the sum
+refused naming **1.100000**, a blank refused naming it, `r = g_term` refused naming both rates, analyst **403**, and the
+authored cohort's P/E median **22.5** over n = 3. Evidence: **45 rules + 3 contract unit facts**, **6 integration facts**,
+unit **904 → 952**, integration **207 → 213**, migration **13** on both stores (**53** tables), image
+`piq/webapi:3.3.86`. The kickoff's "migration 13 today" was **one ahead** — both stores held 12 — and the record was
+corrected rather than inherited.
 
 **`WAVE-3.11` turned "the page renders" into a recorded observation.** The lead opened the UI session (`DEC-130`) with
 three items and chose the package-free evidence route (`DEC-131`): `tools/Invoke-ClientRenderCheck.ps1` seeds a real
@@ -625,6 +654,7 @@ anything.
 | `Stage-3-Wave-3.28` | Data — bulk history through the provider already held (`WI-0136`) | **`DONE`** — `DEC-152`; closure `docs/handoff/Wave-3-28.md`; API + page, image `piq/webapi:3.3.35` |
 | `Stage-3-Wave-3.27-Refinement` | Data — the host names its data sources (`WI-0209`) | **`DONE`** — `DEC-151` executed; record `docs/handoff/Wave-3-27-Refinement.md`; API + Settings, image `piq/webapi:3.3.29` |
 | `Stage-3-Wave-3.27` | Data — a tracked ticker can be refreshed (`WI-0206`) | **`DONE`** — `DEC-151`; closure `docs/handoff/Wave-3-27.md`; API + page, image `piq/webapi:3.3.28` |
+| `Stage-4-Wave-4.3` | Valuations — the authored, versioned assumption set and the authored peer cohort (`WI-0243`, `WI-0244`, `WI-0261`) | **`DONE`** — `DEC-179`; closure `docs/handoff/Wave-4-3.md`; migration **13** on both stores, image `piq/webapi:3.3.86` |
 | next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-36-Kickoff.md` |
 
 Carry-over candidates, unchanged and still `PROPOSED` (none in this session's scope): `WI-0158` (the cloud arm),
@@ -681,6 +711,17 @@ write path), `WI-0113` (a catalog read), `WI-0115` (the memory narrative), `WI-0
 | Hangfire's serializer is Newtonsoft, pinned at 13.0.4 (`DEC-019`) | Dropping the pin reintroduces `NU1903` | The pin carries a comment naming the decision |
 
 ## 7. Discovered Items Logged, Not Executed
+
+**`WAVE-4.3` logged no new work item**, and it repaired five documentation defects rather than absorbing work: nine wave
+sections in §6 of the backlog (`WAVE-4.5`…`WAVE-4.12`, `WAVE-4.14`) had inherited `WAVE-4.17`'s "`DONE`" status line from a
+scripted replace; the session-plan row carried a literal `` `n `` and two rows in one; the kickoff's migration count was
+**one ahead** of both stores (12, not 13); §6 still opened with "*Nothing here is in progress … no code, schema or route
+exists*" while seven of its waves were closed; and `WAVE-4.16`'s master-table cell still read `PROPOSED` although its own
+section, its history row and the render evidence record it closed. All five are corrected in place with the correction
+stated, and the history row for `Stage-4-Wave-4.17` is left as written: it names `WI-0284` as next because the row was
+written before that item closed in the same session, and the closure is in the validation index (`## WI-0284`) — a row is
+append-only, so it is noted here rather than rewritten. `DEC-178`, which `WAVE-4.17` used but never wrote into the
+decisions log, is recorded there from the wave's own closure.
 
 `WAVE-3.12` logged **one** discovery and absorbed none of it: **`WI-0182`** — an analyst cannot add an opportunity to
 investigate. There is no route and no screen, and the ingestion job reads the symbols of *existing* opportunities and

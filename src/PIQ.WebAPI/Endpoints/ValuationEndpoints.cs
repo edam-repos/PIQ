@@ -1,4 +1,5 @@
 using PIQ.Application.Analytics;
+using PIQ.Domain.Analytics;
 using PIQ.Domain.Security;
 
 namespace PIQ.WebAPI.Endpoints;
@@ -72,8 +73,71 @@ public static class ValuationEndpoints
                 "count, its exclusions and its range. Below three assessable peers the median is absent with its reason, " +
                 "never a two-peer 'median'. The subject is never its own peer. Requires the Opportunity.Read capability.");
 
+        valuation.MapGet("/assumptions", async (
+                Guid opportunityId,
+                int? version,
+                IValuationAssumptionService service,
+                CancellationToken cancellationToken) =>
+            {
+                var model = await service.GetAsync(opportunityId, version, cancellationToken).ConfigureAwait(false);
+                return model is null ? OpportunityNotFound(opportunityId) : Results.Ok(model);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("GetValuationAssumptions")
+            .WithSummary(
+                "Reads the analyst's authored parameters for one opportunity — the current version of the set (horizon, " +
+                "terminal growth, margin of safety, preferred equity, intangibles, the three method weights, the three " +
+                "scenarios and the authored peer references) and every version's audit line — or the named absence when " +
+                "none is recorded. 'version' serves that version instead of the current one, so a superseded set stays " +
+                "readable. The platform states none of these numbers itself. Requires the Opportunity.Read capability.");
+
+        valuation.MapPost("/assumptions", async (
+                Guid opportunityId,
+                ValuationAssumptionDraft? draft,
+                HttpContext http,
+                IValuationAssumptionService service,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service
+                    .AuthorAsync(opportunityId, draft, Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.StatusCode switch
+                {
+                    201 => Results.Json(result.Set, statusCode: StatusCodes.Status201Created),
+                    400 => Refused(result),
+                    404 => OpportunityNotFound(opportunityId),
+                    _ => Results.Problem(
+                        title: "The version was not recorded",
+                        detail: result.Problem,
+                        statusCode: result.StatusCode),
+                };
+            })
+            .RequireAuthorization(PiqCapabilities.ThesisModify)
+            .WithName("AuthorValuationAssumptions")
+            .WithSummary(
+                "Authors the next version of the analyst's parameters. A first write records version 1; a later one " +
+                "records version N+1 and supersedes the current version, which stays readable. Every parameter is " +
+                "required and a blank one is refused with 400 naming it; the three probabilities must sum to 1 and so " +
+                "must the three method weights (400 naming the sum); a horizon that is not positive, a discount rate not " +
+                "strictly above the terminal growth rate and a probability outside (0, 1] each answer with their own " +
+                "reason; the version records the principal and the reason. Requires the Thesis.Modify capability.");
+
         return app;
     }
+
+    private static IResult Refused(ValuationAssumptionResult result) =>
+        Results.ValidationProblem(
+            result.Refusals
+                .GroupBy(refusal => refusal.Parameter, StringComparer.Ordinal)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(refusal => refusal.Reason).ToArray(),
+                    StringComparer.Ordinal),
+            detail: result.Problem,
+            statusCode: StatusCodes.Status400BadRequest);
+
+    private static string Actor(HttpContext http) => http.User.ToSecurityPrincipal().Name;
 
     private static IResult OpportunityNotFound(Guid opportunityId) =>
         Results.Problem(

@@ -1428,6 +1428,172 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.ToTable("UserNotifications", (string)null);
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationAssumptionSet", b =>
+                {
+                    b.Property<Guid>("AssumptionSetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTimeOffset>("AuthoredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("DiscountedCashFlowWeight")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal>("DividendDiscountWeight")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("HorizonYears")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Intangibles")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("MarginOfSafety")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("PeerMultipleWeight")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal>("PreferredEquity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset?>("SupersededAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SupersededBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<decimal>("TerminalGrowthRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("AssumptionSetId");
+
+                    b.HasIndex("OpportunityId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ValuationAssumptionSets_Opportunity_Current")
+                        .HasFilter("[SupersededAt] IS NULL");
+
+                    b.HasIndex("OpportunityId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ValuationAssumptionSets_Opportunity_Version");
+
+                    b.ToTable("ValuationAssumptionSets", (string)null);
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationPeerReference", b =>
+                {
+                    b.Property<Guid>("PeerReferenceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AsOf")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("AssumptionSetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Caveat")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("Metric")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<decimal>("Multiple")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("PeerReferenceId");
+
+                    b.HasIndex("AssumptionSetId", "Symbol", "Metric")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ValuationPeerReferences_Set_Symbol_Metric");
+
+                    b.ToTable("ValuationPeerReferences", (string)null);
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationScenario", b =>
+                {
+                    b.Property<Guid>("ValuationScenarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssumptionSetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DiscountRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal>("DividendGrowthRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal>("GrowthRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<decimal>("PeerMultiple")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal>("Probability")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.HasKey("ValuationScenarioId");
+
+                    b.HasIndex("AssumptionSetId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ValuationScenarios_Set_Kind");
+
+                    b.ToTable("ValuationScenarios", (string)null);
+                });
+
             modelBuilder.Entity("PIQ.Domain.Connectors.ConnectorIngestionRecord", b =>
                 {
                     b.HasOne("PIQ.Domain.Connectors.ConnectorIngestionRun", null)
@@ -2158,6 +2324,33 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationAssumptionSet", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationPeerReference", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.ValuationAssumptionSet", null)
+                        .WithMany("Peers")
+                        .HasForeignKey("AssumptionSetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationScenario", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.ValuationAssumptionSet", null)
+                        .WithMany("Scenarios")
+                        .HasForeignKey("AssumptionSetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.OpportunityItem", b =>
                 {
                     b.Navigation("ConsensusHistory");
@@ -2185,6 +2378,13 @@ namespace PIQ.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("PIQ.Domain.Models.TickerGroup", b =>
                 {
                     b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationAssumptionSet", b =>
+                {
+                    b.Navigation("Peers");
+
+                    b.Navigation("Scenarios");
                 });
 #pragma warning restore 612, 618
         }

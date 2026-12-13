@@ -27,6 +27,15 @@ public class SqlServerDbContext : DbContext
     /// <summary>Each main panel's recorded state (WAVE-4.17, WI-0274).</summary>
     public DbSet<PanelRegistration> PanelRegistrations => Set<PanelRegistration>();
 
+    /// <summary>The analyst's authored valuation parameters, one row per version (WAVE-4.3, WI-0243).</summary>
+    public DbSet<ValuationAssumptionSet> ValuationAssumptionSets => Set<ValuationAssumptionSet>();
+
+    /// <summary>The authored Bear, Base and Bull scenarios of those sets.</summary>
+    public DbSet<ValuationScenario> ValuationScenarios => Set<ValuationScenario>();
+
+    /// <summary>The authored peer references of those sets (WI-0261).</summary>
+    public DbSet<ValuationPeerReference> ValuationPeerReferences => Set<ValuationPeerReference>();
+
     /// <summary>The membership of tracked tickers in those groups.</summary>
     public DbSet<TickerGroupMember> TickerGroupMembers => Set<TickerGroupMember>();
 
