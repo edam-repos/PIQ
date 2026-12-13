@@ -88,54 +88,24 @@ else
 
 @if (result is { IsSuccess: true, Value: { } page } && page.Items.Count > 0)
 {
-    @* WAVE-3.54 (WI-0237): the tier's calls are a shared resource; the schedule spends them across the tracked tickers in need order,
-       and it is readable before the run. Running it is an administrator act. *@
+    @* WAVE-4.14 (the lead, 2026-12-13): the schedule belongs in a MODAL, not in the page's working area. It was a panel
+       above the tabulation carrying a flat list of tickers — the same symbols the table already shows, one decision word
+       each, which is why it read as noise. The entry point is one button; the modal holds the budget, the counts and the
+       entries that can be acted on. Excluded rows are COUNTED, not listed: a row that is not a security is not something
+       to act on, and naming it here is the confusion the visibility rule exists to remove. *@
     @if (schedule is { } plan)
     {
-        <section class="piq-fill-schedule" data-action="fill-schedule" data-piq-schedule-planned="@plan.PlannedCost">
-            <p class="piq-muted">
-                <strong>Tier-aware fill schedule</strong> · @plan.PlannedCost call(s) planned ·
-                @plan.BudgetRemaining remaining (renews
-                @plan.RenewsAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture)) ·
-                @plan.Entries.Count(entry => entry.Decision == "Run") runnable of @plan.Entries.Count
-            </p>
-
-            @if (CanManageSchedule)
-            {
-                <p class="piq-actions">
-                    <button type="button"
-                            class="piq-button"
-                            data-action="run-fill-schedule"
-                            disabled="@runningSchedule"
-                            @onclick="RunScheduleAsync">
-                        @(runningSchedule ? "Running the schedule…" : "Run the fill schedule")
-                    </button>
-                </p>
-            }
-
-            @if (scheduleNote is { Length: > 0 } note)
-            {
-                <p class="piq-muted piq-refresh-note">@note</p>
-            }
-
-            <ul class="piq-fill-plan-steps">
-                @foreach (var entry in plan.Entries.Take(10))
-                {
-                    <li>
-                        <span class="piq-fill-plan-name">@entry.Symbol</span>
-                        <span class="piq-muted">
-                            @(entry.Decision switch
-                            {
-                                "Run" => entry.Plan.PlannedCost == 0 ? "already current" : $"{entry.Plan.PlannedCost} call(s)",
-                                "Excluded" => "excluded",
-                                _ => "deferred",
-                            })
-                            @(entry.Reason is { Length: > 0 } reason ? $" — {reason}" : string.Empty)
-                        </span>
-                    </li>
-                }
-            </ul>
-        </section>
+        <p class="piq-actions">
+            <button type="button"
+                    class="piq-button"
+                    data-action="fill-schedule"
+                    data-piq-schedule-planned="@plan.PlannedCost"
+                    title="The tier's calls are a shared budget: plan and spend them across the tickers"
+                    @onclick="() => scheduleOpen = true">
+                Fill schedule
+            </button>
+            <span class="piq-muted">@plan.PlannedCost planned · @plan.BudgetRemaining remaining</span>
+        </p>
     }
     <div class="piq-table-wrap">
         <table class="piq-table">
@@ -283,6 +253,88 @@ else
     </section>
 }
 
+@if (scheduleOpen && schedule is { } openPlan)
+{
+    var actionable = openPlan.Entries.Where(entry => entry.Decision != "Excluded").ToArray();
+    var excluded = openPlan.Entries.Count(entry => entry.Decision == "Excluded");
+
+    <div class="piq-modal-backdrop" @onclick="CloseSchedule">
+        <section class="piq-modal"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="fill-schedule-title"
+                 data-action="fill-schedule-dialog"
+                 data-piq-schedule-planned="@openPlan.PlannedCost"
+                 @onclick:stopPropagation="true">
+            <header class="piq-modal-header">
+                <h2 id="fill-schedule-title">Fill schedule</h2>
+                <button type="button" class="piq-button" data-action="fill-schedule-close" @onclick="CloseSchedule" title="Close the fill schedule">Close</button>
+            </header>
+
+            <div class="piq-modal-section">
+                <p class="piq-muted">
+                    The subscription's calls are a shared budget: this plans them across the tracked tickers in need order,
+                    and spends one only on a ticker the plan says can be filled. Reading the plan costs nothing; running it
+                    is an administrator act.
+                </p>
+
+                <dl class="piq-modal-facts">
+                    <dt>Calls planned</dt>
+                    <dd data-piq-schedule-cost>@openPlan.PlannedCost</dd>
+                    <dt>Calls remaining</dt>
+                    <dd>@openPlan.BudgetRemaining (renews @openPlan.RenewsAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture))</dd>
+                    <dt>Runnable</dt>
+                    <dd>@actionable.Count(entry => entry.Decision == "Run") of @openPlan.Entries.Count</dd>
+                </dl>
+
+                @if (actionable.Length > 0)
+                {
+                    <ul class="piq-fill-plan-steps">
+                        @foreach (var entry in actionable)
+                        {
+                            <li data-symbol="@entry.Symbol">
+                                <span class="piq-fill-plan-name">@entry.Symbol</span>
+                                <span class="piq-muted">
+                                    @(entry.Decision == "Run"
+                                        ? entry.Plan.PlannedCost == 0 ? "already current" : $"{entry.Plan.PlannedCost} call(s)"
+                                        : "deferred")
+                                    @(entry.Reason is { Length: > 0 } reason ? $" — {reason}" : string.Empty)
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (excluded > 0)
+                {
+                    <p class="piq-muted" data-piq-schedule-excluded="@excluded">
+                        @excluded row(s) cannot be filled and are counted, not listed: a row that is not a security is not
+                        something to act on.
+                    </p>
+                }
+
+                @if (CanManageSchedule)
+                {
+                    <p class="piq-actions">
+                        <button type="button"
+                                class="piq-button"
+                                data-action="run-fill-schedule"
+                                disabled="@runningSchedule"
+                                @onclick="RunScheduleAsync">
+                            @(runningSchedule ? "Running the schedule…" : "Run the fill schedule")
+                        </button>
+                    </p>
+                }
+
+                @if (scheduleNote is { Length: > 0 } note)
+                {
+                    <p class="piq-muted piq-refresh-note">@note</p>
+                }
+            </div>
+        </section>
+    </div>
+}
+
 @code {
     private PiqResult<OpportunityPage>? result;
     private bool loading;
@@ -323,8 +375,11 @@ else
     private bool CanManageSchedule => Session.Credentials.Can(PiqClientCapabilities.AdministrationManage);
 
     private FillSchedule? schedule;
+
+    private void CloseSchedule() => scheduleOpen = false;
     private string? scheduleNote;
     private bool runningSchedule;
+    private bool scheduleOpen;
 
     private async Task LoadScheduleAsync()
     {
