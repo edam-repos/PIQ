@@ -199,6 +199,8 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.11` | The Valuation Board (`PIQ 09` §4–5) | `EPIC-405`, `EPIC-408` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.13` | Only What Exists | `EPIC-105`, `EPIC-111` | 3 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 | `PROPOSED` |
 
 ---
 
@@ -3809,6 +3811,8 @@ Every wave and every item is `PROPOSED`; no gate has been claimed and no code, s
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `PROPOSED` |
 | `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | One row per tracked ticker — close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — plus the technical context and the entry tiers, in the shape of the sample workbook | `PROPOSED` |
 | `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `PROPOSED` |
+| `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | **One** server-side visibility predicate — a real ticker shape, not the platform fixture, an identity that resolved — applied to every read that lists or addresses an opportunity, so no user-facing surface ever shows a row that is not a useful security | `PROPOSED` |
+| `WAVE-4.14` | `EPIC-111` | The Space Between Controls | One rule for the space between controls that follow one another, applied to every panel and asserted geometrically by the render check — today `.piq-actions` is used twice and defined nowhere, so each cluster inherits whatever gap its parent happens to have | `PROPOSED` |
 
 **Session plan.** One wave, one session, in order; each session opens at the item marked `READY` once the wave before it
 has closed. `WAVE-4.4` is the only three-item wave and may split into `WAVE-4.4-Refinement` for `WI-0247` if its budget
@@ -3829,6 +3833,8 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.10` | `WAVE-4.10` | single wave: the overlay, once the detector serves a geometry |
 | `Session: Stage-4-Wave-4.11` | `WAVE-4.11` | single wave: the cross-company read and the board page that binds it |
 | `Session: Stage-4-Wave-4.12` | `WAVE-4.12` | single wave: the export, and its package question (`D12`) |
+| `Session: Stage-4-Wave-4.13` | `WAVE-4.13` | single wave: one visibility predicate, the gate opt-in and the junk row's removal. **No dependency on the valuation chain** — it can open ahead of it on the lead's word |
+| `Session: Stage-4-Wave-4.14` | `WAVE-4.14` | single wave: the spacing rule, the audit and the geometric assertion |
 
 ---
 
@@ -4432,6 +4438,106 @@ traceable to what the platform served. **No new runtime dependency without sign-
 
 ---
 
+### WAVE-4.13: Only What Exists (`EPIC-105`, `EPIC-111`)
+
+*Session Context*: `Session: Stage-4-Wave-4.13` — opened on the lead's direction (2026-12-13): *"users want to see
+symbols that exist and are useful nothing else, don't ever show those anywhere."* Entry item `WI-0265`, last allocated
+`WI-0264`.
+*Focus*: **one** server-side predicate decides whether an opportunity is a useful security, and every read that lists or
+addresses one obeys it — the list, the fill schedule, the board, the reports and any export. The platform's fixture and
+the junk row leave every user-facing surface; the gates address the fixture explicitly; the junk row is purged and the
+ingestion boundary stops minting another. **No client-side filter, no toggle, no new capability.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0265` | `P2` | The visibility predicate: one rule, every read that lists or addresses an opportunity | `PROPOSED` |
+| `WI-0266` | `P2` | The gates opt in, and no reader ever does | `PROPOSED` |
+| `WI-0267` | `P2` | The junk row leaves, and the boundary stops minting one | `PROPOSED` |
+
+### `WI-0265` — The visibility predicate: one rule, every read that lists or addresses an opportunity
+
+* *Description*: a row is shown when the record can describe it as a real security — a valid ticker shape (no whitespace,
+  not longer than twelve characters), not the platform's fixture prefix, and an identity that resolved an exchange. That
+  is the evidence `WAVE-3.55` already applies to refuse an ineligible fill (`FillStateReader.IneligibleReason`), and it
+  becomes the **visibility** rule in one place, consumed by every read: the list, the fill schedule's entries, the
+  valuation board, the reports, and the export. Hiding only the table would leave the row reachable by link, so the
+  by-id read answers a **named absence** for a hidden row rather than a page.
+* *Acceptance Criteria*: one predicate, one implementation, asserted by a unit fact per clause (symbol shape, fixture
+  prefix, unresolved identity) and a fourth for a *new* ticker whose identity resolved and has no bars yet — which is
+  **visible**; the list read excludes a hidden row and its total count agrees with the page; the schedule, the board and
+  the export never name one; `GET /api/opportunities/{id}` for a hidden row answers **404** with the reason; no read
+  filters in the client (`grep`-able: the client has no symbol list of its own); integration facts for the list, the
+  by-id route and an existing visible ticker to prove nothing legitimate was lost.
+* *Status*: `PROPOSED`
+
+### `WI-0266` — The gates opt in, and no reader ever does
+
+* *Description*: the smoke test reads `SMOKE-ZZ` by symbol and the render check uses it for the chart routes, so the
+  server needs one explicit way for them to ask: `includeFixtures=true` on the list read and on the by-id route. The
+  gates pass it, the runbook records why, and no user-facing surface does — the default is the product's answer.
+* *Acceptance Criteria*: without the flag, `GET /api/opportunities?symbol=SMOKE-ZZ` answers an **empty page** and the
+  by-id route answers **404**; with it, both answer as today; `tools/Invoke-HostedSmokeTest.ps1` and
+  `tools/Invoke-ClientRenderCheck.ps1` pass the flag and keep their existing claims (the smoke claim `items=1 …
+  symbol=SMOKE-ZZ` still holds **with** it); the runbook section that starts the group documents the flag and why the
+  fixture is gate-only; no page, panel or export passes it.
+* *Status*: `PROPOSED`
+
+### `WI-0267` — The junk row leaves, and the boundary stops minting one
+
+* *Description*: `UNKNOWN` is not a security, has no history worth keeping, and no view should ever show it. It is purged
+  through the audited administrator route (`DEC-153`, `WI-0196`) with the ticker typed as the confirmation, and the
+  ingestion boundary stops minting another: a payload that carries no symbol is refused with its reason instead of
+  writing an identity named `UNKNOWN`.
+* *Acceptance Criteria*: the purge reports the row removed and a by-symbol read afterwards finds nothing; the audit
+  statement names the principal and the reason; a symbol-less payload is refused with the reason (unit fact) and writes
+  no row; the store's list holds only useful securities afterwards — proven by the visibility read, not by inspection.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.14: The Space Between Controls (`EPIC-111`)
+
+*Session Context*: `Session: Stage-4-Wave-4.14` — opened on the lead's report (2026-12-13): *"a control that may follow
+another should be separated with some margin… I see some panels with controls that follow this sensible separation with
+easy to read layout but this is not managed all around and it should be."* Entry item `WI-0268`, last allocated
+`WI-0267`.
+*Focus*: one rule for the space between controls that follow one another, applied to every panel, and asserted
+**geometrically** rather than by eye. The audit already found the cause: `.piq-actions` is used in two pages and defined
+in **no** rule, so a cluster inherits whatever `gap` its parent happens to carry — `0.35rem` in one panel, `0.85rem` in
+another, nothing where the buttons are plain inline elements. **No package, no new component.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0268` | `P3` | The rule, and the audit that finds every cluster | `PROPOSED` |
+| `WI-0269` | `P3` | Apply it everywhere, and assert the geometry | `PROPOSED` |
+
+### `WI-0268` — The rule, and the audit that finds every cluster
+
+* *Description*: define the spacing scale the platform already uses elsewhere — the control cluster is a flex row with a
+  stated `gap`, a cluster is separated from the content above it by the panel's own rhythm, and a control that follows a
+  block of text gets that rhythm rather than an inline margin. Then audit every panel and list: which clusters already
+  obey it, which rely on a parent's accidental gap, and which use an ad-hoc `margin-left`/inline style.
+* *Acceptance Criteria*: the rule is written in `app.css` beside the other tokens, with one `.piq-actions` definition
+  (currently used twice and defined nowhere); the audit is recorded as a table — screen, cluster, current gap, verdict —
+  with every ad-hoc inline margin named; nothing is changed by this item.
+* *Status*: `PROPOSED`
+
+### `WI-0269` — Apply it everywhere, and assert the geometry
+
+* *Description*: make every cluster take the rule — the two `piq-actions` rows, the action rows in the detail, thesis,
+  dashboard and workbench panels, the settings dialog and the schedule — and remove the ad-hoc inline margins the audit
+  found. The render check asserts the **measured** gap between two adjacent controls and the distance from the cluster to
+  the content above it, the way it already asserts the collapse toggle's placement (`WAVE-3.42`, `WAVE-3.47`).
+* *Acceptance Criteria*: every audited cluster measures the rule's gap (a tolerance of 1 px) on the asserted routes; a
+  control that follows text measures the block rhythm, not zero; no `style="margin` remains on a control; the render
+  check reports the measured pixels as a number in its assertions; both themes hold, since the rule is spacing and not
+  colour (`DEC-127`).
+* *Status*: `PROPOSED`
+
+---
+
 ## 7. Traceability Matrix & ID Reference
 
 ```
@@ -4518,7 +4624,9 @@ Business Goal (IIM Platform)
       ├── WAVE-4.9: The Cup and the Handle (`DEC-175` -> WI-0257..WI-0259)
       ├── WAVE-4.10: The Pattern on the Chart (EPIC-407 -> WI-0260)
       ├── WAVE-4.11: The Valuation Board (EPIC-405, EPIC-408 -> WI-0262, WI-0263)
-      └── WAVE-4.12: The Workbook (EPIC-408 -> WI-0264)
+      ├── WAVE-4.12: The Workbook (EPIC-408 -> WI-0264)
+      ├── WAVE-4.13: Only What Exists (EPIC-105, EPIC-111 -> WI-0265..WI-0267)
+      └── WAVE-4.14: The Space Between Controls (EPIC-111 -> WI-0268, WI-0269)
 ```
 
 ---

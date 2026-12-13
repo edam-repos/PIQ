@@ -4,7 +4,7 @@
 sessions — approve the migration too"), recorded as `DEC-173` and `DEC-174`; **`WAVE-4.1` is `DONE`** (closure:
 `docs/handoff/Wave-4-1.md`), and `WAVE-4.2` opens at `WI-0241` (`READY`).
 **Source**: `docs/overview/PIQ 09 Ticker Price Calculation Methods.docx` · **Design**: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`
-**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.12` · item range `WI-0239` … `WI-0264` (26 items, 2 of them
+**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.14` · item range `WI-0239` … `WI-0269` (31 items, 2 of them
 carried)
 **Updated 2026-12-12** for the PIQ 09 revision: §3.5 *Pattern-Based Analytics (Cup and Handle)* is added, matrix and
 workflow Step 5 are rewritten, and `DEC-175` admits the pattern as a recorded geometry (`WAVE-4.9`/`WAVE-4.10`).
@@ -56,6 +56,8 @@ silently resolved.
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | `WI-0260` | S | the geometry is drawn over the bars it was measured on, and nothing is drawn when it is not a pattern |
 | `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | `WI-0262`, `WI-0263` | L | one row per tracked ticker carries the whole decision — composite, margin, maximum entry, required price change — with the technical context and the tiers beneath it |
 | `WAVE-4.12` | `EPIC-408` | The Workbook | `WI-0264` | M | the recorded assessment in the sample workbook's six-sheet shape, every cell traceable |
+| `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | `WI-0265`–`WI-0267` | M | no user-facing surface lists or opens a row that is not a useful security; the gates opt in and the junk row is gone |
+| `WAVE-4.14` | `EPIC-111` | The Space Between Controls | `WI-0268`, `WI-0269` | M | one spacing rule for adjacent controls, applied everywhere and measured by the render check |
 
 **Why this order.** Each wave consumes only what the wave before it produced: the input read proves the gap, the schema
 fills it, the authored set gives the methods their parameters, the methods give the spectrum its numbers, the spectrum
