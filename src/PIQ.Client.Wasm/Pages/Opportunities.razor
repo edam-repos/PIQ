@@ -89,23 +89,27 @@ else
         </select>
 
         @* WAVE-4.16 (WI-0273): the group editor is an icon and a modal, exactly as the lead asked for the schedule — the
-           working area is the list, and grouping is a thing you do to it, not a panel that outranks it. *@
-        <button type="button"
-                class="piq-icon-button piq-archive-filter"
-                data-action="ticker-groups"
-                aria-label="Ticker groups"
-                title="Ticker groups — named sets of the tickers you track"
-                @onclick="OpenGroupsAsync">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none"
-                 stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 5.5h5l1.5 2h5.5v5.5H2z" />
-                <path d="M2 5.5V3h4l1.5 2" />
-            </svg>
-        </button>
+           working area is the list, and grouping is a thing you do to it, not a panel that outranks it.
+           WAVE-4.17 (WI-0284): gated like the schedule's icon, so a draft panel leaves no trace in the markup at all. *@
+        @if (CanShowPanel("opportunities.groups"))
+        {
+            <button type="button"
+                    class="piq-icon-button piq-archive-filter"
+                    data-action="ticker-groups"
+                    aria-label="Ticker groups"
+                    title="Ticker groups — named sets of the tickers you track"
+                    @onclick="OpenGroupsAsync">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none"
+                     stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 5.5h5l1.5 2h5.5v5.5H2z" />
+                    <path d="M2 5.5V3h4l1.5 2" />
+                </svg>
+            </button>
+        }
         @* The lead, twice: the fill schedule "should not be placed right there as if it were more important than other
            panels" and "only shown as an icon that does not disturb the other working areas". So it is a glyph in the
            toolbar — the page's working area is the tabulation — and the plan opens in a modal. *@
-        @if (schedule is { } plan)
+        @if (schedule is { } plan && CanShowPanel("opportunities.fill-schedule"))
         {
             <button type="button"
                     class="piq-icon-button piq-archive-filter"

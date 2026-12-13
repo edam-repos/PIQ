@@ -4415,3 +4415,27 @@ owns an empty thesis from onboarding, so "no thesis" was never the case for a vi
   modal then refuses; the schedule icon is gated at the button. Making the two consistent is a one-line change, and it was
   not taken because the page's markup balance broke on the first attempt and the working state was kept.
 * **`opportunities.list` is deliberately not gated**: if the list itself were a draft, the page would have nothing to show.
+
+---
+
+## `WI-0284` (completed) · The retired panel leaves the DOM (validated 2026-12-13)
+
+The negative case is **proved by falsification**, not by assertion:
+
+| Step | Evidence |
+| :--- | :--- |
+| Retire the panel on the running image | `POST /api/panels/opportunities.fill-schedule/state` → `Retired`, reason *"negative gate proof: a retired panel must leave the DOM"*, image `3.3.84` |
+| The gate must **fail** | `Invoke-ClientRenderCheck.ps1 -Identity pm` exited **1**: `the opportunities page offers the fill schedule as one control … | actual=0 element(s)` — the panel left the DOM for a reader who is not the administrator |
+| Restore it | `→ Visible`, reason *"restored after the negative gate proof"*, image `3.3.85` |
+| The gate must pass again | `pm` **19 routes / 129 assertions**, `admin` **20 / 135**, `analyst` **18 / 100**, smoke **14/14**, all exit 0 |
+
+That sequence also caught a real defect the earlier runs had hidden: the schedule icon was **never gated** (a silently
+missed replacement), so the admin and pm runs passed with a retired panel still on the page. The pm run is what exposed it —
+an administrator cannot distinguish "the gate works" from "the states never loaded", because a draft is visible to them.
+
+### Also fixed
+
+* **The groups toolbar button is gated like the schedule's**, so both icons disappear together when their panel is not
+  composable — the inconsistency named in the previous record is closed.
+* Both panels are `Visible` on the hosted store, promoted and restored through the registry with a recorded author and
+  reason (`Development Administrator`).
