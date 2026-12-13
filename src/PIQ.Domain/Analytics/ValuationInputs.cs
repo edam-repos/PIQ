@@ -215,9 +215,17 @@ public static class ValuationAggregateCalculator
     /// <param name="periods">Recorded statement periods, in any order.</param>
     /// <param name="bars">Recorded sessions, in any order.</param>
     /// <returns>The aggregates with their basis, and one coverage row per method.</returns>
+    /// <param name="depositaryRatio">
+    /// Shares of the underlying that one traded depositary receipt represents, when the security trades as one
+    /// (<c>WI-0278</c>). A foreign private issuer reports <em>common</em> shares while its US line prices an ADR, so the
+    /// count must be divided by this before it meets a price. Absent means the security trades its own shares.
+    /// </param>
+    /// <param name="depositarySource">Where the ratio came from, carried into the share source so a reader can check it.</param>
     public static ValuationAggregates Compute(
         IReadOnlyCollection<ValuationStatementPeriod> periods,
-        IReadOnlyCollection<ValuationBar> bars)
+        IReadOnlyCollection<ValuationBar> bars,
+        decimal? depositaryRatio = null,
+        string? depositarySource = null)
     {
         ArgumentNullException.ThrowIfNull(periods);
         ArgumentNullException.ThrowIfNull(bars);
@@ -308,6 +316,16 @@ public static class ValuationAggregateCalculator
             : netIncome is > 0m && eps is > 0m
                 ? (netIncome.Value / eps.Value, DerivedSharesSource)
                 : ((decimal?)null, (string?)null);
+
+        // A depositary receipt prices a bundle of the underlying's shares, so a count reported in common shares has to be
+        // divided before it meets that price (WI-0278). Without the ratio the platform serves no market capitalisation at
+        // all: a figure five times too large is worse than an absence.
+        if (shares is > 0m && depositaryRatio is > 0m)
+        {
+            shares /= depositaryRatio.Value;
+            sharesSource = $"{sharesSource} ÷ the recorded depositary ratio of {depositaryRatio.Value:0.####} " +
+                           $"share(s) per receipt{(string.IsNullOrWhiteSpace(depositarySource) ? string.Empty : $" ({depositarySource})")}";
+        }
 
         return new ValuationAggregates(
             revenue,

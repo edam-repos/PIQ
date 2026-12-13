@@ -4066,14 +4066,28 @@ hosted store. **`WI-0242` is carried forward** rather than half-built: see the r
 ### `WI-0278` — A depositary receipt's share count needs its ratio
 
 * *Description*: a foreign private issuer's payload reports outstanding **common** shares while its US line trades as an
-  ADR with a ratio (TSM: one ADS for five common shares, 25.9 B common against a ~$300 ADS). Using the common count with
-  the ADR price overstates market capitalisation fivefold; using neither leaves enterprise value absent. The platform has
-  no concept for the ratio, so the valuation refuses the share count rather than publish a wrong one.
+  ADR with a ratio (TSM: one ADS for five common shares, 25.9 B common against a ~$331 ADS). Using the common count with
+  the ADR price overstates market capitalisation fivefold; using neither leaves enterprise value absent.
 * *Acceptance Criteria*: the ratio is a recorded, authored fact per security (never inferred from a price), with a source;
   a security with a ratio divides its share count by it before the per-share arithmetic; one without a ratio keeps the
   absence; a unit fact proves an ADR's market capitalisation is price × (shares ÷ ratio); a probe shows `TSM`'s market
   capitalisation and enterprise value computable and plausible against its recorded assets.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `ValuationAggregateCalculator.Compute` takes the ratio and divides the resolved share count by it, appending
+  the ratio **and its source** to `SharesSource`; `ValuationInputService.DepositaryRatio` reads
+  `Valuation:DepositaryRatios:<symbol>` and `Valuation:DepositaryRatioSources:<symbol>` — an authored fact with a stated
+  source, never inferred from a price. `SecEdgarPayloadReader.CoverShares` reads the `dei` cover-page count, which is the
+  only place a foreign filer states its shares (TSM has no statement-level concept). **2 unit facts**
+  (`ADepositaryRatioDividesTheShareCountBeforeItMeetsAPrice`, `AForeignFilersCoverPageShareCountIsRead`), unit
+  **874 → 876**, integration **201 / 0**.
+* *Live evidence*: `TSM` now reads **shares 5 186 504 904** with the basis *"the statement's share count ÷ the recorded
+  depositary ratio of 5 share(s) per receipt (one ADS per five common shares (issuer 20-F cover))"*, a last close of
+  **330.97**, **market capitalisation 1 716 577 528 143** and **enterprise value 1 654 487 028 143** — plausible against
+  its recorded **204 079.4 M** of assets, where both figures were absent an hour earlier.
+* *Deviation, stated*: the criteria expected a **column on the identity with an administrator route**. The ratio is
+  recorded as **configuration** instead, which is authored and sourced but needs a deployment to change and is not in the
+  database. That keeps the change free of a migration and a new write surface on a day the stage is still adding them; the
+  column-and-route variant remains available as its own item if the lead wants the ratio administered from the UI.
 
 ---
 

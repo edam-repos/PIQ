@@ -142,6 +142,43 @@ public sealed class ValuationDerivationsTests
         Assert.Contains("total liabilities", missing.Reason);
     }
 
+    [Fact]
+    public void ADepositaryRatioDividesTheShareCountBeforeItMeetsAPrice()
+    {
+        // TSM's shape: 25 932 524 521 common shares reported, one ADS per five common shares, an ADS price (WI-0278).
+        var common = 25_932_524_521m;
+        var periods = new[]
+        {
+            new ValuationStatementPeriod(
+                new DateTime(2025, 12, 31, 0, 0, 0, DateTimeKind.Utc),
+                "FY",
+                Revenue: 4_000m,
+                NetIncome: 1_000m,
+                Eps: 4m,
+                FreeCashFlow: 900m,
+                OperatingIncome: 1_500m,
+                DepreciationAndAmortization: 600m,
+                TotalAssets: 8_000m,
+                TotalLiabilities: 3_000m,
+                TotalDebt: 500m,
+                CashAndEquivalents: 2_000m,
+                SharesOutstanding: common),
+        };
+
+        var withoutRatio = ValuationAggregateCalculator.Compute(periods, [new ValuationBar(LastSession, 300m, 0m)]);
+        var withRatio = ValuationAggregateCalculator.Compute(periods, [new ValuationBar(LastSession, 300m, 0m)], 5m, "the 20-F cover");
+
+        Assert.Equal(common, withoutRatio.SharesOutstanding);
+        Assert.Equal(common / 5m, withRatio.SharesOutstanding);
+        Assert.Contains("depositary ratio", withRatio.SharesSource);
+        Assert.Contains("the 20-F cover", withRatio.SharesSource);
+
+        // The market capitalisation is the ADR price times the ADR-equivalent count, not the common count.
+        var receipts = ValuationDerivationCalculator.Compute(withRatio).MarketCapitalization;
+        Assert.Equal(300m * (common / 5m), receipts.Value);
+        Assert.NotEqual(300m * common, receipts.Value);
+    }
+
     private static ValuationAggregates Aggregates(
         decimal? cash = 300m,
         decimal? debt = 900m,

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using PIQ.Application.Financials;
 using PIQ.Application.Opportunities;
 using PIQ.Domain.Analytics;
@@ -38,6 +39,7 @@ public interface IValuationInputService
     /// <returns>The aggregates and one coverage row per method; the aggregates are empty when nothing is recorded.</returns>
     Task<(ValuationAggregates Aggregates, IReadOnlyList<ValuationMethodCoverage> Coverage)> ReadAggregatesAsync(
         Guid opportunityId,
+        string? symbol = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -72,6 +74,7 @@ public sealed class ValuationInputService : IValuationInputService
     private readonly IOpportunityQueryService _opportunities;
     private readonly IFinancialPerformanceService _financials;
     private readonly IOpportunityBarRepository _bars;
+    private readonly IConfiguration _configuration;
 
     /// <summary>Creates the service.</summary>
     /// <param name="opportunities">Canonical opportunity reads.</param>
@@ -80,7 +83,8 @@ public sealed class ValuationInputService : IValuationInputService
     public ValuationInputService(
         IOpportunityQueryService opportunities,
         IFinancialPerformanceService financials,
-        IOpportunityBarRepository bars)
+        IOpportunityBarRepository bars,
+        IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(opportunities);
         ArgumentNullException.ThrowIfNull(financials);
@@ -89,11 +93,13 @@ public sealed class ValuationInputService : IValuationInputService
         _opportunities = opportunities;
         _financials = financials;
         _bars = bars;
+        _configuration = configuration;
     }
 
     /// <inheritdoc />
     public async Task<(ValuationAggregates Aggregates, IReadOnlyList<ValuationMethodCoverage> Coverage)> ReadAggregatesAsync(
         Guid opportunityId,
+        string? symbol = null,
         CancellationToken cancellationToken = default)
     {
         var history = await _financials.GetHistoryAsync(opportunityId, cancellationToken).ConfigureAwait(false);
@@ -125,7 +131,8 @@ public sealed class ValuationInputService : IValuationInputService
                 .Select(bar => new ValuationBar(bar.TradingDate, bar.Close, bar.Dividend))
                 .ToArray();
 
-        var aggregates = ValuationAggregateCalculator.Compute(periods, bars);
+        var (ratio, ratioSource) = DepositaryRatio(symbol);
+        var aggregates = ValuationAggregateCalculator.Compute(periods, bars, ratio, ratioSource);
 
         return (aggregates, ValuationCoverageCalculator.Assess(aggregates));
     }
@@ -142,7 +149,7 @@ public sealed class ValuationInputService : IValuationInputService
             return null;
         }
 
-        var (aggregates, coverage) = await ReadAggregatesAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+        var (aggregates, coverage) = await ReadAggregatesAsync(opportunity.Summary.OpportunityId, opportunity.Summary.Symbol, cancellationToken).ConfigureAwait(false);
 
         return new ValuationInputsModel(
             opportunity.Summary.OpportunityId,
@@ -194,7 +201,7 @@ public sealed class ValuationInputService : IValuationInputService
                 continue;
             }
 
-            var (aggregates, _) = await ReadAggregatesAsync(peer.OpportunityId, cancellationToken).ConfigureAwait(false);
+            var (aggregates, _) = await ReadAggregatesAsync(peer.OpportunityId, peer.Symbol, cancellationToken).ConfigureAwait(false);
 
             var pe = Multiple(aggregates.LastClose, aggregates.Eps);
             var ps = Multiple(
@@ -254,6 +261,32 @@ public sealed class ValuationInputService : IValuationInputService
         }
 
         return summaries;
+    }
+
+    /// <summary>
+    /// The depositary ratio an operator recorded for a symbol, and the source of it (<c>WI-0278</c>).
+    /// </summary>
+    /// <remarks>
+    /// A depositary receipt trades a bundle of the underlying's shares (TSM: one ADS for five common shares), so a count
+    /// reported in common shares must be divided before it meets the ADR price. The ratio is an <b>authored fact with a
+    /// source</b>, recorded as configuration rather than inferred from a price: a platform that guessed the ratio would
+    /// publish a market capitalisation no reader could check, and a wrong one is worse than an absence. The alternative —
+    /// a column on the identity with an administrator route — needs a schema change and a write surface of its own, and is
+    /// recorded as the follow-up in the item.
+    /// </remarks>
+    private (decimal? Ratio, string? Source) DepositaryRatio(string? symbol)
+    {
+        if (string.IsNullOrWhiteSpace(symbol))
+        {
+            return (null, null);
+        }
+
+        var configured = _configuration[$"Valuation:DepositaryRatios:{symbol}"];
+        var source = _configuration[$"Valuation:DepositaryRatioSources:{symbol}"];
+
+        return decimal.TryParse(configured, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var ratio) && ratio > 0m
+            ? (ratio, string.IsNullOrWhiteSpace(source) ? null : source)
+            : (null, null);
     }
 
     private static decimal? Multiple(decimal? numerator, decimal? denominator) =>

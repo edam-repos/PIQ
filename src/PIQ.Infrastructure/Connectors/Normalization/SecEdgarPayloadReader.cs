@@ -283,6 +283,14 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             });
         }
 
+        // A foreign private issuer reports its outstanding shares in the cover-page (dei) block rather than under a
+        // statement concept, and the value is "as of" the filing's cover date. It is attached to the latest period only,
+        // which is the one the aggregates read as the current position (WI-0278).
+        if (CoverShares(facts) is > 0m and var coverShares && periods.Count > 0 && periods[^1].SharesOutstanding is null)
+        {
+            periods[^1].SharesOutstanding = coverShares;
+        }
+
         return new NormalizationOutcome
         {
             Provenance = response.Provenance,
@@ -305,6 +313,49 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
     /// </summary>
     /// <param name="facts">The payload's <c>facts</c> element.</param>
     /// <returns>The block, or <c>null</c> when the payload carries neither.</returns>
+    /// <summary>
+    /// The share count a filing states on its cover, read from the <c>dei</c> block, where a foreign private issuer reports
+    /// it (TSM has no statement-level share concept at all — <c>WI-0278</c>).
+    /// </summary>
+    /// <param name="facts">The payload's <c>facts</c> element.</param>
+    /// <returns>The most recently dated cover count, or <c>null</c> when the payload carries none.</returns>
+    private static decimal? CoverShares(JsonElement facts)
+    {
+        if (ProviderPayload.PropertyOrNull(facts, "dei") is not { ValueKind: JsonValueKind.Object } dei ||
+            ProviderPayload.PropertyOrNull(dei, "EntityCommonStockSharesOutstanding") is not { } concept ||
+            ProviderPayload.PropertyOrNull(concept, "units") is not { ValueKind: JsonValueKind.Object } units)
+        {
+            return null;
+        }
+
+        decimal? latest = null;
+        DateOnly? latestEnd = null;
+
+        foreach (var unit in units.EnumerateObject())
+        {
+            if (unit.Value.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            foreach (var fact in unit.Value.EnumerateArray())
+            {
+                var end = ProviderValues.ParseDate(fact.GetStringOrNull("end"));
+                var value = fact.GetDecimalOrNull("val");
+
+                if (end is null || value is null || (latestEnd is not null && end <= latestEnd))
+                {
+                    continue;
+                }
+
+                latest = value;
+                latestEnd = end;
+            }
+        }
+
+        return latest;
+    }
+
     private static JsonElement? ConceptBlock(JsonElement facts)
     {
         foreach (var taxonomy in ConceptTaxonomies)

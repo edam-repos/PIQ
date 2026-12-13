@@ -187,6 +187,29 @@ public sealed class SecEdgarBalanceFactsTests
         Assert.Equal(40m, period.OperatingIncome);
     }
 
+    [Fact]
+    public void AForeignFilersCoverPageShareCountIsRead()
+    {
+        // TSM reports no statement-level share concept at all; its count is on the cover, in the dei block (WI-0278).
+        const string payload = """
+            {
+              "entityName": "Test Semiconductor",
+              "facts": {
+                "ifrs-full": {
+                  "Revenue": { "units": { "USD": [ { "end": "2025-12-31", "val": 90, "form": "20-F" } ] } }
+                },
+                "dei": {
+                  "EntityCommonStockSharesOutstanding": { "units": { "shares": [ { "end": "2025-12-31", "val": 25932 }, { "end": "2024-12-31", "val": 25000 } ] } }
+                }
+              }
+            }
+            """;
+
+        var period = Assert.Single(new SecEdgarPayloadReader().Read(Payload(payload)).FinancialPeriods);
+
+        Assert.Equal(25_932m, period.SharesOutstanding);
+    }
+
     private static ProviderResponse Payload(string json) => new()
     {
         ProviderId = SecEdgarConnector.ProviderId,

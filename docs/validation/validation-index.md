@@ -4163,3 +4163,29 @@ assets** — the `20-F`/`ifrs-full` widening proved on the real record. The four
   `NetIncome`, `EPS`), which is how `TSM`'s EBITDA first equalled its depreciation. The IFRS name is now mapped, but the
   nullability gap remains for a filing that genuinely omits the concept — a model change, not a mapping one.
 * **Every redelivery re-writes its rows** (`DEC-176`); a 20-F payload is larger than a 10-K's, so a re-read costs more.
+
+---
+
+## WAVE-4.4 (partial) · Work Item `WI-0278` (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.4-Refinement`, continued — the ADR ratio.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A ratio divides the share count before it meets a price | unit `ADepositaryRatioDividesTheShareCountBeforeItMeetsAPrice`: 25 932 524 521 common ÷ 5 = 5 186 504 904.2, and the market capitalisation is price × that, not price × common |
+| The source travels with the count | the same fact asserts `SharesSource` contains both "depositary ratio" and the recorded source text |
+| A foreign filer's shares come from its cover page | unit `AForeignFilersCoverPageShareCountIsRead`: `dei:EntityCommonStockSharesOutstanding`, latest end date wins |
+| A security without a ratio is unchanged | the ratio parameter is optional; every existing fact passes unchanged and unit **874 → 876** with no expectation moved |
+| The live record computes | `TSM` shares **5 186 504 904**, market capitalisation **1 716 577 528 143**, enterprise value **1 654 487 028 143** at a last close of **330.97**, against recorded assets of **204 079.4 M** |
+| Gates | Release **0 warnings / 0 errors**; unit **876 / 0**; integration **201 / 0**; seam **7**; no migration, no package |
+
+### Limits
+
+* **The ratio is configuration, not a database fact.** It is authored and sourced
+  (`Valuation:DepositaryRatios:<symbol>` plus a source string) but changing it needs a deployment, and it cannot be
+  administered from the UI. The column-and-route variant the item sketched remains available as its own item; it was not
+  taken because it needs a migration and a new write surface for one security's arithmetic.
+* **Only the latest period receives the cover count**, because a cover date is not a period end. That is what the
+  aggregates read as "now", and older periods keep their own record rather than a back-dated guess.
+* **A security with no ratio and no statement-level shares still reads absent** — the deliberate outcome, never a count
+  five times the truth.
