@@ -4,7 +4,7 @@
 sessions — approve the migration too"), recorded as `DEC-173` and `DEC-174`; **`WAVE-4.1` is `DONE`** (closure:
 `docs/handoff/Wave-4-1.md`), and `WAVE-4.2` opens at `WI-0241` (`READY`).
 **Source**: `docs/overview/PIQ 09 Ticker Price Calculation Methods.docx` · **Design**: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md`
-**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.14` · item range `WI-0239` … `WI-0269` (31 items, 2 of them
+**Proposed extent**: `Stage 4` · wave range `WAVE-4.1` … `WAVE-4.16` · item range `WI-0239` … `WI-0273` (35 items, 2 of them
 carried)
 **Updated 2026-12-12** for the PIQ 09 revision: §3.5 *Pattern-Based Analytics (Cup and Handle)* is added, matrix and
 workflow Step 5 are rewritten, and `DEC-175` admits the pattern as a recorded geometry (`WAVE-4.9`/`WAVE-4.10`).
@@ -58,6 +58,8 @@ silently resolved.
 | `WAVE-4.12` | `EPIC-408` | The Workbook | `WI-0264` | M | the recorded assessment in the sample workbook's six-sheet shape, every cell traceable |
 | `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | `WI-0265`–`WI-0267` | M | no user-facing surface lists or opens a row that is not a useful security; the gates opt in and the junk row is gone |
 | `WAVE-4.14` | `EPIC-111` | The Space Between Controls | `WI-0268`, `WI-0269` | M | one spacing rule for adjacent controls, applied everywhere and measured by the render check |
+| `WAVE-4.15` | `EPIC-105` | The Groups | `WI-0270`, `WI-0271` | M · **Significant** | a named set of tracked tickers, many-to-many, with active/inactive/retired and an audit — `DEC-176` before the first column |
+| `WAVE-4.16` | `EPIC-111`, `EPIC-105` | The Group Editor and Its Consumers | `WI-0272`, `WI-0273` | M | the reads take a group, and the editor is an icon and a modal that adds no panel and no layout
 
 **Why this order.** Each wave consumes only what the wave before it produced: the input read proves the gap, the schema
 fills it, the authored set gives the methods their parameters, the methods give the spectrum its numbers, the spectrum
@@ -190,6 +192,8 @@ decision carrying both). The rest are accepted at the wave open they belong to.
 | `D10` | The pattern's tolerances where the document gives none: authored by the analyst, or stated by the platform? | **the platform states them** in one versioned rule set, the document's figures where it gives them and labelled as the platform's where it does not; the analyst may override, and every response records the values used | `WAVE-4.9` |
 | `D11` | The sample workbook shows **RSI-14** and the 50/200-day distance beside the money columns. `DEC-175` keeps technical indicators out — is this one in? | **a read-only technical-context block**: the distance from MA-50 and MA-200 (both already computed) and RSI-14 as a *stated* indicator, labelled context, never a signal, never in the composite | `WAVE-4.11` |
 | `D12` | How is the workbook produced, given the platform ships no spreadsheet package? | **a CSV export** first (no dependency), assembled by the reader; a package (`ClosedXML` or Python `XlsxWriter`) only on a separate sign-off | `WAVE-4.12` |
+| `D13` | Who may create and edit a group, given the analyst is read-mostly? | **`Opportunity.Update`** (pm/admin): a group is shared organizational data, not a browser preference. An analyst reads groups, and the editor names the capability instead of offering a button the server refuses. A **personal, owner-scoped** model would need an ownership column and its own decision | `WAVE-4.15` |
+| `D14` | Is retirement reversible? | **yes** — retire keeps the membership and the reason for the record, takes the group out of every selector, and a restore returns it to its previous state (the archive posture, `DEC-146`) | `WAVE-4.15` |
 
 Each accepted decision is recorded in `docs/handoff/decisions-log.md` **before** the code it governs (`AGENTS.md` §4).
 

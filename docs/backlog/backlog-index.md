@@ -201,6 +201,8 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.13` | Only What Exists | `EPIC-105`, `EPIC-111` | 3 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.15` | The Groups | `EPIC-105` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.16` | The Group Editor and Its Consumers | `EPIC-111`, `EPIC-105` | 2 | `PROPOSED` |
 
 ---
 
@@ -3813,6 +3815,8 @@ Every wave and every item is `PROPOSED`; no gate has been claimed and no code, s
 | `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `PROPOSED` |
 | `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | **One** server-side visibility predicate — a real ticker shape, not the platform fixture, an identity that resolved — applied to every read that lists or addresses an opportunity, so no user-facing surface ever shows a row that is not a useful security | `PROPOSED` |
 | `WAVE-4.14` | `EPIC-111` | The Space Between Controls | One rule for the space between controls that follow one another, applied to every panel and asserted geometrically by the render check — today `.piq-actions` is used twice and defined nowhere, so each cluster inherits whatever gap its parent happens to have | `PROPOSED` |
+| `WAVE-4.15` | `EPIC-105` | The Groups | A named set of tracked tickers, many-to-many, with an active / inactive / retired state and an audit — so a reader can work with a group instead of the whole store | `PROPOSED` |
+| `WAVE-4.16` | `EPIC-111`, `EPIC-105` | The Group Editor and Its Consumers | The editor as an **icon and a modal** — never a panel competing with the work — and the reads that take a group: the list, the fill schedule, the board and the cohorts | `PROPOSED` |
 
 **Session plan.** One wave, one session, in order; each session opens at the item marked `READY` once the wave before it
 has closed. `WAVE-4.4` is the only three-item wave and may split into `WAVE-4.4-Refinement` for `WI-0247` if its budget
@@ -3835,6 +3839,8 @@ breaking a predecessor.
 | `Session: Stage-4-Wave-4.12` | `WAVE-4.12` | single wave: the export, and its package question (`D12`) |
 | `Session: Stage-4-Wave-4.13` | `WAVE-4.13` | single wave: one visibility predicate, the gate opt-in and the junk row's removal. **No dependency on the valuation chain** — it can open ahead of it on the lead's word |
 | `Session: Stage-4-Wave-4.14` | `WAVE-4.14` | single wave: the spacing rule, the audit and the geometric assertion |
+| `Session: Stage-4-Wave-4.15` | `WAVE-4.15` | single wave: the record, the state and the routes; **`Significant`** (a table and a migration), so `DEC-176` comes first |
+| `Session: Stage-4-Wave-4.16` | `WAVE-4.16` | single wave: the icon, the modal, and the reads that take a group |
 
 ---
 
@@ -4538,6 +4544,94 @@ another, nothing where the buttons are plain inline elements. **No package, no n
 
 ---
 
+### WAVE-4.15: The Groups (`EPIC-105`)
+
+*Session Context*: `Session: Stage-4-Wave-4.15` — opened on the lead's direction (2026-12-13): a ticker may belong to one
+or more groups, a group has a state, and a group is retired when it is no longer needed. Entry item `WI-0270`, last
+allocated `WI-0269`. **`Significant`**: a new aggregate and a migration (`DEC-176` accepted at the open).
+*Focus*: a **group** is a named set of tracked tickers — many-to-many, with a state and an audit — so a reader can work
+with "the four I follow" instead of the whole store. It is **not** a portfolio (`DEC-106` stands): no positions, no
+weights, no capital. **No provider call, no capability of its own unless `D13` says otherwise.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0270` | `P2` | The group record: a name, its members, its state and its audit | `PROPOSED` |
+| `WI-0271` | `P3` | The group routes, and the lifecycle they enforce | `PROPOSED` |
+
+### `WI-0270` — The group record: a name, its members, its state and its audit
+
+* *Description*: a `TickerGroup` with a name (unique, case-insensitive, 1–64 characters), a description, a state
+  (`Active`, `Inactive`, `Retired`), the principal that created it, the instant, and — for retirement — the principal and
+  reason. Membership is a join row per ticker, unique per group and opportunity, so **one ticker may belong to many groups
+  and a group holds many tickers**. Retiring keeps the membership readable for the record and takes the group out of every
+  selector; it is the "no longer needed" state, not a delete. A group with no members is allowed (an empty shell is a
+  draft, not an error).
+* *Acceptance Criteria*: the migration applies on a fresh store and on the host, with both counts recorded; a ticker can
+  be added to three groups and all three reads return it; a duplicate name is refused case-insensitively with the taken
+  name; adding the same ticker twice is idempotent (one row, 200); a retired group's membership still reads by id; the
+  state transition Active → Inactive → Retired is recorded with the principal and instant for each step; every write
+  records who did it.
+* *Status*: `PROPOSED`
+
+### `WI-0271` — The group routes, and the lifecycle they enforce
+
+* *Description*: the routes the editor and the reads need — list groups with their member counts and state, read one with
+  its members, create, rename, add and remove a member, activate/deactivate, retire (with a reason), and restore — each
+  refusing in the platform's own words: a retired group is read-only until restored, a member that is not a visible
+  opportunity is refused by the visibility rule (`WAVE-4.13`), and a retired or unknown group id is a **404**.
+* *Acceptance Criteria*: the routes answer **200/201**, **400** (name, unknown member), **403** (an account without the
+  capability `D13` names), **404** (unknown or retired group on a write), **401** anonymous; a retired group's member
+  operations are **409** naming the state; restore returns it to its previous state; integration facts per status; no
+  route calls a provider.
+* *Status*: `PROPOSED`
+
+---
+
+### WAVE-4.16: The Group Editor and Its Consumers (`EPIC-111`, `EPIC-105`)
+
+*Session Context*: `Session: Stage-4-Wave-4.16` — opened on the same direction: the editor *"should not be placed right
+there as if it were more important than other panels"*, so it is **an icon that opens a modal**, and the reads take a
+group. Entry item `WI-0272`, last allocated `WI-0271`.
+*Focus*: the group becomes the thing the work is scoped to — the list, the fill schedule, the board and the cohorts — and
+the editor is reachable by an icon only, never occupying a panel of its own. **No package, no page of its own.**
+*Wave Status*: `PROPOSED` — not opened.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0272` | `P2` | The reads take a group: the list, the schedule, the board and the cohorts | `PROPOSED` |
+| `WI-0273` | `P3` | The group editor: an icon and a modal, and nothing else | `PROPOSED` |
+
+### `WI-0272` — The reads take a group: the list, the schedule, the board and the cohorts
+
+* *Description*: an optional `groupId` on the reads that already take a scope — `GET /api/opportunities`, the fill
+  schedule, the valuation board, and the cohort routes that today take a comma-separated id list (the risk reads and the
+  valuations' `?peers=`). With a group named, each returns its rows for that group and says so in the payload; with none,
+  it behaves as today. The ad-hoc id list stays available, because a cohort is often a one-off question.
+* *Acceptance Criteria*: each read accepts `groupId`, resolves it through the same read, and names the group in its
+  response (id and name) or states that it read the whole store; an inactive group is still readable (that is what
+  inactive means) and a retired one is a **404**; a cohort route given a group uses its members and reports the count;
+  the fill schedule's plan is computed over the group's tickers only; a group with no members answers an empty result
+  with a note, not an error.
+* *Status*: `PROPOSED`
+
+### `WI-0273` — The group editor: an icon and a modal, and nothing else
+
+* *Description*: one icon button in the Opportunities page's header — a glyph, a label for a screen reader, a tooltip —
+  that opens a modal editor: the groups with their state and member count, the selected group's members with add and
+  remove, the name and description fields, activate / deactivate / retire, and the confirmation a retire needs. The
+  modal follows `PiqSettingsDialog`'s contract (Escape, backdrop, Close) and leaves the page's layout untouched: no panel,
+  no reserved space, no new row in any grid.
+* *Acceptance Criteria*: the icon is the only entry point and adds no visible layout change to the page (the render check
+  compares the page's measurements with and without the feature's markup); the modal opens, edits a group, adds and
+  removes a member, changes state, retires with a reason, and closes on Escape and backdrop; a reader without the
+  capability sees the groups **read-only** with the capability named, never a button the server refuses (`WI-0200`'s
+  precedent); a retired group is not offered in the read selectors; the render check asserts the icon, the modal opening,
+  one edit and the read-only state.
+* *Status*: `PROPOSED`
+
+---
+
 ## 7. Traceability Matrix & ID Reference
 
 ```
@@ -4626,7 +4720,9 @@ Business Goal (IIM Platform)
       ├── WAVE-4.11: The Valuation Board (EPIC-405, EPIC-408 -> WI-0262, WI-0263)
       ├── WAVE-4.12: The Workbook (EPIC-408 -> WI-0264)
       ├── WAVE-4.13: Only What Exists (EPIC-105, EPIC-111 -> WI-0265..WI-0267)
-      └── WAVE-4.14: The Space Between Controls (EPIC-111 -> WI-0268, WI-0269)
+      ├── WAVE-4.14: The Space Between Controls (EPIC-111 -> WI-0268, WI-0269)
+      ├── WAVE-4.15: The Groups (DEC-176 -> WI-0270, WI-0271)
+      └── WAVE-4.16: The Group Editor and Its Consumers (EPIC-111, EPIC-105 -> WI-0272, WI-0273)
 ```
 
 ---
