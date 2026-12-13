@@ -26,12 +26,17 @@ public sealed record OpportunityQueryFilter(
     int Skip = 0,
     int Take = 100,
     bool IncludeArchived = false,
-    bool IncludeHidden = false)
+    bool IncludeHidden = false,
+    Guid? GroupId = null)
 {
     /// <summary>Largest page the platform serves in one request.</summary>
     public const int MaxTake = 500;
 
 
+    /// <summary>
+    /// Restricts the page to the tickers one group holds (<c>WAVE-4.16</c>, <c>WI-0272</c>). A group is a set of tracked
+    /// tickers, so this narrows the list; the page and its total still come from the same filter.
+    /// </summary>
     /// <summary>Whether any identity filter is set.</summary>
     public bool HasClassificationFilter =>
         !string.IsNullOrWhiteSpace(Symbol) || !string.IsNullOrWhiteSpace(Sector) || !string.IsNullOrWhiteSpace(Industry);

@@ -463,6 +463,8 @@ $routes = @(
         assertions = @(
         @{ type = 'count'; selector = '[data-action=fill-schedule]'; atLeast = 1; description = 'the opportunities page offers the fill schedule as one control, not a panel before it runs (WI-0237)' }
             @{ type = 'count'; selector = '.piq-fill-schedule'; atLeast = 0; atMost = 0; description = 'the schedule does not occupy the working area (the list is the page)' }
+            @{ type = 'count'; selector = '[data-action=ticker-groups]'; atLeast = 1; description = 'the group editor is one icon, not a panel (WI-0273)' }
+            @{ type = 'count'; selector = '[data-action=group-filter]'; atLeast = 1; description = 'a group can scope the list (WI-0272)' }
             @{ type = 'count'; selector = 'tbody tr'; atLeast = 1; description = 'the list renders recorded rows' }
             @{ type = 'text'; selector = 'tbody'; contains = $symbol; description = "the list holds $symbol" }
             @{ type = 'count'; selector = '.piq-add-opportunity'; atLeast = 1; description = 'the onboarding form is on the page (DEC-144)' }

@@ -73,6 +73,20 @@ else
             <span>Show archived</span>
         </label>
 
+        @* WAVE-4.16 (WI-0272): the page's read takes the group, so choosing one in the toolbar narrows the tabulation to
+           the tickers it holds — the group is a way to work, not only something to maintain. *@
+        <select class="piq-input piq-archive-filter"
+                data-action="group-filter"
+                aria-label="Show one group's tickers"
+                value="@(selectedGroupId?.ToString() ?? string.Empty)"
+                @onchange="SelectGroupFilterAsync">
+            <option value="">All tracked tickers</option>
+            @foreach (var option in groups)
+            {
+                <option value="@option.GroupId">@option.Name (@option.MemberOpportunityIds.Count)</option>
+            }
+        </select>
+
         @* WAVE-4.16 (WI-0273): the group editor is an icon and a modal, exactly as the lead asked for the schedule — the
            working area is the list, and grouping is a thing you do to it, not a panel that outranks it. *@
         <button type="button"
@@ -486,6 +500,13 @@ else
     private string? groupsNote;
     private string newGroupName = string.Empty;
     private string retireReason = string.Empty;
+    private Guid? selectedGroupId;
+
+    private async Task SelectGroupFilterAsync(ChangeEventArgs change)
+    {
+        selectedGroupId = Guid.TryParse(change.Value?.ToString(), out var parsed) ? parsed : null;
+        await LoadAsync();
+    }
 
     private async Task OpenGroupsAsync()
     {
@@ -749,7 +770,13 @@ else
 
         try
         {
-            result = await Api.GetOpportunitiesAsync(0, 50, showArchived);
+            result = await Api.GetOpportunitiesAsync(0, 50, showArchived, selectedGroupId);
+
+        // The group filter's options come from the groups themselves, so the toolbar knows them before the modal opens.
+        if (groups.Count == 0)
+        {
+            await LoadGroupsAsync();
+        }
         }
         finally
         {

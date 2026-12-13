@@ -95,17 +95,20 @@ public sealed class PiqApiClient
     /// <param name="skip">Rows to skip.</param>
     /// <param name="take">Rows to ask for.</param>
     /// <param name="includeArchived">Whether archived tickers are included (<c>WAVE-3.21</c>, <c>DEC-146</c>).</param>
+    /// <param name="groupId">Restricts the page to one group's tickers (<c>WAVE-4.16</c>, <c>WI-0272</c>).</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The page, or the reason it could not be read.</returns>
     public Task<PiqResult<OpportunityPage>> GetOpportunitiesAsync(
         int skip = 0,
         int take = 50,
         bool includeArchived = false,
+        Guid? groupId = null,
         CancellationToken cancellationToken = default)
     {
         // The flag is only sent when it is true, so the ordinary read stays the ordinary route.
         var path = $"api/opportunities?skip={skip}&take={take}"
-                   + (includeArchived ? "&includeArchived=true" : string.Empty);
+                   + (includeArchived ? "&includeArchived=true" : string.Empty)
+                   + (groupId is { } scoped ? $"&groupId={scoped}" : string.Empty);
 
         return SendSignedInAsync<OpportunityPage>(path, cancellationToken);
     }

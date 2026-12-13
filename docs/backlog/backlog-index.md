@@ -4827,17 +4827,31 @@ editor is `WAVE-4.16`**: until it lands a group is reachable by API only.
 ---
 
 ### WAVE-4.16: The Group Editor and Its Consumers (`EPIC-111`, `EPIC-105`)
+### `WI-0283` — The schedule, the board and the cohorts take a group
+
+* *Description*: `WI-0272` gave the **list** a `groupId`; the fill schedule still plans across the whole store, and the
+  board and the cohort reads do not know groups at all, so a group scopes what you look at but not what the platform
+  spends or prices.
+* *Acceptance Criteria*: `GET/POST /api/opportunities/fill/schedule` accept `groupId` and plan only the group's tickers
+  (refusing an empty group with a named reason); `ITrackedTickerReader.ReadTickersAsync` takes the group so every consumer
+  inherits it; the board and the cohort read accept `groupId` when they exist; the schedule modal passes the selected
+  group; a unit fact pins the reader's filter and an integration fact pins the scoped schedule.
+* *Status*: `PROPOSED`
+
 
 *Session Context*: `Session: Stage-4-Wave-4.16` — opened on the same direction: the editor *"should not be placed right
 there as if it were more important than other panels"*, so it is **an icon that opens a modal**, and the reads take a
 group. Entry item `WI-0272`, last allocated `WI-0271`.
 *Focus*: the group becomes the thing the work is scoped to — the list, the fill schedule, the board and the cohorts — and
 the editor is reachable by an icon only, never occupying a panel of its own. **No package, no page of its own.**
-*Wave Status*: `PROPOSED` — not opened.
+*Wave Status*: DONE — WI-0273 (the icon and the modal) and WI-0272 (the list taking a groupId) complete and
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0272` | `P2` | The reads take a group: the list, the schedule, the board and the cohorts | `PROPOSED` |
+| WI-0272 | P2 | The reads take a group: the list, the schedule, the board and the cohorts | DONE |
+validated 2026-12-13 (validation: `docs/validation/validation-index.md`). Release **0/0**; unit **894 / 0**; integration
+**207 / 0**; render **admin 20 routes / 135 assertions**; smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.81`**.
+`WI-0283` carries the reads that still do not take a group (the schedule, the board, the cohorts).
 | `WI-0273` | `P3` | The group editor: an icon and a modal, and nothing else | `DONE` |
 
 ### `WI-0272` — The reads take a group: the list, the schedule, the board and the cohorts
@@ -5631,3 +5645,4 @@ migration**, and every result stating what it is not (`DEC-106`, `DEC-107`).
 closed; `WI-0104` stays `PROPOSED`. Closure record: `docs/handoff/Wave-2-3-2-4.md`; evidence:
 `docs/validation/validation-index.md` § `WAVE-2.3..2.4`; discoveries `WI-0137` (a recorded portfolio model), `WI-0138`
 (an options ingestion path) and `WI-0139` (a risk surface over the reads) logged `PROPOSED`.
+

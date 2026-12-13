@@ -29,6 +29,7 @@ public static class OpportunityEndpoints
                 int? take,
                 bool? includeArchived,
                 bool? includeHidden,
+                Guid? groupId,
                 IOpportunityQueryService service,
                 CancellationToken cancellationToken) =>
             {
@@ -43,7 +44,8 @@ public static class OpportunityEndpoints
                             skip ?? 0,
                             take ?? 100,
                             includeArchived ?? false,
-                            includeHidden ?? false),
+                            includeHidden ?? false,
+                            groupId),
                         cancellationToken)
                     .ConfigureAwait(false);
 
@@ -404,6 +406,7 @@ public static class OpportunityEndpoints
         opportunities.MapGet("/{opportunityId:guid}", async (
                 Guid opportunityId,
                 bool? includeHidden,
+                Guid? groupId,
                 IOpportunityQueryService service,
                 CancellationToken cancellationToken) =>
             {

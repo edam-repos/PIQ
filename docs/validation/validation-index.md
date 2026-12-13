@@ -4327,3 +4327,25 @@ owns an empty thesis from onboarding, so "no thesis" was never the case for a vi
 * **The modal has the same keyboard gap as Settings**: no Escape, no focus trap.
 * **Unit and integration counts are unchanged** (894 / 207): this item is client and contract only, and the API it calls
   was proved in `WAVE-4.15`.
+
+---
+
+## WAVE-4.16 (completed) · Work Item `WI-0272` (validated 2026-12-13)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The list read takes a group | `OpportunityQueryFilter.GroupId` → the repository restricts the page **and its count** in the same predicate; `GET /api/opportunities?groupId=` |
+| The scoped read is right | live on the hosted store: **5** tickers unfiltered, group *"Banks 78092"* holds **2**, the scoped read answers `totalCount=2 symbols=AAPL,AMZN`, and an unknown group answers **0** |
+| A reader chooses the group where they work | a `<select data-action="group-filter">` in the toolbar — *All tracked tickers* then one option per group with its member count — reloads the page through the same read |
+| The editor keeps working | `WI-0273`'s folder icon and modal are unchanged; the two controls sit together in the toolbar |
+| The gate holds both | two new assertions: `[data-action=ticker-groups]` ≥ 1 and `[data-action=group-filter]` ≥ 1; render **admin 20 routes / 135 assertions**, exit 0, on image `piq/webapi:3.3.81` |
+| Gates | Release **0/0**; unit **894 / 0**; integration **207 / 0**; smoke **14 claims**; seam **7** |
+
+### Limits
+
+* **The schedule, the board and the cohorts do not take a group yet.** The list does; the schedule still plans across the
+  whole store, and the valuation board is not built (`WI-0262`). Registered as `WI-0283` with criteria rather than left as
+  prose.
+* **The selector is a toolbar control, not a saved preference**: it resets on reload, which is deliberate — a view is not a
+  fact.
+* **The keyboard gaps remain** (no Escape, no focus trap) in both modals.

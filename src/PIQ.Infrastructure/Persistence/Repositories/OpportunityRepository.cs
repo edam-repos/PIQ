@@ -115,6 +115,13 @@ public sealed class OpportunityRepository : IOpportunityRepository
             query = query.Where(OpportunityVisibility.Visible);
         }
 
+        // WAVE-4.16 (WI-0272): a group narrows the page to the tickers it holds, in the same predicate the count uses.
+        if (filter.GroupId is { } groupId)
+        {
+            query = query.Where(opportunity => _db.TickerGroupMembers
+                .Any(member => member.GroupId == groupId && member.OpportunityId == opportunity.OpportunityId));
+        }
+
         if (!string.IsNullOrWhiteSpace(filter.Symbol))
         {
             var symbol = Normalize(filter.Symbol);
