@@ -1005,6 +1005,12 @@ public sealed class PiqApiClient
             .ConfigureAwait(false);
     }
 
+    /// <summary>Reads the panel registry (<c>WAVE-4.17</c>, <c>WI-0284</c>): each main panel's recorded state.</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The panels that have a recorded state, or the platform's reason.</returns>
+    public Task<PiqResult<IReadOnlyList<PanelRegistration>>> GetPanelsAsync(
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<IReadOnlyList<PanelRegistration>>("api/panels", cancellationToken);
     /// <summary>Lists the ticker groups (<c>WAVE-4.16</c>, <c>WI-0273</c>), retired ones only when asked.</summary>
     /// <param name="includeRetired">Whether retired groups are listed.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

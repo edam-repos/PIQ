@@ -4894,7 +4894,7 @@ validated 2026-12-13 (validation: `docs/validation/validation-index.md`). Releas
   recorded state; a draft is absent from the DOM for a non-administrator and its read is not called (asserted by the render
   gate, which counts both); a promoted panel appears without a deployment; a retired panel appears for nobody; the render
   gate asserts all three states on the two pages that carry panels.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-13)
 
 ### WAVE-4.17: The Panel Registry (`EPIC-111`)
 

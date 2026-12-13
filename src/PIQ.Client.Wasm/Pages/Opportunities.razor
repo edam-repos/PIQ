@@ -2,6 +2,7 @@
 @page "/opportunities"
 @implements IDisposable
 @inject PiqApiClient Api
+@using PIQ.Client.Shared.Panels
 @inject PiqDiagnostics Diagnostics
 
 <PageTitle>PIQ · Opportunities</PageTitle>
@@ -283,7 +284,7 @@ else
     </section>
 }
 
-@if (scheduleOpen && schedule is { } openPlan)
+@if (scheduleOpen && schedule is { } openPlan && CanShowPanel("opportunities.fill-schedule"))
 {
     var runnable = openPlan.Entries.Count(entry => entry.Decision == "Run");
     var deferred = openPlan.Entries.Count(entry => entry.Decision == "Deferred");
@@ -354,7 +355,7 @@ else
     </div>
 }
 
-@if (groupsOpen)
+@if (groupsOpen && CanShowPanel("opportunities.groups"))
 {
     var visibleItems = result is { IsSuccess: true, Value: { } loadedPage } ? loadedPage.Items : [];
 
@@ -501,6 +502,31 @@ else
     private string newGroupName = string.Empty;
     private string retireReason = string.Empty;
     private Guid? selectedGroupId;
+    private readonly Dictionary<string, string> panelStates = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether this build may compose a panel for this reader (<c>WAVE-4.17</c>, <c>WI-0284</c>): the catalog decides what
+    /// exists, the registry what is promoted, and the gate fails closed — a draft belongs to the administrator and a
+    /// retired panel to nobody.
+    /// </summary>
+    private bool CanShowPanel(string key) =>
+        PiqPanelCatalog.IsRenderable(
+            key,
+            panelStates.TryGetValue(key, out var state) ? state : null,
+            Session.Credentials.Capabilities.Contains("Administration.Manage", StringComparer.Ordinal));
+
+    private async Task LoadPanelStatesAsync()
+    {
+        var answer = await Api.GetPanelsAsync();
+
+        if (answer is { IsSuccess: true, Value: { } panels })
+        {
+            foreach (var panel in panels)
+            {
+                panelStates[panel.PanelKey] = panel.State;
+            }
+        }
+    }
 
     private async Task SelectGroupFilterAsync(ChangeEventArgs change)
     {
@@ -770,7 +796,9 @@ else
 
         try
         {
-            result = await Api.GetOpportunitiesAsync(0, 50, showArchived, selectedGroupId);
+            await LoadPanelStatesAsync();
+
+        result = await Api.GetOpportunitiesAsync(0, 50, showArchived, selectedGroupId);
 
         // The group filter's options come from the groups themselves, so the toolbar knows them before the modal opens.
         if (groups.Count == 0)

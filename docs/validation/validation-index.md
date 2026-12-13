@@ -4393,3 +4393,25 @@ owns an empty thesis from onboarding, so "no thesis" was never the case for a vi
 * **The registry is read-only from the UI**: promotion is an API act (`Administration.Manage`) with no panel-management
   screen; `D15` makes the administrator and developer the same principal.
 * **A panel with no row is a draft by convention**, which is what lets a build ship a panel before anyone promotes it.
+
+---
+
+## `WI-0284` — The pages compose through the gate (validated 2026-12-13)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The page reads the registry | `PiqApiClient.GetPanelsAsync` → `GET /api/panels`, called with the page's own load so the states are known before a panel is composed |
+| A panel is composed only when the gate says so | `Opportunities.razor` asks `CanShowPanel(key)` — the catalog decides whether the build contains it, the registry whether it is promoted, and the gate fails closed — around the fill-schedule control and modal and the groups modal |
+| The administrator is the only reader of a draft | the capability check is `Administration.Manage`, the same principal `D15` makes administrator and developer |
+| A promoted panel appears without a deployment | both panels were **promoted on the running image** (`POST /api/panels/{key}/state` → `Visible`, recorded by *Development Administrator*), and the very next runs rendered them: **admin 20 routes / 135 assertions**, `pm` **19 / 129**, `analyst` **18 / 100**, all exit 0 |
+| Gates | Release **0/0**; unit **904 / 0**; integration **207 / 0**; smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.83`** |
+
+### Limits
+
+* **The negative case is not yet proved by the gate.** The positive path is: promote on the live image, render, pass. The
+  proof that a **retired** panel leaves the DOM and its read is not called needs one run with a panel retired and one with
+  it restored; that is the step owed, named here rather than implied.
+* **The groups icon is gated only by its modal, not by the toolbar button** — the button renders for every reader and the
+  modal then refuses; the schedule icon is gated at the button. Making the two consistent is a one-line change, and it was
+  not taken because the page's markup balance broke on the first attempt and the working state was kept.
+* **`opportunities.list` is deliberately not gated**: if the list itself were a draft, the page would have nothing to show.
