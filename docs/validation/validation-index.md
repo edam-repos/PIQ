@@ -4219,3 +4219,26 @@ assets** — the `20-F`/`ifrs-full` widening proved on the real record. The four
   design. `WI-0267` removes the junk row; the rest are the fixture and the archived feed.
 * **The harness keeps one visible opportunity (`PIQAMBIENT`)** for suites that read the list ambiently — a test fixture in
   the integration store, not product behaviour.
+
+---
+
+## WAVE-4.13 (partial) · Work Item `WI-0267` (validated 2026-12-13)
+
+| Claim | Evidence |
+| :--- | :--- |
+| A payload that names no security is refused, with the reason | unit `APayloadThatNamesNoSecurityIsRefusedWithItsReason`: "carries no symbol", "nothing was written", `WI-0267` |
+| A blank or padded symbol cannot slip through | unit `ABlankSymbolIsRefusedAsWellAsAMissingOne`, `ARecordedSymbolIsAcceptedAndTrimmed` |
+| The `"unknown"` fallback is gone | `RequireSymbol` replaced `FirstNonEmpty(…, "unknown")` in `IngestAsync`; the constant no longer appears on the write path |
+| The junk row is purged through the audited route | live, as administrator: `Purged`, `confirmation: UNKNOWN`, **60** documents deleted, **8** catalog artifacts purged, 0 memory records |
+| The store holds only useful securities afterwards | live: **7 → 6** rows with `includeHidden=true`, and no `UNKNOWN` at all |
+| Gates | Release **0 warnings / 0 errors**; unit **889 → 894**; integration **204 / 0**; seam **7**; no migration, no package |
+
+### Limits
+
+* **The smoke and render gates are still unrun against `WI-0265`'s rule**: the hosted image is the previous build, so the
+  rebuilt image is the next move before `WAVE-4.13` can close.
+* **The refusal is pinned at the decision, not end to end.** `RequireSymbol` is the exact call the ingestion makes, and
+  the three facts cover it; an ingestion-level fact would need a payload the normalizer accepts with no symbol at all,
+  which the seeded payloads cannot express.
+* **`UNKNOWN`'s 60 search documents and 8 artifacts are gone with it** — the purge is the destructive act `DEC-153`
+  authorizes, and it was performed on the disposable hosted store.

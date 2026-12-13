@@ -10,6 +10,7 @@ using PIQ.Domain.Models;
 using PIQ.Domain.Normalization;
 using PIQ.Domain.Search;
 using PIQ.Domain.Security;
+using PIQ.Infrastructure.Connectors.Normalization;
 using PIQ.Infrastructure.Persistence;
 
 namespace PIQ.Infrastructure.Connectors;
@@ -75,7 +76,16 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
         var response = request.Response;
         var outcome = _normalizer.Normalize(response);
         var provenance = request.JobId is null ? outcome.Provenance : outcome.Provenance with { JobId = request.JobId };
-        var symbol = FirstNonEmpty(outcome.Symbol, response.Symbol, "unknown");
+        // WI-0267: a payload that names no security is refused, not admitted under a placeholder. The fallback used to be
+        // the literal "unknown", which minted an opportunity no reader could use and every list had to hide.
+        var symbol = FirstNonEmpty(outcome.Symbol, response.Symbol);
+
+        if (string.IsNullOrWhiteSpace(symbol))
+        {
+            throw new ProviderPayloadException(
+                $"The {response.ProviderId} payload for '{response.Dataset}' carries no symbol, so it cannot identify a " +
+                "security; nothing was written (WI-0267).");
+        }
         var opportunity = await ResolveOpportunityAsync(request.OpportunityId, symbol, outcome.Identity, cancellationToken)
             .ConfigureAwait(false);
 
@@ -789,4 +799,28 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
         DateOnly EffectiveDate,
         string Fingerprint,
         object Payload);
+    /// <summary>
+    /// The symbol an ingestion may write under, or a refusal (<c>WI-0267</c>).
+    /// </summary>
+    /// <remarks>
+    /// A payload that names no security used to be admitted under the literal <c>unknown</c>, which minted an opportunity
+    /// no reader could use and every list had to hide. The boundary is where that stops: nothing is written, and the
+    /// refusal says which payload carried nothing to identify.
+    /// </remarks>
+    /// <param name="outcomeSymbol">The symbol the normalizer read, when it read one.</param>
+    /// <param name="responseSymbol">The symbol the connector was called with, when it was called with one.</param>
+    /// <param name="providerId">Provider, for the refusal.</param>
+    /// <param name="dataset">Dataset, for the refusal.</param>
+    /// <returns>The symbol to ingest under.</returns>
+    /// <exception cref="ProviderPayloadException">When neither source names a security.</exception>
+    public static string RequireSymbol(string? outcomeSymbol, string? responseSymbol, string providerId, string dataset)
+    {
+        var symbol = FirstNonEmpty(outcomeSymbol, responseSymbol)?.Trim();
+
+        return string.IsNullOrWhiteSpace(symbol)
+            ? throw new ProviderPayloadException(
+                $"The {providerId} payload for '{dataset}' carries no symbol, so it cannot identify a security; " +
+                "nothing was written (WI-0267).")
+            : symbol;
+    }
 }

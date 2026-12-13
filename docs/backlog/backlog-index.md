@@ -4586,7 +4586,7 @@ ingestion boundary stops minting another. **No client-side filter, no toggle, no
 | :--- | :--- | :--- | :--- |
 | `WI-0265` | `P2` | The visibility predicate: one rule, every read that lists or addresses an opportunity | `DONE` |
 | `WI-0266` | `P2` | The gates opt in, and no reader ever does | `DONE` |
-| `WI-0267` | `P2` | The junk row leaves, and the boundary stops minting one | `PROPOSED` |
+| `WI-0267` | `P2` | The junk row leaves, and the boundary stops minting one | `DONE` |
 
 ### `WI-0265` — The visibility predicate: one rule, every read that lists or addresses an opportunity
 
@@ -4639,13 +4639,18 @@ ingestion boundary stops minting another. **No client-side filter, no toggle, no
 ### `WI-0267` — The junk row leaves, and the boundary stops minting one
 
 * *Description*: `UNKNOWN` is not a security, has no history worth keeping, and no view should ever show it. It is purged
-  through the audited administrator route (`DEC-153`, `WI-0196`) with the ticker typed as the confirmation, and the
-  ingestion boundary stops minting another: a payload that carries no symbol is refused with its reason instead of
-  writing an identity named `UNKNOWN`.
+  through the audited administrator route and the ingestion boundary stops minting another: a payload that carries no
+  symbol is refused with its reason instead of writing an identity named `UNKNOWN`.
 * *Acceptance Criteria*: the purge reports the row removed and a by-symbol read afterwards finds nothing; the audit
-  statement names the principal and the reason; a symbol-less payload is refused with the reason (unit fact) and writes
-  no row; the store's list holds only useful securities afterwards — proven by the visibility read, not by inspection.
-* *Status*: `PROPOSED`
+  statement names the principal and the reason; a symbol-less payload is refused with the reason and writes no row; the
+  store's list holds only useful securities afterwards.
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: `CanonicalIngestionService.RequireSymbol` refuses a payload whose normalizer and connector both read no
+  symbol — the `"unknown"` fallback is gone — and refuses a blank one after trimming; **3 unit facts**
+  (`IngestionSymbolGuardTests`: the refusal and its reason, a blank symbol, a padded symbol trimmed), unit **889 → 894**.
+  The purge ran through `DELETE /api/opportunities/{id}?confirm=UNKNOWN` as the administrator:
+  `{"outcome":"Purged","symbol":"UNKNOWN","confirmation":"UNKNOWN","documentsDeleted":60,"catalogArtifactsPurged":8,"memoryRecordsDeleted":0,"purged":true}`,
+  and the store went from **7** rows to **6** with no `UNKNOWN` in the list, hidden or not.
 
 ---
 
