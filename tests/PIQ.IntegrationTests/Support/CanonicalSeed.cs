@@ -509,6 +509,89 @@ internal static class CanonicalSeed
     /// EPS, capex and operating cash flow, filed as a 10-K. Two years are needed because the read path's whole
     /// purpose is to compare them (WI-0020), and because a one-period payload cannot prove that.
     /// </summary>
+    /// <summary>
+    /// Ingests a company-facts payload that carries the balance sheet, so a suite can prove what happens when a
+    /// statement row is re-read (<c>WI-0276</c>). One annual period per call.
+    /// </summary>
+    /// <param name="factory">Host owning the ingestion service.</param>
+    /// <param name="opportunityId">Opportunity the statements belong to.</param>
+    /// <param name="symbol">Ticker the payload is filed under.</param>
+    /// <param name="periodEnd">Period end the facts are stamped with.</param>
+    /// <param name="assets">Total assets.</param>
+    /// <param name="liabilities">Total liabilities.</param>
+    /// <param name="debt">Long-term debt.</param>
+    /// <param name="cash">Cash and equivalents.</param>
+    /// <param name="depreciation">Depreciation and amortisation.</param>
+    /// <param name="shares">Shares outstanding.</param>
+    /// <returns>What the ingestion wrote.</returns>
+    public static async Task<IngestionResult> IngestBalanceSheetFactsAsync(
+        PiqWebApplicationFactory factory,
+        Guid opportunityId,
+        string symbol,
+        DateTime periodEnd,
+        decimal assets,
+        decimal liabilities,
+        decimal debt,
+        decimal cash,
+        decimal depreciation,
+        decimal shares)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+
+        using var scope = factory.Services.CreateScope();
+        var ingestion = scope.ServiceProvider.GetRequiredService<ICanonicalIngestionService>();
+
+        return await ingestion
+            .IngestAsync(
+                new IngestionRequest(BalanceSheetPayload(symbol, periodEnd, assets, liabilities, debt, cash, depreciation, shares), opportunityId),
+                CancellationToken.None);
+    }
+
+    private static ProviderResponse BalanceSheetPayload(
+        string symbol,
+        DateTime periodEnd,
+        decimal assets,
+        decimal liabilities,
+        decimal debt,
+        decimal cash,
+        decimal depreciation,
+        decimal shares)
+    {
+        var end = periodEnd.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        return new ProviderResponse
+        {
+            ProviderId = "sec-edgar",
+            Category = DataCategory.FinancialStatements,
+            Format = ProviderPayloadFormat.Json,
+            Dataset = ProviderDatasets.SecCompanyFacts,
+            Symbol = symbol,
+            Payload = $$"""
+                {
+                  "cik": 320193,
+                  "entityName": "{{symbol}} Holdings",
+                  "facts": {
+                    "us-gaap": {
+                      "Revenues": { "units": { "USD": [ { "end": "{{end}}", "val": 1000, "fy": 2025, "fp": "FY", "form": "10-K" } ] } },
+                      "Assets": { "units": { "USD": [ { "end": "{{end}}", "val": {{assets}}, "form": "10-K" } ] } },
+                      "Liabilities": { "units": { "USD": [ { "end": "{{end}}", "val": {{liabilities}}, "form": "10-K" } ] } },
+                      "LongTermDebtNoncurrent": { "units": { "USD": [ { "end": "{{end}}", "val": {{debt}}, "form": "10-K" } ] } },
+                      "CashAndCashEquivalentsAtCarryingValue": { "units": { "USD": [ { "end": "{{end}}", "val": {{cash}}, "form": "10-K" } ] } },
+                      "DepreciationDepletionAndAmortization": { "units": { "USD": [ { "end": "{{end}}", "val": {{depreciation}}, "form": "10-K" } ] } },
+                      "CommonStockSharesOutstanding": { "units": { "shares": [ { "end": "{{end}}", "val": {{shares}}, "form": "10-K" } ] } }
+                    }
+                  }
+                }
+                """,
+            Provenance = new ProviderProvenance(
+                "sec-edgar",
+                "companyfacts-v1",
+                "sec-edgar-public-terms-2026-11",
+                DateTimeOffset.UtcNow,
+                "integration-test"),
+        };
+    }
+
     private static ProviderResponse CompanyFactsPayload(
         string symbol,
         decimal currentRevenue,

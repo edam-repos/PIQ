@@ -4110,3 +4110,28 @@ assets** — the `20-F`/`ifrs-full` widening proved on the real record. The four
   (`piq-eod-indexing-daily 19`, `piq-market-data-hourly 10`, `piq-news-hourly 2`) — the corrected refusal named them,
   which is `WI-0256` doing its job, and a scheduling-versus-operator headroom question that is not yet an item.
 * **The image was not rebuilt** — server-side change, no client, no schema.
+
+---
+
+## WAVE-4.4 (partial) · Work Item `WI-0276` (validated 2026-12-13)
+
+*Session*: `Stage-4-Wave-4.4`, continued — the backfill the derived quantities needed.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A redelivery re-applies the canonical row instead of being skipped | integration `StatementBackfillTests.ReReadingARecordedStatementFillsTheFactsTheModelGained`: same payload twice, columns nulled in between, the row is filled again |
+| The provenance ledger still records the fact once | the same fact asserts `FactsRecorded == 0` on the second delivery |
+| An unchanged redelivery still writes nothing | a third delivery asserts `CanonicalRowsUpdated == 0`, `CanonicalRowsInserted == 0`, `FactsRecorded == 0` — the idempotency `DEC-176` keeps |
+| A row counts as updated only when it changed | EF's change tracker decides it, so "re-applied" and "changed" are different answers |
+| A statement re-read fills the columns the model gained | live: `POST …/refresh` on `AMZN` reports **75** rows re-applied and the read serves total assets **1 243 390 M**, debt **179 952 M**, cash **55 783 M**, D&A **79 353 M**, shares **10 811 M** |
+| The derived figures work on real data as a result | market capitalisation **2 728 588 M**, **enterprise value 2 852 757 M**, **EBITDA 183 719 M** for `AMZN` |
+| Gates | Release **0 warnings / 0 errors**; unit **870 / 0**; integration **200 → 201**; seam **7**; no migration, no package |
+
+### Limits
+
+* **`Total liabilities` remains absent for `AMZN`** — its payload carries no `Liabilities` concept — so the asset floor
+  stays unassessable there. The absence names it.
+* **`WI-0277` narrowed rather than closed**: the us-gaap filers now compute enterprise value; the IFRS filer does not,
+  because its borrowings are tagged under a name the map does not hold.
+* **Every redelivery now re-writes its rows** instead of skipping them. Ingestion is a scheduled, low-frequency path and
+  the provenance ledger is unchanged, but a payload with thousands of facts costs more on a re-read than it did.

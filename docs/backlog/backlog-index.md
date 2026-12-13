@@ -4021,7 +4021,22 @@ hosted store. **`WI-0242` is carried forward** rather than half-built: see the r
   rows it changed (an `Updated` count, not zero); the fact-record fingerprint and the aggregate update are reconciled so a
   genuine restatement still writes a record; a probe re-reads one ticker's statements and shows its balance-sheet columns
   filled; unit facts for both paths; `DEC-033`'s idempotency claim is restated with the update it now permits.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-13)
+* *Evidence*: the recorded fingerprint no longer short-circuits the canonical write (`DEC-176`): the aggregate is
+  re-applied, the provenance record is still written once, and a row counts as updated only when EF reports it changed.
+  **1 integration fact** (`StatementBackfillTests.ReReadingARecordedStatementFillsTheFactsTheModelGained`): the same
+  payload delivered once, the new columns nulled to reproduce a pre-`WAVE-4.2` row, then delivered again — the row is
+  filled, `FactsRecorded` is **0**, `CanonicalRowsUpdated` is at least 1, and a third delivery with nothing to fill writes
+  **0**. Integration **200 → 201**.
+* *Live evidence*: `POST …/refresh` on **AMZN** now reports **75 statement rows** re-applied, and the read serves total
+  assets **1 243 390 M**, total debt **179 952 M**, cash **55 783 M**, D&A **79 353 M** and shares **10 811 M** — so
+  market capitalisation **2 728 588 M**, **enterprise value 2 852 757 M** and **EBITDA 183 719 M** became computable for a
+  ticker whose rows predate the model change.
+* *Correction recorded*: the item's criteria cited `DEC-033`, which is the *thesis health* recalculation's idempotency,
+  not ingestion's. The ingestion claim is now its own decision (`DEC-176`), stated as what it is: the fact is recorded
+  once, the row is re-applied, and an unchanged redelivery still reports nothing written.
+* *Residual*: **total liabilities** stays `absent` for `AMZN` because its payload carries no `Liabilities` concept, so the
+  asset floor remains unassessable there — the absence names it, and no figure is invented.
 
 ### `WI-0277` — The debt concept the filers actually use
 
@@ -4620,7 +4635,7 @@ another, nothing where the buttons are plain inline elements. **No package, no n
 
 *Session Context*: `Session: Stage-4-Wave-4.15` — opened on the lead's direction (2026-12-13): a ticker may belong to one
 or more groups, a group has a state, and a group is retired when it is no longer needed. Entry item `WI-0270`, last
-allocated `WI-0269`. **`Significant`**: a new aggregate and a migration (`DEC-176` accepted at the open).
+allocated `WI-0269`. **`Significant`**: a new aggregate and a migration (`DEC-177` accepted at the open).
 *Focus*: a **group** is a named set of tracked tickers — many-to-many, with a state and an audit — so a reader can work
 with "the four I follow" instead of the whole store. It is **not** a portfolio (`DEC-106` stands): no positions, no
 weights, no capital. **No provider call, no capability of its own unless `D13` says otherwise.**
@@ -4709,7 +4724,7 @@ the editor is reachable by an icon only, never occupying a panel of its own. **N
 *Session Context*: `Session: Stage-4-Wave-4.17` — opened on the lead's direction (2026-12-13): *"all shown main panels
 be uniquely and (only for the admin and dev) be shown all the time, those panels will be hidden for all other users until
 is promoted by admin or dev as visible."* Entry item `WI-0274`, last allocated `WI-0273`. **`Significant`**: a recorded
-registry, so `DEC-177` comes first.
+registry, so `DEC-178` comes first.
 *Focus*: every main panel carries a **stable key** and a recorded state — `Draft` (admin/dev only), `Visible` (everyone),
 `Retired` (nobody, kept for the record) — so a panel can be developed in the open and promoted when it is usable, without
 a deployment and without a per-user matrix. **A panel is a DI item, not a block of markup**: it is registered with the

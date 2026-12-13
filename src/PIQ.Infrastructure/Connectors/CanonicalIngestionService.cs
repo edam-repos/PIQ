@@ -115,20 +115,28 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
 
             foreach (var draft in drafts)
             {
-                if (alreadyRecorded.Contains(draft.Fingerprint))
-                {
-                    continue;
-                }
+                var recorded = alreadyRecorded.Contains(draft.Fingerprint);
 
+                // A redelivery is not a reason to skip the canonical row (WI-0276). The fingerprint hashes the payload,
+                // so the facts are identical — but the row may have been written before the model carried some of them,
+                // and re-applying is what fills a column the model gained since. The provenance row is still written
+                // once: a redelivery does not invent a second fact.
+                var modifiedBefore = ModifiedCount();
                 var write = await ApplyAsync(opportunity, draft, catalogPath, cancellationToken).ConfigureAwait(false);
+                var changed = write == WriteOutcome.Inserted || ModifiedCount() > modifiedBefore;
 
-                if (write == WriteOutcome.Updated)
+                if (write == WriteOutcome.Inserted)
+                {
+                    inserted++;
+                }
+                else if (changed)
                 {
                     updated++;
                 }
-                else if (write == WriteOutcome.Inserted)
+
+                if (recorded)
                 {
-                    inserted++;
+                    continue;
                 }
 
                 records.Add(new ConnectorIngestionRecord
@@ -392,6 +400,14 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
 
         return new HashSet<string>(recorded, StringComparer.Ordinal);
     }
+
+    /// <summary>
+    /// How many tracked entities EF has marked modified and not yet saved. Used to tell "the row was re-applied and
+    /// changed" from "the row was re-applied and was already identical" (<c>WI-0276</c>): a redelivery of an unchanged
+    /// payload writes nothing, while a redelivery after the model gained a column fills it and is counted.
+    /// </summary>
+    private int ModifiedCount() =>
+        _db.ChangeTracker.Entries().Count(entry => entry.State == EntityState.Modified);
 
     private async Task<WriteOutcome> ApplyAsync(
         OpportunityItem opportunity,

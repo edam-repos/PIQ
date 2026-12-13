@@ -3937,3 +3937,15 @@ current or deferred — planned **0** with no provider call.
 **Rationale.** A shape drawn from recorded highs, lows and volumes is a measurement, and a measurement with its tolerances stated is the opposite of the black-box scan §6 warns about. What the platform must not do is let a geometry become advice, or let a chart raise a price that no authored assumption supports.
 
 **Consequences.** A new route (`GET …/technical/cup-and-handle`, `Opportunity.Read`, no provider call) and a chart overlay; no schema and no migration for the detector itself, because the geometry is recomputed on read from the bars the record holds (`DEC-078`'s posture). Stage 4 grows to ten waves; the plan's `D3` is superseded and `D10` is added for the rule set's posture.
+
+### DEC-176 — A redelivery re-applies the canonical row and records the fact once
+
+*Date*: 2026-12-13 (`WI-0276`) · *Status*: Accepted (executed by `WI-0276`)
+
+**Context.** The ingestion path is idempotent by fact fingerprint: a draft whose fingerprint is already recorded was `continue`d over, so neither the canonical row nor a second provenance record was written. That is right for a redelivery of unchanged facts and **wrong for a model that gained a column**: the row written before the column existed keeps `null` for ever, and re-reading the same payload cannot fill it. Measured on the hosted store: 315 statement periods, 10 with total assets, all ten written after `WAVE-4.2`.
+
+**Decision.** A recorded fingerprint no longer short-circuits the canonical write. The aggregate is re-applied every time; the **provenance record is still written once**, so a redelivery does not invent a second fact. The run reports a row as updated only when the re-application actually changed it (EF's change tracker answers that), so an unchanged redelivery still reports `0` and the idempotency the platform claims is preserved.
+
+**Rationale.** "Harmless redelivery" and "the row can never learn a fact" are not the same promise. The first is about duplicates; the second is a silent, permanent gap. Re-applying identical values is a no-op the database already knows how to do.
+
+**Consequences.** A statement re-read now fills columns added since the row was written — proved live: `AMZN` went from no balance-sheet facts to total assets **1 243 390 M**, debt **179 952 M**, cash **55 783 M**, D&A **79 353 M** and shares **10 811 M**, which is what made enterprise value (**2 852 757 M**) and EBITDA (**183 719 M**) computable at all. The cost is a re-write of the row on every redelivery rather than a skip; ingestion is a scheduled, low-frequency path, and the provenance ledger is unchanged.
