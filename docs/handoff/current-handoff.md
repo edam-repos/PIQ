@@ -8,8 +8,8 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-4-Wave-4.16` |
-| **Wave range covered** | `WAVE-4.16` — opened on the lead's "where I find this?" and completed: the group editor is an icon and a modal, and the list read takes the group so choosing one narrows the page |
+| **Session** | `Session: Stage-4-Wave-4.17` |
+| **Wave range covered** | `WAVE-4.17` — opened on the lead's "all shown main panels be uniquely and (only for the admin and dev) be shown all the time ... until is promoted by admin or dev as visible": the panel registry and its gate |
 | **Work-item range** | `WI-0274`, `WI-0275` (delivered). **Next**: `WI-0284` — the pages compose through the panel gate, so a draft is absent from the DOM and its read is not called |
 | **Wave status** | **`DONE`** — `WAVE-4.17` closed: a panel carries a stable key, a recorded state (`Draft`/`Visible`/`Retired`) and an audited promotion; the gate fails closed on an unregistered, retired or draft panel. Release **0/0** · unit **904** · integration **207** · seam **7** · migration **13** |
 | **Last updated** | 2026-12-12 |
