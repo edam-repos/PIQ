@@ -23,7 +23,7 @@ public interface ITrackedTickerReader
     /// <summary>Returns every tracked ticker, ordered by symbol.</summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The tracked opportunities.</returns>
-    Task<IReadOnlyList<TrackedTicker>> ReadTickersAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TrackedTicker>> ReadTickersAsync(CancellationToken cancellationToken = default, Guid? groupId = null);
 }
 
 /// <summary>Reads the tracked tickers from the canonical opportunity table, applying the shared archive predicate.</summary>
@@ -40,10 +40,17 @@ public sealed class TrackedTickerReader : ITrackedTickerReader
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<TrackedTicker>> ReadTickersAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<TrackedTicker>> ReadTickersAsync(CancellationToken cancellationToken = default, Guid? groupId = null)
     {
         // The same predicate the other jobs use (DEC-146): an archived ticker is not refreshed by a schedule.
-        var tickers = await _db.Opportunities
+        // WAVE-4.16 (WI-0283): a group scopes what a schedule spends, so the reader every consumer shares filters here
+        // rather than each caller filtering afterwards.
+        var scoped = groupId is { } group
+            ? _db.Opportunities.Where(opportunity => _db.TickerGroupMembers
+                .Any(member => member.GroupId == group && member.OpportunityId == opportunity.OpportunityId))
+            : _db.Opportunities;
+
+        var tickers = await scoped
             .AsNoTracking()
             .Tracked()
             .Select(opportunity => new { opportunity.OpportunityId, Symbol = opportunity.Identity.Symbol })

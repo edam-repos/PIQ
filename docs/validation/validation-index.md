@@ -4349,3 +4349,23 @@ owns an empty thesis from onboarding, so "no thesis" was never the case for a vi
 * **The selector is a toolbar control, not a saved preference**: it resets on reload, which is deliberate — a view is not a
   fact.
 * **The keyboard gaps remain** (no Escape, no focus trap) in both modals.
+
+---
+
+## `WI-0283` — The schedule takes a group (validated 2026-12-13)
+
+| Claim | Evidence |
+| :--- | :--- |
+| The reader every consumer shares filters by group | `ITrackedTickerReader.ReadTickersAsync(ct, groupId)` restricts its query to the members of the group, so no caller can forget |
+| The schedule read and run take it | `IOpportunityFillScheduleService.PlanAsync`/`RunAsync` and `GET`/`POST /api/opportunities/fill/schedule` accept `groupId`; the run plans through the same path |
+| It is scoped in practice | live on image `3.3.82`: the whole store plans **6** entries, group *"Banks 78092"* plans **2** (`AAPL,AMZN`) |
+| A reader sees the scope | the page passes the selected group to both the schedule read and the run |
+| Gates | Release **0/0**; unit **894 / 0**; integration **207 / 0**; render **admin 20 routes / 135 assertions**; smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.82`** |
+
+### Limits
+
+* **The board and the cohort reads do not exist to take a group yet.** The valuation board is `WI-0262` (not built) and the
+  cohort read takes explicit peers by design; both inherit the reader when they land.
+* **An empty group plans nothing** — the schedule answers with no entries rather than refusing, which is the truthful
+  answer for a group no ticker joined.
+* **The schedule modal's own copy does not yet name the scope**; it shows the counts the scoped read returned.

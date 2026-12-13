@@ -204,9 +204,10 @@ public sealed class PiqApiClient
     /// <returns>The schedule, or the platform's reason.</returns>
     public Task<PiqResult<FillSchedule>> GetFillScheduleAsync(
         int years = 5,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default,
+        Guid? groupId = null) =>
         SendSignedInAsync<FillSchedule>(
-            $"api/opportunities/fill/schedule?years={years}",
+            $"api/opportunities/fill/schedule?years={years}" + (groupId is { } scoped ? $"&groupId={scoped}" : string.Empty),
             cancellationToken);
 
     /// <summary>
@@ -218,7 +219,8 @@ public sealed class PiqApiClient
     /// <returns>What the run did, or the platform's reason.</returns>
     public async Task<PiqResult<FillScheduleReport>> RunFillScheduleAsync(
         int years = 5,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? groupId = null)
     {
         if (!_credentials.IsSignedIn || string.IsNullOrWhiteSpace(_credentials.ApplicationToken))
         {
@@ -227,7 +229,7 @@ public sealed class PiqApiClient
 
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
-            $"api/opportunities/fill/schedule?years={years}");
+            $"api/opportunities/fill/schedule?years={years}" + (groupId is { } scope ? $"&groupId={scope}" : string.Empty));
         request.Headers.Add(PiqClientHeaders.ApplicationToken, _credentials.ApplicationToken);
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _credentials.AccessToken);
 

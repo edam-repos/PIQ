@@ -64,7 +64,7 @@ public sealed class TierRefreshJobTests
 
     private sealed class StubTickerReader(params (string Symbol, Guid OpportunityId)[] tickers) : ITrackedTickerReader
     {
-        public Task<IReadOnlyList<TrackedTicker>> ReadTickersAsync(CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<TrackedTicker>> ReadTickersAsync(CancellationToken cancellationToken = default, Guid? groupId = null) =>
             Task.FromResult<IReadOnlyList<TrackedTicker>>(
                 tickers.Select(ticker => new TrackedTicker(ticker.OpportunityId, ticker.Symbol)).ToArray());
     }

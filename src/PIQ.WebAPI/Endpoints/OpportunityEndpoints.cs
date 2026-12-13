@@ -318,9 +318,10 @@ public static class OpportunityEndpoints
         // order, and the plan is readable before anything is spent. Execution is an administrator act: it spends the platform's budget.
         opportunities.MapGet("/fill/schedule", async (
                 int? years,
+                Guid? groupId,
                 IOpportunityFillScheduleService schedule,
                 CancellationToken cancellationToken) =>
-            Results.Ok(await schedule.PlanAsync(years ?? 5, cancellationToken).ConfigureAwait(false)))
+            Results.Ok(await schedule.PlanAsync(years ?? 5, cancellationToken, groupId).ConfigureAwait(false)))
             .RequireAuthorization(PiqCapabilities.OpportunityRead)
             .WithName("PlanOpportunityFillSchedule")
             .WithSummary(
@@ -329,11 +330,12 @@ public static class OpportunityEndpoints
 
         opportunities.MapPost("/fill/schedule", async (
                 int? years,
+                Guid? groupId,
                 HttpContext http,
                 IOpportunityFillScheduleService schedule,
                 CancellationToken cancellationToken) =>
             Results.Ok(await schedule
-                    .RunAsync(Actor(http), years ?? 5, cancellationToken)
+                    .RunAsync(Actor(http), years ?? 5, cancellationToken, groupId)
                     .ConfigureAwait(false)))
             .RequireAuthorization(PiqCapabilities.AdministrationManage)
             .WithName("RunOpportunityFillSchedule")

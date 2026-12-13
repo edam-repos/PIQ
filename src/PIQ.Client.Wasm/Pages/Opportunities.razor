@@ -583,7 +583,7 @@ else
 
     private async Task LoadScheduleAsync()
     {
-        var answer = await Api.GetFillScheduleAsync();
+        var answer = await Api.GetFillScheduleAsync(years: 5, cancellationToken: default, groupId: selectedGroupId);
 
         if (answer.IsSuccess && answer.Value is { } read)
         {
@@ -602,7 +602,7 @@ else
 
         try
         {
-            var answer = await Api.RunFillScheduleAsync();
+            var answer = await Api.RunFillScheduleAsync(years: 5, cancellationToken: default, groupId: selectedGroupId);
 
             if (!answer.IsSuccess || answer.Value is not { } report)
             {

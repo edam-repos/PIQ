@@ -32,7 +32,7 @@ public interface IOpportunityFillScheduleService
     /// <param name="years">Span of history each fill asks for.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The schedule.</returns>
-    Task<FillSchedule> PlanAsync(int years, CancellationToken cancellationToken = default);
+    Task<FillSchedule> PlanAsync(int years, CancellationToken cancellationToken = default, Guid? groupId = null);
 
     /// <summary>Executes the scheduled fills that fit the budget.</summary>
     /// <param name="actor">Principal the ingestion provenance names.</param>
@@ -42,7 +42,7 @@ public interface IOpportunityFillScheduleService
     Task<FillScheduleReport> RunAsync(
         string actor,
         int years,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, Guid? groupId = null);
 }
 
 /// <summary>
@@ -59,9 +59,9 @@ public sealed class OpportunityFillScheduleService(
     ILogger<OpportunityFillScheduleService> logger) : IOpportunityFillScheduleService
 {
     /// <inheritdoc />
-    public async Task<FillSchedule> PlanAsync(int years, CancellationToken cancellationToken = default)
+    public async Task<FillSchedule> PlanAsync(int years, CancellationToken cancellationToken = default, Guid? groupId = null)
     {
-        var tracked = await tickers.ReadTickersAsync(cancellationToken).ConfigureAwait(false);
+        var tracked = await tickers.ReadTickersAsync(cancellationToken, groupId).ConfigureAwait(false);
         var candidates = new List<FillScheduleCandidate>(tracked.Count);
 
         foreach (var ticker in tracked)
@@ -80,9 +80,10 @@ public sealed class OpportunityFillScheduleService(
     public async Task<FillScheduleReport> RunAsync(
         string actor,
         int years,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? groupId = null)
     {
-        var schedule = await PlanAsync(years, cancellationToken).ConfigureAwait(false);
+        var schedule = await PlanAsync(years, cancellationToken, groupId).ConfigureAwait(false);
         var runs = new List<FillScheduleRun>();
         var written = 0;
 
