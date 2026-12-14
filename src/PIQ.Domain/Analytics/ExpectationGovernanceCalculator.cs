@@ -297,6 +297,15 @@ public static class ExpectationGovernanceCalculator
         builder.Append(floorApplied
             ? string.Create(CultureInfo.InvariantCulture, $", floored at {Format(floor)} ({MinimumDispersionPercent:0.##}% of the anchor) because the recorded values agree more closely than that.")
             : ".");
+
+        // WAVE-5.2 (WI-0304, DEC-191): at a zero anchor the percentage floor degenerates to zero. The read says so rather than
+        // serving a silent zero-width band: the platform keeps whatever spread the record holds, and where there is none the
+        // scenarios collapse onto the anchor instead of inventing a scale.
+        if (anchor == 0m)
+        {
+            builder.Append(CultureInfo.InvariantCulture,
+                $" The anchor is zero, so the {MinimumDispersionPercent:0.##}% floor is zero as well: the dispersion is the recorded spread itself, and where every expectation agrees the three scenarios collapse onto the anchor rather than a fabricated band.");
+        }
         builder.Append(CultureInfo.InvariantCulture,
             $" Base {Format(baseScenario.Value)} (band {Format(baseScenario.LowerBound)} to {Format(baseScenario.UpperBound)}), bull {Format(bullScenario.Value)} and bear {Format(bearScenario.Value)} displaced by {BullDisplacementSigmas:0.##} dispersion(s).");
         builder.Append(CultureInfo.InvariantCulture,

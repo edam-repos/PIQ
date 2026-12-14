@@ -5148,3 +5148,24 @@ added, no schema change.
   matrix; a bar corrected later changes the next read and its fingerprint, which is the intended honesty of a derived read.
 * **The evidence fingerprint is content-derived, not a timestamp.** Two reads agree because nothing about them is time-dependent; a
   reader comparing fingerprints across a data change will see the change.
+
+## WAVE-5.2 · Work Item `WI-0304` (validated 2026-12-14)
+
+*Session*: `Stage-5-Wave-5.2` (eighth and last increment). *Tier*: **`Standard`** — a rationale sentence and the decision; no schema, no
+route, no contract change.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A zero anchor never invents a scale | the floor stays **5% of the absolute anchor**, so at zero it is zero; no fallback constant is introduced (`DEC-191` point 1) |
+| The recorded spread still stands | **−10 / 0 / +10** gives anchor **0**, dispersion **> 0**, and a band straddling the anchor |
+| An all-agreeing set collapses, and the read says so | the all-zero set gives anchor **0**, dispersion **0**, three scenarios at **0** with zero-width bands, and a rationale naming the collapse |
+| The read says which side of the floor it fell on | non-zero anchors keep the existing *floored at X (5% of the anchor)* sentence; a zero anchor gets the new degeneration sentence |
+| Determinism is unchanged | the fingerprint digests facts and the derived anchor/dispersion, not the rationale; the two facts assert the same fingerprint shape |
+| Gates | Release **0/0**; unit **1106 → 1108**; integration **257** unchanged; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.11`** (id `sha256:ad4ba948…`, **159 198 977 B**); no migration (17 / 55) |
+
+### Limits
+
+* **The band is a statement about the record, not a forecast.** A collapsed band says the record agrees; it does not say the future
+  will.
+* **A zero anchor is not an absence.** Zero is a recorded expectation and counts towards the assessable minimum; only a percentage
+  against a zero base is unmeasurable, which the realised-variance field already names.

@@ -269,4 +269,52 @@ public sealed class ExpectationGovernanceCalculatorTests
             Variance = actualValue - expectedValue,
             Status = status,
         };
+
+    [Fact]
+    public void AnAllZeroExpectationSet_CollapsesOntoTheAnchor_AndSaysSo()
+    {
+        // WAVE-5.2 (WI-0304, DEC-191): at a zero anchor the 5% floor is zero, so the scenarios collapse instead of a
+        // fabricated scale — and the read states the degeneration rather than serving a silent zero-width band.
+        var records = new[]
+        {
+            new ExpectationRecord { CreatedDate = When(0), ExpectationType = "PriceTarget", ExpectedValue = 0m },
+            new ExpectationRecord { CreatedDate = When(1), ExpectationType = "PriceTarget", ExpectedValue = 0m },
+        };
+
+        var result = ExpectationGovernanceCalculator.Compute(records);
+
+        Assert.True(result.IsAssessable);
+        Assert.Equal(0m, result.Anchor);
+        Assert.Equal(0m, result.Dispersion);
+        Assert.All(new[] { result.Bear!, result.Base!, result.Bull! }, scenario =>
+        {
+            Assert.Equal(0m, scenario.Value);
+            Assert.Equal(0m, scenario.LowerBound);
+            Assert.Equal(0m, scenario.UpperBound);
+        });
+        Assert.Contains("anchor is zero", result.Rationale, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("collapse", result.Rationale, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AZeroAnchor_KeepsTheRecordedSpreadRatherThanFabricatingOne()
+    {
+        var records = new[]
+        {
+            new ExpectationRecord { CreatedDate = When(0), ExpectationType = "PriceTarget", ExpectedValue = 0m },
+            new ExpectationRecord { CreatedDate = When(1), ExpectationType = "PriceTarget", ExpectedValue = 10m },
+            new ExpectationRecord { CreatedDate = When(2), ExpectationType = "PriceTarget", ExpectedValue = -10m },
+        };
+
+        var result = ExpectationGovernanceCalculator.Compute(records);
+
+        Assert.True(result.IsAssessable);
+        Assert.Equal(0m, result.Anchor);
+        Assert.True(result.Dispersion > 0m);
+        Assert.Contains("anchor is zero", result.Rationale, StringComparison.OrdinalIgnoreCase);
+        Assert.True(result.Base!.LowerBound < result.Base.Value);
+        Assert.True(result.Base.UpperBound > result.Base.Value);
+    }
+
+    private static DateTime When(int days) => new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc).AddDays(days);
 }

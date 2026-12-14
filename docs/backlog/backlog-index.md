@@ -211,7 +211,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.19` | The UI Styling Standard | `EPIC-111` | 1 | `DONE` |
 | **Stage 5** | `WAVE-5.0` | The Pool Tells the Truth | `EPIC-501` | 1 | `DONE` |
 | **Stage 5** | `WAVE-5.1` | The First Real User | `EPIC-502` | 6 | `PROPOSED` |
-| **Stage 5** | `WAVE-5.2` | Real Data | `EPIC-503` | 8 | `IN PROGRESS` |
+| **Stage 5** | `WAVE-5.2` | Real Data | `EPIC-503` | 8 | `DONE` |
 
 ---
 
@@ -6322,7 +6322,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0301` | `WI-0082` | Ingest option chains and dividends | B | Attribution or contract quality over real quotes | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0302` | `WI-0138` | An ingestion path for `OptionContracts` | B | An exposure computed over a recorded chain | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0303` | `WI-0103` | Record the correlation a matrix needs, on the platform's side of the wire | B | A correlation read that must be reproducible | **DONE** — `WAVE-5.2`, 2026-12-14 (delivered by `WAVE-2.4`, `WI-0132`/`DEC-107`; pinned here) |
-| `WI-0304` | `WI-0084` | Decide the dispersion floor when the anchor is zero | B | A dispersion read over a zero anchor | OPEN — `WAVE-5.2` |
+| `WI-0304` | `WI-0084` | Decide the dispersion floor when the anchor is zero | B | A dispersion read over a zero anchor | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0305` | `WI-0092` | Run the turn loop as a hosted service | C | Any turn to actually run (`POST /api/agents/execute` is `501`) | OPEN — Stage 6 (`EPIC-504`) |
 | `WI-0306` | `WI-0095` | Give the agent drawer a recorded explanation to read | C | The first agent answer a reader sees | OPEN — Stage 6 |
 | `WI-0307` | `WI-0091` | Bound how many agent turns a role may run per interval | C | The first hosted pump | OPEN — Stage 6 |
@@ -6372,7 +6372,7 @@ a Level-1 decision before it is built.
 *Session Context*: `Session: Stage-5-Wave-5.2`. Entry item `WI-0297`.
 *Focus*: the second track — until the record carries real, complete market data, the flagship analytics answer *named absence*.
 **`Standard` per item**, blocked on provider keys and quotas rather than on architecture.
-*Wave Status*: `IN PROGRESS` (opened 2026-12-14) — `WI-0297` is `DONE`: the source is recorded (`DEC-189`), the plan states its request count before anything is spent, and an admitted run writes every window through the one ingestion path. `WI-0298` … `WI-0304` follow.
+*Wave Status*: `DONE` (2026-12-14) — all eight items: the bulk EOD read (`WI-0297`), the snapshot price and its session (`WI-0298`, migration 17), the two-store reconciliation (`WI-0299`), the payload artifact category (`WI-0300`), the option chain through the contract (`WI-0301`), its canonical write path (`WI-0302`), the reproducible correlation read (`WI-0303`) and the zero-anchor dispersion decision (`WI-0304`, `DEC-191`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -6383,7 +6383,7 @@ a Level-1 decision before it is built.
 | `WI-0301` | `P2` | Ingest option chains and dividends | `DONE` |
 | `WI-0302` | `P2` | An ingestion path for `OptionContracts` | `DONE` |
 | `WI-0303` | `P3` | Record the correlation a matrix needs, on the platform's side of the wire | `DONE` |
-| `WI-0304` | `P3` | Decide the dispersion floor when the anchor is zero | `PROPOSED` |
+| `WI-0304` | `P3` | Decide the dispersion floor when the anchor is zero | `DONE` |
 
 ### `WI-0297` — Bulk historical EOD ingestion and its data-source decision
 
@@ -6534,6 +6534,24 @@ a Level-1 decision before it is built.
   cohort read twice answers identical `EvidenceFingerprint`, members, pairs, coefficients and session counts — the reproducibility the
   trigger names — beside the three facts that already pinned the matrix's shape and absences (`PortfolioRiskRouteTests`). Release
   **0/0**; unit **1106**; integration **256 → 257**; smoke **14**; image **`piq/webapi:3.4.10`**; no migration (17 / 55).
+
+### `WI-0304` — Decide the dispersion floor when the anchor is zero
+
+* *Description*: the scenario range's dispersion is floored at **5% of the absolute anchor**, so an agreeing set of expectations
+  still carries a range. A zero anchor makes that percentage floor zero — and the read served a zero-width band with no explanation.
+  This item records the decision (`DEC-191`): the floor degenerates, the recorded spread still stands, an all-agreeing set collapses
+  onto the anchor, and the read says which side of the floor it fell on.
+* *Acceptance Criteria*: a zero anchor never invents a scale; a zero anchor with spread keeps the real dispersion; an all-zero set
+  collapses (three equal scenarios, zero-width bands) **and the rationale names it**; a non-zero anchor keeps the 5% floor and names
+  it when it applied; no contract, route or schema change; the evidence fingerprint is unchanged by the rationale.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ExpectationGovernanceCalculator.BuildRationale` appends the zero-anchor sentence — *the 5% floor is zero as well: the
+  dispersion is the recorded spread itself, and where every expectation agrees the three scenarios collapse onto the anchor rather
+  than a fabricated band* — and **2 unit facts** pin it: an all-zero set (anchor **0**, dispersion **0**, three scenarios at **0** with
+  zero-width bands, rationale naming the collapse) and a zero anchor with **−10 / 0 / +10** (dispersion **> 0**, band straddling the
+  anchor, the floor degeneration named). `DEC-191` records the decision; no schema, route or client change; the fingerprint still
+  digests only facts and the derived anchor/dispersion, so the sentence moves no fingerprint. Release **0/0**; unit **1106 → 1108**;
+  integration **257**; smoke **14**; image **`piq/webapi:3.4.11`**.
 
 ### Stage 6 (proposed, not decomposed) — the agent runtime (`EPIC-504`)
 

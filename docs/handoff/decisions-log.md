@@ -4673,3 +4673,38 @@ hook and `CopyStatistics`, and the detail envelope carrying both fields. Unit fa
 not move the price, the same session is not a refresh, a non-positive close is not a price, no bars change nothing. Integration
 fact: a 2026-01-05 close of 400 is served with its date, and a later backfill of 2025-12-01 at 300 leaves both unchanged. No new
 capability, no package, no route.
+
+
+### DEC-191 — At a zero anchor the dispersion floor is zero, the scenarios collapse, and the read says so
+
+*Date*: 2026-12-14 (`Stage-5-Wave-5.2`, `WI-0304`) · *Status*: Accepted
+
+**Context.** The expectation-governance scenarios (`WI-0026`) build an anchor (the mean recorded expectation), a dispersion
+(the population standard deviation of the recorded expectations) and three scenarios displaced by whole multiples of that
+dispersion, each with a band. The dispersion has a floor of **5% of the absolute anchor**, so a set of expectations that all agree
+still carries a range rather than a zero-width band that would read as certainty. When the anchor is **zero**, that percentage
+floor is zero too — and the code produced a zero-width band with no explanation, while the calculator's own remarks claimed "an
+all-zero expectation set carries no scale to spread across". A reader saw `dispersion 0.00` and three identical scenarios and could
+not tell whether the record agreed or the arithmetic had degenerated.
+
+**Decision.**
+
+1. **The floor is a percentage of the absolute anchor, and at a zero anchor it is zero.** The platform does not invent a scale:
+   there is no anchor-relative yardstick to apply, and a fabricated one (an absolute floor, a fixed percentage of a peer, or a
+   fallback of 1) would be a number the record does not contain.
+2. **The recorded spread still stands.** A zero anchor with disagreeing expectations (for example −10, 0, +10) keeps its real
+   population standard deviation: the floor degenerates, the measurement does not.
+3. **Where there is no spread either, the scenarios collapse onto the anchor** — all three values equal the anchor, every band
+   zero-width — and the read **says so in its rationale**, in the same voice as the other absent-fact sentences. A zero-width band
+   is the record's statement of agreement, not a certainty the platform claims.
+4. **The read always states which side of the floor it fell on.** For a non-zero anchor the existing sentence names the floor when
+   it applied; for a zero anchor a new sentence names the degeneration. No new field, no contract change, no route change.
+5. **Determinism is unchanged.** The rationale is not part of the evidence fingerprint (which digests the facts and the derived
+   anchor and dispersion), so adding a sentence changes no fingerprint and no stored record.
+
+**Rationale.** The platform's rule is that a number is either recorded or absent, and a band is either measured or named as
+degenerate (`DEC-042`). A floor that silently becomes zero is exactly the kind of hidden arithmetic that makes a reader trust a
+width the record cannot support; naming it costs one sentence and keeps the scenario honest.
+
+**Consequences.** `ExpectationGovernanceCalculator.BuildRationale` appends the zero-anchor sentence; two unit facts pin the
+all-zero collapse and the zero-anchor-with-spread case. No schema, no route, no client change.
