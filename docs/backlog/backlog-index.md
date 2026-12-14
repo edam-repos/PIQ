@@ -196,7 +196,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `DONE` |
-| **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.11` | The Valuation Board (`PIQ 09` §4–5) | `EPIC-405`, `EPIC-408` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `PROPOSED` |
@@ -3815,7 +3815,7 @@ sequencing, decisions and traps are `docs/handoff/Stage-4-Valuation-Kickoff.md`.
 | `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | The margin of safety, the maximum price and the tranche/instalment plan: arithmetic over authored numbers, labelled, and never an order | `DONE` |
 | `WAVE-4.7` | `EPIC-405` | The Valuation Surface | The workbench and detail panels, the range strip, the sensitivity grid and the provenance footer, with render evidence | `DONE` |
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `DONE` |
-| `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `PROPOSED` |
+| `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `DONE` |
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `PROPOSED` |
 | `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | One row per tracked ticker — close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — plus the technical context and the entry tiers, in the shape of the sample workbook | `PROPOSED` |
 | `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `PROPOSED` |
@@ -4716,13 +4716,16 @@ updated PIQ 09 §3.5 defines them and supersedes the plan's `D3`. Entry item `WI
 *Focus*: the specification's update adds a method that is not a valuation. This wave measures the shape over recorded
 bars and reports a **state**, its geometry and its projections — every tolerance named, the document's own wherever it
 gives one and the platform's wherever it does not. **No schema, no provider call, no package, no new capability.**
-*Wave Status*: `PROPOSED` — not opened. (This status line carried `WAVE-4.17`'s text: a scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap predicted.)
+*Wave Status*: `DONE` (2026-12-14) — the shape is measured over recorded sessions and served as a **state** (CupForming,
+  HandleForming, PivotCleared, NotAPattern with the first failed condition), with every tolerance attributed to the document or
+  to the platform, the pattern's own projections, and a structural boundary that keeps it out of the valuation. **No schema, no
+  provider call, no package, no new capability** — migration stays **16**, tables **55**.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0257` | `P2` | The cup-and-handle rule set, with every tolerance attributable | `PROPOSED` |
-| `WI-0258` | `P2` | The detector: a state, the geometry, and the first condition that failed | `PROPOSED` |
-| `WI-0259` | `P2` | The projections and the boundary: pivot, target, stop distance, and never in the composite | `PROPOSED` |
+| `WI-0257` | `P2` | The cup-and-handle rule set, with every tolerance attributable | `DONE` |
+| `WI-0258` | `P2` | The detector: a state, the geometry, and the first condition that failed | `DONE` |
+| `WI-0259` | `P2` | The projections and the boundary: pivot, target, stop distance, and never in the composite | `DONE` |
 
 ### `WI-0257` — The cup-and-handle rule set, with every tolerance attributable
 
@@ -4736,7 +4739,16 @@ gives one and the platform's wherever it does not. **No schema, no provider call
   the rule set's fingerprint is stable for the same values and changes when any value changes; overriding one tolerance
   changes the fingerprint and the response names every value actually used; a unit fact asserts no tolerance is
   unset or defaulted at the point of use.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `CupAndHandleRuleSet` (`src/PIQ.Domain/Analytics/CupAndHandle.cs`, `DEC-187`): identity `cup-and-handle`, version
+  **1**, a content fingerprint, and **16 tolerances**, each with its value and its **source**. The five `document` ones are the
+  document's exactly — handle retracement **0.33 / 0.50**, breakout volume **1.40**, stop distance **0.05 / 0.08** — and the
+  eleven the document leaves open are `platform` (rim symmetry **0.05**, minimum depth **0.08**, minimum cup sessions **35**,
+  U-shape proximity **0.15**, minimum U sessions **5**, prior uptrend **0.10**, handle length **3–26**, declining-volume ratio
+  **1.00**, window **120**, minimum window **40**). `With(name, value)` returns a **new** rule set with a new fingerprint, and
+  the detection carries the values it used. Unit facts: every tolerance carries a valid source and the document's numbers are
+  exact; an override changes the fingerprint and the answer names the overridden value; a name that is not a tolerance is
+  refused. Every threshold the detector applies is read from the rule set it was handed — there is no hidden constant.
 
 ### `WI-0258` — The detector: a state, the geometry, and the first condition that failed
 
@@ -4750,7 +4762,18 @@ gives one and the platform's wherever it does not. **No schema, no provider call
   `NotAPattern` naming the U-shape; a handle retracing 60% of the depth → naming the retracement; a handle on rising
   volume → naming the volume condition; a window shorter than the rule set's minimum → a **named absence**, not
   `NotAPattern`; every detection carries the rule-set identity and a fingerprint of the bars it read.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `CupAndHandleDetector` (`src/PIQ.Domain/Analytics/CupAndHandle.cs`, `DEC-187`): a pure function over the bars and
+  the rule set it is handed — the rims (the highest high in the first and last third, the right rim **excluding a bar that has
+  already closed above the left rim**, because the breakout is not the level it clears), the bottom, the depth, the U-shape
+  count, the prior uptrend, the handle's low/retracement/volume/length, and the pivot cleared by a close on the rule set's
+  breakout volume. Conditions are checked in a fixed order, so the first failure is the answer. **15 unit facts**: the
+  `PivotCleared`, `HandleForming` and `CupForming` states over the hand-built series (left rim **100**, bottom **88**, depth
+  **12**, handle **94.5**, close **101**); the V-shaped base → `uShape`; a 60% retracement → `handleRetracement`; rising handle
+  volume → `handleVolume`; a shallow base → `depth`; a right rim that does not recover → `rimSymmetry`; no prior uptrend →
+  `priorUptrend`; a series shorter than the rule set's minimum → a **named absence** (*at least 40 … absence, not a verdict*);
+  every detection names the rule-set identity, version, fingerprint and a **bars fingerprint**. A **breakout whose volume is
+  short** is `HandleForming` with `breakoutVolume` named — the close cleared the pivot and the volume did not confirm it.
 
 ### `WI-0259` — The projections and the boundary: pivot, target, stop distance, and never in the composite
 
@@ -4763,7 +4786,19 @@ gives one and the platform's wherever it does not. **No schema, no provider call
   **404** unknown id; **401** anonymous; the target equals pivot + depth exactly; a stop distance outside 5–8% is
   reported as out of band rather than quietly adjusted; a unit fact asserts the composite calculator's signature cannot
   take a pattern (the boundary is structural, not a comment); no provider call.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `CupAndHandleDetector.ComputeProjections` + `ICupAndHandleService` + the route
+  `GET /api/opportunities/{id}/technical/cup-and-handle` (`Opportunity.Read`): the target is `pivot + depth` **exactly** (the
+  unit and integration facts assert the identity against the served geometry), the stop is a **distance** reported *inside* or
+  *outside* the document's 5–8% band rather than adjusted, and the statement says the projections are the pattern's own and *not
+  an instruction*. The route serves the state, the geometry, the projections, the rule set (identity, version, fingerprint and
+  every tolerance with its source) and a fingerprint of the bars read; **200/404/401** are proved on the real store. The
+  boundary is **structural**: a reflection fact asserts no property of `ValuationAggregates`/`ValuationMethodInputs` is a
+  cup-and-handle type and that no valuation calculator takes or returns one, and the service reads bars only. **3 integration
+  facts**: the 120-session hand-built series served on the real store gives `HandleForming` with `breakoutVolume` named, rims
+  **100/100**, bottom **88**, depth **12**, cup **90** sessions, handle **94.5** over **18** sessions, target **112** and stop
+  **0.055** in band; a two-session record is a named absence at **2** sessions read; unknown **404**, anonymous **401**. No
+  migration, no package, no provider call.
 
 ---
 

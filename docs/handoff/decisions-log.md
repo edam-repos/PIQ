@@ -4508,3 +4508,50 @@ method with its delta, the price move that moved nothing, a parameter-by-paramet
 requirement and the reflection fact that no input record carries a target; integration facts on the real store for the price
 move, the set replacement and the external figure's provenance and non-entry into the composite. Render evidence: **23 routes /
 166 assertions** as admin and **21 / 115** as analyst.
+
+
+### DEC-187 — The cup and the handle are a measured state with every tolerance attributed, and never a valuation input
+
+*Date*: 2026-12-14 (`WAVE-4.9`, governing `WI-0257` … `WI-0259`) · *Status*: Accepted (the five day-one questions the
+`WAVE-4.9` kickoff listed)
+
+**Context.** `DEC-175` admitted pattern-based analytics as the updated PIQ 09 §3.5 defines them and superseded the plan's
+`D3`. The document gives four numbers (handle retraces **⅓ to ½** of the cup depth, breakout volume **≥ +40%** over the
+50-session average, stop distance **5% to 8%**, target **pivot + cup depth**) and leaves the rest open — what depth makes a
+cup, how long it must last, how equal the rims are, what distinguishes a rounded base from a V, how long a handle may run, and
+what ratio counts as declining volume. The boundary is the document's own: *the pattern says when, the fundamentals say
+whether.*
+
+**Decision.**
+
+1. **One immutable rule set, every tolerance attributed.** `CupAndHandleRuleSet` carries an identity, a version, a content
+   fingerprint and one entry per tolerance, each with its **value** and its **source** (`document` or `platform`). The four
+   document numbers are the document's exactly; everything the document leaves open is the platform's and is stated as such.
+   An override produces a new rule set with a new fingerprint, and every answer names the values actually used.
+2. **The window is the rule set's, and it is bounded.** The detector reads the most recent `WindowSessions` (**120**) and
+   refuses, as a **named absence**, a series shorter than `MinimumWindowSessions` (`35` cup sessions plus the handle's
+   minimum and the pivot). A short record is an absence, never `NotAPattern`.
+3. **The two forming states carry the geometry and the next unmet condition.** `CupForming` means the rims and the depth are
+   measured and no handle exists yet; `HandleForming` means the handle is measured inside its retracement and volume
+   conditions and the pivot is not cleared. Both serve the geometry measured so far so a reader sees progress, not a bare word.
+4. **`NotAPattern` names the first condition that failed**, in a fixed order: depth, rim symmetry, cup length, U-shape, prior
+   uptrend, handle retracement, handle volume, handle length. One sentence, the condition's own name and the measurement that
+   failed it.
+5. **The projections are the pattern's and are labelled so.** Target = pivot + depth, exactly; the stop is a **distance**
+   `(pivot − handle low) ÷ pivot`, reported **out of band** when it lies outside the document's 5–8% rather than quietly
+   adjusted. The pivot is the right rim's high; `PivotCleared` requires a close above it on at least the rule set's breakout
+   volume ratio of the 50-session average.
+6. **The boundary is structural, not a comment.** The valuation composite takes `ValuationMethodInputs` and nothing else; a
+   unit fact asserts no valuation calculator type references the pattern's types, and the pattern's route and the valuation's
+   route read different services. The pattern never raises, lowers or enters a valuation.
+
+**Rationale.** A geometry whose tolerances are hidden cannot be reviewed, and one that enters a valuation is the fifth opinion
+§3.5 forbids. Naming every tolerance and every failed condition is what makes the state checkable; keeping it out of the
+composite is what makes it a *when* rather than a *whether*.
+
+**Consequences.** `CupAndHandleRuleSet` and `CupAndHandleDetector` in `src/PIQ.Domain/Analytics/`, the detector pure over a
+passed-in bar list; `ICupAndHandleService` reading the recorded series through `IOpportunityBarRepository`; the route
+`GET /api/opportunities/{id}/technical/cup-and-handle` (`Opportunity.Read`). Unit facts: the four states over a hand-built
+series, the V-base, the 60% retracement, the rising handle volume, the short window as an absence, the target identity and the
+stop band, and the structural boundary. Integration facts: **200/404/401** and the geometry with its fingerprint on the seeded
+record. No table, no migration, no package, no provider call, no new capability.

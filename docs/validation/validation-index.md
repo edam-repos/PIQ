@@ -4848,3 +4848,37 @@ parameter-by-parameter diff, *nothing changed* as an answer, the external figure
   named-absence path; the present path is proved by the integration fact's own snapshot.
 * **No alert, and that is the design.** §5.6's "reassess when the business changes" is a question a reader asks, not a watcher
   the platform runs (`D9`).
+
+## WAVE-4.9 · Work Items `WI-0257`, `WI-0258`, `WI-0259` (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.9`. *Tier*: **`P2` analytics + one read route** — no schema, no migration, no package, no provider
+call, no new capability. *Decision*: `DEC-187` (the attributed rule set, the window, the forming states, the first failed
+condition, the projections' band, the structural boundary).
+
+| Claim | Evidence |
+| :--- | :--- |
+| Every tolerance is attributed, and the document's four are its own | `CupAndHandleRuleSet`: identity `cup-and-handle`, version 1, a content fingerprint and **16** tolerances each with a source. The `document` five are exact — retracement **0.33 / 0.50**, breakout volume **1.40**, stop **0.05 / 0.08**; the eleven the document leaves open are `platform` and say so |
+| An override is a new rule set, and the answer names what it used | `With(name, value)` returns a new rule set with a different fingerprint; the detection carries every tolerance it applied, and a name that is not a tolerance is refused |
+| The four states are measurable over a hand-built series | **15 unit facts**: `PivotCleared` (left rim **100**, bottom **88**, depth **12**, handle **94.5**, close **101**), `HandleForming` (no clearing close), `CupForming` (no handle yet), and `NotAPattern` |
+| The first failed condition is named, in a fixed order | a V-shaped base → `uShape` (*Only 1 session … a spike*); a 60% retracement → `handleRetracement` (*retraces 0.6 … outside the document's band*); rising handle volume → `handleVolume` (*not declining*); a shallow base → `depth`; a rim that does not recover → `rimSymmetry`; no prior uptrend → `priorUptrend`; a breakout close whose volume is short → `HandleForming` with `breakoutVolume` |
+| A short series is an absence, not a verdict | 20 sessions with a 40-session minimum → a named absence (*at least 40 … absence, not a verdict*), no geometry, no projections — **not** `NotAPattern` |
+| The target is pivot + depth exactly, and the stop is reported, not adjusted | the unit fact and the integration fact assert the identity against the served geometry (**112 = 100 + 12**); a 0.055 stop is *inside* the band, a 0.10 stop is *outside* it and says *reported as out of band rather than adjusted*; the statement says *not an instruction* |
+| Every detection names its rule set and its bars | the answer carries the rule-set identity, version and fingerprint, every tolerance, a **bars fingerprint** and the session count |
+| The boundary is structural | a reflection fact asserts no property of `ValuationAggregates`/`ValuationMethodInputs` is a cup-and-handle type and that no valuation calculator takes or returns one; the service reads bars only and the route has no valuation dependency |
+| The route serves it on the real store | **3 integration facts**: a 120-session series ingested through the platform's chart reader → **200**, `HandleForming`, `breakoutVolume`, rims **100/100**, bottom **88**, depth **12**, cup **90** sessions, handle **94.5** over **18**, target **112**, stop **0.055** in band, rule-set fingerprint 64 chars; a two-session record → **200** with the absence at **2** sessions; unknown **404**, anonymous **401** |
+| Gates | Release **0/0**; unit **1063 → 1078** (15 new facts); integration **243 → 246** (3 new facts); render **admin 23 routes / 166 assertions** (no page changed); smoke **14 claims**; seam **7 checks**; image **`piq/webapi:3.3.98`** (id `sha256:8d9f4c4f…`, **159 087 592 B**), pin bumped and the container recreated; **no migration** — **16** / **55** tables on both stores |
+
+### Limits
+
+* **The right rim excludes a bar that has already closed above the left rim.** Without that rule the breakout bar becomes the
+  rim and can never clear it; the rule is stated in the detector and in the item's evidence, not hidden.
+* **The window is the rule set's 120 sessions.** A shape longer than the window is measured over its most recent 120 sessions
+  only, and the answer says how many it read (`SessionsRead`).
+* **"Within 15% of the bottom" is read against the depth**, not the price: the price reading would include almost every session
+  and a V-shaped base would pass. The reading is a platform choice, stated in `DEC-187` and in the code.
+* **The pivot's volume average is the 50 sessions before the clearing close**, which is the document's "50-session average"
+  read literally.
+* **No overlay yet.** The chart draws the bars; the geometry is drawn on them in `WAVE-4.10`, with no package and no
+  client-side arithmetic (`DEC-035`).
+* **Fixture series, not a market.** The integration series is ingested through the platform's chart reader so the route is
+  proved end to end; it is a shape, not a recommendation, and it is deleted with its opportunity.

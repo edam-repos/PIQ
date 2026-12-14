@@ -192,6 +192,10 @@ app.MapPiqForecastVarianceEndpoints();
 // no provider, no parameter, no migration.
 app.MapPiqValuationEndpoints();
 
+// PIQ 09 §3.5's cup-and-handle state (WAVE-4.9, DEC-187): a geometry measured over recorded sessions. It is a state, never a
+// signal, and it never enters or moves a valuation. Opportunity.Read to read; no provider, no write, no migration.
+app.MapPiqTechnicalEndpoints();
+
 // The analyst's ticker groups (WAVE-4.15, WI-0270/WI-0271): named sets of tracked tickers with a lifecycle, so a reader can
 // work with a group instead of the whole store. Opportunity.Read to read, Opportunity.Update to write (D13).
 app.MapPiqTickerGroupEndpoints();
