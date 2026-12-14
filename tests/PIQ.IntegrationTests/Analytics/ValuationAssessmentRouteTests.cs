@@ -306,6 +306,79 @@ public sealed class ValuationAssessmentRouteTests : IClassFixture<PiqWebApplicat
         }
     }
 
+    [Fact]
+    public async Task TheReadServesTheMaximumPriceAtTheAuthoredMarginAndTheDistanceFromTheClose()
+    {
+        var symbol = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var opportunityId = await SeedAsync(symbol, withStatements: true);
+
+            // One recorded session at 400, dated after the onboarding series so it is the *last* close: the distance has a
+            // close to measure against, and it is a fact of the record.
+            await CanonicalSeed.IngestBarsAsync(
+                _factory,
+                opportunityId,
+                symbol,
+                [400m],
+                new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero));
+            await AuthorAsync(opportunityId);
+
+            using var client = await AnalystAsync();
+            var assessment = await RecordAsync(client, opportunityId, "The buy arithmetic reads this row.");
+
+            var read = await client.GetFromJsonAsync<ValuationAssessmentRead>(
+                $"/api/opportunities/{opportunityId}/valuation",
+                Options);
+
+            Assert.NotNull(read);
+            Assert.NotNull(read!.MaximumPrice);
+
+            var arithmetic = read.MaximumPrice!;
+            Assert.True(arithmetic.IsAssessable);
+            Assert.Null(arithmetic.Refusal);
+            Assert.Equal(0.20m, arithmetic.MarginOfSafety);
+
+            // composite × (1 − margin), at the recorded weighted value and at every recorded scenario composite.
+            Assert.Equal(assessment.WeightedValue, arithmetic.WeightedValue);
+            Assert.Equal(
+                Math.Round(assessment.WeightedValue!.Value * 0.8m, 4, MidpointRounding.AwayFromZero),
+                arithmetic.MaximumPrice);
+            Assert.Equal(3, arithmetic.Scenarios.Count);
+            Assert.Equal(
+                Math.Round(assessment.BaseComposite!.Value * 0.8m, 4, MidpointRounding.AwayFromZero),
+                arithmetic.Scenarios.Single(scenario => scenario.Kind == ValuationScenarioKind.Base).MaximumPrice);
+
+            // The last close and the distance travel beside it: an amount, a percentage and a direction named as a word.
+            Assert.Equal(400m, arithmetic.LastClose);
+            Assert.NotNull(arithmetic.DistanceAmount);
+            Assert.NotNull(arithmetic.DistancePercent);
+            Assert.Equal(arithmetic.MaximumPrice!.Value - 400m, arithmetic.DistanceAmount);
+            Assert.Equal(
+                arithmetic.DistanceAmount < 0m
+                    ? ValuationMaximumPriceCalculator.DirectionBelow
+                    : ValuationMaximumPriceCalculator.DirectionAbove,
+                arithmetic.DistanceDirection);
+            Assert.Equal(
+                Math.Round(arithmetic.DistanceAmount!.Value / 400m * 100m, 4, MidpointRounding.AwayFromZero),
+                arithmetic.DistancePercent);
+            Assert.Contains("distance", arithmetic.DistanceStatement, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("not a signal", arithmetic.DistanceStatement, StringComparison.Ordinal);
+
+            // The document's bands are text, and every valuation answer says whose numbers these are.
+            Assert.Contains("10–15%", arithmetic.Guidance, StringComparison.Ordinal);
+            Assert.Contains("25–35%", arithmetic.Guidance, StringComparison.Ordinal);
+            Assert.Contains("recommends nothing", read.Disclosure, StringComparison.Ordinal);
+            Assert.Contains("recommends nothing", arithmetic.Disclosure, StringComparison.Ordinal);
+            Assert.Contains("version 1", arithmetic.Basis, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
+        }
+    }
+
     private async Task<(decimal Score, int Expectations)> CountsAsync(Guid opportunityId)
     {
         using var scope = _factory.Services.CreateScope();

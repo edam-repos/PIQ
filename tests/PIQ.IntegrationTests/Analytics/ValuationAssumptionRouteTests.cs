@@ -183,6 +183,17 @@ public sealed class ValuationAssumptionRouteTests : IClassFixture<PiqWebApplicat
             var horizonRefusal = await Refused(client, route, horizon, "horizonYears");
             Assert.Contains("at least 1 year", horizonRefusal, StringComparison.Ordinal);
 
+            // A margin outside (0, 1) is a 400 naming marginOfSafety (DEC-185 point 7): zero states no margin of safety at
+            // all, and one would make the maximum price zero.
+            var noMargin = Complete();
+            noMargin["marginOfSafety"] = 0m;
+            var marginRefusal = await Refused(client, route, noMargin, "marginOfSafety");
+            Assert.Contains("strictly between 0 and 1", marginRefusal, StringComparison.Ordinal);
+
+            var wholeMargin = Complete();
+            wholeMargin["marginOfSafety"] = 1m;
+            await Refused(client, route, wholeMargin, "marginOfSafety");
+
             // A discount rate that is not strictly above the terminal growth rate names both rates.
             var discount = Complete();
             discount["terminalGrowthRate"] = 0.10m;

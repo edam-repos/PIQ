@@ -41,7 +41,7 @@ public sealed record ValuationScenarioParameters(
 /// <param name="Scenarios">The authored scenarios, one per kind.</param>
 /// <param name="HorizonYears">Authored projection horizon, 1–15 years.</param>
 /// <param name="TerminalGrowthRate">Authored terminal growth rate.</param>
-/// <param name="MarginOfSafety">Authored margin of safety, in <c>[0, 1)</c>.</param>
+/// <param name="MarginOfSafety">Authored margin of safety, strictly between 0 and 1 (<c>DEC-185</c> point 7).</param>
 /// <param name="PreferredEquity">Authored preferred equity the asset floor deducts.</param>
 /// <param name="Intangibles">Authored intangibles the asset floor deducts.</param>
 /// <param name="PeerMultipleWeight">Authored weight of the peer-multiples method.</param>

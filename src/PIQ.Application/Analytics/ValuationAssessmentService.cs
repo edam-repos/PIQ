@@ -71,20 +71,31 @@ public sealed record ValuationAssessmentModel(
     DateTimeOffset CalculatedAt);
 
 /// <summary>
-/// The assessment read of one opportunity (<c>WAVE-4.5</c>, <c>WI-0249</c>): the latest recorded spectrum, or the named absence
-/// saying why there is none.
+/// The assessment read of one opportunity (<c>WAVE-4.5</c>, <c>WI-0249</c>; extended by <c>WAVE-4.6</c>, <c>WI-0250</c>): the
+/// latest recorded spectrum, the buy arithmetic derived from it, or the named absence saying why there is none.
 /// </summary>
 /// <param name="OpportunityId">The opportunity read.</param>
 /// <param name="Symbol">Ticker the opportunity is filed under.</param>
 /// <param name="Assessment">The latest recorded assessment, or <c>null</c> when none is recorded.</param>
 /// <param name="Absence">Why none is recorded, or <c>null</c> when one is.</param>
 /// <param name="Note">What a recorded assessment is, and what it is not.</param>
+/// <param name="MaximumPrice">
+/// PIQ 09 §5.4's arithmetic over the recorded assessment — the maximum price at the weighted value and at each scenario, with
+/// the last close and the distance beside it — or <c>null</c> when no assessment is recorded. It is derived on every read from
+/// the recorded rows, never stored: only the composites are recorded, and the close is a fact of the session that moves.
+/// </param>
+/// <param name="Disclosure">
+/// The sentence every valuation answer carries: the number is the multiplication of the analyst's own inputs, and the platform
+/// recommends nothing (<c>DEC-111</c>, <c>DEC-173</c>, <c>DEC-185</c>).
+/// </param>
 public sealed record ValuationAssessmentRead(
     Guid OpportunityId,
     string Symbol,
     ValuationAssessmentModel? Assessment,
     string? Absence,
-    string Note);
+    string Note,
+    ValuationMaximumPriceModel? MaximumPrice,
+    string Disclosure);
 
 /// <summary>The answer to one recording attempt: the row, or the status and sentence a caller is answered with.</summary>
 /// <param name="StatusCode">The status the route answers with.</param>
@@ -207,12 +218,21 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        // PIQ 09 §5.4 (WAVE-4.6, WI-0250, DEC-185): the maximum price is derived from the recorded row on every read, because
+        // only the composites are recorded and the close is a fact of the session. The margin comes from the set the
+        // assessment names — never the current set's — so a re-authored margin cannot silently re-price a recorded value.
+        var maximumPrice = latest is null
+            ? null
+            : await MaximumPriceAsync(latest, symbol, cancellationToken).ConfigureAwait(false);
+
         return new ValuationAssessmentRead(
             opportunityId,
             symbol,
             latest is null ? null : Map(latest),
             latest is null ? AbsenceNote : null,
-            ReadNote);
+            ReadNote,
+            maximumPrice,
+            ValuationMaximumPriceCalculator.Disclosure);
     }
 
     /// <inheritdoc />
@@ -344,6 +364,60 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
         return current is null || current.Version != version
             ? null
             : (current.AssumptionSetId, current.Version);
+    }
+
+    /// <summary>
+    /// PIQ 09 §5.4's arithmetic over one recorded row (<c>WAVE-4.6</c>, <c>WI-0250</c>): the margin authored in the set the row
+    /// names, applied to the row's own composites, with the record's last close beside it.
+    /// </summary>
+    private async Task<ValuationMaximumPriceModel> MaximumPriceAsync(
+        ValuationAssessment assessment,
+        string symbol,
+        CancellationToken cancellationToken)
+    {
+        // The set is read by identifier, without the supersede filter: a superseded set stays readable, and the margin that
+        // belongs to a recorded value is the one that produced it (DEC-179, DEC-185 point 1).
+        var margin = await _db.ValuationAssumptionSets
+            .AsNoTracking()
+            .Where(set => set.AssumptionSetId == assessment.AssumptionSetId)
+            .Select(set => new { set.MarginOfSafety })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var (aggregates, _) = await _coverage
+            .ReadAggregatesAsync(assessment.OpportunityId, symbol, cancellationToken)
+            .ConfigureAwait(false);
+
+        return ValuationMaximumPriceCalculator.Compute(new ValuationMaximumPriceInputs(
+            assessment.WeightedValue,
+            Composites(assessment),
+            margin?.MarginOfSafety,
+            assessment.AssumptionSetVersion,
+            assessment.AssumptionSetFingerprint,
+            aggregates.LastClose,
+            aggregates.LastSession));
+    }
+
+    private static IReadOnlyList<ValuationScenarioComposite> Composites(ValuationAssessment assessment)
+    {
+        var rows = new List<ValuationScenarioComposite>(3);
+
+        if (assessment.BearComposite is { } bear)
+        {
+            rows.Add(new(ValuationScenarioKind.Bear, bear));
+        }
+
+        if (assessment.BaseComposite is { } baseCase)
+        {
+            rows.Add(new(ValuationScenarioKind.Base, baseCase));
+        }
+
+        if (assessment.BullComposite is { } bull)
+        {
+            rows.Add(new(ValuationScenarioKind.Bull, bull));
+        }
+
+        return rows;
     }
 
     private static decimal? CompositeOf(ValuationSpectrumModel spectrum, ValuationScenarioKind kind) =>

@@ -193,7 +193,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 (+1 discovered) | `DONE` |
-| **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `IN PROGRESS` |
 | **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `PROPOSED` |
@@ -3812,7 +3812,7 @@ sequencing, decisions and traps are `docs/handoff/Stage-4-Valuation-Kickoff.md`.
 | `WAVE-4.3` | `EPIC-401` | The Authored Assumptions | The analyst's own parameters, per method and per scenario, versioned, immutable and audited, with no defaults anywhere | `DONE` |
 | `WAVE-4.4` | `EPIC-402` | The Four Methods | DCF with a measured sensitivity grid, the peer multiples, the Gordon DDM and the asset-based floor — each computing or naming its absence | `PROPOSED` |
 | `WAVE-4.5` | `EPIC-403` | The Spectrum and the Recorded Assessment | Bear/base/bull per method, the equal-weighted scenario composite, the authored probabilities, dispersion and disagreement — recorded as one row with a fingerprint | `PROPOSED` |
-| `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | The margin of safety, the maximum price and the tranche/instalment plan: arithmetic over authored numbers, labelled, and never an order | `PROPOSED` |
+| `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | The margin of safety, the maximum price and the tranche/instalment plan: arithmetic over authored numbers, labelled, and never an order | `IN PROGRESS` |
 | `WAVE-4.7` | `EPIC-405` | The Valuation Surface | The workbench and detail panels, the range strip, the sensitivity grid and the provenance footer, with render evidence | `PROPOSED` |
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `PROPOSED` |
 | `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `PROPOSED` |
@@ -4459,11 +4459,14 @@ tranche ladder and the instalment plan — with the charter boundary written int
 document moved Step 5**: §5.5 is now *pattern-based entry timing* (delivered in `WAVE-4.9`/`WAVE-4.10`), and the
 execution tactics survive as §2's methods only, no longer as the workflow's step. **No order, no broker, no fill, no
 position** (`D9`).
-*Wave Status*: `PROPOSED` — not opened. (This status line carried `WAVE-4.17`'s text: a scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap predicted.)
+*Wave Status*: `IN PROGRESS` (opened 2026-12-14) — `WI-0250` is `DONE` (the buy arithmetic, `DEC-185`); `WI-0251` (the plan
+  table and migration **15**) follows in the same session. (This status line carried `WAVE-4.17`'s text: a scripted replace
+  wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap
+  predicted.)
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0250` | `P2` | The margin of safety and the maximum price | `PROPOSED` |
+| `WI-0250` | `P2` | The margin of safety and the maximum price | `DONE` |
 | `WI-0251` | `P2` | The staged plan: tranches and instalments, never an order | `PROPOSED` |
 
 ### `WI-0250` — The margin of safety and the maximum price
@@ -4478,7 +4481,28 @@ position** (`D9`).
   created without a margin is refused, and the guidance bands are text rather than a value (unit facts); every
   valuation response carries the disclosure field, and no field is named target, recommendation or rating (contract
   fact).
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ValuationMaximumPriceCalculator` + its models (`src/PIQ.Domain/Analytics/ValuationMaximumPrice.cs`,
+  `DEC-185`): `Compute` applies the authored margin to the recorded weighted value **and** to each recorded scenario
+  composite, carrying the composite it multiplied; the distance is `(maximum price − last close) / last close` served as
+  an amount, a percentage and a direction **word** (`above` / `below` / `level`) with one sentence that labels it a
+  distance and says it is not a signal, and an **absence** (never zero) when no bar is recorded; the document's two bands
+  travel as one **text** constant and no numeric band exists; the disclosure sentence is carried by every answer; a margin
+  outside `(0, 1)` is refused twice — by `ValuationAssumptionRules` at authoring (**400** naming `marginOfSafety`, the band
+  narrowed from `DEC-179`'s `[0, 1)` by `DEC-185` point 7) and by the calculator for a set recorded before the rule, served
+  as a named refusal rather than repaired. `GET …/valuation` now derives it on every read from the recorded row, the margin
+  of the set that row **names** (never the current set's, so a re-authored margin cannot re-price a recorded value) and the
+  record's last close, and the read carries the disclosure too. **18 unit facts** (`ValuationMaximumPriceTests`): the
+  headline **393.3722** from 491.7153 at 20%; the scenarios **320.0000 / 393.3722 / 480.0000**; the once-only midpoint
+  rounding (**368.7865** at 25%); the distance **−6.6278 / −1.6570%** below a 400 close and **+43.3722 / +12.3921%** above a
+  350 close, and **level** on equal numbers; the margin refused at **0, 1, 1.25 and −0.1**; an unreadable margin and an
+  absent weighted value refused with their reasons; an absent close leaving the distance absent; the bands as text (and no
+  numeric band property); the disclosure; the set version in the basis; and the contract fact that no field of any valuation
+  answer is named target, recommendation or rating. **2 integration additions** on the real store: the read serves the
+  maximum price at the recorded margin — `round(weighted × 0.8, 4)` — with the recorded 400 close, the direction word, the
+  distance arithmetic, the bands and the disclosure, and the authored set's **margin of 0** answers **400** naming
+  `marginOfSafety` (as does 1). Release **0/0**; unit **1011 → 1029**; integration `ValuationAssessmentRouteTests` **6/0**
+  and `ValuationAssumptionRouteTests` **6/0**. **No table, no migration, no route in this item** — the plan is `WI-0251`.
 
 ### `WI-0251` — The staged plan: tranches and instalments, never an order
 

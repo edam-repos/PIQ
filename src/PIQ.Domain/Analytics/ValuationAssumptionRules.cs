@@ -47,7 +47,7 @@ public sealed record ValuationAssumptionPeerDraft(
 /// </summary>
 /// <param name="HorizonYears">Explicit projection horizon, 1–15 years.</param>
 /// <param name="TerminalGrowthRate">Terminal growth rate as a fraction.</param>
-/// <param name="MarginOfSafety">Margin of safety as a fraction, in <c>[0, 1)</c>.</param>
+/// <param name="MarginOfSafety">Margin of safety as a fraction, strictly between 0 and 1 (<c>DEC-185</c> point 7).</param>
 /// <param name="PreferredEquity">Preferred equity the asset floor deducts; zero is a stated zero.</param>
 /// <param name="Intangibles">Intangibles the asset floor deducts; zero is a stated zero.</param>
 /// <param name="PeerMultipleWeight">Weight of the peer-multiples method.</param>
@@ -597,11 +597,13 @@ public static class ValuationAssumptionRules
             return;
         }
 
-        if (value < 0m || value >= 1m)
+        // DEC-185 point 7: the band is (0, 1), not [0, 1). A margin of zero states no margin of safety at all — it would make
+        // the maximum price a synonym for the composite — and WAVE-4.6's binding constraint refuses it with a 400 naming it.
+        if (value <= 0m || value >= 1m)
         {
             refusals.Add(new("marginOfSafety", string.Create(
                 CultureInfo.InvariantCulture,
-                $"A margin of safety must sit in [0, 1); {Rate(value)} would make the maximum price zero or negative, which is not a price.")));
+                $"A margin of safety must sit strictly between 0 and 1; {Rate(value)} would make the maximum price zero (a margin of one) or a synonym for the composite (a margin of zero), and neither is a price the analyst can have meant.")));
         }
     }
 

@@ -66,7 +66,7 @@ public class ValuationAssumptionSet
     /// <summary>Terminal growth rate as a fraction (<c>0.025</c> is 2.5%), strictly below every scenario's discount rate.</summary>
     public decimal TerminalGrowthRate { get; set; }
 
-    /// <summary>Margin of safety as a fraction of the composite, in <c>[0, 1)</c>.</summary>
+    /// <summary>Margin of safety as a fraction of the composite, strictly between 0 and 1 (<c>DEC-185</c> point 7).</summary>
     public decimal MarginOfSafety { get; set; }
 
     /// <summary>Preferred equity the asset floor deducts, as an authored figure. Zero is a stated zero, not an absence.</summary>

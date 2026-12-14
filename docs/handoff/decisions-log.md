@@ -4363,3 +4363,87 @@ probabilities being authored, the second is the document's own "disagreement bet
 (`Opportunity.Read`); unit facts for the composition over four, two and one method, the hand-computed weighted value, the
 refusal of a non-unit sum, the dispersion, the range and the disagreement; integration facts that record on the real store and
 read the row back. No new capability (`D6`), no package, no client page — the surface is `WAVE-4.11`'s board.
+
+
+### DEC-185 — The maximum price is the recorded composite less the margin the analyst authored, and the plan is one table recording an intention
+
+*Date*: 2026-12-14 (`WAVE-4.6`, governing `WI-0250` and `WI-0251`) · *Status*: Accepted (the five day-one questions the
+`WAVE-4.6` kickoff listed, plus the margin band and the charter boundary they all sit inside)
+
+**Context.** `WAVE-4.5` closed with one immutable row holding the spectrum every method's value composed into: the three
+scenario composites, the probability-weighted value, the dispersion, the range and the disagreement, each naming the
+assumption-set version and the evidence fingerprint it was computed from (`DEC-184`). PIQ 09 §5.4 then asks for the
+arithmetic that turns that number into a decision the analyst owns — the margin of safety and the maximum price — and §5.5
+asks for the staged plan, which the updated document records as *tactics*, not as the workflow's step. The charter boundary
+is absolute here (`D9`): PIQ holds a recorded intention, never an order, a broker, a fill or a position, and it recommends
+nothing (`DEC-111`, `DEC-173`). Two facts about the document decide the shape of the answer: its own two uncertainty bands
+(10–15% for a stable business, 25–35% for a volatile one) are **guidance text in the form**, not a default the platform
+applies, and the sample workbook's ladder is authored as three discounts off the weighted value (20% / 25% / 30% at
+33% / 33% / 34%), which is how an analyst thinks but not what a record must state.
+
+**Decision.**
+
+1. **The maximum price is served per scenario and as one headline, and the headline is the weighted value's.**
+   `maximum price = composite × (1 − margin)`, computed for the recorded weighted value (the headline) **and** for each
+   recorded scenario composite, each carrying the composite it multiplied and the margin it used. One number would hide
+   that the bear case's entry price is far below the weighted value's, and a reader who wants the bear-case entry should not
+   have to derive it. The margin is the **set's authored one**, read from the set the assessment names — never the current
+   set's, or a re-authored margin would silently re-price a recorded assessment — and the platform chooses neither the
+   composite nor the margin.
+2. **The distance is arithmetic and stops being arithmetic at the adjective.** It is
+   `(maximum price − last close) / last close`, served as an amount and as a percentage, with the direction as a **word**
+   (`above` / `below` / `level`) and one sentence that labels it a *distance*. It is a fact about two recorded numbers. No
+   field, label or sentence says *cheap*, *expensive*, *overvalued*, *attractive*, *entry signal*, *target*, *recommendation*
+   or *rating*, and the payload carries no numeric guidance band that a caller could mistake for an opinion.
+3. **The two uncertainty bands are text in the form.** The document's 10–15% and 25–35% bands travel as one guidance
+   sentence in every maximum-price answer and are never applied, defaulted or validated against. A margin is whatever the
+   analyst stated, and the platform says so.
+4. **One plan table with two shapes and a discriminator.** `ValuationExecutionPlan` carries `Shape` ∈ {`Tranches`,
+   `Instalments`}: the ladder as one JSON document (each tranche's allocation percent, absolute price and authored
+   discount) and the instalment terms as columns (amount, cadence, count, each `null` for the other shape). One table
+   because the attribution, the validation and the not-an-order statement are the same for both shapes, and a second table
+   would duplicate all three; a reader compares the two on the same record. A row is an **intention**, not a measurement,
+   and the entity says so in its own documentation.
+5. **The ladder's prices are authored as discounts *and* absolutes, and the record proves they agree.** Each tranche stores
+   the authored discount percent and the absolute price; the price must equal the recorded weighted value less the discount
+   within `0.0001` per share, and a tranche that does not is **refused with 400 naming the tranche**. The discount is how
+   the analyst thinks; the absolute price is what the record must state; the check is what makes the two one fact rather
+   than two claims.
+6. **The plan names the assessment, the set and version, the weighted value, the margin and the close it used.** The row
+   records the assessment id, the assumption-set id and version, the weighted value it discounted, the margin, the last
+   close **and its session date**, the author, the instant and the reason. The assessment it names must be the **latest**
+   one for the opportunity (409 asking for a fresh read otherwise), and the recorded close means a later session cannot
+   silently re-price a recorded plan — the read serves the plan's own numbers, not today's. A plan is re-recorded, never
+   edited: a new plan is a new row.
+7. **The authored margin's band is `(0, 1)`.** The `WAVE-4.6` binding constraint says a margin outside `(0, 1)` is a **400**;
+   `DEC-179` had recorded `[0, 1)`. The constraint prevails: a margin of zero makes the maximum price a synonym for the
+   composite — no margin of safety at all — and the arithmetic refuses it. The authoring rule is therefore narrowed to
+   strictly between zero and one, refused with **400** naming `marginOfSafety`; the calculator keeps its own refusal as well,
+   because a set recorded before this rule still exists, and the maximum-price read serves that refusal as a named absence
+   rather than repairing or re-pricing anything (`DEC-179`'s posture). The conflict between the kickoff's inherited `[0, 1)`
+   and the wave's `(0, 1)` is recorded here rather than resolved silently (`AGENTS.md` §3).
+8. **No order, no broker, no fill, no position — and the statement is a field.** The plan row and the payload carry the
+   not-an-order statement as a stored value, not as prose around the table, and a unit fact asserts that no type or property
+   in the plan path references a broker, an order, a fill or a position. A replayed fill belongs to the backtest engine
+   (`DEC-103`, `DEC-105`), not here; there is no execution route and no client.
+9. **The platform recommends nothing, and every valuation response says so.** The maximum price and the plan each carry the
+   disclosure sentence: the number is the multiplication of the analyst's own inputs and the platform recommends nothing. A
+   contract fact asserts the disclosure is present and that no field is named target, recommendation or rating.
+
+**Rationale.** Each point answers the same question: what must a reader be able to check without trusting the platform? The
+composite is recorded, so the maximum price must name the composite and the margin that produced it; the close is a fact of
+the session, so it travels with its date and is labelled a distance rather than dressed as a view; the ladder's discount is
+an authored number, so the absolute price it implies is stated beside it and proved to agree; the plan is an intention, so
+it names every input it used and says in its own contract that it is not an order. The bands stay text for the same reason:
+a default margin would be the platform choosing the analyst's risk appetite, which is the one thing §5.4 says it does not do.
+
+**Consequences.** `ValuationMaximumPriceCalculator` and its models in `src/PIQ.Domain/Analytics/ValuationMaximumPrice.cs`,
+served beside the recorded assessment by `ValuationAssessmentService` (`GET …/valuation`, unchanged capability), with the
+margin's authoring band narrowed in `ValuationAssumptionRules`; `ValuationExecutionPlan` + its configuration + migration
+**15**, `ValuationPlanRules`, `ValuationExecutionPlanService` and `POST`/`GET /api/opportunities/{id}/valuation/plan`
+(`Thesis.Modify` / `Opportunity.Read`). Unit facts for the arithmetic (a hand-computed headline and per-scenario prices, both
+distance directions, the margin refused at 0 and 1, the bands as text, the disclosure and the field-name contract) and for the
+plan (allocations summing to 100%, strictly descending positive prices, a named cadence, a positive count, the discount/price
+identity, the not-an-order statement, the plan path free of any execution type); integration facts that record a plan on the
+real store and read it back, refuse a 90% plan and an unknown assessment, and serve the maximum price with the recorded close.
+No new capability (`D6`), no package, no client page — the surface is `WAVE-4.7`'s panels and `WAVE-4.11`'s board.

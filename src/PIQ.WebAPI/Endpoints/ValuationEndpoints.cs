@@ -167,11 +167,14 @@ public static class ValuationEndpoints
             .RequireAuthorization(PiqCapabilities.OpportunityRead)
             .WithName("GetValuationAssessment")
             .WithSummary(
-                "Reads the latest recorded assessment for one opportunity: the scenario composites, the weighted value, the " +
+                "Reads the latest recorded assessment for one opportunity — the scenario composites, the weighted value, the " +
                 "dispersion, the range, the base-case disagreement, the liquidation floor, the recorded per-method detail, the " +
-                "assumption-set version and fingerprint, the evidence fingerprint, the rationale and the author — or the named " +
-                "absence saying why none is recorded. A recorded assessment is never rewritten: a re-run records another row. " +
-                "Requires the Opportunity.Read capability.");
+                "assumption-set version and fingerprint, the evidence fingerprint, the rationale and the author — together with " +
+                "PIQ 09 §5.4's buy arithmetic derived from it: the maximum price at the weighted value and at each scenario, the " +
+                "margin the assessment's own set authored, the last recorded close, and the distance between them served as a " +
+                "distance with its direction as a word. The answer carries the disclosure sentence, and nothing in it is a target, " +
+                "a rating or a recommendation. A recorded assessment is never rewritten: a re-run records another row. Requires " +
+                "the Opportunity.Read capability.");
 
         return app;
     }
