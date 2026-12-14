@@ -5254,3 +5254,26 @@ no schema, no package.
 * **A role may declare fewer tools than the surface holds.** That is allowed and not reported: a narrower role is a choice, not drift.
 * **The read is a check, not a gate.** A mismatched contract is reported; the guardrail still refuses at run time, so a drift cannot
   become a capability by being unreported.
+
+## WAVE-6.1 · Work Item `WI-0327` (validated 2026-12-14)
+
+*Session*: `Stage-6-Wave-6.1` (fifth and last increment). *Tier*: **`Standard`** — a role identity, a route and its waits; no schema,
+no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The platform has an identity to raise a request from | `PiqAgentRole.Platform`: no contract, no tools, no turn; the loop never drains it (the loop fact asserts *and never the platform*) |
+| The route runs a turn | with the engine and loop on and the in-process bus, `POST /api/agents/execute` answers **200** with a `Completed` turn, its explanation text, evidence fingerprint and duration |
+| Every refusal is named | platform-as-role **400**; engine or loop off **503** with the setting named; a refused turn **409** with its budget detail; a failed turn **502**; no record within the wait **504** naming the wait |
+| The answer is awaited as a recorded fact | the route polls `IAgentTurnReader` by correlation rather than sharing a reply queue, so two concurrent callers cannot receive each other's answers |
+| Authorization is unchanged | still `Agent.Execute`; the security suite's fact now asserts the loop-off **503** (the retired `501`), proving the capability gate passes |
+| No credential, no tool in the envelope | the envelope carries no token and no tool name (`DEC-099`), and the platform role cannot be a recipient |
+| Gates | Release **0/0**; unit **1119**; integration **260 → 262**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.16`** (id `sha256:6afb261b…`, **159 229 889 B**); no migration (17 / 55) |
+
+### Limits
+
+* **The wait is bounded by the turn timeout.** A slow model would answer after the route has given up; the turn is still recorded and the
+  drawer still shows it.
+* **One turn per request.** No batching and no streaming; a caller who needs many turns publishes them or waits.
+* **A shared broker namespace is a real hazard.** Two hosts on the same prefix compete for the same queues; the test that runs a real turn
+  uses the in-process bus for that reason.

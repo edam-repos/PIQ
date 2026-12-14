@@ -29,4 +29,10 @@ public enum PiqAgentRole
 
     /// <summary>Searches the Digital Investment Memory for historical analogues.</summary>
     Historian = 7,
+
+    /// <summary>
+    /// The platform itself, as the sender of a request a route raises (<c>WAVE-6.1</c>, <c>WI-0327</c>). It runs no turns and holds no
+    /// tools: it is the identity a request comes from, not an agent that answers.
+    /// </summary>
+    Platform = 8,
 }

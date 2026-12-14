@@ -18,13 +18,17 @@ namespace PIQ.UnitTests.Agents;
 public sealed class AgentTurnLoopServiceTests
 {
     [Fact]
-    public void TheLoopCoversEveryRoleInTheCatalog()
+    public void TheLoopCoversEveryAgentRoleAndNeverThePlatform()
     {
         var roles = AgentTurnLoopService.Roles(AgentRoleCatalog.Default);
 
-        Assert.Equal(Enum.GetValues<PiqAgentRole>().Length, roles.Count);
+        // WAVE-6.1 (WI-0327): the platform raises requests and runs no turn, so the loop must never drain it.
+        Assert.Equal(Enum.GetValues<PiqAgentRole>().Count(role => role != PiqAgentRole.Platform), roles.Count);
         Assert.Equal(roles.Count, roles.Distinct().Count());
-        Assert.All(Enum.GetValues<PiqAgentRole>(), role => Assert.Contains(role, roles));
+        Assert.DoesNotContain(PiqAgentRole.Platform, roles);
+        Assert.All(
+            Enum.GetValues<PiqAgentRole>().Where(role => role != PiqAgentRole.Platform),
+            role => Assert.Contains(role, roles));
     }
 
     [Fact]

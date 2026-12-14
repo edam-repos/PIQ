@@ -160,16 +160,14 @@ public sealed class SecurityPipelineTests : IClassFixture<PiqWebApplicationFacto
             objective = "Assess position risk.",
         });
 
-        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+        // WAVE-6.1 (WI-0327): the route now raises the request from the platform and awaits the recorded turn. This host
+        // switches the loop off, so authorization passing is proved by the refusal that follows it, not by a 501.
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
 
-        // WI-0121 keeps the route honest; WAVE-6.1 moved the truth on. The hosted turn loop now runs (WI-0305), so what is
-        // missing is the host identity this route would publish from (WI-0327) — the role contracts (WI-0031) and the
-        // guardrail (WI-0032) are still not the reason.
         using var problem = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var detail = problem.RootElement.GetProperty("detail").GetString() ?? string.Empty;
 
-        Assert.Contains("WI-0305", detail, StringComparison.Ordinal);
-        Assert.Contains("WI-0327", detail, StringComparison.Ordinal);
+        Assert.Contains("TurnLoop", detail, StringComparison.Ordinal);
         Assert.DoesNotContain("WI-0031", detail, StringComparison.Ordinal);
         Assert.DoesNotContain("WI-0032", detail, StringComparison.Ordinal);
     }

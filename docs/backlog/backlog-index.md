@@ -212,7 +212,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 5** | `WAVE-5.0` | The Pool Tells the Truth | `EPIC-501` | 1 | `DONE` |
 | **Stage 5** | `WAVE-5.1` | The First Real User | `EPIC-502` | 6 | `PROPOSED` |
 | **Stage 5** | `WAVE-5.2` | Real Data | `EPIC-503` | 8 | `DONE` |
-| **Stage 6** | `WAVE-6.1` | The Agent Runtime Wakes | `EPIC-504` | 5 | `IN PROGRESS` |
+| **Stage 6** | `WAVE-6.1` | The Agent Runtime Wakes | `EPIC-504` | 5 | `DONE` |
 
 ---
 
@@ -6583,7 +6583,7 @@ discovered `WI-0327` follow.
 | `WI-0306` | `P2` | Give the agent drawer a recorded explanation to read | `DONE` |
 | `WI-0307` | `P2` | Bound how many agent turns a role may run per interval | `DONE` |
 | `WI-0308` | `P3` | Reconcile agent capabilities with the read-only tool surface | `DONE` |
-| `WI-0327` | `P2` | The execute route publishes a request and awaits its answer (discovered) | `PROPOSED` |
+| `WI-0327` | `P2` | The execute route publishes a request and awaits its answer (discovered) | `DONE` |
 
 ### `WI-0306` — Give the agent drawer a recorded explanation to read
 
@@ -6653,8 +6653,17 @@ discovered `WI-0327` follow.
 * *Acceptance Criteria*: the route publishes a request and returns the recorded turn's answer (or a named timeout/refusal); the
   envelope's sender is a host identity, not another role; authorization is still `Agent.Execute`; no credential and no tool call rides
   the envelope (`DEC-099`); a test proves the round trip without a live model (the deterministic stub).
-* *Status*: `PROPOSED`
-* *Discovered*: `WAVE-6.1`, 2026-12-14 (`DEC-192`).
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `PiqAgentRole.Platform` — the sender a route raises from, with no contract, no tools and no turn (the loop never drains
+  it); `POST /api/agents/execute` (`src/PIQ.WebAPI/Endpoints/AgentExecuteEndpoints.cs`) publishes `AgentMessageEnvelope.Request(Platform,
+  role, correlation, objective)` and awaits the **recorded turn** by polling `IAgentTurnReader` (a shared reply queue would let one
+  caller steal another's answer), bounded by the turn timeout plus five seconds. Every refusal is named: a platform-addressed request
+  **400**, the engine or loop switched off **503**, a refused turn (budget) **409** with its detail, a failed turn **502**, an
+  unanswered request **504** naming the wait. **2 integration facts** on a host with the engine and loop switched on and the
+  **in-process** bus: the route answers a `Completed` turn with the explanation text, and the platform as a role is **400**; the
+  security suite's authorization fact now expects the loop-off **503** instead of the retired `501`. Release **0/0**; unit **1119**
+  (the loop fact gained *and never the platform*); integration **260 → 262**; render **admin 24/179**, **analyst 22/128** (no page
+  changed); smoke **14**; image **`piq/webapi:3.4.16`**; no migration (17 / 55).
 
 ### `WI-0305` — Run the turn loop as a hosted service
 

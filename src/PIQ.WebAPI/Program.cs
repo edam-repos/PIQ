@@ -247,14 +247,7 @@ search.MapGet("/", async (
     .WithName("SearchKnowledge")
     .WithSummary("Ranked full-text search over news, filings and transcripts. Requires the Opportunity.Read capability.");
 
-app.MapPost("/api/agents/execute", (AgentExecutionRequest request) => Results.Problem(
-        title: "The turn loop runs, but this route has no host identity to publish from",
-        detail: "The hosted turn loop (WI-0305) drains each role's inbox and answers over the bus, so a turn runs when a request is published. This route cannot publish one yet: an envelope is raised from one agent role to another, and the platform has no host role to raise it from - that identity and its correlation contract are WI-0327. PIQ:Agents:Enabled gates whether the loop drains at all, and the bus is configured by PIQ:Agents:Bus:Transport. Authorization for Agent.Execute was evaluated before this response.",
-        statusCode: StatusCodes.Status501NotImplemented))
-    .RequireAuthorization(PiqCapabilities.AgentExecute)
-    .WithTags("Agents")
-    .WithName("ExecuteAgent")
-    .WithSummary("Invokes a PIQ agent. Requires the Agent.Execute capability.");
+app.MapPiqAgentExecuteEndpoints();
 
 // Whether the agent layer may answer turns is configuration, not a build property, so it is reported at startup
 // rather than discovered as a 501 later (DEC-046 keeps the runtime itself an open decision).
@@ -268,7 +261,7 @@ using (var scope = app.Services.CreateScope())
         "Agent engine {State}: model client {ModelClient}, {Roles} role queue(s) of {Capacity}, turn timeout {Timeout}s, temperature ceiling {Ceiling}",
         agentOptions.Enabled ? "enabled" : "disabled (PIQ:Agents:Enabled=false)",
         agentOptions.ModelClientId,
-        Enum.GetValues<PiqAgentRole>().Length,
+        Enum.GetValues<PiqAgentRole>().Count(role => role != PiqAgentRole.Platform),
         agentOptions.ChannelCapacity,
         agentOptions.TurnTimeoutSeconds,
         agentOptions.TemperatureCeiling);
@@ -383,11 +376,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
-
-/// <summary>Request body for agent execution (the roles arrive in WI-0031).</summary>
-/// <param name="AgentRole">Agent role to invoke.</param>
-/// <param name="Objective">Analytical objective handed to the agent.</param>
-public sealed record AgentExecutionRequest(PiqAgentRole AgentRole, string Objective);
 
 /// <summary>Marker type used by integration tests to boot the Web API host.</summary>
 public partial class Program;
