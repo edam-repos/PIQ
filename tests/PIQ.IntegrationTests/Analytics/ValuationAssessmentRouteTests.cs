@@ -372,6 +372,21 @@ public sealed class ValuationAssessmentRouteTests : IClassFixture<PiqWebApplicat
             Assert.Contains("recommends nothing", read.Disclosure, StringComparison.Ordinal);
             Assert.Contains("recommends nothing", arithmetic.Disclosure, StringComparison.Ordinal);
             Assert.Contains("version 1", arithmetic.Basis, StringComparison.Ordinal);
+
+            // WAVE-4.7 (WI-0290): the nine-cell grid is derived beside the recorded row, and its base cell is the recorded
+            // discounted cash flow's own value — the derived number and the recorded reading are one number at those inputs.
+            Assert.NotNull(read.Sensitivity);
+            Assert.True(read.Sensitivity!.IsAssessable);
+            Assert.Equal(9, read.Sensitivity.Cells.Count);
+            Assert.Single(read.Sensitivity.Cells, cell => cell.IsBaseCell);
+
+            var recordedCashFlow = assessment.Scenarios
+                .Single(scenario => scenario.Kind == ValuationScenarioKind.Base)
+                .Methods.Single(method => method.Method == ValuationMethods.DiscountedCashFlow);
+
+            Assert.Equal(recordedCashFlow.PerShareValue, read.Sensitivity.BasePerShareValue);
+            Assert.Equal("Base", read.Sensitivity.Kind.ToString());
+            Assert.Contains("nine cells", read.Sensitivity.Note, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {

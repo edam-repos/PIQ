@@ -194,7 +194,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `DONE` |
-| **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `PROPOSED` |
@@ -3813,7 +3813,7 @@ sequencing, decisions and traps are `docs/handoff/Stage-4-Valuation-Kickoff.md`.
 | `WAVE-4.4` | `EPIC-402` | The Four Methods | DCF with a measured sensitivity grid, the peer multiples, the Gordon DDM and the asset-based floor — each computing or naming its absence | `PROPOSED` |
 | `WAVE-4.5` | `EPIC-403` | The Spectrum and the Recorded Assessment | Bear/base/bull per method, the equal-weighted scenario composite, the authored probabilities, dispersion and disagreement — recorded as one row with a fingerprint | `PROPOSED` |
 | `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | The margin of safety, the maximum price and the tranche/instalment plan: arithmetic over authored numbers, labelled, and never an order | `DONE` |
-| `WAVE-4.7` | `EPIC-405` | The Valuation Surface | The workbench and detail panels, the range strip, the sensitivity grid and the provenance footer, with render evidence | `PROPOSED` |
+| `WAVE-4.7` | `EPIC-405` | The Valuation Surface | The workbench and detail panels, the range strip, the sensitivity grid and the provenance footer, with render evidence | `DONE` |
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `PROPOSED` |
 | `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `PROPOSED` |
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `PROPOSED` |
@@ -4557,12 +4557,17 @@ position** (`D9`).
 *Focus*: the panels where PIQ 09's table actually reads — the thesis workbench and the opportunity detail page — and
 the render evidence that proves they paint. **No package; the range strip is a hand-written SVG over the theme tokens**
 (`DEC-063`, `DEC-132`).
-*Wave Status*: `PROPOSED` — not opened. (This status line carried `WAVE-4.17`'s text: a scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap predicted.)
+*Wave Status*: `DONE` (2026-12-14) — the valuation surface renders from recorded values: the workbench panel (the method ×
+  scenario table, the margin arithmetic, the range strip, the nine-cell grid, the ladder and the provenance footer), the
+  detail page's compact block, and the gated assumption form; the render gate proves **23 routes / 162 assertions** as admin
+  and **21 / 111** as analyst. The sensitivity grid is the one number the record did not carry; `WI-0290` (discovered here)
+  serves it.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0252` | `P3` | The valuation panels | `PROPOSED` |
-| `WI-0253` | `P3` | The surface's evidence | `PROPOSED` |
+| `WI-0252` | `P3` | The valuation panels | `DONE` |
+| `WI-0253` | `P3` | The surface's evidence | `DONE` |
+| `WI-0290` | `P3` | The sensitivity grid is served beside the assessment (discovered: the panel's grid had no route) | `DONE` |
 
 ### `WI-0252` — The valuation panels
 
@@ -4575,7 +4580,23 @@ the render evidence that proves they paint. **No package; the range strip is a h
   capability named (`WI-0200`'s precedent); the range strip is a hand-written SVG over the theme tokens, with no new
   package in the publish; the provenance footer names each input's source and as-of date; the detail block links to the
   workbench; the disclosure travels to the panel.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `PiqValuationPanel` (`src/PIQ.Client.Wasm/Shared/PiqValuationPanel.razor`) renders the workbench zone and
+  `OpportunityDetail` the compact block, both from the served read only (`DEC-035`): the panel binds the recorded spectrum
+  (one row per scenario with each method's reading, weight and value), the maximum price with the last close and the
+  distance, the nine-cell grid, the ladder or the instalment terms, the plan's **not-an-order field** and the disclosure; the
+  range strip is a **hand-written SVG** over the theme tokens (`DEC-063`, `DEC-132`) and the stylesheet gained one block of
+  `.piq-valuation*` classes coloured only from tokens. The provenance footer lists every input the methods read with its
+  value, status, as-of date and kind. The assumption form is **gated on `Thesis.Modify`**, seeds every field from the recorded
+  set, posts the whole version through `POST …/valuation/assumptions` and re-reads the surface on success; an account without
+  the capability sees `.piq-valuation-readonly` naming it (`WI-0200`'s precedent). The detail block shows the base composite,
+  the maximum price, the last close and the distance, with a link to the workbench, or the named absence.
+  `PiqApiClient` gained **five reads/writes** (`GetValuationAsync`, `GetValuationPlanAsync`, `GetValuationInputsAsync`,
+  `GetValuationAssumptionsAsync`, `SaveValuationAssumptionsAsync`) and `src/PIQ.Client.Shared/ValuationContracts.cs` mirrors
+  every served field. **3 unit facts** (`ValuationSurfaceContractTests`): the read binds every recorded number and the
+  disclosure; the client's contracts carry exactly the server's fields (a parity fact over eight types); and the client's
+  valuation types expose **no method that returns a number** — there is nowhere for a second calculation to hide.
+  **No package in the publish**; no migration.
 
 ### `WI-0253` — The surface's evidence
 
@@ -4585,7 +4606,34 @@ the render evidence that proves they paint. **No package; the range strip is a h
   spectrum table's rows, the range strip, the sensitivity grid's nine cells, the margin line, the tranche ladder and the
   provenance footer; the analyst run asserts the read-only form and the named capability; a PNG per route; the numbers
   are recorded in the validation index as routes and assertions.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `tools/Invoke-ClientRenderCheck.ps1` gained **two routes** — `workbench-valuation` and `detail-valuation` — and
+  the valuation fixture (the set, the assessment and the plan authored through the platform's own routes, with the plan's
+  prices the recorded weighted value less the authored discounts). **Admin: 23 routes / 162 assertions**, exit 0; the panel's
+  assertions cover the disclosure, three scenario rows, the margin block, the distance, the SVG strip, **nine cells with
+  exactly one base cell**, three ladder rungs, the not-an-order field, five provenance entries and the form. **Analyst: 21
+  routes / 111 assertions**, exit 0 — the panel renders, the disclosure reaches a reader, **no form is offered** and
+  `.piq-valuation-readonly` names `Thesis.Modify`. One PNG per route under `artifacts/render-check/light` (git-ignored). The
+  gate found its own defect: `data-base="@cell.IsBaseCell"` rendered `True`, so the selector failed — the attribute is now
+  written lower-case and the run proves it.
+
+### `WI-0290` — The sensitivity grid is served beside the assessment (discovered during `WAVE-4.7`)
+
+* *Description*: `WI-0253`'s acceptance names the sensitivity grid's nine cells, and no route carried them: `SpectrumJson`
+  records each method's value, not the cells the discounted cash flow produced. Found while designing the panel; the kickoff
+  had named it as the one number the surface would need served. Rather than compute it in the browser (`DEC-035`) or drop the
+  assertion, the read serves the grid for the base case, derived from the record and the set version the assessment names.
+* *Acceptance Criteria*: `GET …/valuation` carries the grid with the base cell equal to the recorded DCF's own value; a read
+  that cannot assemble the inputs names the absence rather than serving an empty grid; the client binds it and computes
+  nothing; the render gate asserts nine cells and one base cell.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ValuationSensitivityModel` (`src/PIQ.Domain/Analytics/ValuationSensitivity.cs`), `ValuationAssessmentRead`
+  gained `Sensitivity`, and `ValuationAssessmentService.SensitivityAsync` derives it from `IValuationMethodInputService`'s new
+  version-aware read (**the set version the assessment names**, not the current one) and `DiscountedCashFlowCalculator`;
+  a read that cannot assemble the inputs answers a named absence. Unit facts in `ValuationSurfaceContractTests` bind the
+  served grid; the integration fact in `ValuationAssessmentRouteTests` asserts **nine cells**, one base cell, and that the
+  base cell **equals the recorded method's own value** — the derived number and the recorded reading are one number at those
+  inputs. No table, no migration.
 
 ---
 

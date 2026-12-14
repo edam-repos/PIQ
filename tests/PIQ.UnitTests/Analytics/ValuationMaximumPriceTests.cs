@@ -229,6 +229,7 @@ public sealed class ValuationMaximumPriceTests
             "No assessment is recorded.",
             "note",
             null,
+            null,
             ValuationMaximumPriceCalculator.Disclosure);
 
         Assert.False(string.IsNullOrWhiteSpace(read.Disclosure));

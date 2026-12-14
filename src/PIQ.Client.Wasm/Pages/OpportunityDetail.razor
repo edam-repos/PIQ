@@ -140,6 +140,61 @@ else if (item is { } opportunity)
         </div>
     </header>
 
+    @* WAVE-4.7 (WI-0252, DEC-185): the compact valuation block. The first thing a reader wants on a ticker is the recorded
+       spectrum's base case and the maximum price at the authored margin; the full table, grid and plan are the workbench's. *@
+    <section class="piq-panel piq-valuation-block" data-role="valuation-detail" aria-labelledby="piq-detail-valuation">
+        <h2 id="piq-detail-valuation">Valuation as recorded</h2>
+
+        @if (valuation?.Assessment is { } recordedAssessment)
+        {
+            <div class="piq-valuation-facts">
+                <div class="piq-fact">
+                    <span class="piq-tile-label">Base composite</span>
+                    <p class="piq-valuation-number">@ValuationNumber(recordedAssessment.BaseComposite)</p>
+                </div>
+                <div class="piq-fact">
+                    <span class="piq-tile-label">Maximum price at the recorded margin</span>
+                    <p class="piq-valuation-number">@ValuationNumber(valuation.MaximumPrice?.MaximumPrice)</p>
+                </div>
+                <div class="piq-fact">
+                    <span class="piq-tile-label">Last recorded close</span>
+                    <p class="piq-valuation-number">@ValuationNumber(valuation.MaximumPrice?.LastClose)</p>
+                </div>
+                <div class="piq-fact">
+                    <span class="piq-tile-label">Distance</span>
+                    <p class="piq-valuation-number" data-role="valuation-distance">
+                        @if (valuation.MaximumPrice is { DistanceDirection: { } direction } distance)
+                        {
+                            <text>@(decimal.Abs(distance.DistancePercent ?? 0m).ToString("0.0000", CultureInfo.InvariantCulture))% @direction</text>
+                        }
+                        else
+                        {
+                            <span class="piq-absent">absent</span>
+                        }
+                    </p>
+                </div>
+            </div>
+
+            <p class="piq-muted" data-role="valuation-detail-disclosure">@valuation.Disclosure</p>
+
+            <p>
+                <a class="piq-button" href="@($"workbench/thesis/{opportunity.OpportunityId}")">Open the valuation workbench</a>
+            </p>
+        }
+        else if (valuationProblem is { } valuationReadProblem)
+        {
+            <p class="piq-absent">@valuationReadProblem</p>
+        }
+        else
+        {
+            <p class="piq-absent" data-role="valuation-detail-absent">
+                @(valuation?.Absence ?? "No valuation is recorded for this opportunity.")
+                An account holding <code>Thesis.Modify</code> authors the assumptions, and one holding
+                <code>Analytics.Execute</code> records the spectrum.
+            </p>
+        }
+    </section>
+
     @if (refreshProblem is not null)
     {
         <p class="piq-absent piq-refresh-problem" role="alert">@refreshProblem</p>
@@ -342,6 +397,9 @@ else if (item is { } opportunity)
     private string purgeConfirmation = string.Empty;
     private string? purgeProblem;
 
+    private ValuationRead? valuation;
+    private string? valuationProblem;
+
     /// <summary>Canonical opportunity identifier from the route.</summary>
     [Parameter]
     public Guid OpportunityId { get; set; }
@@ -382,6 +440,22 @@ else if (item is { } opportunity)
         StateHasChanged();
     });
 
+    /// <summary>
+    /// Reads the recorded valuation for the compact block (<c>WAVE-4.7</c>, <c>WI-0252</c>). A failure is a named absence in
+    /// the block; it never blanks the page, which reports the record it did read.
+    /// </summary>
+    /// <returns>Nothing.</returns>
+    private async Task LoadValuationAsync()
+    {
+        var read = await Api.GetValuationAsync(OpportunityId);
+
+        valuation = read.IsSuccess ? read.Value : null;
+        valuationProblem = read.IsSuccess ? null : read.ProblemDetail;
+    }
+
+    private static string ValuationNumber(decimal? value) =>
+        value is { } number ? number.ToString("0.0000", CultureInfo.InvariantCulture) : "—";
+
     private async Task LoadAsync()
     {
         loading = true;
@@ -401,6 +475,9 @@ else if (item is { } opportunity)
 
                 // WAVE-3.53 (DEC-169): the fill plan is read with the record, so the cost is visible before the button is pressed.
                 await LoadFillPlanAsync();
+
+                // WAVE-4.7 (WI-0252): the compact valuation block binds the recorded assessment and the maximum price.
+                await LoadValuationAsync();
             }
             else
             {

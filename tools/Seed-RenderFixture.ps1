@@ -69,6 +69,20 @@ BEGIN
         (NEWID(), @opportunityId, '2026-08-12', 105.10, 106.80, 104.80, 106.50, 106.50, 1330000, 0, 1);
 END
 
+-- One recorded fiscal year, fixture numbers, so the valuation panel has a trailing-twelve-month figure, a share count and a
+-- free cash flow to compute with (WAVE-4.7, WI-0252). The platform's own arithmetic does the rest: the render check authors the
+-- assumption set, records the assessment and the plan through the API, so every fingerprint and price is the platform's.
+IF NOT EXISTS (SELECT 1 FROM FinancialPeriods WHERE OpportunityId = @opportunityId)
+BEGIN
+    INSERT INTO FinancialPeriods
+        (FinancialPeriodId, OpportunityId, PeriodEndDate, FiscalQuarter, FiscalYear, Revenue, GrossProfit, GrossMarginPercent,
+         OperatingIncome, NetIncome, NetIncomeMarginPercent, EPS, RDExpense, CapEx, FreeCashFlow, COGS, GuidanceGrowthPercent,
+         TotalAssets, TotalLiabilities, TotalDebt, CashAndEquivalents, DepreciationAndAmortization, SharesOutstanding, DividendsPerShare)
+    VALUES
+        (NEWID(), @opportunityId, '2026-06-30', N'FY', N'FY2026', 800, 500, 62.5, 240, 160, 20, 8, 40, 60, 120, 300, 5,
+         2000, 900, 300, 200, 20, 20, 1.5);
+END
+
 -- One attribution whose parts reconcile (1.2 + 0.4 + 0.1 = 1.7), so the Apex panel draws bars rather than a warning.
 IF NOT EXISTS (SELECT 1 FROM PerformanceRecords WHERE OpportunityId = @opportunityId)
 BEGIN

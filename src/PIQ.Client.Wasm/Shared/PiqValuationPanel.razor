@@ -1,0 +1,694 @@
+@using System.Globalization
+@using PIQ.Client.Shared
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+@inject PiqDiagnostics Diagnostics
+
+@*
+    WAVE-4.7 (WI-0252, DEC-185): the valuation surface. It binds what the server recorded — the assessment, the maximum price
+    derived from it with the last close and the distance, the nine-cell sensitivity grid and the staged plan — and computes
+    nothing itself (DEC-035). The one geometry it draws (the range strip and the meter-like positions) is a proportion over
+    recorded numbers, the same rule PiqHealthGauge follows; it is not a second opinion about them.
+
+    The assumption form is gated on Thesis.Modify and seeds every field from the recorded set: the writer starts from what was
+    recorded, and the platform records a new version rather than editing one (DEC-179).
+*@
+
+<div class="piq-valuation" data-role="valuation" data-symbol="@Valuation?.Symbol">
+
+    @if (!string.IsNullOrWhiteSpace(Valuation?.Disclosure))
+    {
+        <p class="piq-valuation-disclosure" data-role="valuation-disclosure">@Valuation!.Disclosure</p>
+    }
+
+    @if (Valuation?.Assessment is { } assessment)
+    {
+        <div class="piq-detail-facts piq-valuation-facts" data-role="valuation-facts">
+            <div class="piq-fact">
+                <span class="piq-tile-label">Weighted value</span>
+                <p class="piq-valuation-number">@Number(assessment.WeightedValue)</p>
+            </div>
+            <div class="piq-fact">
+                <span class="piq-tile-label">Base composite</span>
+                <p class="piq-valuation-number">@Number(assessment.BaseComposite)</p>
+            </div>
+            <div class="piq-fact">
+                <span class="piq-tile-label">Dispersion</span>
+                <p class="piq-valuation-number">@Number(assessment.Dispersion)</p>
+            </div>
+            <div class="piq-fact">
+                <span class="piq-tile-label">Range</span>
+                <p class="piq-valuation-number">@Number(assessment.RangeLow) – @Number(assessment.RangeHigh)</p>
+            </div>
+            <div class="piq-fact">
+                <span class="piq-tile-label">Liquidation floor</span>
+                <p class="piq-valuation-number">@Number(assessment.FloorPerShare)</p>
+            </div>
+        </div>
+
+        <h3 class="piq-zone-subheading">Method readings by scenario</h3>
+
+        <div class="piq-table-wrap">
+            <table class="piq-valuation-table piq-table" data-role="valuation-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Scenario</th>
+                        <th scope="col">Probability</th>
+                        <th scope="col">Composite</th>
+                        <th scope="col">Methods used</th>
+                        <th scope="col">Weighted share</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var scenario in assessment.Scenarios)
+                    {
+                        <tr data-scenario="@scenario.Kind">
+                            <th scope="row">@scenario.Kind</th>
+                            <td class="piq-valuation-number">@Percent(scenario.Probability)</td>
+                            <td class="piq-valuation-number">
+                                @if (scenario.Composite is { } composite)
+                                {
+                                    @Number(composite)
+                                }
+                                else
+                                {
+                                    <span class="piq-absent">absent</span>
+                                }
+                            </td>
+                            <td class="piq-valuation-number">@scenario.MethodCount</td>
+                            <td class="piq-valuation-number">@Fraction(scenario.WeightedShare)</td>
+                        </tr>
+                        <tr class="piq-valuation-method-row" data-methods="@scenario.Kind">
+                            <td colspan="5">
+                                <ul class="piq-plain-list piq-valuation-methods">
+                                    @foreach (var method in scenario.Methods)
+                                    {
+                                        <li data-method="@method.Method">
+                                            <strong>@method.Method</strong>
+                                            <span class="piq-muted">@method.Label</span>
+                                            <span class="piq-valuation-number">
+                                                @if (method.PerShareValue is { } value)
+                                                {
+                                                    @Number(value)
+                                                }
+                                                else
+                                                {
+                                                    <span class="piq-absent">@method.Absence</span>
+                                                }
+                                            </span>
+                                            <span class="piq-muted">weight @Fraction(method.Weight)</span>
+                                        </li>
+                                    }
+                                </ul>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Valuation.MaximumPrice is { } maximum)
+        {
+            <div class="piq-valuation-margin" data-role="valuation-margin" data-assessable="@(maximum.IsAssessable ? "true" : "false")">
+                <h3 class="piq-zone-subheading">The margin of safety and the maximum price</h3>
+
+                @if (maximum.Refusal is { } refusal)
+                {
+                    <p class="piq-absent" data-role="valuation-margin-refusal">@refusal</p>
+                }
+                else
+                {
+                    <div class="piq-valuation-facts">
+                        <div class="piq-fact">
+                            <span class="piq-tile-label">Authored margin</span>
+                            <p class="piq-valuation-number">@Percent(maximum.MarginOfSafety)</p>
+                        </div>
+                        <div class="piq-fact">
+                            <span class="piq-tile-label">Maximum price (weighted value)</span>
+                            <p class="piq-valuation-number">@Number(maximum.MaximumPrice)</p>
+                        </div>
+                        <div class="piq-fact">
+                            <span class="piq-tile-label">Last recorded close</span>
+                            <p class="piq-valuation-number">@Number(maximum.LastClose)</p>
+                        </div>
+                        <div class="piq-fact">
+                            <span class="piq-tile-label">Distance</span>
+                            <p class="piq-valuation-number" data-role="valuation-distance">
+                                @if (maximum.DistanceDirection is { } direction)
+                                {
+                                    <text>@Percent(Math.Abs(maximum.DistancePercent ?? 0m)) @direction</text>
+                                }
+                                else
+                                {
+                                    <span class="piq-absent">absent</span>
+                                }
+                            </p>
+                        </div>
+                    </div>
+
+                    <p class="piq-muted" data-role="valuation-distance-statement">@maximum.DistanceStatement</p>
+
+                    <div class="piq-table-wrap">
+                        <table class="piq-valuation-table piq-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Scenario</th>
+                                    <th scope="col">Composite</th>
+                                    <th scope="col">Maximum price</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var scenario in maximum.Scenarios)
+                                {
+                                    <tr data-maximum="@scenario.Kind">
+                                        <th scope="row">@scenario.Kind</th>
+                                        <td class="piq-valuation-number">@Number(scenario.Composite)</td>
+                                        <td class="piq-valuation-number">@Number(scenario.MaximumPrice)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <p class="piq-muted" data-role="valuation-guidance">@maximum.Guidance</p>
+                }
+            </div>
+        }
+
+        @if (Valuation.Sensitivity is { } sensitivity)
+        {
+            <div class="piq-valuation-sensitivity" data-role="valuation-sensitivity" data-assessable="@(sensitivity.IsAssessable ? "true" : "false")">
+                <h3 class="piq-zone-subheading">Sensitivity — @sensitivity.Kind case, nine cells</h3>
+
+                @if (sensitivity.Absence is { } absence)
+                {
+                    <p class="piq-absent">@absence</p>
+                }
+                else
+                {
+                    <div class="piq-sensitivity" role="table" aria-label="Discounted cash flow sensitivity grid">
+                        @foreach (var cell in sensitivity.Cells)
+                        {
+                            <div class="piq-sensitivity-cell @(cell.IsBaseCell ? "is-base" : string.Empty)"
+                                 role="cell"
+                                 data-cell="@cell.DiscountDeltaBasisPoints:@cell.TerminalGrowthDeltaBasisPoints"
+                                 data-base="@(cell.IsBaseCell ? "true" : "false")">
+                                <span class="piq-tile-label">r @Signed(cell.DiscountDeltaBasisPoints) bp · g @Signed(cell.TerminalGrowthDeltaBasisPoints) bp</span>
+                                @if (cell.PerShareValue is { } value)
+                                {
+                                    <p class="piq-valuation-number">@Number(value)</p>
+                                    <span class="piq-muted piq-valuation-number">@(cell.IsBaseCell ? "base cell" : $"{Percent(cell.ChangePercent)}")</span>
+                                }
+                                else
+                                {
+                                    <p class="piq-absent">no finite value</p>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <p class="piq-muted" data-role="valuation-sensitivity-note">@sensitivity.Note</p>
+                }
+            </div>
+        }
+
+        <div class="piq-valuation-range" data-role="valuation-strip">
+            <h3 class="piq-zone-subheading">The recorded range</h3>
+            <svg class="piq-range-strip"
+                 viewBox="0 0 100 12"
+                 preserveAspectRatio="none"
+                 role="img"
+                 aria-label="@RangeLabel(assessment)">
+                <rect class="piq-range-rail" x="0" y="5" width="100" height="2" />
+                @if (Position(assessment.RangeLow) is { } low && Position(assessment.RangeHigh) is { } high)
+                {
+                    <rect class="piq-range-band" x="@Format(low)" y="3" width="@Format(Math.Max(high - low, 0.5m))" height="6" />
+                    <circle class="piq-range-marker" cx="@Format(low)" cy="6" r="2.2" data-marker="low" />
+                    <circle class="piq-range-marker" cx="@Format(high)" cy="6" r="2.2" data-marker="high" />
+                }
+                @if (Position(assessment.WeightedValue) is { } weighted)
+                {
+                    <circle class="piq-range-marker is-weighted" cx="@Format(weighted)" cy="6" r="2.6" data-marker="weighted" />
+                }
+            </svg>
+        </div>
+    }
+    else
+    {
+        <p class="piq-absent" data-role="valuation-absent">
+            @(Valuation?.Absence ?? "The recorded valuation could not be read.")
+        </p>
+    }
+
+    <div class="piq-valuation-plan" data-role="valuation-plan">
+        <h3 class="piq-zone-subheading">The staged plan as recorded</h3>
+
+        @if (Plan?.Plan is { } plan)
+        {
+            <p class="piq-muted">
+                @plan.Shape · recorded @plan.RecordedAt.ToString("u", CultureInfo.InvariantCulture) by @plan.Author —
+                built from assessment <code>@Short(plan.AssessmentId)</code>, set version @plan.AssumptionSetVersion,
+                weighted value <span class="piq-valuation-number">@Number(plan.WeightedValue)</span>, close
+                <span class="piq-valuation-number">@Number(plan.LastClose)</span>.
+            </p>
+
+            @if (plan.Shape == "Tranches")
+            {
+                <div class="piq-table-wrap">
+                    <table class="piq-valuation-table piq-table" data-role="valuation-ladder">
+                        <thead>
+                            <tr>
+                                <th scope="col">Rung</th>
+                                <th scope="col">Allocation</th>
+                                <th scope="col">Discount off the value</th>
+                                <th scope="col">Price level</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var index = 0; index < plan.Tranches.Count; index++)
+                            {
+                                var tranche = plan.Tranches[index];
+                                <tr data-tranche="@index">
+                                    <th scope="row">@(index + 1)</th>
+                                    <td class="piq-valuation-number">@Percent(tranche.AllocationPercent, 0)</td>
+                                    <td class="piq-valuation-number">@Percent(tranche.DiscountPercent, 0)</td>
+                                    <td class="piq-valuation-number">@Number(tranche.Price)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="piq-detail-facts" data-role="valuation-instalments">
+                    <div class="piq-fact">
+                        <span class="piq-tile-label">Instalment</span>
+                        <p class="piq-valuation-number">@Number(plan.InstalmentAmount)</p>
+                    </div>
+                    <div class="piq-fact">
+                        <span class="piq-tile-label">Cadence</span>
+                        <p>@plan.InstalmentCadence</p>
+                    </div>
+                    <div class="piq-fact">
+                        <span class="piq-tile-label">Count</span>
+                        <p class="piq-valuation-number">@plan.InstalmentCount</p>
+                    </div>
+                </div>
+            }
+
+            <p class="piq-not-an-order" data-role="valuation-not-an-order">@plan.NotAnOrderStatement</p>
+            <p class="piq-muted">@plan.Rationale</p>
+        }
+        else
+        {
+            <p class="piq-absent" data-role="valuation-plan-absent">
+                @(Plan?.Absence ?? "No staged plan is recorded for this opportunity.")
+            </p>
+        }
+    </div>
+
+    @if (Inputs is { } inputs)
+    {
+        <div class="piq-valuation-provenance" data-role="valuation-provenance">
+            <h3 class="piq-zone-subheading">Provenance — every input the methods read</h3>
+            <p class="piq-muted">@inputs.Basis</p>
+
+            <ul class="piq-plain-list piq-valuation-provenance-list">
+                @foreach (var input in inputs.Inputs)
+                {
+                    <li data-input="@input.Name">
+                        <strong>@input.Name</strong>
+                        @if (input.Value is { } value)
+                        {
+                            <span class="piq-valuation-number">@Number(value)</span>
+                        }
+                        else
+                        {
+                            <span class="piq-absent">@(input.Absence ?? "absent")</span>
+                        }
+                        <span class="piq-muted">
+                            @input.Status
+                            @if (input.AsOf is { } asOf)
+                            {
+                                <text>· as of @asOf.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</text>
+                            }
+                            · from @input.Kind
+                        </span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
+    @if (CanAuthor)
+    {
+        <div class="piq-valuation-form" data-role="valuation-form">
+            <h3 class="piq-zone-subheading">Author the next version of the assumptions</h3>
+            <p class="piq-muted">
+                The platform records a new version and supersedes the current one; nothing is edited in place. The margin must
+                sit strictly between 0 and 1, the three probabilities and the three method weights must each sum to 1.
+            </p>
+
+            <div class="piq-sample-row">
+                <label class="piq-field" for="valuation-horizon">
+                    <span>Horizon (years)</span>
+                    <input id="valuation-horizon" type="number" min="1" max="15" @bind="draft.HorizonYears" />
+                </label>
+                <label class="piq-field" for="valuation-terminal">
+                    <span>Terminal growth</span>
+                    <input id="valuation-terminal" type="number" step="0.001" @bind="draft.TerminalGrowthRate" />
+                </label>
+                <label class="piq-field" for="valuation-margin">
+                    <span>Margin of safety</span>
+                    <input id="valuation-margin" type="number" step="0.01" @bind="draft.MarginOfSafety" />
+                </label>
+            </div>
+
+            <div class="piq-sample-row">
+                <label class="piq-field" for="valuation-weight-peers">
+                    <span>Peer multiple weight</span>
+                    <input id="valuation-weight-peers" type="number" step="0.05" @bind="draft.PeerWeight" />
+                </label>
+                <label class="piq-field" for="valuation-weight-dcf">
+                    <span>Discounted cash flow weight</span>
+                    <input id="valuation-weight-dcf" type="number" step="0.05" @bind="draft.CashFlowWeight" />
+                </label>
+                <label class="piq-field" for="valuation-weight-ddm">
+                    <span>Dividend discount weight</span>
+                    <input id="valuation-weight-ddm" type="number" step="0.05" @bind="draft.DividendWeight" />
+                </label>
+            </div>
+
+            <div class="piq-table-wrap">
+                <table class="piq-valuation-table piq-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Scenario</th>
+                            <th scope="col">Probability</th>
+                            <th scope="col">Growth</th>
+                            <th scope="col">Discount rate</th>
+                            <th scope="col">Peer multiple</th>
+                            <th scope="col">Dividend growth</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var index = 0; index < draft.Scenarios.Count; index++)
+                        {
+                            var scenario = draft.Scenarios[index];
+
+                            <tr data-scenario-input="@scenario.Kind">
+                                <th scope="row">@scenario.Kind</th>
+                                <td><input class="piq-input" type="number" step="0.01" aria-label="@($"{scenario.Kind} probability")" @bind="scenario.Probability" /></td>
+                                <td><input class="piq-input" type="number" step="0.01" aria-label="@($"{scenario.Kind} growth")" @bind="scenario.GrowthRate" /></td>
+                                <td><input class="piq-input" type="number" step="0.01" aria-label="@($"{scenario.Kind} discount rate")" @bind="scenario.DiscountRate" /></td>
+                                <td><input class="piq-input" type="number" step="0.1" aria-label="@($"{scenario.Kind} peer multiple")" @bind="scenario.PeerMultiple" /></td>
+                                <td><input class="piq-input" type="number" step="0.01" aria-label="@($"{scenario.Kind} dividend growth")" @bind="scenario.DividendGrowthRate" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <label class="piq-field" for="valuation-reason">
+                <span>Why this version exists</span>
+                <input id="valuation-reason" @bind="draft.Reason" autocomplete="off" />
+            </label>
+
+            <div class="piq-sample-row">
+                <button type="button"
+                        class="piq-button piq-button-primary"
+                        data-action="save-valuation-assumptions"
+                        disabled="@saving"
+                        @onclick="SaveAsync">
+                    @(saving ? "Saving…" : "Save assumptions")
+                </button>
+            </div>
+
+            @if (formProblem is not null)
+            {
+                <p class="piq-absent piq-valuation-problem" role="alert">@formProblem</p>
+            }
+
+            @if (formNote is not null)
+            {
+                <p class="piq-muted piq-valuation-saved">@formNote</p>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="piq-muted piq-valuation-readonly" role="status" data-role="valuation-readonly">
+            Your account can read the valuation but not author its assumptions: saving needs the
+            <code>Thesis.Modify</code> capability, which a portfolio manager or an administrator holds.
+        </p>
+    }
+</div>
+
+@code {
+    /// <summary>The recorded valuation, as the platform serves it.</summary>
+    [Parameter]
+    public ValuationRead? Valuation { get; set; }
+
+    /// <summary>The latest recorded plan, or the named absence.</summary>
+    [Parameter]
+    public ValuationPlanRead? Plan { get; set; }
+
+    /// <summary>The inputs read, for the provenance footer.</summary>
+    [Parameter]
+    public ValuationInputs? Inputs { get; set; }
+
+    /// <summary>The authored set, which seeds the form.</summary>
+    [Parameter]
+    public ValuationAssumptions? Assumptions { get; set; }
+
+    /// <summary>Canonical opportunity identifier.</summary>
+    [Parameter]
+    public Guid OpportunityId { get; set; }
+
+    /// <summary>Raised after a successful authoring so the page re-reads the recorded numbers.</summary>
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    private ValuationDraft draft = new();
+    private bool saving;
+    private string? formProblem;
+    private string? formNote;
+
+    /// <summary>
+    /// Whether this principal may author the set (<c>Thesis.Modify</c>). The page reads the same fact, so the form and its
+    /// absence are one decision.
+    /// </summary>
+    private bool CanAuthor => Session.Credentials.Can(PiqClientCapabilities.ThesisModify);
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        draft = ValuationDraft.From(Assumptions?.Active);
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        formProblem = null;
+        formNote = null;
+
+        using var activity = Diagnostics.BeginActivity($"Author valuation assumptions for {Valuation?.Symbol ?? "opportunity"}");
+
+        try
+        {
+            var submission = new ValuationAssumptionSubmission(
+                draft.HorizonYears,
+                draft.TerminalGrowthRate,
+                draft.MarginOfSafety,
+                draft.PreferredEquity,
+                draft.Intangibles,
+                draft.PeerWeight,
+                draft.CashFlowWeight,
+                draft.DividendWeight,
+                draft.Scenarios
+                    .Select(scenario => new ValuationAssumptionScenario(
+                        scenario.Kind,
+                        scenario.Probability,
+                        scenario.GrowthRate,
+                        scenario.DiscountRate,
+                        scenario.PeerMultiple,
+                        scenario.DividendGrowthRate))
+                    .ToArray(),
+                Assumptions?.Active?.Peers ?? [],
+                draft.Reason);
+
+            var answer = await Api.SaveValuationAssumptionsAsync(OpportunityId, submission);
+
+            if (!answer.IsSuccess || answer.Value is not { } set)
+            {
+                formProblem = answer.ProblemDetail
+                    ?? $"The platform answered {answer.StatusCode} without recording the set.";
+                return;
+            }
+
+            formNote = string.Format(
+                CultureInfo.InvariantCulture,
+                "Recorded version {0} at {1:0.####} margin; the platform now names it as the current set.",
+                set.Version,
+                set.MarginOfSafety);
+
+            draft = ValuationDraft.From(set);
+
+            if (OnSaved.HasDelegate)
+            {
+                await OnSaved.InvokeAsync();
+            }
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    /// <summary>
+    /// The strip's position for one recorded value: a proportion over the recorded range with a margin either side. Geometry
+    /// over recorded numbers, never a second opinion about them (<c>DEC-035</c>, the rule <c>PiqHealthGauge</c> follows).
+    /// </summary>
+    private decimal? Position(decimal? value)
+    {
+        if (value is not { } number || Valuation?.Assessment is not { } assessment ||
+            assessment.RangeLow is not { } low || assessment.RangeHigh is not { } high)
+        {
+            return null;
+        }
+
+        if (high <= low)
+        {
+            return 50m;
+        }
+
+        var span = high - low;
+        return Math.Clamp((number - low) / span * 90m + 5m, 0m, 100m);
+    }
+
+    private string RangeLabel(ValuationAssessment assessment) => string.Format(
+        CultureInfo.InvariantCulture,
+        "Recorded range from {0:0.####} to {1:0.####}, with the weighted value at {2:0.####}",
+        assessment.RangeLow ?? 0m,
+        assessment.RangeHigh ?? 0m,
+        assessment.WeightedValue ?? 0m);
+
+    private static string Number(decimal? value) =>
+        value is { } number ? number.ToString("0.0000", CultureInfo.InvariantCulture) : "—";
+
+    private static string Percent(decimal? value, int decimals = 1)
+    {
+        if (value is not { } number)
+        {
+            return "—";
+        }
+
+        // A probability and a margin are fractions of one; an allocation is already a percentage.
+        var scaled = decimals == 0 ? number : number * 100m;
+
+        return scaled.ToString($"0.{new string('0', decimals)}", CultureInfo.InvariantCulture) + "%";
+    }
+
+    private static string Fraction(decimal value) => value.ToString("0.####", CultureInfo.InvariantCulture);
+
+    private static string Format(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static string Signed(int basisPoints) =>
+        (basisPoints >= 0 ? "+" : string.Empty) + basisPoints.ToString(CultureInfo.InvariantCulture);
+
+    private static string Short(Guid id) => id.ToString()[..8];
+
+    /// <summary>
+    /// The form's draft: every number the analyst authored, seeded from the recorded set when there is one. A record, not a
+    /// calculation.
+    /// </summary>
+    private sealed class ValuationDraft
+    {
+        public int HorizonYears { get; set; } = 5;
+
+        public decimal TerminalGrowthRate { get; set; } = 0.025m;
+
+        public decimal MarginOfSafety { get; set; } = 0.2m;
+
+        public decimal PreferredEquity { get; set; }
+
+        public decimal Intangibles { get; set; }
+
+        public decimal PeerWeight { get; set; } = 0.4m;
+
+        public decimal CashFlowWeight { get; set; } = 0.4m;
+
+        public decimal DividendWeight { get; set; } = 0.2m;
+
+        public string Reason { get; set; } = string.Empty;
+
+        public List<ScenarioDraft> Scenarios { get; set; } =
+        [
+            new("Bear", 0.25m, 0.02m, 0.09m, 18m, 0.01m),
+            new("Base", 0.50m, 0.08m, 0.10m, 22.5m, 0.02m),
+            new("Bull", 0.25m, 0.15m, 0.11m, 27m, 0.03m),
+        ];
+
+        public static ValuationDraft From(ValuationAssumptionSet? set)
+        {
+            if (set is null)
+            {
+                return new ValuationDraft();
+            }
+
+            return new ValuationDraft
+            {
+                HorizonYears = set.HorizonYears,
+                TerminalGrowthRate = set.TerminalGrowthRate,
+                MarginOfSafety = set.MarginOfSafety,
+                PreferredEquity = set.PreferredEquity,
+                Intangibles = set.Intangibles,
+                PeerWeight = set.PeerMultipleWeight,
+                CashFlowWeight = set.DiscountedCashFlowWeight,
+                DividendWeight = set.DividendDiscountWeight,
+                Reason = set.Reason,
+                Scenarios = set.Scenarios
+                    .Select(scenario => new ScenarioDraft(
+                        scenario.Kind,
+                        scenario.Probability,
+                        scenario.GrowthRate,
+                        scenario.DiscountRate,
+                        scenario.PeerMultiple,
+                        scenario.DividendGrowthRate))
+                    .ToList(),
+            };
+        }
+    }
+
+    /// <summary>One scenario row of the form.</summary>
+    private sealed class ScenarioDraft
+    {
+        public ScenarioDraft(
+            string kind,
+            decimal probability,
+            decimal growthRate,
+            decimal discountRate,
+            decimal peerMultiple,
+            decimal dividendGrowthRate)
+        {
+            Kind = kind;
+            Probability = probability;
+            GrowthRate = growthRate;
+            DiscountRate = discountRate;
+            PeerMultiple = peerMultiple;
+            DividendGrowthRate = dividendGrowthRate;
+        }
+
+        public string Kind { get; }
+
+        public decimal Probability { get; set; }
+
+        public decimal GrowthRate { get; set; }
+
+        public decimal DiscountRate { get; set; }
+
+        public decimal PeerMultiple { get; set; }
+
+        public decimal DividendGrowthRate { get; set; }
+    }
+}

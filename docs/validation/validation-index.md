@@ -4777,3 +4777,41 @@ boundary).
   what the analyst meant, and the platform does not choose which rung is bigger.
 * **A plan is not a quantity.** It records allocation **percent** at a price level, or an amount per instalment — never a share
   count or a position, because a position is not this system's to hold (`D9`).
+
+## WAVE-4.7 · Work Items `WI-0252`, `WI-0253` (+ `WI-0290`, discovered) (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.7`. *Tier*: **`P3` surface work — no table, no migration, no package**. *Decisions*: `DEC-035` (the
+client computes nothing), `DEC-131` (a style claim is a measurement), `DEC-063`/`DEC-132` (the strip is hand-written SVG over
+the tokens), `DEC-185` (the disclosure and the plan's field).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The workbench panel renders from the recorded spectrum | `PiqValuationPanel` binds the assessment's per-scenario rows (kind, probability, composite, method count, weighted share) and each method's reading, weight and value; the render gate counts **three scenario rows** on the seeded three-scenario set |
+| The margin arithmetic and the distance travel beside it | the panel serves the authored margin, the headline maximum price, the last recorded close and the **distance as a direction word**, with the document's bands as text and the refusal when a recorded margin is outside `(0, 1)`; the gate asserts the margin block and the distance field |
+| The range strip is a hand-written SVG over the tokens | `.piq-range-strip` is an inline `<svg>` with `.piq-range-rail`, `.piq-range-band` and `.piq-range-marker` filled from `--piq-border`, `--piq-accent-soft`, `--piq-accent` and `--piq-caution`; the gate asserts the SVG is present, and the publish carries **no new package** |
+| The sensitivity grid draws its nine cells | the served grid is bound into `.piq-sensitivity` — **9 cells, exactly one base cell**, each labelled with its basis-point moves and its measured change; the gate asserts both facts (`[data-cell]` atLeast/atMost 9, `[data-cell][data-base=true]` exactly 1) |
+| The grid is served, not computed in the browser | `WI-0290`: `ValuationSensitivityModel` is derived on read from the record and **the set version the assessment names**; the integration fact asserts nine cells and that the **base cell equals the recorded discounted cash flow's own value** |
+| The ladder and the not-an-order field render | the panel draws one row per recorded rung (index, allocation, discount, absolute price) or the instalment terms, then the **stored** not-an-order statement; the gate asserts three rungs and the statement's text |
+| The provenance footer names each input | the panel lists every input with its value, status, as-of date and kind from `GET …/valuation/inputs`; the gate asserts **at least five** entries with `data-input` |
+| The assumption form is gated on `Thesis.Modify` | an author sees `[data-role=valuation-form]` with every field seeded from the recorded set, and Save posts the whole version; a reader is offered **no form** (`0` form controls) and is told which capability it needs (`WI-0200`'s precedent) |
+| The client computes nothing | **3 unit facts**: the read binds every number and the disclosure; the client's contracts carry exactly the server's fields across **eight types**; and no method on a client valuation type returns a number other than a property accessor — there is nowhere for a second calculation |
+| The detail page carries the compact block | `OpportunityDetail` renders the base composite, the maximum price, the last close and the distance with the disclosure, and links to the workbench; the gate asserts the block, **three facts** and the link |
+| The render evidence is routes and assertions, not a screenshot | **admin 23 routes / 162 assertions**, exit 0; **analyst 21 routes / 111 assertions**, exit 0; a PNG per route under `artifacts/render-check/light` (git-ignored) |
+| The fixture is seeded through the platform's own routes | `tools/Seed-RenderFixture.ps1` gained one recorded fiscal year (fixture numbers) so the methods have a base; `Invoke-ClientRenderCheck.ps1` authors the set, records the assessment and the plan through the API when the identity holds the capabilities, with the plan's prices the **recorded weighted value less the authored discounts** |
+| Gates | Release **0/0**; unit **1051 → 1054** (3 new contract facts); integration **240 passed / 0 failed** (the maximum-price read fact extended with the grid's assertions); render **admin 23 / 162**, **analyst 21 / 111**; smoke **14 claims**; seam **7 checks**; image **`piq/webapi:3.3.96`** (id `sha256:f985ba36…`, **158 966 330 B**), pin bumped and the container recreated; migration **15** / **55** tables on both stores, unchanged — no migration in this wave |
+
+### Limits
+
+* **No new table, no migration, no package.** The wave is a reading surface: the recorded rows already carried the numbers, and
+  the one number that was not served (the grid) is derived on read (`WI-0290`).
+* **The grid's base cell can move with the record.** It is derived from the current aggregates and the named set version; the
+  integration fact proves the two agree on the seeded record, and the panel labels the grid as derived. A statement refilled
+  between the assessment and the read is the case that would move it — the same caveat the maximum price's distance carries.
+* **The form authors a whole version.** The route replaces the set and supersedes the current one (`DEC-179`); the panel seeds
+  every field from the record, but it does not offer to edit a superseded version.
+* **The strip is geometry, not an opinion.** Its marker positions are proportions over the recorded range, the rule
+  `PiqHealthGauge` already follows (`DEC-035`); it draws no band the platform did not record.
+* **The image was built twice.** `3.3.95` was rendered and failed its own new assertion (`data-base="True"` rather than
+  `true`), so the attribute was corrected and `3.3.96` carries the fix; the recorded image is the one the gate passed on.
+* **The board and the workbook are not here.** `WAVE-4.11` and `WAVE-4.12` read the same routes; this wave proves the workbench
+  and the detail page only.

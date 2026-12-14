@@ -31,6 +31,19 @@ public interface IValuationMethodInputService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The inputs or the named absence, or <c>null</c> when no opportunity holds that identifier.</returns>
     Task<ValuationMethodInputRead?> GetAsync(Guid opportunityId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads the aggregates and one recorded version of the authored set (<c>WAVE-4.7</c>, <c>WI-0290</c>): the read a derived
+    /// number needs when it must use the inputs a recorded assessment named rather than whatever is current now.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="version">The set version to read; a superseded version stays readable.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The inputs or the named absence, or <c>null</c> when no opportunity holds that identifier.</returns>
+    Task<ValuationMethodInputRead?> GetAsync(
+        Guid opportunityId,
+        int version,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -90,6 +103,47 @@ public sealed class ValuationMethodInputService : IValuationMethodInputService
             .ReadAggregatesAsync(opportunityId, opportunity.Summary.Symbol, cancellationToken)
             .ConfigureAwait(false);
 
+        return new(opportunityId, opportunity.Summary.Symbol, Inputs(set, aggregates), null);
+    }
+
+    /// <inheritdoc />
+    public async Task<ValuationMethodInputRead?> GetAsync(
+        Guid opportunityId,
+        int version,
+        CancellationToken cancellationToken = default)
+    {
+        var opportunity = await _opportunities.GetAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+        if (opportunity is null)
+        {
+            return null;
+        }
+
+        var read = await _assumptions.GetAsync(opportunityId, version, cancellationToken).ConfigureAwait(false);
+
+        if (read?.Active is not { } set)
+        {
+            return new(
+                opportunityId,
+                opportunity.Summary.Symbol,
+                null,
+                read?.Absence ?? string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"No assumption set version {version} is recorded for this opportunity, so the inputs a recorded value named cannot be read."));
+        }
+
+        var (aggregates, _) = await _coverage
+            .ReadAggregatesAsync(opportunityId, opportunity.Summary.Symbol, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new(opportunityId, opportunity.Summary.Symbol, Inputs(set, aggregates), null);
+    }
+
+    /// <summary>
+    /// Maps one set version and the record's aggregates onto the one input record the four methods read (<c>DEC-181</c>).
+    /// </summary>
+    private static ValuationMethodInputs Inputs(ValuationAssumptionSetModel set, ValuationAggregates aggregates)
+    {
         var scenarios = set.Scenarios
             .Where(scenario => ValuationAssumptionRules.TryParseKind(scenario.Kind, out _))
             .Select(scenario =>
@@ -106,22 +160,18 @@ public sealed class ValuationMethodInputService : IValuationMethodInputService
             })
             .ToArray();
 
-        return new(
-            opportunityId,
-            opportunity.Summary.Symbol,
-            new ValuationMethodInputs(
-                aggregates,
-                scenarios,
-                set.HorizonYears,
-                set.TerminalGrowthRate,
-                set.MarginOfSafety,
-                set.PreferredEquity,
-                set.Intangibles,
-                set.PeerMultipleWeight,
-                set.DiscountedCashFlowWeight,
-                set.DividendDiscountWeight,
-                set.Version,
-                set.Fingerprint),
-            null);
+        return new ValuationMethodInputs(
+            aggregates,
+            scenarios,
+            set.HorizonYears,
+            set.TerminalGrowthRate,
+            set.MarginOfSafety,
+            set.PreferredEquity,
+            set.Intangibles,
+            set.PeerMultipleWeight,
+            set.DiscountedCashFlowWeight,
+            set.DividendDiscountWeight,
+            set.Version,
+            set.Fingerprint);
     }
 }

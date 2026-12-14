@@ -617,6 +617,83 @@ public sealed class PiqApiClient
             $"api/opportunities/{opportunityId}/metrics/dimensions",
             cancellationToken);
 
+    /// <summary>
+    /// Reads the recorded valuation (<c>WAVE-4.7</c>, <c>WI-0252</c>): the latest recorded assessment, the maximum price
+    /// derived from it with the last close and the distance, the sensitivity grid derived beside it, and the disclosure — or
+    /// the named absence saying why none is recorded. The client binds every number; it derives none.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The valuation read, or the reason it could not be read.</returns>
+    public Task<PiqResult<ValuationRead>> GetValuationAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<ValuationRead>(
+            $"api/opportunities/{opportunityId}/valuation",
+            cancellationToken);
+
+    /// <summary>Reads the latest recorded staged plan, or the named absence (<c>WAVE-4.7</c>).</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The plan read, or the reason it could not be read.</returns>
+    public Task<PiqResult<ValuationPlanRead>> GetValuationPlanAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<ValuationPlanRead>(
+            $"api/opportunities/{opportunityId}/valuation/plan",
+            cancellationToken);
+
+    /// <summary>
+    /// Reads every input the methods read, each with its provenance or absence (<c>WAVE-4.1</c>), for the panel's provenance
+    /// footer.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The inputs read, or the reason it could not be read.</returns>
+    public Task<PiqResult<ValuationInputs>> GetValuationInputsAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<ValuationInputs>(
+            $"api/opportunities/{opportunityId}/valuation/inputs",
+            cancellationToken);
+
+    /// <summary>Reads the authored assumption set and its version history (<c>WAVE-4.3</c>).</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The set read, or the reason it could not be read.</returns>
+    public Task<PiqResult<ValuationAssumptions>> GetValuationAssumptionsAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<ValuationAssumptions>(
+            $"api/opportunities/{opportunityId}/valuation/assumptions",
+            cancellationToken);
+
+    /// <summary>
+    /// Authors the next version of the analyst's valuation parameters (<c>WAVE-4.7</c>, reusing <c>POST …/valuation/assumptions</c>):
+    /// the whole set, because the route records a new version and supersedes the current one. Requires <c>Thesis.Modify</c>; the
+    /// platform's refusals — a probability sum that is not one, a blank parameter, a margin outside <c>(0, 1)</c> — arrive as
+    /// their own reasons.
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="submission">The whole set, as the form holds it.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The recorded set, or the platform's reason.</returns>
+    public Task<PiqResult<ValuationAssumptionSet>> SaveValuationAssumptionsAsync(
+        Guid opportunityId,
+        ValuationAssumptionSubmission submission,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(submission);
+
+        return SendSignedInJsonAsync<ValuationAssumptionSet>(
+            new HttpRequestMessage(HttpMethod.Post, $"api/opportunities/{opportunityId}/valuation/assumptions")
+            {
+                Content = JsonContent.Create(submission, options: PiqClientJson.Options),
+            },
+            "Not signed in. Sign in to author the valuation parameters.",
+            cancellationToken);
+    }
+
     /// <summary>Reads the living thesis of an opportunity, with its assumptions, risks, catalysts and assessments.</summary>
     /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>

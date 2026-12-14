@@ -84,6 +84,11 @@ public sealed record ValuationAssessmentModel(
 /// the last close and the distance beside it — or <c>null</c> when no assessment is recorded. It is derived on every read from
 /// the recorded rows, never stored: only the composites are recorded, and the close is a fact of the session that moves.
 /// </param>
+/// <param name="Sensitivity">
+/// The discounted cash flow's nine-cell grid for the base case (<c>WAVE-4.7</c>, <c>WI-0290</c>), derived on read from the record
+/// and the set version the assessment names — the recorded row holds the method's value, not the cells that produced it — or
+/// <c>null</c> when no assessment is recorded.
+/// </param>
 /// <param name="Disclosure">
 /// The sentence every valuation answer carries: the number is the multiplication of the analyst's own inputs, and the platform
 /// recommends nothing (<c>DEC-111</c>, <c>DEC-173</c>, <c>DEC-185</c>).
@@ -95,6 +100,7 @@ public sealed record ValuationAssessmentRead(
     string? Absence,
     string Note,
     ValuationMaximumPriceModel? MaximumPrice,
+    ValuationSensitivityModel? Sensitivity,
     string Disclosure);
 
 /// <summary>The answer to one recording attempt: the row, or the status and sentence a caller is answered with.</summary>
@@ -225,6 +231,10 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
             ? null
             : await MaximumPriceAsync(latest, symbol, cancellationToken).ConfigureAwait(false);
 
+        var sensitivity = latest is null
+            ? null
+            : await SensitivityAsync(latest, cancellationToken).ConfigureAwait(false);
+
         return new ValuationAssessmentRead(
             opportunityId,
             symbol,
@@ -232,6 +242,7 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
             latest is null ? AbsenceNote : null,
             ReadNote,
             maximumPrice,
+            sensitivity,
             ValuationMaximumPriceCalculator.Disclosure);
     }
 
@@ -396,6 +407,65 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
             assessment.AssumptionSetFingerprint,
             aggregates.LastClose,
             aggregates.LastSession));
+    }
+
+    /// <summary>
+    /// The discounted cash flow's nine-cell grid for the base case (<c>WAVE-4.7</c>, <c>WI-0290</c>): derived on read from the
+    /// record and the set version the assessment names, because the recorded row keeps the method's value and not the cells
+    /// that produced it. A read that cannot assemble the inputs says why rather than serving an empty grid.
+    /// </summary>
+    private async Task<ValuationSensitivityModel> SensitivityAsync(
+        ValuationAssessment assessment,
+        CancellationToken cancellationToken)
+    {
+        var read = await _methods
+            .GetAsync(assessment.OpportunityId, assessment.AssumptionSetVersion, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (read?.Inputs is not { } inputs)
+        {
+            return new ValuationSensitivityModel(
+                ValuationScenarioKind.Base,
+                [],
+                0,
+                null,
+                null,
+                null,
+                "The grid could not be derived: the inputs the assessment named are not readable.",
+                string.Empty,
+                read?.Absence ?? "The inputs the assessment named are not readable.");
+        }
+
+        var discountedCashFlow = DiscountedCashFlowCalculator.Compute(inputs);
+
+        var scenario = discountedCashFlow.Scenarios
+            .FirstOrDefault(value => value.Kind == ValuationScenarioKind.Base) ?? discountedCashFlow.Scenarios.FirstOrDefault();
+
+        if (scenario?.Sensitivity is not { } grid)
+        {
+            return new ValuationSensitivityModel(
+                scenario?.Kind ?? ValuationScenarioKind.Base,
+                [],
+                0,
+                null,
+                null,
+                null,
+                "The grid could not be derived: the base case has no discounted cash flow to move.",
+                inputs.Basis,
+                scenario?.Absence ?? "The base case has no discounted cash flow value, so it has no grid.");
+        }
+
+        return new ValuationSensitivityModel(
+            scenario.Kind,
+            grid.Cells,
+            grid.AssessableCells,
+            grid.BasePerShareValue,
+            grid.MinimumChangePercent,
+            grid.MaximumChangePercent,
+            $"{grid.Note} It is derived on read from the record and set version {assessment.AssumptionSetVersion}, because the " +
+            "recorded assessment stores the method's value rather than the cells that produced it.",
+            inputs.Basis,
+            null);
     }
 
     private static IReadOnlyList<ValuationScenarioComposite> Composites(ValuationAssessment assessment)

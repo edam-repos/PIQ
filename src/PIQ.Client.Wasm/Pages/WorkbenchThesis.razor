@@ -566,9 +566,47 @@ else
         }
     </section>
 
-    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb1-events">
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb1-valuation">
         <header class="piq-zone-header">
             <span class="piq-zone-number" aria-hidden="true">4</span>
+            <h2 id="piq-wb1-valuation">The valuation as recorded</h2>
+        </header>
+
+        <p class="piq-muted">
+            PIQ 09's arithmetic over the analyst's own numbers, bound from the recorded assessment, the buy arithmetic derived
+            beside it, the sensitivity grid and the staged plan. The panel computes nothing: every number below is the
+            platform's, and the platform recommends nothing.
+        </p>
+
+        <PiqValuationPanel Valuation="valuation"
+                           Plan="plan"
+                           Inputs="valuationInputs"
+                           Assumptions="valuationAssumptions"
+                           OpportunityId="OpportunityId"
+                           OnSaved="ReloadValuationAsync" />
+
+        @if (valuationProblem is not null || planProblem is not null || valuationInputsProblem is not null)
+        {
+            <ul class="piq-plain-list piq-muted">
+                @if (valuationProblem is not null)
+                {
+                    <li>Valuation: @valuationProblem</li>
+                }
+                @if (planProblem is not null)
+                {
+                    <li>Staged plan: @planProblem</li>
+                }
+                @if (valuationInputsProblem is not null)
+                {
+                    <li>Inputs: @valuationInputsProblem</li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="piq-zone piq-zone-wide" aria-labelledby="piq-wb1-events">
+        <header class="piq-zone-header">
+            <span class="piq-zone-number" aria-hidden="true">5</span>
             <h2 id="piq-wb1-events">Event impact timeline</h2>
         </header>
 
@@ -595,7 +633,7 @@ else
 
     <section class="piq-zone" aria-labelledby="piq-wb1-agents">
         <header class="piq-zone-header">
-            <span class="piq-zone-number" aria-hidden="true">5</span>
+            <span class="piq-zone-number" aria-hidden="true">6</span>
             <h2 id="piq-wb1-agents">Agent explanations</h2>
         </header>
 
@@ -640,6 +678,14 @@ else
 
     private PiqAssumptionBoard board = new([], [], 0);
     private PiqRecordedScenario? scenario;
+
+    private ValuationRead? valuation;
+    private string? valuationProblem;
+    private ValuationPlanRead? plan;
+    private string? planProblem;
+    private ValuationInputs? valuationInputs;
+    private string? valuationInputsProblem;
+    private ValuationAssumptions? valuationAssumptions;
 
     private string? draftStatement;
     private decimal draftConfidence;
@@ -726,6 +772,10 @@ else
             var eventsRead = Api.GetEventMetadataAsync(OpportunityId);
             var recalibrationsRead = Api.GetRecalibrationsAsync(OpportunityId);
             var notificationsRead = Api.GetNotificationsAsync(OpportunityId);
+            var valuationRead = Api.GetValuationAsync(OpportunityId);
+            var planRead = Api.GetValuationPlanAsync(OpportunityId);
+            var valuationInputsRead = Api.GetValuationInputsAsync(OpportunityId);
+            var valuationAssumptionsRead = Api.GetValuationAssumptionsAsync(OpportunityId);
 
             // One failing route must not blank the workbench: each section reports the surface it binds.
             await Task.WhenAll(
@@ -734,7 +784,11 @@ else
                 expectationsRead,
                 eventsRead,
                 recalibrationsRead,
-                notificationsRead);
+                notificationsRead,
+                valuationRead,
+                planRead,
+                valuationInputsRead,
+                valuationAssumptionsRead);
 
             var opportunityResult = await opportunityRead;
             opportunity = opportunityResult.Value;
@@ -763,6 +817,25 @@ else
             var notificationsResult = await notificationsRead;
             notifications = notificationsResult.Value;
             notificationsProblem = Problem(notificationsResult);
+
+            var valuationResult = await valuationRead;
+            valuation = valuationResult.IsSuccess ? valuationResult.Value : null;
+            valuationProblem = valuationResult.IsSuccess
+                ? null
+                : valuationResult.StatusCode == 404
+                    ? "No recorded opportunity holds this identifier, so there is no valuation to read."
+                    : Problem(valuationResult);
+
+            var planResult = await planRead;
+            plan = planResult.Value;
+            planProblem = Problem(planResult);
+
+            var inputsResult = await valuationInputsRead;
+            valuationInputs = inputsResult.Value;
+            valuationInputsProblem = Problem(inputsResult);
+
+            var assumptionsResult = await valuationAssumptionsRead;
+            valuationAssumptions = assumptionsResult.Value;
 
             board = PiqAssumptionBoard.From(thesis);
             scenario = PiqExpectationPanel.From(expectations?.LatestAssessment);
@@ -1161,6 +1234,26 @@ else
         expectationsProblem = Problem(answer);
         scenario = PiqExpectationPanel.From(expectations?.LatestAssessment);
         SeedOutcomeDrafts();
+    }
+
+    /// <summary>
+    /// Re-reads the valuation surface after an authoring write (<c>WAVE-4.7</c>): the recorded assessment and the arithmetic
+    /// derived beside it, the plan, the inputs and the current set — so the panel binds the platform's record, not the form.
+    /// </summary>
+    /// <returns>Nothing.</returns>
+    private async Task ReloadValuationAsync()
+    {
+        var valuationRead = Api.GetValuationAsync(OpportunityId);
+        var planRead = Api.GetValuationPlanAsync(OpportunityId);
+        var inputsRead = Api.GetValuationInputsAsync(OpportunityId);
+        var assumptionsRead = Api.GetValuationAssumptionsAsync(OpportunityId);
+
+        await Task.WhenAll(valuationRead, planRead, inputsRead, assumptionsRead);
+
+        valuation = (await valuationRead).Value;
+        plan = (await planRead).Value;
+        valuationInputs = (await inputsRead).Value;
+        valuationAssumptions = (await assumptionsRead).Value;
     }
 
     /// <summary>Seeds an outcome draft per recorded expectation, so the form starts from the expected value.</summary>

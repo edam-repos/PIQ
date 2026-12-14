@@ -318,6 +318,88 @@ $restoreThemeIndex = if ($Theme -eq 'light') { 0 } else { 1 }
 # The fixture row the archive routes drive, named by symbol so the route never depends on row order.
 $archiveRow = "tbody tr[data-symbol=$symbol]"
 
+# WAVE-4.7 (WI-0252, WI-0290): the valuation panel binds a recorded assessment, the grid derived beside it and a recorded
+# plan, so the surface is seeded through the platform's own routes before it is rendered. The statements and bars come from
+# tools/Seed-RenderFixture.ps1; nothing here invents a number the platform did not compute, and the plan's prices are the
+# recorded weighted value less the authored discounts, rounded the way the platform rounds.
+$canAssess = @($issued.capabilities) -contains 'Analytics.Execute'
+$valuationRoute = "$ApiBaseUrl/api/opportunities/$opportunityId/valuation"
+
+if ($canAuthorThesis -and $canAssess) {
+    $currentSet = Invoke-Http -Uri "$valuationRoute/assumptions" -Headers $authHeaders
+    $activeSet = if ($currentSet.StatusCode -eq 200) { ($currentSet.Content | ConvertFrom-Json).active } else { $null }
+
+    if ($null -eq $activeSet) {
+        $authorBody = @{
+            horizonYears            = 3
+            terminalGrowthRate      = 0.025
+            marginOfSafety          = 0.20
+            preferredEquity         = 0
+            intangibles             = 0
+            peerMultipleWeight      = 0.4
+            discountedCashFlowWeight = 0.4
+            dividendDiscountWeight  = 0.2
+            scenarios               = @(
+                @{ kind = 'Bear'; probability = 0.25; growthRate = 0.02; discountRate = 0.09; peerMultiple = 18.0; dividendGrowthRate = 0.01 }
+                @{ kind = 'Base'; probability = 0.50; growthRate = 0.08; discountRate = 0.10; peerMultiple = 22.5; dividendGrowthRate = 0.03 }
+                @{ kind = 'Bull'; probability = 0.25; growthRate = 0.15; discountRate = 0.11; peerMultiple = 27.0; dividendGrowthRate = 0.05 }
+            )
+            peers                   = @(
+                @{ symbol = 'YUM'; metric = 'P/E'; multiple = 18.0; source = 'Render fixture peers, FY2026'; asOf = '2026-11-30'; caveat = 'Fixture peer: the company is not tracked here.' }
+                @{ symbol = 'QSR'; metric = 'P/E'; multiple = 22.5; source = 'Render fixture peers, FY2026'; asOf = '2026-11-30'; caveat = 'Fixture peer: the company is not tracked here.' }
+                @{ symbol = 'WING'; metric = 'P/E'; multiple = 31.25; source = 'Render fixture peers, FY2026'; asOf = '2026-11-30'; caveat = 'Fixture peer: the company is not tracked here.' }
+            )
+            reason                  = 'Render fixture: authored so the valuation panel has a recorded set to bind (WAVE-4.7).'
+        }
+
+        $authored = Invoke-Http -Method 'Post' -Uri "$valuationRoute/assumptions" -Headers $authHeaders -Body $authorBody
+        if ($authored.StatusCode -eq 201) {
+            Write-Host "  fixture  authored the valuation assumption set for $symbol." -ForegroundColor DarkYellow
+        } else {
+            Write-Host "  fixture  the valuation assumption set was not authored ($($authored.StatusCode))." -ForegroundColor DarkYellow
+        }
+    }
+
+    $currentValuation = Invoke-Http -Uri $valuationRoute -Headers $authHeaders
+    $assessment = if ($currentValuation.StatusCode -eq 200) { ($currentValuation.Content | ConvertFrom-Json).assessment } else { $null }
+
+    if ($null -eq $assessment) {
+        $recordedAssessment = Invoke-Http -Method 'Post' -Uri "$valuationRoute/assessment" -Headers $authHeaders `
+            -Body @{ rationale = 'Render fixture: the spectrum the valuation panel draws (WAVE-4.7).' }
+
+        if ($recordedAssessment.StatusCode -eq 201) {
+            $assessment = $recordedAssessment.Content | ConvertFrom-Json
+            Write-Host "  fixture  recorded assessment $($assessment.assessmentId) for $symbol." -ForegroundColor DarkYellow
+        } else {
+            Write-Host "  fixture  the assessment was not recorded ($($recordedAssessment.StatusCode)); the panel will show its absence." -ForegroundColor DarkYellow
+        }
+    }
+
+    $currentPlan = Invoke-Http -Uri "$valuationRoute/plan" -Headers $authHeaders
+    $plan = if ($currentPlan.StatusCode -eq 200) { ($currentPlan.Content | ConvertFrom-Json).plan } else { $null }
+
+    if ($null -ne $assessment -and $null -eq $plan -and $null -ne $assessment.weightedValue) {
+        $weighted = [decimal]$assessment.weightedValue
+        $planBody = @{
+            assessmentId = $assessment.assessmentId
+            shape        = 'Tranches'
+            tranches     = @(
+                @{ allocationPercent = 33; price = [decimal]::Round($weighted * 0.8, 4, [System.MidpointRounding]::AwayFromZero); discountPercent = 20 }
+                @{ allocationPercent = 33; price = [decimal]::Round($weighted * 0.75, 4, [System.MidpointRounding]::AwayFromZero); discountPercent = 25 }
+                @{ allocationPercent = 34; price = [decimal]::Round($weighted * 0.7, 4, [System.MidpointRounding]::AwayFromZero); discountPercent = 30 }
+            )
+            rationale    = 'Render fixture: the workbook''s three discount tiers with their allocation shares.'
+        }
+
+        $recordedPlan = Invoke-Http -Method 'Post' -Uri "$valuationRoute/plan" -Headers $authHeaders -Body $planBody
+        if ($recordedPlan.StatusCode -eq 201) {
+            Write-Host "  fixture  recorded the staged plan for $symbol." -ForegroundColor DarkYellow
+        } else {
+            Write-Host "  fixture  the plan was not recorded ($($recordedPlan.StatusCode)); the panel will show its absence." -ForegroundColor DarkYellow
+        }
+    }
+}
+
 $routes = @(
     @{
         name       = 'shell'
@@ -756,6 +838,52 @@ $routes += @(
         path       = "/workbench/thesis/$opportunityId"
         waitFor    = 'h1'
         assertions = $thesisAssertions
+    }
+)
+
+# WAVE-4.7 (WI-0252, WI-0290): the valuation surface. The workbench panel is proved against the recorded assessment, the grid
+# derived beside it and the recorded plan; the detail block is proved against the same read. An author sees the gated form; a
+# reader sees the table and the capability the form needs (WI-0200's precedent).
+$valuationAssertions = if ($canAuthorThesis) {
+    @(
+        @{ type = 'count'; selector = '[data-role=valuation]'; atLeast = 1; description = 'the valuation panel renders on the workbench (WI-0252)' }
+        @{ type = 'text'; selector = '[data-role=valuation-disclosure]'; contains = 'recommends nothing'; description = 'the disclosure travels to the panel (DEC-185)' }
+        @{ type = 'count'; selector = '[data-role=valuation-table] tbody tr[data-scenario]'; atLeast = 3; description = 'the method × scenario table draws one row per authored scenario' }
+        @{ type = 'count'; selector = '[data-role=valuation-margin]'; atLeast = 1; description = 'the margin arithmetic draws' }
+        @{ type = 'count'; selector = '[data-role=valuation-distance]'; atLeast = 1; description = 'the distance from the last close travels beside the maximum price' }
+        @{ type = 'count'; selector = '[data-role=valuation-strip] svg'; atLeast = 1; description = 'the range strip is a hand-written SVG, not a package (DEC-063)' }
+        @{ type = 'count'; selector = '[data-role=valuation-sensitivity] [data-cell]'; atLeast = 9; atMost = 9; description = 'the sensitivity grid draws its nine cells (WI-0290)' }
+        @{ type = 'count'; selector = '[data-role=valuation-sensitivity] [data-cell][data-base=true]'; atLeast = 1; atMost = 1; description = 'exactly one cell is the base cell' }
+        @{ type = 'count'; selector = '[data-role=valuation-ladder] tbody tr[data-tranche]'; atLeast = 3; description = 'the tranche ladder draws the recorded rungs' }
+        @{ type = 'text'; selector = '[data-role=valuation-not-an-order]'; contains = 'no order'; description = 'the plan states in its own field that it is not an order (DEC-185)' }
+        @{ type = 'count'; selector = '[data-role=valuation-provenance] li[data-input]'; atLeast = 5; description = 'the provenance footer names the inputs and their dates' }
+        @{ type = 'count'; selector = '[data-role=valuation-form]'; atLeast = 1; description = 'the assumption form is offered to an account holding Thesis.Modify' }
+    )
+} else {
+    @(
+        @{ type = 'count'; selector = '[data-role=valuation]'; atLeast = 1; description = 'the valuation panel renders for a reader (WI-0252)' }
+        @{ type = 'text'; selector = '[data-role=valuation-disclosure]'; contains = 'recommends nothing'; description = 'the disclosure reaches a reader too (DEC-185)' }
+        @{ type = 'expression'; expression = "document.querySelectorAll('[data-role=valuation-form], [data-action=save-valuation-assumptions]').length"; equals = 0; description = 'an account without Thesis.Modify is offered no assumption form' }
+        @{ type = 'text'; selector = '.piq-valuation-readonly'; contains = 'Thesis.Modify'; description = 'the page names the capability the form needs (WI-0200)' }
+    )
+}
+
+$routes += @(
+    @{
+        name       = 'workbench-valuation'
+        path       = "/workbench/thesis/$opportunityId"
+        waitFor    = '[data-role=valuation]'
+        assertions = $valuationAssertions
+    }
+    @{
+        name       = 'detail-valuation'
+        path       = "/opportunities/$opportunityId"
+        waitFor    = '[data-role=valuation-detail]'
+        assertions = @(
+            @{ type = 'count'; selector = '[data-role=valuation-detail]'; atLeast = 1; description = 'the detail page carries the compact valuation block (WI-0252)' }
+            @{ type = 'count'; selector = '[data-role=valuation-detail] .piq-fact'; atLeast = 3; description = 'the block names the base composite, the maximum price and the last close' }
+            @{ type = 'count'; selector = '[data-role=valuation-detail] a.piq-button'; atLeast = 1; description = 'the block links to the workbench' }
+        )
     }
 )
 
