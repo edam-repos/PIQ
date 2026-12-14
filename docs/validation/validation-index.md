@@ -5234,3 +5234,23 @@ no schema, no package.
 * **The counters are per process.** A restart resets a role's window; that is acceptable for a one-minute bound and is stated, not implied.
 * **A refusal is not a retry.** The request is refused, not queued: a producer that wants the turn must publish it again in the next window.
 * **The default is generous.** Sixty turns a minute per role bounds a runaway loop; it does not make a cost claim about a real model.
+
+## WAVE-6.1 · Work Item `WI-0308` (validated 2026-12-14)
+
+*Session*: `Stage-6-Wave-6.1` (fourth increment). *Tier*: **`Standard`** — a rule and a read; no schema, no package, no new write.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The two lists are compared, not assumed | `AgentCapabilitySurface.Reconcile` walks every contract and reports the declared names the toolbox does not hold, per role and as a union |
+| The default surface is read-only and consistent | **8** roles, **5** tools (`read-thesis`, `read-metrics`, `read-events`, `read-attribution`, `read-memory`), no unavailable name, and the note says a role cannot ask for a write because no writable tool exists (`DEC-099`) |
+| A drift is reported where a reader sees it | reducing the surface to `read-thesis` reports the other four as unavailable for every declaring role, with a note that says the lists must be reconciled |
+| The read is guarded | anonymous **401**; as the portfolio manager, **200** with the page |
+| Gates | Release **0/0**; unit **1117 → 1119** (2 facts); integration **259 → 260**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.15`** (id `sha256:0e763a85…`, **159 226 366 B**); no migration (17 / 55) |
+
+### Limits
+
+* **The reconciliation reads the toolbox, not the tool implementations.** A tool that exists but misbehaves is a different question; this
+  item answers only whether a role may *ask* for what the platform holds.
+* **A role may declare fewer tools than the surface holds.** That is allowed and not reported: a narrower role is a choice, not drift.
+* **The read is a check, not a gate.** A mismatched contract is reported; the guardrail still refuses at run time, so a drift cannot
+  become a capability by being unreported.

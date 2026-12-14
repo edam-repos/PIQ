@@ -101,4 +101,38 @@ public sealed class AgentTurnRouteTests : IClassFixture<PiqWebApplicationFactory
         string Outcome,
         string AnswerText,
         string EvidenceFingerprint);
+
+    [Fact]
+    public async Task TheRoles_ReconcileAgainstTheReadOnlySurface()
+    {
+        using var anonymous = _factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/agents/roles")).StatusCode);
+
+        using var client = await PmAsync();
+
+        var page = await client.GetFromJsonAsync<AgentRolePage>("/api/agents/roles", Options);
+
+        Assert.NotNull(page);
+        Assert.True(page!.IsConsistent);
+        Assert.Empty(page.UnavailableTools);
+        Assert.Equal(8, page.Roles.Count);
+        Assert.Equal(5, page.AvailableTools.Count);
+        Assert.All(page.Roles, role => Assert.Empty(role.UnavailableTools));
+        Assert.Contains("read-only", page.Note, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed record AgentRolePage(
+        IReadOnlyList<AgentRoleModel> Roles,
+        IReadOnlyList<string> AvailableTools,
+        IReadOnlyList<string> UnavailableTools,
+        bool IsConsistent,
+        string Note);
+
+    private sealed record AgentRoleModel(
+        string Role,
+        string Name,
+        string Purpose,
+        IReadOnlyList<string> Tools,
+        IReadOnlyList<string> UnavailableTools);
 }

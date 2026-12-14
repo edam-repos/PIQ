@@ -6582,7 +6582,7 @@ discovered `WI-0327` follow.
 | `WI-0305` | `P1` | Run the turn loop as a hosted service | `DONE` |
 | `WI-0306` | `P2` | Give the agent drawer a recorded explanation to read | `DONE` |
 | `WI-0307` | `P2` | Bound how many agent turns a role may run per interval | `DONE` |
-| `WI-0308` | `P3` | Reconcile agent capabilities with the read-only tool surface | `PROPOSED` |
+| `WI-0308` | `P3` | Reconcile agent capabilities with the read-only tool surface | `DONE` |
 | `WI-0327` | `P2` | The execute route publishes a request and awaits its answer (discovered) | `PROPOSED` |
 
 ### `WI-0306` — Give the agent drawer a recorded explanation to read
@@ -6623,6 +6623,25 @@ discovered `WI-0327` follow.
   allowance tightens the default and a zero window/allowance throws; and a spent budget refuses the second turn with its detail while
   the sink holds both rows. Release **0/0**; unit **1112 → 1117**; integration **259**; render **admin 24/179**, **analyst 22/128** (no
   page changed); smoke **14**; image **`piq/webapi:3.4.14`**; no migration (17 / 55).
+
+### `WI-0308` — Reconcile agent capabilities with the read-only tool surface
+
+* *Description*: the eight role contracts declare tool names and the guardrail holds a closed, read-only toolbox; nothing compared the
+  two lists, so a contract could name a tool no agent may run and the mismatch would only surface as a refusal at a turn. This item
+  reconciles them: a rule that reports every declared-but-unavailable name, and a read that serves each role's surface beside the
+  toolbox's, with the verdict.
+* *Acceptance Criteria*: the default catalog agrees with the read-only surface (**5** tools, **8** roles, no unavailable name); a
+  contract naming a tool the surface does not hold is reported with the union and a note that says the lists must be reconciled; the
+  read is served under `Agent.Execute`; no package, no schema, no route beyond the read.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `AgentCapabilitySurface.Reconcile` (`src/PIQ.AgentEngine/Roles/AgentCapabilitySurface.cs`) — per role, its declared
+  tools and the ones the surface does not hold, the union, the verdict and a sentence either way; `GET /api/agents/roles`
+  (`Agent.Execute`) serving `AgentRolePage`. **2 unit facts**: the default catalog is consistent (every declared tool is in the
+  read-only surface, all **8** roles); a surface holding only `read-thesis` reports the other four as unavailable for every declaring
+  role, with a note that says the lists must be reconciled. **1 integration fact**: anonymous **401**; as the portfolio manager,
+  **8** roles, **5** available tools, no unavailable name, `IsConsistent` true and the read-only note. Release **0/0**; unit
+  **1117 → 1119**; integration **259 → 260**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image
+  **`piq/webapi:3.4.15`**; no migration (17 / 55).
 
 ### `WI-0327` — The execute route publishes a request and awaits its answer
 

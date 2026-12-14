@@ -1,4 +1,6 @@
 using PIQ.AgentEngine.Audit;
+using PIQ.AgentEngine.Guardrails;
+using PIQ.AgentEngine.Roles;
 using PIQ.Domain.Security;
 
 namespace PIQ.WebAPI.Endpoints;
@@ -31,6 +33,22 @@ public sealed record AgentTurnModel(
 
 /// <summary>The recorded turns, newest first, with the note that says what they are (<c>WI-0306</c>).</summary>
 public sealed record AgentTurnPage(IReadOnlyList<AgentTurnModel> Turns, string Note);
+
+/// <summary>One role as the reconciliation serves it (<c>WI-0308</c>).</summary>
+public sealed record AgentRoleModel(
+    string Role,
+    string Name,
+    string Purpose,
+    IReadOnlyList<string> Tools,
+    IReadOnlyList<string> UnavailableTools);
+
+/// <summary>The role contracts beside the read-only surface (<c>WI-0308</c>).</summary>
+public sealed record AgentRolePage(
+    IReadOnlyList<AgentRoleModel> Roles,
+    IReadOnlyList<string> AvailableTools,
+    IReadOnlyList<string> UnavailableTools,
+    bool IsConsistent,
+    string Note);
 
 public static class AgentTurnEndpoints
 {
@@ -83,6 +101,35 @@ public static class AgentTurnEndpoints
                 "Reads the agent turns this process recorded, newest first: the role, the sender, the model client, the outcome and " +
                 "its detail, the explanation text, the ask/answer/evidence fingerprints, the opportunity and the duration. An empty " +
                 "list is a named absence with the note that says the sink is in-process. Requires the Agent.Execute capability.");
+
+        app.MapGet("/api/agents/roles", (
+                IAgentRoleCatalog catalog,
+                IAgentToolbox toolbox) =>
+            {
+                var reconciliation = AgentCapabilitySurface.Reconcile(catalog, toolbox.ToolNames);
+
+                return Results.Ok(new AgentRolePage(
+                    reconciliation.Roles
+                        .Select(role => new AgentRoleModel(
+                            role.Role.ToString(),
+                            role.Name,
+                            role.Purpose,
+                            role.Tools,
+                            role.UnavailableTools))
+                        .ToArray(),
+                    reconciliation.AvailableTools,
+                    reconciliation.UnavailableTools,
+                    reconciliation.IsConsistent,
+                    reconciliation.Note));
+            })
+            .RequireAuthorization(PiqCapabilities.AgentExecute)
+            .WithTags("Agents")
+            .WithName("GetAgentRoles")
+            .WithSummary(
+                "Reconciles the eight role contracts with the read-only tool surface: each role with its declared tools and any tool it " +
+                "declares that the toolbox does not hold, the surface itself, and whether the two agree. A declared-but-unavailable name " +
+                "is a contract bug the guardrail would refuse, so it is reported here rather than discovered at a turn. Requires the " +
+                "Agent.Execute capability.");
 
         return app;
     }
