@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PIQ.Domain.Analytics;
 using PIQ.Domain.Connectors;
 using PIQ.Domain.Content;
 using PIQ.Domain.Interfaces;
@@ -171,6 +172,15 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
                 .Select(document => PrepareDocument(document, opportunity.OpportunityId))
                 .ToArray();
 
+            // WAVE-5.2 (WI-0298): a recorded session also carries the snapshot's price, with its session. The quote endpoint is
+            // the one the platform cannot reach on this host, so the price a reader sees is the last recorded close beside the
+            // date it belongs to — never a fabricated quote.
+            await ApplySnapshotAsync(
+                    opportunity,
+                    drafts.Select(draft => draft.Payload).OfType<TradeBar>().ToArray(),
+                    cancellationToken)
+                .ConfigureAwait(false);
+
             run.CompletedAt = _timeProvider.GetUtcNow();
             run.CanonicalRowsWritten = inserted + updated;
             run.SearchDocumentsWritten = documents.Length;
@@ -257,7 +267,8 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
                 statistics,
                 string.Join('|', statistics.PreviousClose, statistics.Open, statistics.Bid, statistics.Ask,
                     statistics.YearHigh, statistics.YearLow, statistics.MarketCap, statistics.Beta,
-                    statistics.PERatio, statistics.EPS, statistics.DividendYield, statistics.TargetPrice));
+                    statistics.PERatio, statistics.EPS, statistics.DividendYield, statistics.TargetPrice,
+                    statistics.Price, statistics.QuotedAt));
         }
 
         foreach (var bar in outcome.TradeBars)
@@ -632,6 +643,43 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
         target.IsActive = identity.IsActive || target.IsActive;
     }
 
+    /// <summary>
+    /// Carries the newest recorded close into the snapshot as its price and session (<c>WAVE-5.2</c>, <c>WI-0298</c>): the price
+    /// never moves backwards, and a batch with no session leaves the snapshot alone.
+    /// </summary>
+    private async Task ApplySnapshotAsync(
+        OpportunityItem opportunity,
+        IReadOnlyList<TradeBar> bars,
+        CancellationToken cancellationToken)
+    {
+        if (bars.Count == 0)
+        {
+            return;
+        }
+
+        var existing = await _db.MarketStatistics
+            .FirstOrDefaultAsync(
+                candidate => EF.Property<Guid>(candidate, "OpportunityId") == opportunity.OpportunityId,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (MarketSnapshotRule.FromBars(bars, existing?.QuotedAt) is not { } point)
+        {
+            return;
+        }
+
+        if (existing is null)
+        {
+            var created = new MarketStatistics { Price = point.Price, QuotedAt = point.QuotedAt };
+            _db.MarketStatistics.Add(created);
+            _db.Entry(created).Property<Guid>("OpportunityId").CurrentValue = opportunity.OpportunityId;
+            return;
+        }
+
+        existing.Price = point.Price;
+        existing.QuotedAt = point.QuotedAt;
+    }
+
     private static void CopyStatistics(MarketStatistics source, MarketStatistics target)
     {
         target.PreviousClose = source.PreviousClose;
@@ -646,6 +694,14 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
         target.EPS = source.EPS;
         target.DividendYield = source.DividendYield;
         target.TargetPrice = source.TargetPrice;
+
+        // WAVE-5.2 (WI-0298): a quote payload that carries a price also carries its instant; a payload without one leaves the
+        // recorded session price untouched.
+        if (source.Price is { } price)
+        {
+            target.Price = price;
+            target.QuotedAt = source.QuotedAt;
+        }
     }
 
     private static KnowledgeSearchDocument PrepareDocument(KnowledgeSearchDocument document, Guid opportunityId)

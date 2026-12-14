@@ -726,6 +726,13 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset?>("QuotedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<decimal>("TargetPrice")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");

@@ -511,7 +511,9 @@ public sealed class ValuationAssessmentRouteTests : IClassFixture<PiqWebApplicat
 
             Assert.False(absent!.ExternalTarget.IsPresent);
             Assert.Null(absent.ExternalTarget.Value);
-            Assert.Contains("No market snapshot is recorded", absent.ExternalTarget.Absence!, StringComparison.Ordinal);
+            // WAVE-5.2 (WI-0298): a recorded session now carries a snapshot, so the absence names the target price rather
+            // than the whole snapshot. Either sentence is the same fact: there is no third-party figure to quote.
+            Assert.Contains("target price", absent.ExternalTarget.Absence!, StringComparison.Ordinal);
 
             runId = await InsertExternalTargetAsync(opportunityId, 520m);
 
@@ -583,9 +585,19 @@ public sealed class ValuationAssessmentRouteTests : IClassFixture<PiqWebApplicat
             OpportunityId = opportunityId,
         });
 
-        var statistics = new MarketStatistics { TargetPrice = targetPrice };
-        db.MarketStatistics.Add(statistics);
-        db.Entry(statistics).Property("OpportunityId").CurrentValue = opportunityId;
+        // WAVE-5.2 (WI-0298): recorded bars now create the snapshot, so the target is written onto the row that exists
+        // rather than a second one — the unique index is one snapshot per opportunity, and the suite must respect it.
+        var statistics = await db.MarketStatistics
+            .FirstOrDefaultAsync(candidate => EF.Property<Guid>(candidate, "OpportunityId") == opportunityId);
+
+        if (statistics is null)
+        {
+            statistics = new MarketStatistics();
+            db.MarketStatistics.Add(statistics);
+            db.Entry(statistics).Property("OpportunityId").CurrentValue = opportunityId;
+        }
+
+        statistics.TargetPrice = targetPrice;
 
         await db.SaveChangesAsync();
 

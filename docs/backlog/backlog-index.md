@@ -6316,7 +6316,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0295` | `WI-0041` | `ILicenseProvider` / `IAuditProvider` over the security event repository | A | A licensing or audit requirement from a real deployment | OPEN — `WAVE-5.1` |
 | `WI-0296` | `WI-0048` | Switch the catalog to the relational target and revalidate | A | A catalog workload the filesystem target cannot carry | OPEN — `WAVE-5.1` |
 | `WI-0297` | `WI-0136` | Bulk historical EOD ingestion and its data-source decision | B | Any claim about a model or a backtest in production | **DONE** — `WAVE-5.2`, 2026-12-14 |
-| `WI-0298` | `WI-0071` | Carry the current price and quote instant into `MarketStatistics` | B | A screen that shows a price | OPEN — `WAVE-5.2` |
+| `WI-0298` | `WI-0071` | Carry the current price and quote instant into `MarketStatistics` | B | A screen that shows a price | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0299` | `WI-0072` | Make ingestion consistent across the two stores | B | The first cross-store reconciliation | OPEN — `WAVE-5.2` |
 | `WI-0300` | `WI-0074` | Give provider payloads their own artifact category | B | A second archive consumer | OPEN — `WAVE-5.2` |
 | `WI-0301` | `WI-0082` | Ingest option chains and dividends | B | Attribution or contract quality over real quotes | OPEN — `WAVE-5.2` |
@@ -6377,7 +6377,7 @@ a Level-1 decision before it is built.
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0297` | `P1` | Bulk historical EOD ingestion and its data-source decision | `DONE` |
-| `WI-0298` | `P2` | Carry the current price and quote instant into `MarketStatistics` | `PROPOSED` |
+| `WI-0298` | `P2` | Carry the current price and quote instant into `MarketStatistics` | `DONE` |
 | `WI-0299` | `P2` | Make ingestion consistent across the two stores | `PROPOSED` |
 | `WI-0300` | `P2` | Give provider payloads their own artifact category | `PROPOSED` |
 | `WI-0301` | `P2` | Ingest option chains and dividends | `PROPOSED` |
@@ -6409,6 +6409,27 @@ a Level-1 decision before it is built.
   the real ingestion path (rows created, the payload's **2025-01-02 / 300** bar read back from `/bars`) while every other window
   fails with its reason — **no live provider**. Release **0/0**; unit **1090 → 1094**; integration **248 → 251**; smoke **14**;
   image **`piq/webapi:3.4.4`**; no migration (16 / 55).
+
+### `WI-0298` — Carry the current price and quote instant into `MarketStatistics`
+
+* *Description*: the snapshot held no price and no instant because the provider's quote endpoint answers `401` on this host. The
+  platform does record daily closes, so the snapshot's price is the **last recorded close with its session** — migration 17 adds
+  `Price` and `QuotedAt`, the bar path writes them, and the price never moves backwards on a backfill. The quote endpoint stays a
+  named gap; no price is fabricated to fill the column.
+* *Acceptance Criteria*: the snapshot carries a price **and** its session, or both are `null`; the newest recorded session wins and
+  an older batch does not move the price; a non-positive close is not a price; the detail envelope serves both fields under
+  `Opportunity.Read`; the quote endpoint's `401` is named in the item and the decision; no provider call, no fabricated quote.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `MarketStatistics.Price` (`decimal?`, precision declared **explicitly** — `18,4`, the nullable-decimal trap) and
+  `QuotedAt` (`DateTimeOffset?`) + **migration 17** (`20261214160101_WAVE52_MarketSnapshotPrice`, **55** tables / **17**
+  migrations on both stores). `MarketSnapshotRule` (`src/PIQ.Domain/Analytics/MarketSnapshot.cs`) chooses the newest session with a
+  positive close and refuses a point older than or equal to the session already recorded; the ingestion service applies it after a
+  bar batch (`ApplySnapshotAsync`), `CopyStatistics` copies a quote payload's price only when it carries one, and the fact
+  fingerprint now includes both fields. The detail envelope serves them under `Opportunity.Read` — no new route, no new
+  capability. **5 unit facts** (newest wins; an older batch is refused; the same session is not a refresh; a zero/negative close is
+  not a price; no bars change nothing) and **1 integration fact**: a **2026-01-05 / 400** close is served with its date, and a
+  later backfill of **2025-12-01 / 300** leaves both unchanged. The provider's quote `401` is recorded, not worked around.
+  Release **0/0**; unit **1094 → 1099**; integration **251 → 252**; smoke **14**; image **`piq/webapi:3.4.5`**.
 
 ### Stage 6 (proposed, not decomposed) — the agent runtime (`EPIC-504`)
 

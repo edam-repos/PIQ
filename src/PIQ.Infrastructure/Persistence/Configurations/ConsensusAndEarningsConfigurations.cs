@@ -80,6 +80,11 @@ public sealed class MarketStatisticsConfiguration : IEntityTypeConfiguration<Mar
 
         builder.Metadata.ApplyDefaultDecimalPrecision();
 
+        // WAVE-5.2 (WI-0298): the carried price is a nullable decimal, which ApplyDefaultDecimalPrecision skips — the
+        // precision is declared here explicitly, the trap every kickoff since WAVE-4.5 has named.
+        builder.Property(statistics => statistics.Price)
+            .HasPrecision(PersistenceConventions.MoneyPrecision, PersistenceConventions.MoneyScale);
+
         // Beta and price/earnings ratio need more scale than monetary amounts.
         foreach (var property in builder.Metadata.GetProperties())
         {

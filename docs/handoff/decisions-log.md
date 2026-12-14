@@ -4635,3 +4635,41 @@ data wave first makes every later claim — a model, a multiple, a backtest — 
 **Consequences.** The EOD source is the Yahoo chart through `IMarketDataProvider.GetDailyBarsAsync`; a bulk read is one request
 per ticker-year against the recorded tickers; the fill plan's budget applies; `WAVE-5.1` remains `PROPOSED` with its trigger, and
 `WAVE-5.2`'s seed is `docs/handoff/Wave-5-2-Kickoff.md`. No code in this decision.
+
+
+### DEC-190 — The snapshot carries the last recorded close with its session, and the quote stays a named gap
+
+*Date*: 2026-12-14 (`Stage-5-Wave-5.2`, `WI-0298`) · *Status*: Accepted
+
+**Context.** `MarketStatistics` is the platform's market snapshot, and until now it held no price and no instant: the provider's
+quote endpoint (`quote-v7`) answers `401` (then `429`) on this host (`WI-0208`), so the row could only ever carry whatever a quote
+payload had put in it — which is nothing. Meanwhile every tracked ticker accumulates daily bars, and the last one is a recorded
+close with a session.
+
+**Decision.**
+
+1. **The snapshot's price is the last recorded close, carried with its session.** `MarketStatistics` gains `Price` (a nullable
+   decimal, `18,4`) and `QuotedAt` (a nullable instant) in **migration 17**. The two travel together: a price without the session
+   it was true for is not a quote, and the column says so.
+2. **The bar path writes it, and the price never moves backwards.** After a batch of bars is applied, the ingestion service records
+   the newest session in the batch through `MarketSnapshotRule`, which refuses a point older than (or equal to) the session the
+   snapshot already carries. A backfill of an old year therefore cannot overwrite the price a later session set.
+3. **The quote endpoint stays a declared gap.** No provider call is invented and no price is fabricated: `Price` is `null` until a
+   session is recorded, and the `401` is recorded here and in the item's evidence rather than papered over. A quote payload that
+   does carry a price updates the row; one that does not leaves the recorded session's price untouched.
+4. **The read is the existing snapshot read.** The opportunity detail envelope already serves `Market`; the two fields appear
+   there with no new route and no new capability (`Opportunity.Read`).
+5. **The fact fingerprint includes the price and its instant**, so a re-quote that moves the price is a new fact and a replay of
+   the same one is not.
+
+**Rationale.** The platform's rule is that a number is either recorded or absent (`DEC-042`). A current price it cannot reach is
+absent; a close it recorded is a fact with a date, and serving it as "the snapshot's price, as of that session" is the honest
+version of the column. Writing it from the bar path costs one query per ingestion and makes the snapshot useful without a quote
+feed.
+
+**Consequences.** `MarketStatistics.Price`/`QuotedAt`, their configuration (explicit precision), **migration 17**
+(`20261214160101_WAVE52_MarketSnapshotPrice`), `MarketSnapshotRule` (`src/PIQ.Domain/Analytics/MarketSnapshot.cs`), the ingestion
+hook and `CopyStatistics`, and the detail envelope carrying both fields. Unit facts: the newest session wins, an older batch does
+not move the price, the same session is not a refresh, a non-positive close is not a price, no bars change nothing. Integration
+fact: a 2026-01-05 close of 400 is served with its date, and a later backfill of 2025-12-01 at 300 leaves both unchanged. No new
+capability, no package, no route.

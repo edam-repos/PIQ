@@ -5016,3 +5016,27 @@ schema, no package. *Decision*: `DEC-189` (the data wave first, the Yahoo chart 
 * **The window is calendar years.** Two runs over the same year re-deliver the same facts and the ingestion fingerprint makes the
   replay harmless, but the read does not skip a year it already holds.
 * **The quote gap is untouched.** `WI-0298` remains open: the chart can backfill, not quote.
+
+## WAVE-5.2 · Work Item `WI-0298` (validated 2026-12-14)
+
+*Session*: `Stage-5-Wave-5.2` (second increment). *Tier*: **`Significant`** — a column pair and **migration 17**. *Decision*:
+`DEC-190`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The snapshot carries a price **and** its session | `MarketStatistics.Price` (`decimal?`, `18,4` declared explicitly) and `QuotedAt` (`DateTimeOffset?`); migration **17** applied on both stores; the detail envelope serves both under `Opportunity.Read` with no new route |
+| The newest recorded session wins | `MarketSnapshotRule.FromBars` takes the newest session with a positive close — a batch of 2026-01-05/400 and 2025-12-01/300 yields **400 at 2026-01-05** |
+| The price never moves backwards | an older batch against a recorded session is refused, and the integration fact re-delivers **2025-12-01/300** after **2026-01-05/400** and reads the same pair back |
+| The same session is not a refresh | a batch at the recorded session returns no point, so a replay changes nothing |
+| A non-positive close is not a price | a zero or negative close is skipped, and a batch holding only those changes nothing |
+| The quote endpoint stays a named gap | no provider call is made to fill the column; the `401` is recorded in `DEC-190` and the item; a quote payload that carries a price updates the row, one that does not leaves the recorded session alone |
+| The fact is fingerprinted | the MarketStatistics fingerprint now includes `Price` and `QuotedAt`, so a moved price is a new fact and a replay is not |
+| Gates | Release **0/0**; unit **1094 → 1099** (5 rule facts); integration **251 → 252** (1 store fact, with the valuation suite's external-target assertion updated to the new absence sentence); smoke **14**; image **`piq/webapi:3.4.5`** (id `sha256:cf3f996a…`, **159 193 558 B**); migration **17** on both stores — **55** tables / **17** migrations each |
+
+### Limits
+
+* **The price is a close, not a quote.** It is the last recorded session's close, served with its date; a live quote needs the
+  provider path that answers `401` (`WI-0208`).
+* **The snapshot row now exists for every ticker with bars**, so the "no snapshot" absence became a "no target price" absence.
+  The valuation suite's external-target fact was updated to assert the fact rather than one sentence.
+* **A bar's session is midnight UTC.** The instant names the session, not a time of day.
