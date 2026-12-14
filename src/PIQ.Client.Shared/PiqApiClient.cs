@@ -632,6 +632,13 @@ public sealed class PiqApiClient
             $"api/opportunities/{opportunityId}/valuation",
             cancellationToken);
 
+    /// <summary>Reads the cross-company valuation board, one row per tracked ticker (<c>WAVE-4.11</c>, <c>WI-0262</c>).</summary>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The board, or the reason it could not be read.</returns>
+    public Task<PiqResult<ValuationBoardRead>> GetValuationBoardAsync(
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<ValuationBoardRead>("api/valuation/board", cancellationToken);
+
     /// <summary>Reads the latest recorded staged plan, or the named absence (<c>WAVE-4.7</c>).</summary>
     /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>

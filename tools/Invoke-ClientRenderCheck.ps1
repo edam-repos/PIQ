@@ -913,6 +913,24 @@ $routes += @(
     }
 )
 
+# WAVE-4.11 (WI-0263): the valuation board — one row per tracked ticker, a range strip per row, the technical context and the
+# recorded tiers. It reads; it writes nothing, so one route serves both identities.
+$routes += @(
+    @{
+        name       = 'valuation-board'
+        path       = '/valuation'
+        waitFor    = '[data-role=board-table]'
+        assertions = @(
+            @{ type = 'count'; selector = '[data-role=board-table] tbody tr[data-symbol]'; atLeast = 1; description = 'the board draws one row per tracked ticker (WI-0263)' }
+            @{ type = 'text'; selector = '[data-role=board-note]'; contains = 'recommends nothing'; description = 'the board carries the disclosure' }
+            @{ type = 'count'; selector = '[data-role=board-table] th'; atLeast = 16; description = 'the workbook columns are the table header' }
+            @{ type = 'count'; selector = 'svg[data-role=board-strip]'; atLeast = 1; description = 'a range strip is drawn per row, hand-written over the tokens' }
+            @{ type = 'count'; selector = '[data-role=board-table] tr[data-context]'; atLeast = 1; description = 'the technical context is drawn beside each row' }
+            @{ type = 'count'; selector = '[data-role=board-tiers] li[data-tiers]'; atLeast = 1; description = 'the recorded tiers are listed' }
+        )
+    }
+)
+
 # WAVE-4.18 (WI-0286, DEC-182): the group editor is two tabs around one working group. The route drives it the way a reader
 # does — open it, reuse (or create) the one group named `Render fixture`, pick a ticker from the left pane, save, remove it
 # and save again — and each step writes its verdict onto the dialog, so a step that silently did nothing fails the gate.

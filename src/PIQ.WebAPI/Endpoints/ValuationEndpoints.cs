@@ -226,6 +226,27 @@ public static class ValuationEndpoints
                 "recorded. A recorded plan is never edited: a re-thought plan is another row. Requires the Opportunity.Read " +
                 "capability.");
 
+        // WAVE-4.11 (WI-0262): the cross-company board — one row per tracked ticker, in one payload, with every cell a number or
+        // its named absence. Opportunity.Read; no provider, no write.
+        app.MapGet("/api/valuation/board", async (
+                IValuationBoardService service,
+                CancellationToken cancellationToken) =>
+            {
+                var board = await service.GetAsync(cancellationToken).ConfigureAwait(false);
+                return Results.Ok(board);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithTags("Valuation")
+            .WithName("GetValuationBoard")
+            .WithSummary(
+                "Reads the valuation board: one row per tracked ticker carrying the sample workbook's columns in its order — the " +
+                "reference close, the company's own multiple, the peer median and its count, the peer, discounted-cash-flow, " +
+                "dividend-discount and floor values, the bear/base/bull composites, the weighted value, the authored margin, the " +
+                "maximum entry price, the required price change — plus the technical context (the distance from the 50- and " +
+                "200-session means, the 14-session index, the cup-and-handle state) and the recorded tranche tiers. Every cell is " +
+                "a number or the named absence that stands in its place; the board computes nothing the platform did not serve " +
+                "except the two derived cells the workbook itself states. Requires the Opportunity.Read capability.");
+
         return app;
     }
 

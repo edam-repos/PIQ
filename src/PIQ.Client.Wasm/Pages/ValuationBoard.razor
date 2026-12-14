@@ -1,0 +1,265 @@
+@page "/valuation"
+@using System.Globalization
+@using PIQ.Client.Shared
+@implements IDisposable
+@inject PiqApiClient Api
+@inject PiqSessionState Session
+
+@*
+    WAVE-4.11 (WI-0263, DEC-035): the valuation board. The workbook's first sheet, as a page: one row per tracked ticker with the
+    whole recorded decision on one line, a range strip per row, the technical context and the recorded tier block beneath it.
+    The page binds what the board read served and computes nothing; the only geometry it draws is the strip's proportions over
+    recorded numbers, the rule PiqHealthGauge follows.
+*@
+
+<PageTitle>PIQ · Valuation board</PageTitle>
+
+@if (!Session.Credentials.IsSignedIn)
+{
+    <div class="piq-callout">
+        <p>Not signed in. <a href="signin">Sign in</a> to read the valuation board.</p>
+    </div>
+}
+else if (loading)
+{
+    <p class="piq-muted">Reading every tracked ticker's recorded valuation…</p>
+}
+else if (problem is not null)
+{
+    <div class="piq-callout piq-callout-error"><p>@problem</p></div>
+}
+else if (board is { } recorded)
+{
+    <header class="piq-dashboard-header">
+        <div>
+            <h1>Valuation board</h1>
+            <p class="piq-muted">@recorded.Basis</p>
+        </div>
+        <div class="piq-detail-tags">
+            <a class="piq-button" href="@($"dashboard/{recorded.Rows.FirstOrDefault()?.OpportunityId}")" data-role="board-dashboard-link">Open the first ticker</a>
+        </div>
+    </header>
+
+    <p class="piq-muted" data-role="board-note">@recorded.Note</p>
+
+    @if (recorded.Rows.Count == 0)
+    {
+        <p class="piq-absent">No tracked ticker is recorded, so the board has no row to show.</p>
+    }
+    else
+    {
+        <section class="piq-zone piq-zone-wide piq-long-table" aria-labelledby="board-table">
+            <header class="piq-zone-header">
+                <h2 id="board-table">One line per tracked ticker</h2>
+            </header>
+
+            <div class="piq-table-wrap">
+                <table class="piq-table piq-board-table" data-role="board-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Ticker</th>
+                            <th scope="col">Close</th>
+                            <th scope="col">Own P/E</th>
+                            <th scope="col">Peer median</th>
+                            <th scope="col">Peer value</th>
+                            <th scope="col">DCF</th>
+                            <th scope="col">DDM</th>
+                            <th scope="col">Floor</th>
+                            <th scope="col">Bear</th>
+                            <th scope="col">Base</th>
+                            <th scope="col">Bull</th>
+                            <th scope="col">Weighted</th>
+                            <th scope="col">Margin</th>
+                            <th scope="col">Maximum entry</th>
+                            <th scope="col">Required change</th>
+                            <th scope="col">Range</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in recorded.Rows)
+                        {
+                            <tr data-symbol="@row.Symbol" data-maximum="@(row.MaximumEntry.IsPresent ? "true" : "false")">
+                                <th scope="row">
+                                    <a href="@($"opportunities/{row.OpportunityId}")">@row.Symbol</a>
+                                    <span class="piq-muted">@row.CompanyName</span>
+                                </th>
+                                <td class="piq-valuation-number">@Cell(row.ReferenceClose)</td>
+                                <td class="piq-valuation-number">@Cell(row.OwnMultiple)</td>
+                                <td class="piq-valuation-number">@Cell(row.PeerMedian)@Count(row.PeerMedianCount)</td>
+                                <td class="piq-valuation-number">@Cell(row.PeerValue)</td>
+                                <td class="piq-valuation-number">@Cell(row.DiscountedCashFlowValue)</td>
+                                <td class="piq-valuation-number">@Cell(row.DividendDiscountValue)</td>
+                                <td class="piq-valuation-number">@Cell(row.AssetFloor)</td>
+                                <td class="piq-valuation-number">@Cell(row.BearComposite)</td>
+                                <td class="piq-valuation-number">@Cell(row.BaseComposite)</td>
+                                <td class="piq-valuation-number">@Cell(row.BullComposite)</td>
+                                <td class="piq-valuation-number">@Cell(row.WeightedValue)</td>
+                                <td class="piq-valuation-number">@Percent(row.MarginOfSafety)</td>
+                                <td class="piq-valuation-number">@Cell(row.MaximumEntry)</td>
+                                <td class="piq-valuation-number">@PercentCell(row.RequiredPriceChange)</td>
+                                <td>
+                                    @if (row.BearComposite.Value is not null && row.BullComposite.Value is not null)
+                                    {
+                                        <svg class="piq-range-strip" data-role="board-strip" viewBox="0 0 100 12" preserveAspectRatio="none"
+                                             role="img" aria-label="@StripLabel(row)">
+                                            <rect class="piq-range-rail" x="0" y="5" width="100" height="2" />
+                                            <rect class="piq-range-band" x="@Format(Position(row.BearComposite, row))" y="3"
+                                                  width="@Format(Math.Max((Position(row.BullComposite, row) ?? 0m) - (Position(row.BearComposite, row) ?? 0m), 0.5m))" height="6" />
+                                            @if (Position(row.WeightedValue, row) is { } weighted)
+                                            {
+                                                <circle class="piq-range-marker is-weighted" cx="@Format(weighted)" cy="6" r="2.6" />
+                                            }
+                                        </svg>
+                                    }
+                                    else
+                                    {
+                                        <span class="piq-absent">no range</span>
+                                    }
+                                </td>
+                            </tr>
+                            <tr class="piq-board-context" data-context="@row.Symbol">
+                                <td colspan="16">
+                                    <span class="piq-muted">
+                                        Technical context — 50-session distance @Percent(row.Technical.DistanceFromMa50),
+                                        200-session distance @Percent(row.Technical.DistanceFromMa200),
+                                        14-session index @Cell(row.Technical.Rsi14), pattern @(row.Technical.PatternState ?? "not read").
+                                        Context, not a signal.
+                                    </span>
+                                    @if (row.Review is { } review)
+                                    {
+                                        <span class="piq-absent" role="alert">@review</span>
+                                    }
+                                    else if (row.Absence is { } absence)
+                                    {
+                                        <span class="piq-absent">@absence</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="piq-zone" aria-labelledby="board-tiers">
+            <header class="piq-zone-header">
+                <h2 id="board-tiers">The recorded tiers</h2>
+            </header>
+
+            @if (recorded.Rows.Any(row => row.Tiers.Count > 0))
+            {
+                <ul class="piq-plain-list" data-role="board-tiers">
+                    @foreach (var row in recorded.Rows.Where(row => row.Tiers.Count > 0))
+                    {
+                        <li data-tiers="@row.Symbol">
+                            <strong>@row.Symbol</strong>
+                            @foreach (var tier in row.Tiers)
+                            {
+                                <span class="piq-valuation-number" data-tier="@tier.DiscountPercent">
+                                    @tier.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture)% off →
+                                    @Cell(tier.Price) at @Percent(tier.AllocationPercent)
+                                </span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="piq-absent">No staged plan is recorded for any tracked ticker, so there is no tier to show.</p>
+            }
+        </section>
+    }
+}
+else
+{
+    <p class="piq-absent">The board could not be read.</p>
+}
+
+@code {
+    private ValuationBoardRead? board;
+    private string? problem;
+    private bool loading;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (Session.Credentials.IsSignedIn)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>Stops listening when the page is torn down.</summary>
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        try
+        {
+            var read = await Api.GetValuationBoardAsync();
+
+            board = read.IsSuccess ? read.Value : null;
+            problem = read.IsSuccess
+                ? null
+                : read.ProblemDetail ?? $"The platform answered {read.StatusCode} without a board.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    /// <summary>A cell's number, or its named absence — never a fabricated zero.</summary>
+    private static string Cell(BoardCell cell) =>
+        cell.Value is { } value ? value.ToString("0.0000", CultureInfo.InvariantCulture) : "—";
+
+    /// <summary>A cell that already carries a percentage, formatted as one.</summary>
+    private static string PercentCell(BoardCell cell) =>
+        cell.Value is { } value ? value.ToString("0.00", CultureInfo.InvariantCulture) + "%" : "—";
+
+    /// <summary>A percentage cell: the served fraction scaled for reading, or its absence.</summary>
+    private static string Percent(BoardCell cell) =>
+        cell.Value is { } value ? (value * 100m).ToString("0.00", CultureInfo.InvariantCulture) + "%" : "—";
+
+    private static string Count(int? count) => count is { } number ? $" ({number})" : string.Empty;
+
+    /// <summary>
+    /// The strip's position for one recorded value: a proportion over the row's recorded composite range. Geometry over recorded
+    /// numbers, never a second opinion about them (<c>DEC-035</c>).
+    /// </summary>
+    private static decimal? Position(BoardCell cell, ValuationBoardRow row)
+    {
+        if (cell.Value is not { } value || row.BearComposite.Value is not { } low || row.BullComposite.Value is not { } high)
+        {
+            return null;
+        }
+
+        if (high <= low)
+        {
+            return 50m;
+        }
+
+        return Math.Clamp(((value - low) / (high - low) * 90m) + 5m, 0m, 100m);
+    }
+
+    private static string Format(decimal? value) => (value ?? 0m).ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static string StripLabel(ValuationBoardRow row) => string.Format(
+        CultureInfo.InvariantCulture,
+        "Recorded composite range for {0}: bear {1:0.####}, base {2:0.####}, bull {3:0.####}",
+        row.Symbol,
+        row.BearComposite.Value ?? 0m,
+        row.BaseComposite.Value ?? 0m,
+        row.BullComposite.Value ?? 0m);
+}

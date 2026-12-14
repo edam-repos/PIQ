@@ -4905,3 +4905,26 @@ condition, the projections' band, the structural boundary).
   the volume; the gate asserts it, the platform does not claim it.
 * **A detection older than the drawn window** is still drawn over the latest bars: the overlay uses the sessions the detection
   served, so a point outside the current window is clipped by the library rather than moved.
+
+## WAVE-4.11 · Work Items `WI-0262`, `WI-0263` (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.11`. *Tier*: **`P2`/`P3` read and page** — no package, no migration, no new capability.
+
+| Claim | Evidence |
+| :--- | :--- |
+| One payload answers the cross-company question | `GET /api/valuation/board` returns one row per tracked ticker: the latest assessment, the current set, the latest plan, the aggregates and the recorded sessions — in one read. Integration fact: the seeded ticker's row is present with its close and valued block |
+| Every cell is a number or its named absence | `BoardCell(Value, Absence)` on all fifteen numeric columns and the three technical cells; a ticker with no assessment carries *No assessment is recorded* and no maximum (integration fact) |
+| The two derived cells are the workbook's arithmetic | maximum entry = `weighted × (1 − margin)` and required change = `maximum ÷ close − 1` as a percentage; the integration fact asserts both exactly against the recorded weighted value and the 400 close |
+| A malformed set is reviewed, not valued | a set whose weights or probabilities do not sum to 1 yields `Review` naming **both sums**, and the valuation cells are absent — the sample workbook's own Review row |
+| The technical context is context | the 50- and 200-session distances, the **14-session relative strength index** (a new pure Wilder calculator, its edges stated: no loss → 100, flat → 50) and the cup-and-handle state, labelled *context, not a signal*; **4 unit facts** on the index |
+| The page computes nothing | `Pages/ValuationBoard.razor` binds the served cells; the only geometry is the strip's proportions over recorded composites (the `PiqHealthGauge` rule); **1 parity fact** over the five board types |
+| The render gate proves the page | **admin 24 routes / 175 assertions** and **analyst 22 / 124**, both exit 0: one row per ticker, the disclosure, the 16 columns, a strip, a context row and the tiers |
+| Gates | Release **0/0**; unit **1082 → 1087**; integration **246 → 248**; smoke **14**; image **`piq/webapi:3.4.0`** (id `sha256:ee10fe36…`, **159 155 724 B**); **no migration** (16 / 55) |
+
+### Limits
+
+* **The board reads per ticker.** The aggregates and the sessions are read once per row (and the cohort once per row when the
+  set names no peers); for the handful of tracked tickers that is a bounded read, not a scalable one.
+* **The peer median is the cohort read's P/E**, not a per-metric median; the other measures stay in the cohort read.
+* **The strip is the composites' range**, not a price axis: it places bear/bull/weighted on one rail so a reader sees the spread.
+* **The tiers come from the latest recorded plan**; a ticker with no plan shows none, and the page says so.

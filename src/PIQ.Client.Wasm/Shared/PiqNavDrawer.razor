@@ -15,6 +15,10 @@
     <NavLink class="piq-nav-link" href="workbench/memory" @onclick="NotifyNavigated">
         Memory workbench
     </NavLink>
+    @* WAVE-4.11 (WI-0263): the cross-company board — one line per tracked ticker. *@
+    <NavLink class="piq-nav-link" href="valuation" @onclick="NotifyNavigated">
+        Valuation board
+    </NavLink>
     @* WAVE-3.41 (DEC-165): the catalog is an administrator's view; a reader is not offered it. *@
     @if (Session.Credentials.Can(PiqClientCapabilities.AdministrationManage))
     {

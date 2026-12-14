@@ -198,7 +198,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `DONE` |
-| **Stage 4** | `WAVE-4.11` | The Valuation Board (`PIQ 09` §4–5) | `EPIC-405`, `EPIC-408` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.11` | The Valuation Board (`PIQ 09` §4–5) | `EPIC-405`, `EPIC-408` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.13` | Only What Exists | `EPIC-105`, `EPIC-111` | 4 | `DONE` |
 | **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 | `PROPOSED` |
@@ -3817,7 +3817,7 @@ sequencing, decisions and traps are `docs/handoff/Stage-4-Valuation-Kickoff.md`.
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `DONE` |
 | `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `DONE` |
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `DONE` |
-| `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | One row per tracked ticker — close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — plus the technical context and the entry tiers, in the shape of the sample workbook | `PROPOSED` |
+| `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | One row per tracked ticker — close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — plus the technical context and the entry tiers, in the shape of the sample workbook | `DONE` |
 | `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `PROPOSED` |
 | `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | **One** server-side visibility predicate — a real ticker shape, not the platform fixture, an identity that resolved — applied to every read that lists or addresses an opportunity, so no user-facing surface ever shows a row that is not a useful security | `DONE` |
 | `WAVE-4.14` | `EPIC-111` | The Space Between Controls | One rule for the space between controls that follow one another, applied to every panel and asserted geometrically by the render check — today `.piq-actions` is used twice and defined nowhere, so each cluster inherits whatever gap its parent happens to have | `PROPOSED` |
@@ -4848,12 +4848,15 @@ gives one and the platform's wherever it does not. **No schema, no provider call
 multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change), plus
 the block an analyst acts on next (moving-average distance, RSI, the three discount tiers and their allocation shares).
 **No client-side arithmetic** (`DEC-035`), no chart package, no new capability.
-*Wave Status*: `PROPOSED` — not opened. (This status line carried `WAVE-4.17`'s text: a scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap predicted.)
+*Wave Status*: `DONE` (2026-12-14) — the workbook's first sheet as a page: `GET /api/valuation/board` returns one row per tracked
+  ticker in one payload, each cell a number or its named absence, and `/valuation` draws the columns, a **hand-written SVG** range
+  strip per row, the technical context and the recorded tiers. **No client-side arithmetic** (`DEC-035`), no chart package, no
+  new capability.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0262` | `P2` | The board read: one row per tracked ticker, in one payload | `PROPOSED` |
-| `WI-0263` | `P3` | The board page: the columns, the range strip, the technical context and the tiers | `PROPOSED` |
+| `WI-0262` | `P2` | The board read: one row per tracked ticker, in one payload | `DONE` |
+| `WI-0263` | `P3` | The board page: the columns, the range strip, the technical context and the tiers | `DONE` |
 
 ### `WI-0262` — The board read: one row per tracked ticker, in one payload
 
@@ -4868,7 +4871,18 @@ the block an analyst acts on next (moving-average distance, RSI, the three disco
   price change is `maximum ÷ close − 1`, both absent rather than zero when their operands are; a weighted value whose
   probabilities or method weights do not sum is **refused with the sum named**, as the sample workbook's "Review" does;
   one payload, no per-row round trip; no provider call; integration facts for the envelope and the anonymous **401**.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ValuationBoardService` + `GET /api/valuation/board` (`Opportunity.Read`, `DEC-035`): one read over the tracked
+  tickers — the latest assessment per ticker, the current set **with its scenarios** (the review's sums need them), the latest
+  plan, the aggregates and the recorded sessions — returning one row per ticker in the workbook's column order. Every cell is a
+  `BoardCell` (**a number or the named absence**), including the technical context: the distance from the 50- and 200-session
+  means, the 14-session index (a new pure `RelativeStrengthIndexCalculator`, Wilder's smoothing, its edges stated) and the
+  cup-and-handle state. The two derived cells are the workbook's own arithmetic, computed on the platform: **maximum entry =
+  `weighted × (1 − margin)`** and **required change = `maximum ÷ close − 1`** as a percentage, each absent when its operands
+  are. A set whose weights or probabilities do not sum to 1 is not used: the row carries a **Review** naming both sums, as the
+  sample workbook's own Review row does. **2 integration facts**: a fully valued ticker's row carries the derived cells exactly
+  (`round(weighted × 0.8, 4)` and `round(max ÷ 400 × 100 − 100, 4)`), the technical context and the pattern state; a ticker
+  with no assessment carries its named absence and no maximum; the route answers **401** anonymously. No provider call.
 
 ### `WI-0263` — The board page: the columns, the range strip, the technical context and the tiers
 
@@ -4880,7 +4894,16 @@ the block an analyst acts on next (moving-average distance, RSI, the three disco
   its absence and a link to the assumption form; the range strip is a hand-written SVG over the theme tokens; the tier
   block shows each discount's price and its allocation share, summing to 100% or refusing; the render check asserts the
   columns, the strip, the tiers and the read-only state for an account without the authoring capability.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `Pages/ValuationBoard.razor` (`/valuation`, in the drawer as **Valuation board**): the workbook's columns in its
+  order — close, own P/E, peer median with its count, peer value, DCF, DDM, floor, bear/base/bull, weighted, margin, maximum
+  entry, required change — each cell bound from the served board and none computed in the browser (`DEC-035`); a **hand-written
+  SVG range strip** per row placing the recorded composites and the weighted value; a technical-context row per ticker; and the
+  **recorded tiers** with each discount's price and allocation share. A ticker without an assessment shows the served absence,
+  and every row links to its detail page. The page carries the board's disclosure (*recommends nothing*). **1 unit contract
+  fact** (the client's five board types are field-for-field at parity with the server's) and **6 render assertions**: one row per
+  tracked ticker, the disclosure, the 16 columns, the strip, the context row and the tiers. Render **admin 24 routes / 175
+  assertions** and **analyst 22 / 124**, both exit 0. No package, no migration.
 
 ---
 
