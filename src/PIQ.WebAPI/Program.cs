@@ -161,6 +161,7 @@ app.MapPiqEventIntelligenceEndpoints();
 // Recorded daily bars (WAVE-1.17, WI-0099): the series the dashboard's quote and volume panel draws, and the one
 // WAVE-1.18's candlestick chart will read. A read over TradeBars; no migration and no write path.
 app.MapPiqBarSeriesEndpoints();
+app.MapPiqBulkHistoryEndpoints();
 
 // Recorded option contracts (WAVE-1.18, WI-0038): the strikes, expirations, implied volatilities and Greeks the
 // volatility surface and the Greeks heatmap plot. A read over OptionContracts; no migration and no write path.

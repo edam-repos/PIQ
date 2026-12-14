@@ -211,7 +211,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.19` | The UI Styling Standard | `EPIC-111` | 1 | `DONE` |
 | **Stage 5** | `WAVE-5.0` | The Pool Tells the Truth | `EPIC-501` | 1 | `DONE` |
 | **Stage 5** | `WAVE-5.1` | The First Real User | `EPIC-502` | 6 | `PROPOSED` |
-| **Stage 5** | `WAVE-5.2` | Real Data | `EPIC-503` | 8 | `PROPOSED` |
+| **Stage 5** | `WAVE-5.2` | Real Data | `EPIC-503` | 8 | `IN PROGRESS` |
 
 ---
 
@@ -6315,7 +6315,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0294` | `WI-0043` | Explicit resource-scope ACLs for agent and service identities | A | The first multi-tenant or per-opportunity scope | OPEN — `WAVE-5.1` |
 | `WI-0295` | `WI-0041` | `ILicenseProvider` / `IAuditProvider` over the security event repository | A | A licensing or audit requirement from a real deployment | OPEN — `WAVE-5.1` |
 | `WI-0296` | `WI-0048` | Switch the catalog to the relational target and revalidate | A | A catalog workload the filesystem target cannot carry | OPEN — `WAVE-5.1` |
-| `WI-0297` | `WI-0136` | Bulk historical EOD ingestion and its data-source decision | B | Any claim about a model or a backtest in production | OPEN — `WAVE-5.2` |
+| `WI-0297` | `WI-0136` | Bulk historical EOD ingestion and its data-source decision | B | Any claim about a model or a backtest in production | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0298` | `WI-0071` | Carry the current price and quote instant into `MarketStatistics` | B | A screen that shows a price | OPEN — `WAVE-5.2` |
 | `WI-0299` | `WI-0072` | Make ingestion consistent across the two stores | B | The first cross-store reconciliation | OPEN — `WAVE-5.2` |
 | `WI-0300` | `WI-0074` | Give provider payloads their own artifact category | B | A second archive consumer | OPEN — `WAVE-5.2` |
@@ -6372,11 +6372,11 @@ a Level-1 decision before it is built.
 *Session Context*: `Session: Stage-5-Wave-5.2`. Entry item `WI-0297`.
 *Focus*: the second track — until the record carries real, complete market data, the flagship analytics answer *named absence*.
 **`Standard` per item**, blocked on provider keys and quotas rather than on architecture.
-*Wave Status*: `PROPOSED` — **opens next**: the lead chose the data track first (`DEC-189`); the EOD source is recorded (the Yahoo chart) and the seed is `docs/handoff/Wave-5-2-Kickoff.md`.
+*Wave Status*: `IN PROGRESS` (opened 2026-12-14) — `WI-0297` is `DONE`: the source is recorded (`DEC-189`), the plan states its request count before anything is spent, and an admitted run writes every window through the one ingestion path. `WI-0298` … `WI-0304` follow.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0297` | `P1` | Bulk historical EOD ingestion and its data-source decision | `PROPOSED` |
+| `WI-0297` | `P1` | Bulk historical EOD ingestion and its data-source decision | `DONE` |
 | `WI-0298` | `P2` | Carry the current price and quote instant into `MarketStatistics` | `PROPOSED` |
 | `WI-0299` | `P2` | Make ingestion consistent across the two stores | `PROPOSED` |
 | `WI-0300` | `P2` | Give provider payloads their own artifact category | `PROPOSED` |
@@ -6384,6 +6384,31 @@ a Level-1 decision before it is built.
 | `WI-0302` | `P2` | An ingestion path for `OptionContracts` | `PROPOSED` |
 | `WI-0303` | `P3` | Record the correlation a matrix needs, on the platform's side of the wire | `PROPOSED` |
 | `WI-0304` | `P3` | Decide the dispersion floor when the anchor is zero | `PROPOSED` |
+
+### `WI-0297` — Bulk historical EOD ingestion and its data-source decision
+
+* *Description*: the source decision is recorded (`DEC-189`: the Yahoo chart through `GetDailyBarsAsync(symbol, from, to)`), and
+  a bulk read fills the tracked tickers year by year through the existing connector and the one ingestion path. The read is
+  **plan-then-run**: the plan states the request count (one per ticker-year) before anything is spent, a run over its ceiling is
+  refused with the count it would have made, and an admitted run reports what every window wrote or why it failed.
+* *Acceptance Criteria*: the plan lists one window per tracked ticker per calendar year, the current year ending today, and the
+  request count equals the windows; a run over its ceiling is **409** naming the count; an admitted run writes each window
+  through `ICanonicalIngestionService` and reports inserted/updated per window; a failed window names its reason and leaves the
+  rest intact; the routes are `Opportunity.Read` (plan) and `Opportunity.Update` (run); no test calls a live provider.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `BulkHistoryPlanner` (`src/PIQ.Domain/Analytics/BulkHistory.cs`): one window per ticker-year, oldest first, the year
+  span clamped to 10 by default and 15 at the top, and `Describe` stating the cost in one sentence. `BulkHistoryService`
+  (`src/PIQ.Application/MarketData/`) plans over the tracked tickers, refuses a run over its ceiling (default **100** requests)
+  with the count in the refusal, resolves the market provider through `IConnectorProviderRegistry` (delayed, then real-time), and
+  writes every window through `ICanonicalIngestionService` — **no second write path, no provider named by hand**. Routes
+  `GET /api/market-data/bulk-history/plan` (`Opportunity.Read`) and `POST /api/market-data/bulk-history`
+  (`Opportunity.Update`). **4 unit facts** (two tickers × three years = **6** windows in order; the current year ends today;
+  spans clamped to **10** and **15**; no ticker is a plan of nothing with its sentence) and **3 integration facts**: the plan
+  answers `requests == windows.Count` with `years=3` and every current-year window ending today; a run with
+  `maximumRequests=1` is **409** naming *may make 1*; an admitted run over a **seeded chart payload** writes the window through
+  the real ingestion path (rows created, the payload's **2025-01-02 / 300** bar read back from `/bars`) while every other window
+  fails with its reason — **no live provider**. Release **0/0**; unit **1090 → 1094**; integration **248 → 251**; smoke **14**;
+  image **`piq/webapi:3.4.4`**; no migration (16 / 55).
 
 ### Stage 6 (proposed, not decomposed) — the agent runtime (`EPIC-504`)
 

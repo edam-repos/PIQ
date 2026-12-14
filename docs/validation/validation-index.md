@@ -4993,3 +4993,26 @@ so the runtime gained no spreadsheet dependency.
   register's items stay `PROPOSED` even though they have ids.
 * **The programme close is left as written.** It is the record of 2026-11-26; `DEC-188` and this register are the correction, not
   a rewrite of that record.
+
+## WAVE-5.2 · Work Item `WI-0297` (validated 2026-12-14)
+
+*Session*: `Stage-5-Wave-5.2` (first increment; the wave stays `IN PROGRESS`). *Tier*: **`Standard`** — a new read path, no
+schema, no package. *Decision*: `DEC-189` (the data wave first, the Yahoo chart as the bulk source).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The plan states its cost before anything is spent | `BulkHistoryPlanner`: one window per ticker-year, oldest first, the current year ending today; two tickers × three years = **6** windows and **6** requests; the span clamps to **10** by default and **15** at the top; `Describe` says the count in one sentence |
+| A run over its ceiling is refused, not half-done | `BulkHistoryService.RunAsync` compares the plan's request count with the ceiling (default **100**) and answers **409** naming the count it would have made — proved by the integration fact with `maximumRequests=1` |
+| An admitted run writes through the one ingestion path | the service resolves the market provider from `IConnectorProviderRegistry` (delayed, then real-time) and calls `ICanonicalIngestionService.IngestAsync` per window with the job id `bulk-history`; there is no second write path and no provider named by hand |
+| A failed window leaves the rest intact | each window is wrapped, its failure recorded with the exception's sentence, and the report counts written/failed with the totals |
+| It is proved without a live provider | the integration fact constructs the service with a **seeded chart payload** and the real ingestion path: the seeded ticker's window is `written` and its **2025-01-02 / 300** bar is read back from `/bars`; every other window fails with its reason |
+| No clock, no hidden "today" | the plan's current year comes from the injected `TimeProvider`; the unit facts pass a fixed day (2026-12-14) |
+| Gates | Release **0/0**; unit **1090 → 1094** (4 planner facts); integration **248 → 251** (3 route/run facts); render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.4`** (id `sha256:dcb86525…`, **159 183 412 B**); no migration (16 / 55) |
+
+### Limits
+
+* **The run is not scheduled.** It is an on-demand operation; a recurring bulk refresh would be the scheduler's decision, not this
+  item's.
+* **The window is calendar years.** Two runs over the same year re-deliver the same facts and the ingestion fingerprint makes the
+  replay harmless, but the read does not skip a year it already holds.
+* **The quote gap is untouched.** `WI-0298` remains open: the chart can backfill, not quote.
