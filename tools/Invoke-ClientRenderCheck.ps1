@@ -592,6 +592,7 @@ $routes = @(
         assertions = @(
             @{ type = 'text'; selector = 'h1'; contains = $symbol; description = "the detail page names $symbol" }
             @{ type = 'count'; selector = '.piq-panel'; atLeast = 1; description = 'the detail zones render' }
+            @{ type = 'expression'; expression = "(() => { const c = document.querySelector('.piq-detail-tags'); return c ? getComputedStyle(c).gap : 'missing'; })()"; equals = '8px'; description = 'the detail page action cluster takes the one control gap (WI-0280)' }
         )
     }
     @{
@@ -610,6 +611,9 @@ $routes = @(
             @{ type = 'attribute'; selector = '[data-role=cup-and-handle-note]'; name = 'data-pattern'; equals = 'true'; description = 'the seeded series measures as a pattern (WAVE-4.10, WI-0260)' }
             @{ type = 'count'; selector = '[data-role=cup-and-handle-overlay]'; atLeast = 1; description = 'the measured geometry is drawn over the recorded bars' }
             @{ type = 'attribute'; selector = '[data-role=cup-and-handle-overlay]'; name = 'data-state'; equals = 'PivotCleared'; description = 'the overlay names the state it drew' }
+            @{ type = 'expression'; expression = "(() => { const c = document.querySelector('.piq-actions, .piq-sample-row'); return c ? getComputedStyle(c).gap : 'missing'; })()"; equals = '8px'; description = 'a control cluster is separated by the one spacing token — 0.5rem, 8px at the root size (WI-0269)' }
+            @{ type = 'expression'; expression = "(() => { const clusters = Array.from(document.querySelectorAll('.piq-actions, .piq-sample-row')); for (const c of clusters) { const k = Array.from(c.children).filter((n) => n.getBoundingClientRect().width > 0); if (k.length >= 2) { return (k[1].getBoundingClientRect().left - k[0].getBoundingClientRect().right) + 'px'; } } return 'none'; })()"; equals = '8px'; description = 'two controls that follow one another are separated by that token, measured (WI-0269)' }
+            @{ type = 'expression'; expression = "(() => { const c = document.querySelector('.piq-actions'); return c ? getComputedStyle(c).marginBlockStart : 'missing'; })()"; equals = '16px'; description = 'a cluster is separated from the content above it by the one block rhythm — 1rem, 16px at the root size (WI-0280)' }
         )
         then = @{
             action     = "import('./js/piq-theme.js').then(module => module.set('$otherTheme'))"

@@ -439,7 +439,7 @@ code {
 .piq-trace-choice {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--piq-control-gap);
 }
 
 .piq-theme-choice .is-selected,
@@ -835,7 +835,7 @@ code {
 .piq-detail-facts {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--piq-control-gap);
 }
 
 .piq-detail-facts {
@@ -887,7 +887,7 @@ code {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
+    gap: var(--piq-control-gap);
 }
 
 /* Blazor's own chrome, in the palette rather than the template's light theme. */

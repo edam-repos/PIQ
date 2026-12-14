@@ -67,6 +67,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IValuationAssessmentService, ValuationAssessmentService>();
         services.TryAddScoped<IValuationExecutionPlanService, ValuationExecutionPlanService>();
         services.TryAddScoped<IValuationBoardService, ValuationBoardService>();
+        services.TryAddScoped<IValuationWorkbookService, ValuationWorkbookService>();
         services.TryAddScoped<ICupAndHandleService>(provider =>
             new CupAndHandleService(provider.GetRequiredService<PIQ.Domain.Interfaces.IOpportunityBarRepository>()));
         services.TryAddScoped<ITickerGroupService, TickerGroupService>();

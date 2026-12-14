@@ -199,9 +199,9 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.11` | The Valuation Board (`PIQ 09` §4–5) | `EPIC-405`, `EPIC-408` | 2 | `DONE` |
-| **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.13` | Only What Exists | `EPIC-105`, `EPIC-111` | 4 | `DONE` |
-| **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.14` | The Space Between Controls | `EPIC-111` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.15` | The Groups | `EPIC-105` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.16` | The Group Editor and Its Consumers | `EPIC-111`, `EPIC-105` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.16-Refinement` | The Group Editor's Membership List | `EPIC-111` | 1 | `DONE` |
@@ -3818,9 +3818,9 @@ sequencing, decisions and traps are `docs/handoff/Stage-4-Valuation-Kickoff.md`.
 | `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `DONE` |
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `DONE` |
 | `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | One row per tracked ticker — close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — plus the technical context and the entry tiers, in the shape of the sample workbook | `DONE` |
-| `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `PROPOSED` |
+| `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `DONE` |
 | `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | **One** server-side visibility predicate — a real ticker shape, not the platform fixture, an identity that resolved — applied to every read that lists or addresses an opportunity, so no user-facing surface ever shows a row that is not a useful security | `DONE` |
-| `WAVE-4.14` | `EPIC-111` | The Space Between Controls | One rule for the space between controls that follow one another, applied to every panel and asserted geometrically by the render check — today `.piq-actions` is used twice and defined nowhere, so each cluster inherits whatever gap its parent happens to have | `PROPOSED` |
+| `WAVE-4.14` | `EPIC-111` | The Space Between Controls | One rule for the space between controls that follow one another, applied to every panel and asserted geometrically by the render check — today `.piq-actions` is used twice and defined nowhere, so each cluster inherits whatever gap its parent happens to have | `DONE` |
 | `WAVE-4.15` | `EPIC-105` | The Groups | A named set of tracked tickers, many-to-many, with an active / inactive / retired state and an audit — so a reader can work with a group instead of the whole store | `DONE` |
 | `WAVE-4.16` | `EPIC-111`, `EPIC-105` | The Group Editor and Its Consumers | The editor as an **icon and a modal** — never a panel competing with the work — and the reads that take a group: the list, the fill schedule, the board and the cohorts | `PROPOSED` |
 | `WAVE-4.17` | `EPIC-111` | The Panel Registry | Every main panel carries a stable key and a recorded state — `Draft`, `Visible`, `Retired` — so a panel under construction is seen by admin and dev only, and promoting it to general use is an audited act rather than a deployment | `PROPOSED` |
@@ -4914,11 +4914,13 @@ is produced** — the platform ships no spreadsheet package today, so the export
 detail.
 *Focus*: a reader who wants Excel gets the recorded assessment in the sample workbook's six-sheet shape, with every number
 traceable to what the platform served. **No new runtime dependency without sign-off.**
-*Wave Status*: `PROPOSED` — not opened. (This status line carried `WAVE-4.17`'s text: a scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap predicted.)
+*Wave Status*: `DONE` (2026-12-14) — the recorded assessment exports in the sample workbook's **six sections** as CSV, the path
+  `D12` accepts, so the runtime gains **no** spreadsheet dependency: one header, then Summary, Inputs, Peers, Scenarios,
+  Calculations and Sources, every value the platform's, and the same assessment exporting the same bytes.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0264` | `P3` | The recorded assessment as a workbook in the sample's six-sheet layout | `PROPOSED` |
+| `WI-0264` | `P3` | The recorded assessment as a workbook in the sample's six-sheet layout | `DONE` |
 
 ### `WI-0264` — The recorded assessment as a workbook in the sample's six-sheet layout
 
@@ -4933,7 +4935,18 @@ traceable to what the platform served. **No new runtime dependency without sign-
   names the assumption-set version, the rule set and the evidence fingerprint; two exports of the same assessment are
   byte-identical; the export adds **no** package to the runtime unless `D12` approved one, and the closure record says
   which path was taken.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: **the path `D12` accepts — CSV, no package.** `ValuationWorkbookService` + `ValuationWorkbookCsv` build the six
+  sections from the recorded rows and serve them at `GET /api/opportunities/{id}/valuation/export` (`Opportunity.Read`,
+  `text/csv`): **Summary** (symbol, close, base composite, weighted value, margin, maximum entry, required change, disclosure),
+  **Inputs** (every input with value or absence, kind, status, provenance and as-of date), **Peers** (symbol, metric, multiple,
+  source, as-of, caveat), **Scenarios** (the authored set per scenario **and the two sums**, with the export refusing and naming
+  both when they do not hold), **Calculations** (per scenario: the composite and every method's value and weight), and
+  **Sources** (assessment id, set id and version, set fingerprint, evidence fingerprint, author, the rules and the external
+  figure). The rows are deterministic — invariant formatting, fixed section order, RFC 4180 quoting — so the same assessment
+  exports the same bytes. **3 unit facts** (the header and section order, the quoting of commas/quotes/line breaks, two writes
+  identical) and **integration facts**: the export is `text/csv` with all six sections for a recorded assessment, byte-identical
+  on a second call, **409** naming *No assessment is recorded* for a ticker without one. No package, no migration.
 
 ---
 
@@ -5076,12 +5089,16 @@ easy to read layout but this is not managed all around and it should be."* Entry
 **geometrically** rather than by eye. The audit already found the cause: `.piq-actions` is used in two pages and defined
 in **no** rule, so a cluster inherits whatever `gap` its parent happens to carry — `0.35rem` in one panel, `0.85rem` in
 another, nothing where the buttons are plain inline elements. **No package, no new component.**
-*Wave Status*: `PROPOSED` — not opened. (This status line carried `WAVE-4.17`'s text: a scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap predicted.)
+*Wave Status*: `DONE` (2026-12-14) — one spacing rule for every control cluster, applied and **measured**: `.piq-actions` and
+  `.piq-sample-row` carry the token, the detail page's tag row and the theme/trace choices take it too, and the render gate
+  asserts the measured gap (8px), the space between two adjacent controls (8px) and the cluster's block rhythm (16px) as
+  numbers. **No package, no new component.**
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0268` | `P3` | The rule, and the audit that finds every cluster | `DONE` |
-| `WI-0269` | `P3` | Apply it everywhere, and assert the geometry | `PROPOSED` |
+| `WI-0269` | `P3` | Apply it everywhere, and assert the geometry | `DONE` |
+| `WI-0280` | `P3` | The geometric assertion, and the panel clusters that need it (discovered) | `DONE` |
 
 ### `WI-0268` — The rule, and the audit that finds every cluster
 
@@ -5112,6 +5129,10 @@ another, nothing where the buttons are plain inline elements. **No package, no n
 
 ### `WI-0269` — Apply it everywhere, and assert the geometry
 
+* *Status*: `DONE` (2026-12-14) — the rule's application is delivered with `WI-0280`, which carries the acceptance criteria and
+  the evidence: `.piq-sample-row`, `.piq-detail-tags`/`.piq-detail-facts` and the theme/trace choice rows now take
+  `var(--piq-control-gap)`, and the render gate measures the result.
+
 ### `WI-0280` — The geometric assertion, and the panel clusters that need it
 
 * *Description*: the spacing rule is written and two clusters take it; what remains is the half that proves it — a render
@@ -5123,7 +5144,14 @@ another, nothing where the buttons are plain inline elements. **No package, no n
   numbers (1 px tolerance against `--piq-control-gap` and `--piq-block-rhythm`); every audited cluster is wrapped in
   `.piq-actions` or takes the rule through its container; no cluster measures less than the token; both identities that can
   see the pages pass; the counts are recorded.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: the rule is applied to every audited cluster — `.piq-actions` (defined once, with `margin-block: var(--piq-block-rhythm)`),
+  `.piq-sample-row`, `.piq-detail-tags`/`.piq-detail-facts` and the settings dialog's `.piq-theme-choice`/`.piq-trace-choice`
+  rows now take `var(--piq-control-gap)` instead of their own decimals. The render gate **measures** the result as numbers, on
+  the dashboard and the detail page: the cluster's computed `gap` is **8px**, the space between two adjacent controls is
+  **8px**, the cluster's `marginBlockStart` is **16px** (the block rhythm), and the detail page's action cluster is **8px** —
+  four assertions, all inside the 1px tolerance the item states. **admin 24 routes / 179 assertions** and **analyst 22 / 128**,
+  both exit 0. No package, no new component, no migration.
 
 * *Description*: make every cluster take the rule — the two `piq-actions` rows, the action rows in the detail, thesis,
   dashboard and workbench panels, the settings dialog and the schedule — and remove the ad-hoc inline margins the audit

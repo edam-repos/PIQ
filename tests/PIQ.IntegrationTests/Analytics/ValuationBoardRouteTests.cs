@@ -78,6 +78,23 @@ public sealed class ValuationBoardRouteTests : IClassFixture<PiqWebApplicationFa
             Assert.Null(row.Absence);
             Assert.Null(row.Review);
 
+            // WAVE-4.12 (WI-0264): the same assessment exports the same six sections, byte for byte.
+            var export = await analyst.GetAsync($"/api/opportunities/{opportunityId}/valuation/export");
+            var csv = await export.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+            Assert.Equal("text/csv", export.Content.Headers.ContentType?.MediaType);
+            Assert.StartsWith("Section,Item,Value,Unit,Source,AsOf", csv, StringComparison.Ordinal);
+
+            foreach (var section in new[] { "Summary", "Inputs", "Peers", "Scenarios", "Calculations", "Sources" })
+            {
+                Assert.Contains(section + ",", csv, StringComparison.Ordinal);
+            }
+
+            Assert.Equal(
+                csv,
+                await analyst.GetStringAsync($"/api/opportunities/{opportunityId}/valuation/export"));
+
             // A ticker the board holds no assessment for carries its absence, not a zero.
             var unvalued = CanonicalSeed.NewSymbol();
 
@@ -92,6 +109,13 @@ public sealed class ValuationBoardRouteTests : IClassFixture<PiqWebApplicationFa
                 Assert.False(absentRow.WeightedValue.IsPresent);
                 Assert.Contains("No assessment is recorded", absentRow.Absence!, StringComparison.Ordinal);
                 Assert.False(absentRow.MaximumEntry.IsPresent);
+
+                // An assessment is what a workbook is built from: without one the export refuses and names the absence.
+                var refused = await analyst.GetAsync($"/api/opportunities/{unvaluedId}/valuation/export");
+                var refusal = await refused.Content.ReadAsStringAsync();
+
+                Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+                Assert.Contains("No assessment is recorded", refusal, StringComparison.Ordinal);
             }
             finally
             {

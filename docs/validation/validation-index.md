@@ -4928,3 +4928,46 @@ condition, the projections' band, the structural boundary).
 * **The peer median is the cohort read's P/E**, not a per-metric median; the other measures stay in the cohort read.
 * **The strip is the composites' range**, not a price axis: it places bear/bull/weighted on one rail so a reader sees the spread.
 * **The tiers come from the latest recorded plan**; a ticker with no plan shows none, and the page says so.
+
+## WAVE-4.12 · Work Item `WI-0264` (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.12`. *Tier*: **`P3` export** — no package, no migration. *Path taken*: **CSV**, the one `D12` accepts,
+so the runtime gained no spreadsheet dependency.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The six sections exist and every value is the platform's | `ValuationWorkbookService` builds Summary, Inputs, Peers, Scenarios, Calculations and Sources from the recorded assessment, the current set, the inputs read and the peers; the integration fact asserts every section is present in a `text/csv` answer for a recorded assessment |
+| Every numeric cell traces to a served value | Summary's weighted value, margin and maximum entry are the read's; the inputs carry their own value/absence, kind and as-of; the calculations carry each method's value and weight per scenario; the sources name the assessment, the set version, both fingerprints and the external figure |
+| The scenario block states the sums and refuses otherwise | the Scenarios section carries `Method weights sum` and `Probabilities sum` rows; a set that does not sum to 1 is **refused with both sums named** (409), as the sample workbook's Review row does |
+| Two exports are byte-identical | the writer uses invariant formatting, a fixed section order and RFC 4180 quoting; the unit fact writes the same rows twice and compares, and the integration fact fetches the export twice and compares |
+| No package | the route serves `text/csv` from the application's own strings; the publish gained nothing |
+| Gates | Release **0/0**; unit **1087 → 1090** (3 CSV facts); integration **248** (the board suite extended with the export facts: `text/csv`, six sections, byte-identical, 409 without an assessment); render **admin 24/175** and **analyst 22/124** (not re-run: no page changed); smoke **14**; image **`piq/webapi:3.4.1`** (id `sha256:f2dd8c5e…`, **159 162 065 B**); **no migration** (16 / 55) |
+
+### Limits
+
+* **One CSV, six sections in one sheet.** The reader filters on the `Section` column; six separate files would be a packaging
+  decision, and `D12` has not approved one.
+* **No client download control.** The route is the export; a browser button that saves the file is a surface item the wave did
+  not need, and the page could not carry the bearer token in a plain link.
+* **The cup-and-handle geometry is not in the workbook.** It is not a valuation input; the Sources section says so.
+
+## WAVE-4.14 · Work Items `WI-0269`, `WI-0280` (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.14`. *Tier*: **`P3` styling** — no package, no new component, no migration.
+
+| Claim | Evidence |
+| :--- | :--- |
+| One rule, applied to every audited cluster | `.piq-actions` is defined once, with `gap: var(--piq-control-gap)` and `margin-block: var(--piq-block-rhythm)`; `.piq-sample-row`, `.piq-detail-tags`/`.piq-detail-facts` and the settings dialog's `.piq-theme-choice`/`.piq-trace-choice` now take the token instead of their own decimals (0.6rem and 0.5rem) |
+| The gap is measured, not eyeballed | the render gate reads the cluster's computed `gap` and asserts **8px** — 0.5rem at the root size — on the dashboard; the detail page's action cluster asserts **8px** too |
+| The separation between two controls is measured | the gate finds a cluster with at least two visible children and asserts the horizontal space between the first two is **8px** |
+| The cluster is separated from the text above it | the gate asserts the cluster's `marginBlockStart` is **16px** — 1rem at the root size |
+| Both identities | **admin 24 routes / 179 assertions** and **analyst 22 / 128**, both exit 0 |
+| Gates | Release **0/0**; unit **1090** (the CSS change adds no test); integration **248**; smoke **14**; image **`piq/webapi:3.4.3`** (id `sha256:dd4da9e7…`, **159 162 061 B**); **no migration** (16 / 55) |
+
+### Limits
+
+* **The tokens are asserted at the root font size** (0.5rem = 8px, 1rem = 16px). A reader who changes the browser's base font size
+  changes the pixels; the tokens, not the pixels, are the rule.
+* **The audited clusters are the ones the audit named**; a new control row must take `.piq-actions` or the token, and the
+  render gate only measures the clusters it visits.
+* **No inline margins were found** by the audit and none were introduced; a future inline `style` would escape this measurement.

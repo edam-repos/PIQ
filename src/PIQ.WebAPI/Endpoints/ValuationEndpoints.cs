@@ -247,6 +247,39 @@ public static class ValuationEndpoints
                 "a number or the named absence that stands in its place; the board computes nothing the platform did not serve " +
                 "except the two derived cells the workbook itself states. Requires the Opportunity.Read capability.");
 
+        // WAVE-4.12 (WI-0264): the recorded assessment as the sample workbook's six sections, exported as CSV — the path the
+        // decision accepts, so the runtime gains no spreadsheet dependency. Opportunity.Read; no provider, no write.
+        valuation.MapGet("/export", async (
+                Guid opportunityId,
+                IValuationWorkbookService service,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service.BuildAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+                return result.StatusCode switch
+                {
+                    201 => Results.File(
+                        System.Text.Encoding.UTF8.GetBytes(ValuationWorkbookCsv.Write(result.Workbook!)),
+                        "text/csv",
+                        result.Workbook!.FileName),
+                    404 => OpportunityNotFound(opportunityId),
+                    _ => Results.Problem(
+                        title: "The workbook was not exported",
+                        detail: result.Problem,
+                        statusCode: result.StatusCode),
+                };
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("ExportValuationWorkbook")
+            .WithSummary(
+                "Exports the recorded assessment as the sample workbook's six sections — summary, inputs, peers, scenarios, " +
+                "calculations and sources — as comma-separated text. Every value is the platform's: the summary carries the " +
+                "recorded weighted value, the authored margin and the maximum entry price; the inputs carry their provenance " +
+                "and as-of dates; the peers carry their sources and caveats; the scenarios carry the authored set and state " +
+                "the probability and weight sums, refusing when they do not hold; the calculations show each method's value " +
+                "and weight per scenario; and the sources name the assessment, the set version, both fingerprints and the " +
+                "external figure. The same assessment exports the same bytes. Requires the Opportunity.Read capability.");
+
         return app;
     }
 
