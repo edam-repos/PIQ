@@ -296,6 +296,20 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
                     statistics.Price, statistics.QuotedAt));
         }
 
+        foreach (var contract in outcome.OptionContracts)
+        {
+            // WAVE-5.2 (WI-0302): a listed contract is a canonical fact keyed by the provider's own contract identifier,
+            // effective at its expiry — the same contract re-delivered updates its quotes rather than appending a row.
+            Add(
+                nameof(OptionContract),
+                string.Create(CultureInfo.InvariantCulture, $"{symbol}|{contract.ContractId}"),
+                DateOnly.FromDateTime(contract.ExpirationDate),
+                contract,
+                string.Join('|', contract.ContractId, contract.OptionType, contract.Strike, contract.ExpirationDate,
+                    contract.Bid, contract.Ask, contract.LastPrice, contract.Volume, contract.OpenInterest,
+                    contract.ImpliedVolatility, contract.Delta, contract.Gamma, contract.Theta, contract.Vega, contract.Rho));
+        }
+
         foreach (var bar in outcome.TradeBars)
         {
             var date = DateOnly.FromDateTime(bar.TradingDate);
@@ -485,6 +499,38 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
                 }
 
                 CopyStatistics(statistics, existing);
+                return WriteOutcome.Updated;
+            }
+
+            case OptionContract contract:
+            {
+                var existing = await _db.OptionContracts
+                    .FirstOrDefaultAsync(
+                        candidate => EF.Property<Guid>(candidate, "OpportunityId") == opportunityId &&
+                                     candidate.ContractId == contract.ContractId,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (existing is null)
+                {
+                    opportunity.OptionContracts.Add(contract);
+                    return WriteOutcome.Inserted;
+                }
+
+                existing.OptionType = contract.OptionType;
+                existing.Strike = contract.Strike;
+                existing.ExpirationDate = contract.ExpirationDate;
+                existing.Bid = contract.Bid;
+                existing.Ask = contract.Ask;
+                existing.LastPrice = contract.LastPrice;
+                existing.Volume = contract.Volume;
+                existing.OpenInterest = contract.OpenInterest;
+                existing.ImpliedVolatility = contract.ImpliedVolatility;
+                existing.Delta = contract.Delta;
+                existing.Gamma = contract.Gamma;
+                existing.Theta = contract.Theta;
+                existing.Vega = contract.Vega;
+                existing.Rho = contract.Rho;
                 return WriteOutcome.Updated;
             }
 

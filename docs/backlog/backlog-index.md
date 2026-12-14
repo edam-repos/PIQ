@@ -6320,7 +6320,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0299` | `WI-0072` | Make ingestion consistent across the two stores | B | The first cross-store reconciliation | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0300` | `WI-0074` | Give provider payloads their own artifact category | B | A second archive consumer | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0301` | `WI-0082` | Ingest option chains and dividends | B | Attribution or contract quality over real quotes | **DONE** — `WAVE-5.2`, 2026-12-14 |
-| `WI-0302` | `WI-0138` | An ingestion path for `OptionContracts` | B | An exposure computed over a recorded chain | OPEN — `WAVE-5.2` |
+| `WI-0302` | `WI-0138` | An ingestion path for `OptionContracts` | B | An exposure computed over a recorded chain | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0303` | `WI-0103` | Record the correlation a matrix needs, on the platform's side of the wire | B | A correlation read that must be reproducible | OPEN — `WAVE-5.2` |
 | `WI-0304` | `WI-0084` | Decide the dispersion floor when the anchor is zero | B | A dispersion read over a zero anchor | OPEN — `WAVE-5.2` |
 | `WI-0305` | `WI-0092` | Run the turn loop as a hosted service | C | Any turn to actually run (`POST /api/agents/execute` is `501`) | OPEN — Stage 6 (`EPIC-504`) |
@@ -6381,7 +6381,7 @@ a Level-1 decision before it is built.
 | `WI-0299` | `P2` | Make ingestion consistent across the two stores | `DONE` |
 | `WI-0300` | `P2` | Give provider payloads their own artifact category | `DONE` |
 | `WI-0301` | `P2` | Ingest option chains and dividends | `DONE` |
-| `WI-0302` | `P2` | An ingestion path for `OptionContracts` | `PROPOSED` |
+| `WI-0302` | `P2` | An ingestion path for `OptionContracts` | `DONE` |
 | `WI-0303` | `P3` | Record the correlation a matrix needs, on the platform's side of the wire | `PROPOSED` |
 | `WI-0304` | `P3` | Decide the dispersion floor when the anchor is zero | `PROPOSED` |
 
@@ -6497,6 +6497,24 @@ a Level-1 decision before it is built.
   with every field (5.1 bid, 1200 volume, 8000 open interest, 0.25 implied volatility, expiry 2026-01-01); a chart dividend rides its
   session (0.24 on 2023-11-16, zero on the session before) — no live provider. Release **0/0**; unit **1103 → 1106**; integration
   **255** (unchanged — the write path is `WI-0302`); smoke **14**; image **`piq/webapi:3.4.8`**; no migration (17 / 55).
+
+### `WI-0302` — An ingestion path for `OptionContracts`
+
+* *Description*: `WI-0301` made a listed chain arrive through the connector contract; this item writes it through the **one
+  ingestion path**, so a contract is a canonical fact keyed by the provider's identifier and the exposure read computes over a
+  recorded chain instead of a fixture — re-delivering the same contract updates its quotes rather than appending a second row.
+* *Acceptance Criteria*: an option contract is a fact draft with the provider's contract identifier as its natural key and its expiry
+  as the effective date; the apply step upserts by (opportunity, contract id) and updates every field on a re-delivery; the exposure
+  read reports the recorded contracts and open interest; no second write path, no schema change.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `CanonicalIngestionService.BuildDrafts` emits `nameof(OptionContract)` drafts (`symbol|contractId`, effective at the
+  expiry, content over every field including the Greeks) and `ApplyAsync` upserts by the shadow `OpportunityId` + `ContractId`, updating
+  type, strike, expiry, bid/ask/last, volume, open interest, implied volatility and the five Greeks. **1 integration fact** over the real
+  store: a seeded chain ingested through `ICanonicalIngestionService` writes **2** contracts; `IOptionChainRepository` reads them (the
+  call at strike 200, expiry 2026-01-01, open interest **8000**); `IOptionExposureService` reports **2** contracts, **15000** total open
+  interest, **8000** calls / **7000** puts, and **0** delta exposure because the provider published no Greek — the read does not invent
+  one; a re-delivery with a new bid (**5.5**) updates the same two contracts (`CanonicalRowsUpdated >= 1`) and the chain still holds two
+  rows. Release **0/0**; unit **1106**; integration **255 → 256**; smoke **14**; image **`piq/webapi:3.4.9`**; no migration (17 / 55).
 
 ### Stage 6 (proposed, not decomposed) — the agent runtime (`EPIC-504`)
 

@@ -5106,3 +5106,24 @@ route, no package.
 * **Greeks are absent from this provider.** Yahoo does not publish them in this payload, so the contract's Greek columns stay at zero
   rather than being estimated — the platform does not price an option (`AGENTS.md` §2, `DEC-035`).
 * **One expiry per call.** A full ladder needs one request per expiry; the contract allows it, the wave does not schedule it.
+
+## WAVE-5.2 · Work Item `WI-0302` (validated 2026-12-14)
+
+*Session*: `Stage-5-Wave-5.2` (sixth increment). *Tier*: **`Standard`** — two cases in the one write path; no schema, no package, no
+route.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A contract is a canonical fact, not an appended row | `BuildDrafts` emits `OptionContract` drafts keyed `symbol|contractId`, effective at the expiry, fingerprinted over every field; `ApplyAsync` is the only writer |
+| A re-delivery updates rather than duplicates | the integration fact re-ingests with a new bid (**5.5**) and reads back two contracts (never three), with the new bid in place |
+| The exposure read computes over the recorded chain | after ingestion, `IOptionExposureService` reports **2** contracts and **15000** open interest (**8000** calls / **7000** puts) from the rows the ingestion wrote |
+| The read estimates nothing | the provider publishes no Greek, so the weighted delta is **0** — the platform does not price an option (`DEC-035`) |
+| The key is the provider's own | the unique `(OpportunityId, ContractId)` index does the deduplication; no second write path exists |
+| Gates | Release **0/0**; unit **1106** (unchanged — the proof is an end-to-end store fact); integration **255 → 256**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.9`** (id `sha256:f762504b…`, **159 198 482 B**); no migration (17 / 55) |
+
+### Limits
+
+* **The chain is a snapshot, not a history.** A contract's row is updated in place; a provider's changing quotes over time are not
+  kept as a series, and a contract that disappears from the chain is not removed.
+* **Greeks stay zero** until a provider publishes them; the exposure read weights what is recorded and says so.
+* **One request per expiry** remains the caller's job; the ingestion path accepts whatever chain it is handed.
