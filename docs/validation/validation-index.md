@@ -5215,3 +5215,22 @@ no schema, no package.
 * **The drawer shows no turn until one is recorded.** Nothing publishes a request yet (`WI-0327`), so on a fresh host the drawer shows
   the named absence rather than an example.
 * **The explanation is the model's text, rendered as received.** No summary, no rewrite, no number derived from it (`DEC-035`).
+
+## WAVE-6.1 · Work Item `WI-0307` (validated 2026-12-14)
+
+*Session*: `Stage-6-Wave-6.1` (third increment). *Tier*: **`Standard`** — a bound in the engine; no schema, no package, no route.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A role is bounded per interval | `AgentTurnBudget` (fixed per-role window, default **60 turns / 60 s**), registered from `PIQ:Agents:TurnBudget` and spent by the executor before the model is consulted |
+| A spent window refuses, and the refusal is recorded | the executor records **`Refused`** with the budget's detail (role, allowance, window) and consults no model; the fact asserts both rows in the sink and a null response |
+| The next window admits again | the fact spends the allowance at one instant, is refused one second before the boundary, and is admitted at the boundary |
+| Allowances are per role and only tighten | `AllowanceFor` takes a role allowance only when it is smaller than the default; another role keeps the default; the fact asserts both |
+| A misconfigured budget is refused at composition | `TurnBudget:WindowSeconds` or `:Turns` not positive throws when the options are read, not on the first turn |
+| Gates | Release **0/0**; unit **1112 → 1117** (5 facts); integration **259** unchanged; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.14`** (id `sha256:b9423e5c…`, **159 223 943 B**); no migration (17 / 55) |
+
+### Limits
+
+* **The counters are per process.** A restart resets a role's window; that is acceptable for a one-minute bound and is stated, not implied.
+* **A refusal is not a retry.** The request is refused, not queued: a producer that wants the turn must publish it again in the next window.
+* **The default is generous.** Sixty turns a minute per role bounds a runaway loop; it does not make a cost claim about a real model.

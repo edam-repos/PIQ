@@ -98,7 +98,8 @@ public sealed class AgentTurnLoopServiceTests
             sink,
             options,
             AgentRoleCatalog.Default,
-            TimeProvider.System);
+            TimeProvider.System,
+            new AgentTurnBudget(60, 60, null, TimeProvider.System));
         var pump = new AgentBusTurnPump(bus, executor);
 
         var loop = new AgentTurnLoopService(

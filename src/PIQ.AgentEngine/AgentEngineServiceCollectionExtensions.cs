@@ -65,6 +65,12 @@ public static class AgentEngineServiceCollectionExtensions
                 provider.GetRequiredService<IAgentChannelRouter>(),
                 provider.GetRequiredService<AgentMessageLedger>()));
 
+        services.TryAddSingleton(provider =>
+            new AgentTurnBudget(
+                provider.GetRequiredService<AgentOptions>().TurnBudgetWindowSeconds,
+                provider.GetRequiredService<AgentOptions>().TurnBudgetTurns,
+                provider.GetRequiredService<AgentOptions>().RoleTurnBudgets,
+                provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<AgentTurnExecutor>();
         services.TryAddSingleton<AgentTurnDispatcher>();
         services.TryAddSingleton<AgentBusTurnPump>();
@@ -133,6 +139,36 @@ public static class AgentEngineServiceCollectionExtensions
                 $"{AgentOptions.SectionName}:CollaborationTimeoutSeconds must not be negative: 0 means only the caller's token bounds a negotiation round.");
         }
 
+        // WAVE-6.1 (WI-0307): the per-role turn budget. A window or allowance that is not positive is refused here rather
+        // than producing a budget that admits nothing or everything.
+        var windowSeconds = section.GetValue("TurnBudget:WindowSeconds", defaults.TurnBudgetWindowSeconds);
+        var budgetTurns = section.GetValue("TurnBudget:Turns", defaults.TurnBudgetTurns);
+        if (windowSeconds <= 0)
+        {
+            throw new InvalidOperationException($"{AgentOptions.SectionName}:TurnBudget:WindowSeconds must be positive: a window of zero would reset the budget on every turn.");
+        }
+
+        if (budgetTurns <= 0)
+        {
+            throw new InvalidOperationException($"{AgentOptions.SectionName}:TurnBudget:Turns must be positive: an allowance of zero would refuse every turn without saying why.");
+        }
+
+        var roleBudgets = new Dictionary<PiqAgentRole, int>();
+        foreach (var child in section.GetSection("TurnBudget:Roles").GetChildren())
+        {
+            if (!Enum.TryParse<PiqAgentRole>(child.Key, ignoreCase: true, out var budgetRole))
+            {
+                throw new InvalidOperationException($"{AgentOptions.SectionName}:TurnBudget:Roles:{child.Key} does not name an agent role.");
+            }
+
+            if (!int.TryParse(child.Value, out var parsedAllowance) || parsedAllowance <= 0)
+            {
+                throw new InvalidOperationException($"{AgentOptions.SectionName}:TurnBudget:Roles:{child.Key} must be a positive integer.");
+            }
+
+            roleBudgets[budgetRole] = parsedAllowance;
+        }
+
         var ceiling = section.GetValue("TemperatureCeiling", defaults.TemperatureCeiling);
         EnsureNotNegative(ceiling, $"{AgentOptions.SectionName}:TemperatureCeiling");
 
@@ -163,6 +199,9 @@ public static class AgentEngineServiceCollectionExtensions
         {
             Enabled = section.GetValue("Enabled", defaults.Enabled),
             TurnLoopEnabled = section.GetValue("TurnLoop", defaults.TurnLoopEnabled),
+            TurnBudgetWindowSeconds = windowSeconds,
+            TurnBudgetTurns = budgetTurns,
+            RoleTurnBudgets = roleBudgets,
             ModelClientId = section["ModelClient"] ?? defaults.ModelClientId,
             ChannelCapacity = capacity,
             TurnTimeoutSeconds = timeoutSeconds,

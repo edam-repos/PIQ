@@ -34,6 +34,7 @@ public sealed class AgentTurnExecutor
     private readonly AgentOptions _options;
     private readonly IAgentRoleCatalog _roles;
     private readonly TimeProvider _timeProvider;
+    private readonly AgentTurnBudget _budget;
 
     /// <summary>Creates the executor.</summary>
     /// <param name="modelClient">The provider-agnostic seam a turn is answered through.</param>
@@ -46,7 +47,8 @@ public sealed class AgentTurnExecutor
         IAgentTurnAuditSink auditSink,
         AgentOptions options,
         IAgentRoleCatalog roles,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        AgentTurnBudget? budget = null)
     {
         ArgumentNullException.ThrowIfNull(modelClient);
         ArgumentNullException.ThrowIfNull(auditSink);
@@ -59,6 +61,14 @@ public sealed class AgentTurnExecutor
         _options = options;
         _roles = roles;
         _timeProvider = timeProvider;
+
+        // A caller that does not configure a budget gets the platform default: the host registers a configured one, and a test
+        // that omits it is not silently unbounded.
+        _budget = budget ?? new AgentTurnBudget(
+            AgentTurnBudget.DefaultWindowSeconds,
+            AgentTurnBudget.DefaultTurnsPerWindow,
+            null,
+            timeProvider);
     }
 
     /// <summary>Runs the turn the envelope asks for.</summary>
@@ -91,6 +101,22 @@ public sealed class AgentTurnExecutor
                     startedTimestamp,
                     AgentTurnOutcome.Refused,
                     $"{AgentOptions.SectionName}:Enabled is false, so the turn was refused before any model was consulted.",
+                    modelId: _options.ModelClientId,
+                    responseFingerprint: string.Empty)
+                .ConfigureAwait(false);
+        }
+
+        // WAVE-6.1 (WI-0307): the per-role budget is spent before a model is consulted, and a spent window is recorded as a
+        // refusal rather than queued silently.
+        if (!_budget.TryAcquire(request.Recipient, startedAt))
+        {
+            return await RecordAsync(
+                    request,
+                    modelRequest: null,
+                    startedAt,
+                    startedTimestamp,
+                    AgentTurnOutcome.Refused,
+                    _budget.RefusalDetail(request.Recipient),
                     modelId: _options.ModelClientId,
                     responseFingerprint: string.Empty)
                 .ConfigureAwait(false);

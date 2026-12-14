@@ -1,4 +1,5 @@
 using PIQ.AgentEngine.Model;
+using PIQ.AgentEngine.Runtime;
 using PIQ.Domain.Security;
 
 namespace PIQ.AgentEngine;
@@ -61,6 +62,16 @@ public sealed class AgentOptions
 
     /// <summary>Temperature ceiling applied to every role that does not name a stricter one.</summary>
     public decimal TemperatureCeiling { get; init; } = DefaultTemperatureCeiling;
+
+    /// <summary>Window, in seconds, the per-role turn budget is measured over (<c>WI-0307</c>).</summary>
+    public int TurnBudgetWindowSeconds { get; init; } = AgentTurnBudget.DefaultWindowSeconds;
+
+    /// <summary>Turns a role may run per budget window, before a role tightens it.</summary>
+    public int TurnBudgetTurns { get; init; } = AgentTurnBudget.DefaultTurnsPerWindow;
+
+    /// <summary>Per-role allowances that tighten the default, from <c>PIQ:Agents:TurnBudget:Roles:&lt;Role&gt;</c>.</summary>
+    public IReadOnlyDictionary<PiqAgentRole, int> RoleTurnBudgets { get; init; } =
+        new Dictionary<PiqAgentRole, int>();
 
     /// <summary>Per-role ceilings, from <c>PIQ:Agents:TemperatureCeilings:&lt;Role&gt;</c>.</summary>
     public IReadOnlyDictionary<PiqAgentRole, decimal> RoleTemperatureCeilings { get; init; } =

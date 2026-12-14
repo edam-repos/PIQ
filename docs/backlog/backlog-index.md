@@ -6581,7 +6581,7 @@ discovered `WI-0327` follow.
 | :--- | :--- | :--- | :--- |
 | `WI-0305` | `P1` | Run the turn loop as a hosted service | `DONE` |
 | `WI-0306` | `P2` | Give the agent drawer a recorded explanation to read | `DONE` |
-| `WI-0307` | `P2` | Bound how many agent turns a role may run per interval | `PROPOSED` |
+| `WI-0307` | `P2` | Bound how many agent turns a role may run per interval | `DONE` |
 | `WI-0308` | `P3` | Reconcile agent capabilities with the read-only tool surface | `PROPOSED` |
 | `WI-0327` | `P2` | The execute route publishes a request and awaits its answer (discovered) | `PROPOSED` |
 
@@ -6605,6 +6605,24 @@ discovered `WI-0327` follow.
   can enable the engine without the loop competing for the broker's queues (the RabbitMQ facts now pass). Release **0/0**; unit
   **1111 → 1112**; integration **257 → 259**; render **admin 24/179**, **analyst 22/128**; smoke **14**; image
   **`piq/webapi:3.4.13`**; no migration (17 / 55).
+
+### `WI-0307` — Bound how many agent turns a role may run per interval
+
+* *Description*: the hosted loop drained every role at whatever pace the bus delivered. This item bounds a role's turns per interval —
+  a fixed window, default **60 turns per 60 seconds**, with per-role allowances that may only tighten it — and refuses a turn whose
+  window is spent, recording the refusal with a detail that names the allowance and the window rather than queueing silently.
+* *Acceptance Criteria*: a role may spend its allowance and is then refused; the next window admits it again; windows are per-role; a
+  role allowance tightens the default and cannot raise it; a window or allowance of zero is refused at configuration time; the refusal is
+  recorded as a `Refused` turn with its detail; no package, no schema, no route.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `AgentTurnBudget` (`src/PIQ.AgentEngine/Runtime/AgentTurnBudget.cs`) — fixed per-role window, thread-safe, `AllowanceFor`
+  tightening-only, `RefusalDetail` naming role/allowance/window; `AgentOptions.TurnBudgetWindowSeconds` / `TurnBudgetTurns` /
+  `RoleTurnBudgets` parsed from `PIQ:Agents:TurnBudget`, with a non-positive window or allowance refused at composition; the executor
+  spends the budget after the enabled gate and before the model, recording a **`Refused`** turn with the budget's detail. **5 unit
+  facts**: spend-then-refuse (with the detail naming *2 turn(s) per 60 second(s)*); the next window admits; windows are per role; a role
+  allowance tightens the default and a zero window/allowance throws; and a spent budget refuses the second turn with its detail while
+  the sink holds both rows. Release **0/0**; unit **1112 → 1117**; integration **259**; render **admin 24/179**, **analyst 22/128** (no
+  page changed); smoke **14**; image **`piq/webapi:3.4.14`**; no migration (17 / 55).
 
 ### `WI-0327` — The execute route publishes a request and awaits its answer
 

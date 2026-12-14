@@ -4742,3 +4742,34 @@ host decides when a role runs — which is what `WI-0122` said a host would.
 **Consequences.** `AgentTurnLoopService` + its registration; the `501` detail names `WI-0327`; three unit facts (role coverage, the idle
 path, and an enabled loop running a turn end-to-end through the deterministic stub); the hosted container logs the loop draining eight
 roles. No route behaviour changed for a caller.
+
+
+### DEC-193 — The turn budget is a fixed per-role window, and a spent window refuses rather than queues
+
+*Date*: 2026-12-14 (`Stage-6-Wave-6.1`, `WI-0307`) · *Status*: Accepted
+
+**Context.** The hosted loop drains every role's inbox at whatever pace the bus delivers. The programme close left the per-role budget
+to this stage, and a burst of published requests could otherwise run hundreds of turns with no bound.
+
+**Decision.**
+
+1. **A fixed window per role**, default **60 turns per 60 seconds** (`PIQ:Agents:TurnBudget:WindowSeconds` / `:Turns`), with per-role
+   allowances that may only tighten it (`:Roles:<Role>`). The window is the one that contains the turn's start instant, so the bound is
+   a count rather than a rate: simple to explain and to test.
+2. **A spent window refuses the turn, and the refusal is recorded.** The executor records `Refused` with a detail naming the role, its
+   allowance and the window; the request is not queued and no model is consulted. A refusal a reader can see is better than a queue that
+   grows silently.
+3. **The budget is spent before the model is consulted** and after the engine-enabled gate, so a disabled engine records its own reason
+   and an enabled one at its limit records the budget's.
+4. **No per-window persistence.** The counters live in the process; a restart resets them. That is acceptable for a bound over one
+   minute, and it is stated rather than implied.
+5. **No package, no schema, no route.** The budget is a class in the engine, registered from the same options the rest of the engine
+   reads.
+
+**Rationale.** A bound on a burst is a policy a host must state, not a smoothing algorithm a queue should perform: the platform refuses
+what it will not run and says so, which is the same posture it takes with every other limit. Per-role windows keep one noisy role from
+consuming another's allowance, and tightening-only overrides match the temperature ceilings' rule.
+
+**Consequences.** `AgentTurnBudget` (`src/PIQ.AgentEngine/Runtime/AgentTurnBudget.cs`), its registration and options parsing, the
+executor's refusal path, and five unit facts (spend then refuse, the next window admits, windows are per role, a role allowance
+tightens, a spent budget refuses with its detail and records it).
