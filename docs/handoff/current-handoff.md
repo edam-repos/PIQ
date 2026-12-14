@@ -8,15 +8,15 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-4-Wave-4.4..4.4-Refinement` |
-| **Wave range covered** | `WAVE-4.4` — **closed**: the wave that turns the analyst's authored parameters into arithmetic. Its split (declared before it opened) was taken at `WI-0246`: the discounted cash flow closed in `Stage-4-Wave-4.4..4.4`, and this session delivered the multiples, the dividend discount and the asset floor |
-| **Work-item range** | `WI-0246`, `WI-0247` (delivered). **Next**: `WI-0248` in a **new session** — `Session: Stage-4-Wave-4.5` (the spectrum and the recorded assessment, **`Significant`**: a table and migration **14**); seed `docs/handoff/Wave-4-5-Kickoff.md` |
-| **Wave status** | **`DONE`** — all four methods are pure calculators over one input record and a cohort argument: DCF with its measured nine-cell grid, the three multiples at the cohort's median with the enterprise value crossing to equity by the named bridge, the Gordon dividend value and the liquidation floor. Release **0/0** · unit **973 → 990** · integration **225 → 229** · render **admin 21/147** · smoke **14** · seam **7** · image **`piq/webapi:3.3.92`** · no migration |
+| **Session** | `Session: Stage-4-Wave-4.5` |
+| **Wave range covered** | `WAVE-4.5` — **closed**: the wave that turns four calculator answers into one recorded number, and the row that keeps it reproducible |
+| **Work-item range** | `WI-0248`, `WI-0249` (delivered; plus `WI-0289`, the gate repair the wave found). **Next**: `WI-0250` in a **new session** — `Session: Stage-4-Wave-4.6` (the buy arithmetic and the staged plan, **`Significant`**: a table and migration **15**); seed `docs/handoff/Wave-4-6-Kickoff.md` |
+| **Wave status** | **`DONE`** — the spectrum is one pure calculator over the four methods: the composite `Σ wₘ vₘ / Σ wₘ` over the methods that produced a value with its count and weighted share, the probability-weighted value with its mass, the weighted standard deviation, the range, the base-case disagreement, and the floor at weight **0** outside the arithmetic. The immutable `ValuationAssessment` row names the set **id and version** and the evidence fingerprint. Release **0/0** · unit **990 → 1011** · integration **229 → 234** · render **admin 21/147** · smoke **14** · seam **7** · image **`piq/webapi:3.3.93`** · migration **14** on both stores |
 | **Last updated** | 2026-12-14 |
-| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/architecture/PIQ-08-UI-Styling-Standard.md` — **before touching a form, panel or window**; (3) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.4`); (4) `docs/handoff/handoff-history.md` — one row per session, newest last; (5) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-183` is current); (6) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.4-Refinement` is the newest); (7) the newest records `docs/handoff/Wave-4-4.md` (the wave closure) and `docs/handoff/Wave-4-5-Kickoff.md` (the next session's seed); (8) the code: `src/PIQ.Domain/Analytics/` (the four calculators and their inputs), `src/PIQ.Application/Analytics/` (the assembler and the cohort builder), `src/PIQ.WebAPI/Endpoints/`; (9) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100. **Current numbers:** Release **0/0** · unit **990** · integration **229** · render **admin 21/147**, `analyst` 19/104 (not re-run: no page changed) · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.92` · **94 of 103 waves `DONE`**, **212 of 276 work items `DONE`** (3 `IN PROGRESS`; counted from the `*Status*:` lines), `Stage 4` **13 of 22** waves |
-| **Completed in this session** | **The multiples, the dividend discount and the floor** (`WI-0246`, `WI-0247`, `DEC-183`): `PeerMultiplesCalculator` applies the cohort's median **per measure** (P/E, P/S, EV/EBITDA) with the analyst's authored multiple served beside the P/E median and its deviation — never applied — and an **absence** naming the measure where no median exists; the enterprise value crosses to equity by the named `total debt − cash` bridge; the cohort read now derives an **EV/EBITDA per tracked peer** and its median and `EV/EBITDA` became an authored metric; `DividendDiscountCalculator` (Gordon growth, a **non-payer an absence**, `r ≤ g_div` named) and `AssetFloorCalculator` (`(assets − liabilities − preferred − intangibles) / shares`, labelled **Liquidation floor**). Live: cohort medians **4.75 / 2.375 / 4.4643** → **237.5 / 285 / 252.501** per share; dividend value **29.4286**; floor **150**. Unit **973 → 990**, integration **225 → 229**, image `piq/webapi:3.3.92` |
-| **Next work item** | **`WI-0248`** — the spectrum and the probability-weighted composite, entry of `WAVE-4.5` (`Significant`: a table and migration **14**). Day-one decisions (`DEC-184`): the composite's weighting over assessable methods, the dispersion and agreement definitions, the evidence fingerprint, and that the floor stays out of the weighted mean |
-| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3`, `WAVE-4.4` and the presentation waves `4.13`, `4.15`, `4.16`, `4.16-Refinement`, `4.17`, `4.18`, `4.18-Refinement`, `4.19` are `DONE`. `WAVE-4.5` (the spectrum and the recorded assessment) is next. Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md` and `docs/architecture/PIQ-08-UI-Styling-Standard.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
+| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/architecture/PIQ-08-UI-Styling-Standard.md` — **before touching a form, panel or window**; (3) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.5`); (4) `docs/handoff/handoff-history.md` — one row per session, newest last; (5) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-184` is current); (6) `docs/validation/validation-index.md` — one section per wave, with the commands and numbers (`WAVE-4.5` is the newest); (7) the newest records `docs/handoff/Wave-4-5.md` (the wave closure) and `docs/handoff/Wave-4-6-Kickoff.md` (the next session's seed); (8) the code: `src/PIQ.Domain/Analytics/ValuationSpectrum.cs` (the combination) beside the four calculators, `src/PIQ.Application/Analytics/ValuationAssessmentService.cs`, `src/PIQ.WebAPI/Endpoints/ValuationEndpoints.cs`; (9) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100. **Current numbers:** Release **0/0** · unit **1011** · integration **234** · render **admin 21/147**, `analyst` 19/104 (not re-run: no page changed) · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.93` · **95 of 103 waves `DONE`**, **215 of 278 `*Status*:` lines `DONE`** (3 `IN PROGRESS`, 60 `PROPOSED`), `Stage 4` **14 of 22** waves |
+| **Completed in this session** | **The spectrum and its recorded row** (`WI-0248`, `WI-0249`, `DEC-184`): `ValuationSpectrumCalculator` composes the four methods per scenario — a weighted mean over the methods that produced a value **and** carry a weight, carrying the **count** and the **weighted share**; the multiples enter **once** at P/E → P/S → EV/EBITDA and are never averaged together; the weighted value renormalises openly when a scenario is absent; the dispersion is the **weighted** standard deviation about it; the disagreement is the base case's method spread as an amount and a percentage; the floor is carried at weight **0**; a weight or probability set that does not sum to one is refused **before any arithmetic**; the fingerprint covers the set, the aggregates and the cohort but **not** the last close. `ValuationAssessment` + migration **14** holds one immutable row naming the set **id and version**, with the per-method detail as JSON; `POST …/valuation/assessment` (`Analytics.Execute`) verifies the set is still current (409 asking for a re-run) and writes no score and no expectation; `GET …/valuation` (`Opportunity.Read`) serves the latest or the named absence. Live: base composite **491.7153** (0.4 × 900 + 0.4 × 316.5382 + 0.2 × 25.50), floor **200**. Unit **990 → 1011**, integration **229 → 234**, image `piq/webapi:3.3.93` |
+| **Next work item** | **`WI-0250`** — the margin of safety and the maximum price, entry of `WAVE-4.6` (`Significant`: a table and migration **15**). Day-one decisions (`DEC-185`, to be written): whether the maximum price is per scenario or one headline, where the distance stops being arithmetic, the plan's two shapes, and whether the ladder's prices are discounts off the weighted value |
+| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`, `WAVE-4.2`, `WAVE-4.3`, `WAVE-4.4`, `WAVE-4.5` and the presentation waves `4.13`, `4.15`, `4.16`, `4.16-Refinement`, `4.17`, `4.18`, `4.18-Refinement`, `4.19` are `DONE`. `WAVE-4.6` (the buy arithmetic and the plan) is next. Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md` and `docs/architecture/PIQ-08-UI-Styling-Standard.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
 
 ---
 
@@ -83,9 +83,13 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0206` | A tracked ticker's statements, bars and snapshot can be refreshed on request | `DONE` | `DEC-151`: `OpportunityRefreshService` + `POST /api/opportunities/{id}/refresh` under `Opportunity.Update`, `RefreshOpportunityAsync` and **Refresh this ticker** on the detail page gated on the capability, reporting per-source counts and refusals; **3 unit + 3 integration facts**; render **15 / 101** as `pm`, **14 / 78** as `analyst`; probe on MSFT **200** (`profile 1`, `bars 5`) with `WI-0207`/`WI-0208` logged; image `piq/webapi:3.3.28` |
 | `WI-0209` | The app names which data sources the host can use, and every connector reaches the router | `DONE` | `DEC-151`: `GET /api/connectors` (`Opportunity.Read`) + Settings **Data sources**; **every connector registered with `AddSingleton`** (`TryAdd` had hidden the SEC, FRED, Finnhub and RSS from the router); **1 registration + 3 unit + 2 integration facts**; render **15 / 104** as `pm` (SEC not configured, Yahoo configured), **14 / 81** as `analyst`; probe flips `SEC_USER_AGENT` on and off; image `piq/webapi:3.3.29` |
 
-Full evidence record: `docs/validation/validation-index.md` (`WAVE-3.20` section is the newest). Wave closure:
-`docs/handoff/Wave-3-20.md`. The client's earlier evidence stays under the sections each wave wrote; decisions
-`DEC-130` … `DEC-145` and `DEC-117` … `DEC-129` are in `docs/handoff/decisions-log.md`.
+| `WI-0248` | The spectrum and the probability-weighted composite | `DONE` | `ValuationSpectrumCalculator` (`src/PIQ.Domain/Analytics/ValuationSpectrum.cs`, `DEC-184`): the composite is `Σ wₘ vₘ / Σ wₘ` over the methods that produced a value **and** carry a weight, serving `MethodCount` **and** `WeightedShare`; the multiples enter **once** per scenario (P/E → P/S → EV/EBITDA, never averaged together); the weighted value is `Σ pₛ cₛ / Σ pₛ` with `ScenarioCount` and `ProbabilityMass`; dispersion is the **weighted** standard deviation about it; range is `[min, max]`; disagreement is `max − min` over the base case's methods as an amount and a percentage with its count; the floor is carried at weight **0** and outside the arithmetic; a weight or probability set that does not sum to one is **refused before any arithmetic**; the fingerprint covers the set, the aggregates and the cohort's medians but **not** the last close. **21 unit facts** (four methods → **125**, two → **150** at a share of 0.8, one → **300** at 0.4, dispersion **48.9898** where an unweighted deviation would be 50, disagreement **20/100 = 20%**, refusals naming **1.5** and **1.25**, the floor at **200** out, one fingerprint for two runs). No route, no table in this item |
+| `WI-0249` | The recorded assessment row and its read | `DONE` | `ValuationAssessment` + `ValuationAssessmentConfiguration` + **migration 14** (`20261214111835_WAVE45_ValuationAssessments`): one immutable row with the set **id and version**, the three composites, the weighted value, the count/mass, dispersion, range, disagreement and its count, the floor, `SpectrumJson` (every recorded method reading), the evidence fingerprint, the rationale, the author and the instant. The set is named, not joined (no second cascade path). `ValuationAssessmentService`: verifies the read set is still current (**409** asking for a re-run), **409** with the reason when no set is recorded, **400** on a blank rationale; writes no score, no expectation, no thesis state. Routes `POST …/valuation/assessment` (`Analytics.Execute`) and `GET …/valuation` (`Opportunity.Read`). **5 integration facts** on the real store: base **491.7153** (0.4 × 900 + 0.4 × 316.5382 + 0.2 × 25.50), floor **200**, a second run as a **second row** with the same fingerprint, 409/400/404/401, and the score and expectation count unchanged |
+| `WI-0289` | The refresh-budget facts read a probe day (discovered by this wave's gate) | `DONE` | `RefreshBudgetBasisTests` read the **real** day while asserting its own label appeared in a refusal that names only the **three largest** labels of that day; on a day whose shared store held three busier labels it failed for a reason the code never had (**233 passed, 1 failed**). Both facts now take a `ProbeTimeProvider` fixed at `2031-03-04T12:00Z`, seed at it and read its window: **2 passed** in isolation, **234 / 0** in the suite. No `src/` change |
+
+Full evidence record: `docs/validation/validation-index.md` (`WAVE-4.5` is the newest). Wave closure:
+`docs/handoff/Wave-4-5.md`. The client's earlier evidence stays under the sections each wave wrote; decisions
+`DEC-140` … `DEC-184` and `DEC-117` … `DEC-139` are in `docs/handoff/decisions-log.md`.
 
 ## 2. Verification Commands
 
@@ -102,14 +106,14 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false  
 # Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 773 passed / 0 failed → verified 2026-12-05
-pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 165 passed / 0 failed → verified 2026-11-29
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 1011 passed / 0 failed → verified 2026-12-14
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 234 passed / 0 failed → verified 2026-12-14
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
 pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 18 routes / 96 assertions, exit 0 (light, analyst)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 17 routes / 114 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 20 routes / 130 assertions, exit 0 (catalog, tables, collapse, timeline, fill and assess)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 21 routes / 147 assertions, exit 0 (catalog, groups, tables, collapse, timeline, fill and assess)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 107 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
@@ -132,7 +136,7 @@ pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, e
 
 ```powershell
 pwsh -File tools/Start-HostedGroup.ps1              # the whole check, in order: groups, schema, image, migrations, 9 claims
-pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.29; prints id, size, digest
+pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.93; prints id, size, digest
 docker compose -f compose.hosted.yaml up -d         # system-of-record (1435) + api (5100)
 # the schema is applied by an operator, never at startup:
 $env:PIQ_SQLSERVER_CONNECTION = 'Server=localhost,1435;Database=PIQ_SystemOfRecord;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=True;'
@@ -158,8 +162,8 @@ workbench asset comes from a CDN. Deep links are answered by the SPA fallback: `
 `/surfaces/{id}` **200**, `/thesis-map/{id}` **200**, `/opportunities/{id}` **200**, `/workbench/screening` **200**,
 `/workbench/memory` **200**, `/workbench/thesis/{id}` **200**, `/workbench/risk/{id}` **200**.
 
-Database (SQL Server, integrated security, `PIQ_SystemOfRecord` — **47 tables including Hangfire's 11, 9 applied
-migrations**; this wave added none):
+Database (SQL Server, integrated security, `PIQ_SystemOfRecord` — **54 tables and 14 applied migrations** on the
+development host and on the hosted group alike; neither carries a Hangfire table today, so the two counts agree):
 
 ```powershell
 dotnet ef migrations list   --project src/PIQ.Infrastructure --startup-project src/PIQ.WebAPI --context SqlServerDbContext
@@ -192,7 +196,7 @@ curl -s -X POST ... /api/analytics/moif/calibration?ids={id},{id}          # rec
 ```
 PIQ.slnx · global.json (SDK 11.0.100 / latestPatch, DEC-077) · Directory.Build.props (C# 13, nullable,
                           warnings-as-errors) · compose.yaml (postgres, catalog-mssql, rabbitmq) ·
-                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.29) · .env.example
+                          compose.hosted.yaml (system-of-record 1435, api 5100 — WAVE-3.3; image 3.3.93) · .env.example
 deploy/Dockerfile        the runtime image: aspnet:10.0, API at the root + client under wwwroot, non-root, 8080 (DEC-121, DEC-124)
 tools/Build-PiqImage.ps1 publish + build + digest          tools/Invoke-HostedSmokeTest.ps1  the four facts (DEC-122)
 src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
@@ -202,13 +206,15 @@ src/PIQ.Domain/          Models (28 canonical files) · Security · Connectors
                                      MovingAverageSeries, BacktestRuleSet, RecordedBacktest, BacktestEngine,
                                      CorrelationMatrix, SectorConcentration, OptionChainExposure, ModelTrainingSet,
                                      RidgeRegression, RiskModelEvaluation, AnalogueDiscovery, MoifWeightSet,
-                                     MoifCalibrationCalculator)
+                                     MoifCalibrationCalculator, ValuationInputs, ValuationAssumptionRules,
+                                     ValuationMethodInputs, DiscountedCashFlow, PeerMultiples, PeerMultiplesCalculator,
+                                     DividendDiscountAndAssetFloor, ValuationSpectrum)
 src/PIQ.Client.Shared/   package-free (DEC-132): 14 read methods + 2 lifecycle writes (onboard, archive/restore — DEC-144, DEC-146), the diagnostics sink (activities and the route field — DEC-147), the payload contracts, PiqTraceLevel, PiqChartGeometry, PiqChartPalette …
 src/PIQ.AgentEngine/     Model/ · Channels/ · Audit/ · Guardrails/ · Roles/ · Tools/ · Runtime/ ·
                          Bus/ (IAgentMessageBus, AgentBusOptions, AgentMessageLedger, InProcessAgentMessageBus,
                                AgentBusTurnPump) · Collaboration/ · AddPiqAgentEngine
 src/PIQ.Messaging.RabbitMq/  MassTransit 8.5.7 + MassTransit.RabbitMQ 8.5.7 (DEC-096)
-src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, the entity configurations, 13 migrations;
+src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, the entity configurations, 14 migrations;
                          Repositories/) · Search/ · Catalog/ · Configuration/ (DotEnvFile, EnvironmentPlaceholders,
                          SqlServerDbContextDesignTimeFactory) · Connectors/
 src/PIQ.Application/     AddPiqApplication · Opportunities/ (query, onboarding, archive/restore — DEC-146) · Financials/ · Thesis/ ·
@@ -222,17 +228,18 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
                          PiqTraceStorage, PiqTracePreference, PiqChartTheme) · wwwroot/js (theme, trace level, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     973 tests      tests/PIQ.IntegrationTests/ 225 tests
-docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07
+tests/PIQ.UnitTests/     1011 tests     tests/PIQ.IntegrationTests/ 234 tests
+docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07,
+                         PIQ-08 (the UI styling standard), PIQ-09 (the valuation design, §3.6 as built)
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
-docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave-3-27 ·
+docs/handoff/            Wave closures … Wave-4-3, Wave-4-4, Wave-4-5 ·
                          Wave-3-26-Kickoff.md (the next session's seed — the rest of the thesis document) ·
                          Wave-3-36-Kickoff.md (the seed after it — purge, unauthorized) ·
                          UI-Session-2-Kickoff.md (the broader UI track) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-179)
+                         decisions-log (DEC-001 … DEC-184)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)
@@ -450,8 +457,42 @@ docs/handoff/            Wave closures … Wave-3-24, Wave-3-25, Wave-3-26, Wave
   read serves them — with each reference's source, date and caveat verbatim — and answers the tracked medians as *not
   read* with the reason, rather than as an empty fact. Medians are **one per metric**: a P/FFO cohort is never averaged with
   a P/E one. An explicit `?peers=` still overrides, because a query value is a question, not a record.
+- **The spectrum is a weighted mean, and the count says how much of the view it used** (`WI-0248`, `WI-0249`, `DEC-184`).
+  `ValuationSpectrumCalculator` combines the four methods per scenario: `Σ wₘ vₘ / Σ wₘ` over the methods that produced a
+  value **and** carry a weight, with the **method count** and the **weighted share** beside it, so a two-method composite at
+  0.6 of the weights cannot read as the whole opinion. The multiples enter **once** per scenario — P/E, else P/S, else
+  EV/EBITDA, never averaged with one another — the weighted value is `Σ pₛ cₛ / Σ pₛ` with the probability mass it used, the
+  dispersion is the **weighted** standard deviation about it, and the disagreement is the base case's method spread as an
+  amount and a percentage with its count. The **liquidation floor is carried at weight zero and never enters the arithmetic**:
+  it is in the table, so the exclusion is visible where the reader is. A weight set or a probability set that does not sum to
+  one is **refused before any arithmetic** (`ValuationAssumptionRules.SumTolerance`, `0.0001`) because a set recorded before a
+  rule changed still exists. The result is one **immutable** `ValuationAssessment` row naming the assumption set's **id and
+  version** and the evidence fingerprint — which covers the set, the aggregates that entered and the cohort's medians, and
+  deliberately **not** the last close, since a new session is not new evidence for the arithmetic. `POST
+  …/valuation/assessment` (`Analytics.Execute`) recomputes and records a **new** row, refusing with 409 when no set is
+  recorded or when the set was superseded mid-computation; `GET …/valuation` (`Opportunity.Read`) serves the latest or the
+  named absence. It writes no score, no expectation, no thesis state and no recommendation.
 
 ## 5. Next Steps
+
+**`WAVE-4.5` recorded the spectrum** (`WI-0248`, `WI-0249`, `DEC-184`). `WAVE-4.4` left four calculators that each answer a
+question and cannot answer it together; this wave is the combination, and its acceptance test is **reproducibility** — PIQ 09
+§9.1 records that the document's own exemplar does not reconcile, so every fact is a hand-computed example instead of the
+exemplar's figures. The composite is a weighted mean over the methods that produced a value in that scenario, and it carries the
+**count** and the **weighted share** so a two-method composite at 0.6 of the weights cannot read as the whole opinion; the
+multiples enter **once** (P/E → P/S → EV/EBITDA) rather than being averaged with each other; the weighted value renormalises
+openly when a scenario is absent; the dispersion is the **weighted** standard deviation about it; the disagreement is the base
+case's method spread, as an amount and a percentage, with its count; and the **liquidation floor sits in the table at weight
+zero**, outside every mean. A weight or probability set that does not sum to one is refused **before any arithmetic**, because a
+set recorded before a rule changed still exists. The result is one immutable `ValuationAssessment` row naming the assumption
+set's **id and version** and an evidence fingerprint that covers the set, the aggregates and the cohort's medians — and not the
+last close, which enters no method's arithmetic. Live on the integration record the base case is **491.7153**
+(0.4 × 900 + 0.4 × 316.5382 + 0.2 × 25.50) and the floor **200**. Evidence: **21 unit + 5 integration facts**, unit
+**990 → 1011**, integration **229 → 234**, migration **14** on both stores (**54** tables), render **admin 21/147**, smoke
+**14 claims**, seam **7**, image `piq/webapi:3.3.93`. The gate also found `WI-0289`: the refresh-budget facts read the real day
+and asserted their own label appeared in a refusal that names only the three largest labels of that day — they now read a fixed
+probe day. **The wave is `DONE`**; `WAVE-4.6` (the buy arithmetic and the staged plan) is next, with a recorded weighted value to
+multiply.
 
 **`WAVE-4.18-Refinement` gave the controls one style** (`WI-0287`). The lead's report was exact: the inputs were
 "plain rectangles". `.piq-input`, the class every text field, search box and filter on the page carries, had **no CSS rule at
@@ -760,7 +801,9 @@ anything.
 | `Stage-3-Wave-3.27` | Data — a tracked ticker can be refreshed (`WI-0206`) | **`DONE`** — `DEC-151`; closure `docs/handoff/Wave-3-27.md`; API + page, image `piq/webapi:3.3.28` |
 | `Stage-4-Wave-4.3` | Valuations — the authored, versioned assumption set and the authored peer cohort (`WI-0243`, `WI-0244`, `WI-0261`) | **`DONE`** — `DEC-179`; closure `docs/handoff/Wave-4-3.md`; migration **13** on both stores, image `piq/webapi:3.3.86` |
 | `Stage-4-Wave-4.16-Refinement` | UI — the membership picker searches the store and shows each ticker's name (`WI-0285`) | **`DONE`** — `DEC-180`; record `docs/handoff/Wave-4-16-Refinement.md`; client + API, image `piq/webapi:3.3.87` |
-| `Stage-4-Wave-4.4..4.4` | Valuation — the discounted cash flow and its measured grid (`WI-0245`) | **`IN PROGRESS`** — `DEC-181`; wave continues at `WI-0246` in `docs/handoff/Wave-4-4-Refinement-Kickoff.md`; image `piq/webapi:3.3.88` |
+| `Stage-4-Wave-4.4..4.4` | Valuation — the discounted cash flow and its measured grid (`WI-0245`) | **`DONE`** — `DEC-181`; wave continued at `WI-0246`/`WI-0247` in the refinement session; image `piq/webapi:3.3.88` |
+| `Stage-4-Wave-4.4..4.4-Refinement` | Valuation — the multiples, the dividend discount and the floor (`WI-0246`, `WI-0247`) | **`DONE`** — `DEC-183`; closure `docs/handoff/Wave-4-4.md`; image `piq/webapi:3.3.92` |
+| `Stage-4-Wave-4.5` | Valuation — the spectrum and the recorded assessment (`WI-0248`, `WI-0249`, + `WI-0289`) | **`DONE`** — `DEC-184`; closure `docs/handoff/Wave-4-5.md`; seed `docs/handoff/Wave-4-6-Kickoff.md`; migration **14** on both stores, image `piq/webapi:3.3.93` |
 | `Stage-4-Wave-4.18` | UI — the group editor rebuilt: two tabs, a bounded picker, one Save (`WI-0286`) | **`DONE`** — `DEC-182`; record `docs/handoff/Wave-4-18.md`; client + one route, image `piq/webapi:3.3.89` |
 | next session (not defined) | purge a tracked ticker (`WI-0196`, `PROPOSED`) | **`DEFERRED`** — destructive, awaiting `DEC-153`; seed `docs/handoff/Wave-3-36-Kickoff.md` |
 
@@ -819,6 +862,22 @@ write path), `WI-0113` (a catalog read), `WI-0115` (the memory narrative), `WI-0
 
 ## 7. Discovered Items Logged, Not Executed
 
+**`WAVE-4.5` logged one item and delivered it: `WI-0289`.** The wave's first integration gate run came back **233 passed, 1
+failed** — `RefreshBudgetBasisTests.ARefusalNamesWhatConsumedTheDayAndLeavesTheHarnessOut`, which asserted that a refusal names
+**its own** billable label. The refusal names only the **three largest** labels of the day's window, and the test read the
+**real** day in the shared store; on 2026-12-14 that store held three labels with more runs than the test's two, so the
+assertion failed for a reason no code had. The failure is not new — any day whose store carries three busier labels would
+produce it, and this wave's own repeated suite runs are what surfaced it. Both facts now take a `ProbeTimeProvider` fixed at
+`2031-03-04T12:00Z`, seed their rows at it and read the window it defines: **2 passed** in isolation and **234 / 0** in the
+suite. No `src/` change; recorded as a delivered item rather than a note because a red gate blocks a wave's closure. The
+lesson joins `WAVE-4.18`'s: **a test that mutates or measures shared state must own its window or its fixture.**
+
+**`WAVE-4.4`'s entry item logged one question and this wave answered it.** The DCF recorded that a composite might one day face a
+**negative** method value (a multiples or floor value can be negative; a DCF's cannot, because a non-positive base is an
+absence). `DEC-184` settled it by not special-casing it: the composite is a mean over the methods that produced a value, and a
+negative value is a value — the arithmetic is the analyst's, and suppressing a method because its answer is inconvenient would be
+the platform choosing (`DEC-111`). The floor, which is where a negative value is most plausible, is outside the composite anyway.
+
 **`WAVE-4.18` logged no new work item**, and it repaired a defect of the gate's own making: the *"repeated groups"* the lead
 saw were two `Render <timestamp>` groups the render check created on **every** run to prove the membership round trip, with no
 delete route to remove them (a group can only be retired). They are now retired with a written reason, hidden behind the
@@ -876,6 +935,9 @@ them by theme, each with the trigger that would make it worth doing.
 Deferred, not scheduled: a real Entra ID tenant (`DEC-017`), the PIQ 07 §6 stock-price prediction request (`WI-0068`),
 the agent runtime (`DEC-046`), and the rest of the presentation stack (MudBlazor, Tailwind, bUnit — closed by
 `DEC-132`).
+
+
+
 
 
 

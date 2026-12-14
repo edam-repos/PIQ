@@ -1428,6 +1428,114 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.ToTable("UserNotifications", (string)null);
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationAssessment", b =>
+                {
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AssumptionSetFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("AssumptionSetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AssumptionSetVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<decimal?>("BaseComposite")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("BaseMethodCount")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("BearComposite")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("BullComposite")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset>("CalculatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal?>("Disagreement")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("DisagreementPercent")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("Dispersion")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("EvidenceFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal?>("FloorPerShare")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<bool>("IsAssessable")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("ProbabilityMass")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal?>("RangeHigh")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("RangeLow")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Rationale")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<int>("ScenarioCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SpectrumJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("WeightedValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("AssessmentId");
+
+                    b.HasIndex("AssumptionSetId")
+                        .HasDatabaseName("IX_ValuationAssessments_AssumptionSet");
+
+                    b.HasIndex("OpportunityId", "CalculatedAt")
+                        .HasDatabaseName("IX_ValuationAssessments_Opportunity_CalculatedAt");
+
+                    b.HasIndex("OpportunityId", "EvidenceFingerprint")
+                        .HasDatabaseName("IX_ValuationAssessments_Opportunity_Fingerprint");
+
+                    b.ToTable("ValuationAssessments", (string)null);
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.ValuationAssumptionSet", b =>
                 {
                     b.Property<Guid>("AssumptionSetId")
@@ -2316,6 +2424,15 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("PIQ.Domain.Models.UserNotification", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationAssessment", b =>
                 {
                     b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
                         .WithMany()

@@ -4289,3 +4289,77 @@ result a valuation.
 (`ValuationCohortModel.Ebitda`); a `PeerMultipleSet` builder over the cohort in `src/PIQ.Application/Analytics/`. Unit facts per
 measure and per absence, integration facts that compute on the recorded cohort. No migration, no route, no package.
 
+
+### DEC-184 — The spectrum is a weighted mean over the methods that produced a value, and the floor stays outside it
+
+*Date*: 2026-12-14 (`WAVE-4.5`, governing `WI-0248` and `WI-0249`) · *Status*: Accepted (executed by `WI-0248`; the four
+day-one questions the `WAVE-4.5` kickoff listed)
+
+**Context.** `DEC-181` made each of PIQ 09's four methods a pure calculator over one input record, and `DEC-183` settled the
+cohort the multiples are applied over and the bridge that turns an enterprise value into a share price. What is left is the
+combination the document's §4 asks for: a bear/base/bull spectrum, one probability-weighted value a reader takes away, and
+two measures of how far the methods disagree. The document's own exemplar cannot be the acceptance test — PIQ 09 §9.1 records
+that its composite row is internally consistent with itself and not with the four method rows above it — so the test is
+reproducibility: the same inputs must produce the same numbers, and every number must be traceable to the arithmetic that made
+it.
+
+**Decision.**
+
+1. **The composite is a weighted mean over the methods that produced a value in that scenario.** `composite_s = Σ wₘ vₘ / Σ wₘ`
+   over the methods whose weight is positive **and** whose value is not an absence. The weights are the set's authored
+   peer/DCF/DDM weights, never an equal weighting and never a weight the platform invents (`D7`, revised). The scenario carries
+   the **count** of methods it used **and** the **weighted share** it used (`Σ wₘ`), because a composite over 0.6 of the
+   weights is not the whole opinion and a count alone does not say so. A method with zero weight is served with its value and
+   contributes neither a numerator nor a count.
+2. **The multiples enter the composite once per scenario, at their first assessable price measure.** P/E when the record
+   supports it, otherwise P/S, otherwise EV/EBITDA — which has already crossed to equity through `DEC-183`'s named bridge. The
+   reading names the measure it used. The three measures are never averaged with each other: that would be a fourth multiple
+   nobody can look up, and it is the same argument that keeps the floor out.
+3. **The asset floor is not weighted and never enters the composite or the weighted value.** It travels beside the spectrum
+   with its own label, as `WAVE-4.4` recorded: averaging a liquidation floor with going-concern values is a fourth opinion
+   pretending to be a fourth measurement. Its weight is carried as zero in the same table, so the exclusion is visible in the
+   answer rather than only in the prose around it.
+4. **The weighted value is a weighted mean over the scenarios that produced a composite**: `Σ pₛ cₛ / Σ pₛ`, with the count and
+   the probability mass it used carried. With three assessable scenarios and probabilities summing to one this is exactly
+   `Σ pₛ cₛ`; when a scenario is absent, renormalising says what it did instead of returning a value a fifth too low.
+5. **Dispersion is the weighted standard deviation of the scenario composites about the weighted value**,
+   `σ = √(Σ pₛ (cₛ − w)² / Σ pₛ)`, rounded once at four decimals, with the count and the weights named. **The range**
+   (`min`/`max` of the scenario composites) is served beside it, because a standard deviation alone does not say whether the
+   bear or the bull is the outlier, and a spread without a definition is not a number.
+6. **Disagreement is `max(vₘ,base) − min(vₘ,base)` over the methods used in the base case**, served as an amount and as a
+   percentage of the base composite, with the count. A base case with one method disagrees with nobody: the amount is zero,
+   the count is one, and the percentage is zero rather than undefined.
+7. **A weight set or a probability set that does not sum to one is refused before any arithmetic.** `ValuationAssumptionRules`
+   refuses it at authoring time, but the calculator does not assume the validator ran: a set recorded before a rule changed
+   still exists, and a spectrum computed from it would be arithmetic over a malformed contract. The refusal names the sum it
+   measured.
+8. **The evidence fingerprint covers exactly the inputs the arithmetic read**: the assumption set's fingerprint and version,
+   the recorded aggregates that entered (revenue, net income, earnings per share, free cash flow, operating income,
+   depreciation and amortisation, dividends per share, shares outstanding, and the balance-sheet block with its as-of date),
+   and the cohort's medians with their measures and counts. **The last recorded close is not in it**: it enters no method's
+   arithmetic, and a fingerprint that changes every session for a reason no number moved is not evidence.
+9. **An assessment is re-recorded, never recomputed in place.** A row names `AssumptionSetId` **and** `Version`; a new set
+   version produces a new row and the earlier one stays readable for ever (the `DEC-179` posture). There is no update route
+   and no delete route, because a recorded value that can be rewritten is not reproducible.
+10. **The assessment moves no score and creates no expectation.** It writes one row of arithmetic over the analyst's own
+    numbers: no MOIF composite, no expectation record, no thesis state, no recommendation, no order (`DEC-111`, `DEC-173`).
+11. **A negative method value is a value.** No method is dropped from the composite because its answer is inconvenient: a
+    multiple applied to a loss-making period or a floor below net debt can legitimately be negative, and suppressing it would be
+    the platform substituting its judgement for the analyst's. What excludes a method is an **absence** (no value at all) or a
+    **zero weight** — never the sign of what it computed. The floor, where a negative figure is most plausible, is outside the
+    composite in any case.
+
+**Rationale.** Every point above is the same rule seen from a different side: a number is only worth recording if a reader can
+say what it was computed from and how much of the analyst's stated view it actually used. That is why the count and the weighted
+share travel, why the floor is visible but unweighted, why the fingerprint names the inputs and not the clock, and why a
+malformed contract is refused rather than averaged into something plausible. The two measures of spread are deliberately
+different questions: the dispersion asks how far the three scenarios are from the value a reader takes away, and the
+disagreement asks how far the methods are from each other **in the case the analyst expects** — the first is about the
+probabilities being authored, the second is the document's own "disagreement between methods" made checkable.
+
+**Consequences.** `ValuationSpectrumCalculator` and its records in `src/PIQ.Domain/Analytics/ValuationSpectrum.cs`; the
+`ValuationAssessment` row, its configuration and migration **14**; `ValuationAssessmentService` with
+`POST /api/opportunities/{id}/valuation/assessment` (`Analytics.Execute`) and `GET /api/opportunities/{id}/valuation`
+(`Opportunity.Read`); unit facts for the composition over four, two and one method, the hand-computed weighted value, the
+refusal of a non-unit sum, the dispersion, the range and the disagreement; integration facts that record on the real store and
+read the row back. No new capability (`D6`), no package, no client page — the surface is `WAVE-4.11`'s board.

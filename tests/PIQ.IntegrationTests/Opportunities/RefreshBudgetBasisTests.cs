@@ -17,13 +17,25 @@ namespace PIQ.IntegrationTests.Opportunities;
 /// consumed the day, because "89 are recorded" is not an actionable sentence.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The rows this suite writes are marked with a unique provider id and removed in <c>finally</c>. Only two billable rows
 /// exist at any instant, so a refresh running in parallel still finds the day under its limit.
+/// </para>
+/// <para>
+/// <b>The two facts are read on a probe day, not on today.</b> The shared store accumulates a whole day's billable runs from
+/// every suite on any day the suite is run more than once, and the refusal names only the three largest labels — so a test that
+/// asserted "my label is in the sentence" against the real day failed once three other labels had been counted more times
+/// (measured 2026-12-14, <c>WI-0289</c>). Both facts now take a fixed clock (<see cref="ProbeInstant"/>), seed their rows at it,
+/// and read the window it defines: the day holds exactly what the test put there, and the arithmetic is the same arithmetic.
+/// </para>
 /// </remarks>
 [Trait("Category", "Integration")]
 public sealed class RefreshBudgetBasisTests : IClassFixture<PiqWebApplicationFactory>
 {
     private const string Marker = "piq-budget-basis-test";
+
+    /// <summary>The instant both facts read the day's budget on: a fixed future day no other suite writes to.</summary>
+    private static readonly DateTimeOffset ProbeInstant = new(2031, 3, 4, 12, 0, 0, TimeSpan.Zero);
 
     private readonly PiqWebApplicationFactory _factory;
 
@@ -64,8 +76,6 @@ public sealed class RefreshBudgetBasisTests : IClassFixture<PiqWebApplicationFac
         var marker = $"{Marker}-{Guid.NewGuid():N}"[..28];
         var billable = $"refresh:{marker}";
 
-        // The day may already hold billable runs from the routes other suites exercised; the assertion is the delta this
-        // test adds, never an absolute the rest of the run could change.
         var before = await UsedTodayAsync();
 
         await SeedAsync(marker, harness: 5, billable: 2, billableJobId: billable);
@@ -90,8 +100,8 @@ public sealed class RefreshBudgetBasisTests : IClassFixture<PiqWebApplicationFac
     private async Task<long> UsedTodayAsync()
     {
         using var scope = _factory.Services.CreateScope();
-        var policy = scope.ServiceProvider.GetRequiredService<IRefreshPolicy>();
-        var decision = await policy.DecideAsync(1);
+        var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
+        var decision = await Policy(db).DecideAsync(1);
 
         return decision.Day.Used;
     }
@@ -101,6 +111,12 @@ public sealed class RefreshBudgetBasisTests : IClassFixture<PiqWebApplicationFac
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
 
+        return await Policy(db, callsPerDay).DecideAsync(calls);
+    }
+
+    /// <summary>The production policy over the shared store, reading the probe day rather than today.</summary>
+    private static RefreshPolicyService Policy(SqlServerDbContext db, int callsPerDay = 10)
+    {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -110,16 +126,17 @@ public sealed class RefreshBudgetBasisTests : IClassFixture<PiqWebApplicationFac
             })
             .Build();
 
-        var policy = new RefreshPolicyService(db, configuration, TimeProvider.System, NullLogger<RefreshPolicyService>.Instance);
-
-        return await policy.DecideAsync(calls);
+        return new RefreshPolicyService(
+            db,
+            configuration,
+            new ProbeTimeProvider(ProbeInstant),
+            NullLogger<RefreshPolicyService>.Instance);
     }
 
     private async Task SeedAsync(string marker, int harness, int billable, string billableJobId)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
-        var now = DateTimeOffset.UtcNow;
 
         for (var index = 0; index < harness + billable; index++)
         {
@@ -130,8 +147,8 @@ public sealed class RefreshBudgetBasisTests : IClassFixture<PiqWebApplicationFac
                 Dataset = "budget-basis",
                 Category = DataCategory.MarketData,
                 JobId = index < harness ? "integration-test" : billableJobId,
-                StartedAt = now,
-                CompletedAt = now,
+                StartedAt = ProbeInstant,
+                CompletedAt = ProbeInstant,
                 ItemCount = 0,
                 CanonicalRowsWritten = 0,
                 SearchDocumentsWritten = 0,
@@ -150,5 +167,12 @@ public sealed class RefreshBudgetBasisTests : IClassFixture<PiqWebApplicationFac
         await db.ConnectorIngestionRuns
             .Where(run => run.ProviderId == marker)
             .ExecuteDeleteAsync();
+    }
+
+    /// <summary>A clock fixed at one instant, so a day's window is what the test put there (<c>WI-0289</c>).</summary>
+    private sealed class ProbeTimeProvider(DateTimeOffset instant) : TimeProvider
+    {
+        /// <inheritdoc />
+        public override DateTimeOffset GetUtcNow() => instant;
     }
 }

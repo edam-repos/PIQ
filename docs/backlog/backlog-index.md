@@ -192,7 +192,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.2-Refinement` | The Tier Budget's Basis (`WI-0256`) | `EPIC-401` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `DONE` |
-| **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `PROPOSED` |
@@ -4355,12 +4355,17 @@ DCF was the session's work. `WI-0276`/`WI-0277` remain the two residuals that ke
 new recorded assessment table and a migration.
 *Focus*: PIQ 09 §4's three cases as a recorded spectrum and a probability-weighted composite, and the immutable row
 that makes the number reproducible from its own inputs. **The assessment moves no score and creates no expectation.**
-*Wave Status*: `PROPOSED` — not opened. (This status line carried `WAVE-4.17`'s text: a scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap predicted.)
+*Wave Status*: `DONE` (2026-12-14) — the spectrum is computed by one pure calculator over the four methods, the
+composite is a weighted mean over the methods that produced a value with its count and weighted share carried, and the
+result is recorded as one immutable `ValuationAssessment` row naming the set's id **and** version.
+*Decisions*: `DEC-184` (the weighting rule, the multiples' single entry, the floor outside, the dispersion and
+disagreement definitions, the fingerprint's scope, re-record not recompute).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0248` | `P2` | The spectrum and the probability-weighted composite | `PROPOSED` |
-| `WI-0249` | `P2` | The recorded assessment row and its read | `PROPOSED` |
+| `WI-0248` | `P2` | The spectrum and the probability-weighted composite | `DONE` |
+| `WI-0249` | `P2` | The recorded assessment row and its read | `DONE` |
+| `WI-0289` | `P1` | The refresh-budget facts read a probe day (discovered: a shared-store test dependence) | `DONE` |
 
 ### `WI-0248` — The spectrum and the probability-weighted composite
 
@@ -4374,7 +4379,28 @@ that makes the number reproducible from its own inputs. **The assessment moves n
   the weighted value equals Σ probability × composite; a scenario with no method → `null` + reason; dispersion and range
   computed from the scenario composites; the base-case disagreement measured; a probability set that does not sum to 1
   cannot reach the calculation.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ValuationSpectrumCalculator` + `ValuationSpectrumModel` (`src/PIQ.Domain/Analytics/ValuationSpectrum.cs`,
+  `DEC-184`): `Compute(inputs, cohort)` runs the four calculators and composes them per scenario; `Compose` is public over
+  arbitrary readings, so the arithmetic is checkable without a record. **The composite** is `Σ wₘ vₘ / Σ wₘ` over the
+  methods that produced a value **and** carry a weight, and it carries `MethodCount` **and** `WeightedShare` so a
+  two-method composite at 0.6 of the weights cannot read as the whole opinion; a zero-weight method (the floor) is served
+  and not composed. **The multiples enter once per scenario** at the first assessable price measure (P/E → P/S →
+  EV/EBITDA), never averaged with each other. **The weighted value** is `Σ pₛ cₛ / Σ pₛ` over the scenarios that produced a
+  composite, carrying `ScenarioCount` and `ProbabilityMass`. **Dispersion** is the weighted standard deviation about the
+  weighted value, **range** is `[min, max]` of the composites, and **disagreement** is `max − min` over the base case's
+  composing methods as an amount and as a percentage of the base composite, with the count. **A weight set or a
+  probability set that does not sum to one is refused before any arithmetic** (`Refusal`, naming the sum measured). **The
+  evidence fingerprint** covers the set fingerprint and version, the aggregates that entered and the cohort's medians with
+  their counts — the last close is deliberately outside it. **21 unit facts** (`ValuationSpectrumTests`): the composite
+  over four (125), two (150 at a weighted share of 0.8) and one method (300 at 0.4), the zero-weight floor, a scenario
+  with nothing assessable (null + the reason naming each method), the weighted value (100 from 80/100/120 at ¼/½/¼), the
+  weighted dispersion (48.9898 where an unweighted deviation would be 50), a single scenario's zero spread, the base-case
+  disagreement (20 on a composite of 100 = 20%), the single-method base case (0, count 1), a **negative** method value counted rather than dropped (40 from 100 and −20 at half each), both refusals (1.5 and 1.25),
+  the four-calculator wiring against the DDM's 25.50 and the P/E's 800, the multiples' single entry, the floor at 200 with
+  weight 0 and outside the composite, one fingerprint for two runs and a different one for a changed cohort, the
+  renormalised weighted value (93.3333 over 0.75 of the mass), and the answer's own sentences.
+  **No route, no table, no migration in this item.**
 
 ### `WI-0249` — The recorded assessment row and its read
 
@@ -4387,7 +4413,40 @@ that makes the number reproducible from its own inputs. **The assessment moves n
   MOIF scores and the expectation count are unchanged by the call (unit fact); a ticker with no active set → **409**
   naming it, not a fabricated assessment; the row is immutable — no update route, and a re-run writes a new row; the
   migration is applied and both counts recorded.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ValuationAssessment` + its configuration + **migration 14** (`20261214111835_WAVE45_ValuationAssessments`,
+  table `ValuationAssessments`): the composites, the weighted value, the scenario count and mass, the dispersion, the
+  range, the disagreement and the floor as `decimal(18,4)` columns (declared explicitly — the nullable-decimal blind spot
+  the kickoff names), `SpectrumJson` carrying every recorded method reading, the evidence fingerprint, the reason, the
+  author and the instant. **The set is named, not joined** (id and version without a foreign key: no second cascade path,
+  and the set is superseded rather than deleted). `ValuationAssessmentService`: `RecordAsync` reads the one input record,
+  computes the spectrum, **verifies the set is still the current version** (a re-authored set answers 409 asking for a
+  re-run), and inserts one row; `GetAsync` serves the latest by `CalculatedAt` or the named absence. Routes
+  `POST /api/opportunities/{id}/valuation/assessment` (`Analytics.Execute`) and `GET …/valuation`
+  (`Opportunity.Read`), with 400 on a blank rationale, 404 unknown, 409 no active set. The arithmetic is the **21 unit
+  facts** above (`ValuationSpectrumTests`); **5 integration facts** (`ValuationAssessmentRouteTests`, real store): the row is
+  computed and read back with the hand-computed base case **491.7153** (0.4 × 900 + 0.4 × 316.5382 + 0.2 × 25.50), floor
+  **200**, three composing methods at a weighted share of 1.0 and four readings in the base scenario; a second run writes a
+  **second row** with the **same fingerprint** and the read serves the later one (`2` rows); no active set → **409**
+  naming the absence and the read still names it; a blank rationale → **400**, unknown id → **404**, no credential →
+  **401**; and the assessment writes **no score and no expectation** (both read before and after, unchanged — the
+  acceptance criterion calls it a unit fact, and it is proved on the store because the claim is about what was written).
+  **Migration 14 on both stores**: development **54** tables / **14** migrations; hosted **54** / **14**.
+
+### `WI-0289` — The refresh-budget facts read a probe day (discovered during `WAVE-4.5`)
+
+* *Description*: `RefreshBudgetBasisTests` asserted that a refusal **names** its own billable label, while also reading
+  the real day's window. The refusal names only the **three largest** labels of the window, so once three other suites'
+  labels had been counted more often in the shared store on the same day — which any second run of the suite produces —
+  the assertion failed for a reason the code never had. Discovered when the wave's integration gate ran (233 passed,
+  **1 failed**), and fixed here because a wave cannot close on a red gate.
+* *Acceptance Criteria*: both facts read a fixed probe day; the seeded rows and the window are the test's own; a run
+  repeated on a busy day gives the same numbers; no product code changes.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `RefreshBudgetBasisTests` takes a `ProbeTimeProvider` fixed at `2031-03-04T12:00Z`, seeds at that instant
+  and constructs the production `RefreshPolicyService` over it, so the day's window holds exactly the five harness rows
+  and two billable rows the test put there (**2 passed**, and the full suite **234 passed / 0 failed**). No file under
+  `src/` changed.
 
 ---
 
@@ -5961,6 +6020,9 @@ migration**, and every result stating what it is not (`DEC-106`, `DEC-107`).
 closed; `WI-0104` stays `PROPOSED`. Closure record: `docs/handoff/Wave-2-3-2-4.md`; evidence:
 `docs/validation/validation-index.md` § `WAVE-2.3..2.4`; discoveries `WI-0137` (a recorded portfolio model), `WI-0138`
 (an options ingestion path) and `WI-0139` (a risk surface over the reads) logged `PROPOSED`.
+
+
+
 
 
 

@@ -4692,3 +4692,45 @@ re-run: the gates recorded for `piq/webapi:3.3.90` still hold.
   comparing it with a P/S or EV/EBITDA median would be comparing different measures, so those rows carry no analyst figure.
 * **A measured EV/EBITDA exists only where the balance sheet does.** A peer whose latest period lacks debt or cash is
   excluded from that measure's count and named by the row's note.
+
+---
+
+## WAVE-4.5 · Work Items `WI-0248`, `WI-0249` (+ `WI-0289`, discovered) (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.5`. *Tier*: **`Significant`** (a new recorded table and **migration 14**). *Decisions*: `DEC-184` (the
+weighting rule, the dispersion and the disagreement, the fingerprint's scope, the floor outside, re-record not recompute).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The composite is a weighted mean over the methods that produced a value, and the count travels | `Compose` over four readings (values 100/200/50/150 at 0.4/0.3/0.2/0.1) gives **125** with count **4** and share **1.0**; over two (100 and 200 at 0.4/0.4, a third weighted method absent) gives **150**, count **2**, share **0.8**; over one (300 at 0.4) gives **300**, count **1**, share **0.4**. A mean over nothing is **null with its reason**, never zero |
+| A negative method value is a value | 100 and −20 at half each compose **40** with count 2: what excludes a method is an absence or a zero weight, never the sign of what it computed (`DEC-184` point 11) |
+| The floor is measured and not weighted | the base scenario's four readings carry the floor at `200` with **weight 0**, `CountsInComposite` false; the answer's note says a liquidation floor averaged with going-concern values would be a fourth opinion |
+| The weighted value is the probability-weighted composite, and a missing scenario renormalises openly | 80/100/120 at ¼/½/¼ gives **100** with mass 1.0 and count 3; with the bull case absent the value is **(0.25 × 80 + 0.5 × 100) ÷ 0.75 = 93.3333** with mass **0.75** and count **2** |
+| Dispersion is the *weighted* standard deviation about it | 100 and 200 at 0.6/0.4 give **140** and a dispersion of **48.9898**; an unweighted deviation would be 50, so the number proves the weights are in the arithmetic. A single scenario has dispersion **0**, not an absence |
+| The base-case disagreement is measured with its count | base methods 90/100/110 at 0.2/0.6/0.2 compose **100** and span **20** = **20%**, count **3**; a single-method base case gives **0** over count **1** |
+| A malformed authored contract cannot reach the calculation | weights 0.5/0.5/0.5 → `Refusal` names **1.5**; probabilities 0.25/0.50/0.50 → names **1.25**; `Compute` then answers `IsAssessable: false`, no scenarios, no floor, and a note saying no arithmetic was performed |
+| The four calculators feed one spectrum, once per method | the base composite equals `0.4 × 800 (P/E at a median of 20) + 0.4 × 316.5382 (the DCF) + 0.2 × 25.50 (the DDM)`, count 3, share 1.0; the multiples appear as **one** reading, labelled `P/E (trailing twelve months)` |
+| The fingerprint is reproducibility, not a clock | two runs over the same inputs give one 64-character digest; a changed cohort median changes it; the last close is outside it by construction |
+| A recorded assessment is one immutable row naming the set **and** its version | `ValuationAssessment` + `ValuationAssessmentConfiguration` + **migration 14** (`20261214111835_WAVE45_ValuationAssessments`); the set is recorded by id and version **without** a foreign key (no second cascade path; a set is superseded, never deleted), and `SpectrumJson` carries every recorded method reading so the read serves what was computed |
+| It computes and records on the real store | integration `TheAssessmentIsComputedFromTheAuthoredSetAndRecorded`: four seeded quarters (revenue 800, net income 400, free cash flow 200, dividends 2.00, ten derived shares) and an authored set naming three P/E peers (18 / 22.5 / 31.25) give the hand-computed base case **491.7153** (0.4 × **900** + 0.4 × **316.5382** + 0.2 × **25.50**), a floor of **200**, three composing methods and four readings — read back with the set version |
+| A re-run records a second row, never an edit | integration `ASecondRunRecordsASecondRowWithTheSameFingerprintAndTheReadServesTheLatest`: two rows, the same evidence fingerprint, the same composite, and the read serves the later one — `ValuationAssessments` holds **2** |
+| No set means no assessment | integration `AnOpportunityWithNoAuthoredSetIsRefusedWithTheReasonRatherThanGivenAnAssessment`: **409** naming *No authored assumption set*; the read still answers the named absence |
+| The write moves no score and no expectation | integration `TheAssessmentWritesItsOwnRowAndMovesNoScore`: the aggregate's `OpportunityScore` and its expectation count read before and after are unchanged. The acceptance criterion calls this a unit fact; it is proved on the store because the claim is about what was written |
+| The routes are guarded and the refusals named | a blank rationale → **400** naming `rationale`; an unknown identifier → **404** on both routes; no application token → **401** on both |
+| Gates | Release **0/0**; unit **990 → 1011** (21 new facts); integration **229 → 234** (5 new facts); render **admin 21 routes / 147 assertions**, exit 0; smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.93`** (id `sha256:26ec72b2…`, **158 813 753 B**); migration **14** on both stores — development **54** tables / **14** migrations, hosted **54** / **14**, neither carrying a Hangfire table |
+| The gate repair the wave found | `RefreshBudgetBasisTests` read the real day's budget and asserted its own label appeared in a refusal that names only the **three largest** labels of the day; on a day whose store held three busier labels the assertion failed for a reason the code never had (**233 passed, 1 failed** on the first run). Both facts now take a `ProbeTimeProvider` fixed at `2031-03-04T12:00Z` and seed at it, so the window is the test's own: **2 passed** in isolation and **234 passed / 0 failed** in the full suite. `WI-0289`, no `src/` change |
+
+### Limits
+
+* **No client, no route surface.** The assessment is reachable by API only; the board and the thesis panel that read it are
+  `WAVE-4.7` and `WAVE-4.11`. The client's `PiqApiClient` gained no method: nothing in the browser calls it yet.
+* **The multiples' single entry is a choice, not a measurement.** P/E is preferred, then P/S, then EV/EBITDA. A reader who
+  wants the other measures sees them in the cohort read and in the recorded detail; the composite takes one.
+* **The dispersion assumes the authored probabilities.** It answers "how far are the scenarios from the value a reader takes
+  away", not "how likely is the bear case" — that is the author's number, not the platform's.
+* **A weight or probability set recorded before the rule changed** is refused at assessment time with a 409 rather than
+  repaired. Nothing rewrites a recorded set (`DEC-179`).
+* **The last close is not in the fingerprint.** A new session therefore does not invalidate an assessment; it changes the
+  maximum price's distance in `WAVE-4.6`, which records its own close.
+
+

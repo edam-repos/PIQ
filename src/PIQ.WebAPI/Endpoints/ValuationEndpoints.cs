@@ -123,8 +123,67 @@ public static class ValuationEndpoints
                 "strictly above the terminal growth rate and a probability outside (0, 1] each answer with their own " +
                 "reason; the version records the principal and the reason. Requires the Thesis.Modify capability.");
 
+        valuation.MapPost("/assessment", async (
+                Guid opportunityId,
+                ValuationAssessmentDraft? draft,
+                HttpContext http,
+                IValuationAssessmentService service,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service
+                    .RecordAsync(opportunityId, draft, Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.StatusCode switch
+                {
+                    201 => Results.Json(result.Assessment, statusCode: StatusCodes.Status201Created),
+                    400 => Refusal(result.Problem),
+                    404 => OpportunityNotFound(opportunityId),
+                    _ => Results.Problem(
+                        title: "The assessment was not recorded",
+                        detail: result.Problem,
+                        statusCode: result.StatusCode),
+                };
+            })
+            .RequireAuthorization(PiqCapabilities.AnalyticsExecute)
+            .WithName("RecordValuationAssessment")
+            .WithSummary(
+                "Computes PIQ 09 §4's spectrum from the current authored assumption set — the four methods per scenario, each " +
+                "scenario's composite over the authored method weights with the count and the weighted share it used, the " +
+                "probability-weighted value, the dispersion, the range and the base-case disagreement, with the liquidation " +
+                "floor beside the spectrum and outside the arithmetic — and records it as one immutable row naming the " +
+                "assumption-set version and the evidence fingerprint. It moves no score, creates no expectation and recommends " +
+                "nothing. A rationale is required (400); an opportunity with no current set answers 409 naming that fact rather " +
+                "than recording an assessment over defaults. Requires the Analytics.Execute capability.");
+
+        valuation.MapGet("/", async (
+                Guid opportunityId,
+                IValuationAssessmentService service,
+                CancellationToken cancellationToken) =>
+            {
+                var model = await service.GetAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+                return model is null ? OpportunityNotFound(opportunityId) : Results.Ok(model);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("GetValuationAssessment")
+            .WithSummary(
+                "Reads the latest recorded assessment for one opportunity: the scenario composites, the weighted value, the " +
+                "dispersion, the range, the base-case disagreement, the liquidation floor, the recorded per-method detail, the " +
+                "assumption-set version and fingerprint, the evidence fingerprint, the rationale and the author — or the named " +
+                "absence saying why none is recorded. A recorded assessment is never rewritten: a re-run records another row. " +
+                "Requires the Opportunity.Read capability.");
+
         return app;
     }
+
+    private static IResult Refusal(string? problem) =>
+        Results.ValidationProblem(
+            new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["rationale"] = [problem ?? "The assessment was refused."],
+            },
+            detail: problem,
+            statusCode: StatusCodes.Status400BadRequest);
 
     private static IResult Refused(ValuationAssumptionResult result) =>
         Results.ValidationProblem(

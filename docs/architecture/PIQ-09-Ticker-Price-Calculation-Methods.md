@@ -197,6 +197,26 @@ range           = [min composite_s, max composite_s]
 agreement       = max(value_m,base) − min(value_m,base)   (how far the methods disagree)
 ```
 
+**As built (`WAVE-4.5`, `WI-0248`, `DEC-184`).** `ValuationSpectrumCalculator` composes the four methods over one input record
+and one cohort argument, and the definitions the formula block left open are now fixed and testable:
+
+| Term | As the platform computes it | What travels with it |
+| :--- | :--- | :--- |
+| scenario composite | `Σ wₘ vₘ / Σ wₘ` over the methods that produced a value **and** carry a weight | the **method count** and the **weighted share** (`Σ wₘ`), so a two-method composite at 0.6 of the weights is not read as the whole opinion |
+| the multiples' entry | **once per scenario**, at the first assessable price measure in the order P/E → P/S → EV/EBITDA (the last already crossed to equity) | the measure's own label; the three measures are never averaged with each other |
+| weighted value | `Σ pₛ cₛ / Σ pₛ` over the scenarios that produced a composite | the scenario count and the probability mass used, so a missing scenario renormalises openly rather than understating the value |
+| dispersion | the weighted standard deviation `√(Σ pₛ (cₛ − w)² / Σ pₛ)` about the weighted value, to four decimals | the count; a single scenario has zero spread, not an absence |
+| range | `[min cₛ, max cₛ]` over the assessable composites | — |
+| disagreement | `max(vₘ,base) − min(vₘ,base)` over the base case's composing methods, as an amount **and** as a percentage of the base composite | the count; one method disagrees with nobody (amount zero, count one) |
+| the floor | **not weighted** — carried in the same table with a weight of zero | its own label, *Liquidation floor*, and the note that averaging it in would be a fourth opinion pretending to be a fourth measurement |
+| a malformed contract | refused **before any arithmetic** when the authored weights or probabilities do not sum to one within `ValuationAssumptionRules.SumTolerance` | the sum it measured, in the refusal |
+| the fingerprint | SHA-256 over the set fingerprint and version, the recorded aggregates that entered the arithmetic and the cohort's medians with their counts | the last recorded close is **outside** it: it enters no method's arithmetic |
+
+A scenario with nothing assessable is `null` with its reason, never zero; the whole spectrum is one immutable
+`ValuationAssessment` row naming the set id **and** version (`WI-0249`), served by `GET …/valuation` or recomputed by
+`POST …/valuation/assessment` into a **new** row. No score, expectation, thesis state or recommendation is written by it
+(`DEC-111`, `DEC-173`).
+
 ### 3.7 The margin of safety and the maximum price (§5.4)
 
 ```
@@ -385,10 +405,16 @@ inputs. Deleting a set is not offered — supersede it, as the weights are.
 ### 5.3 Migrations
 
 Four, one per wave that adds storage: the seven columns in `WAVE-4.2` (migration **10**), the assumption set and its
-scenarios in `WAVE-4.3` (**11**), the assessment in `WAVE-4.5` (**12**) and the plan in `WAVE-4.6` (**13**) — against
-the **nine** applied today. Landing two tables in one wave is allowed and would make it three; the number follows what
-is actually applied, and each wave records **both** counting conventions (`sys.tables` and `__EFMigrationsHistory`)
-with the commands that produced them, per the validation index's convention.
+scenarios in `WAVE-4.3` (**11**), the assessment in `WAVE-4.5` and the plan in `WAVE-4.6` — against the **nine** applied
+when this design was written. Landing two tables in one wave is allowed and would make it three; the number follows what
+is actually applied, and each wave records **both** counting conventions (`sys.tables` and `__EFMigrationsHistory`) with the
+commands that produced them, per the validation index's convention.
+
+**Measured (`WAVE-4.5`, `WI-0249`).** The assumption set landed as migration **13** (`WAVE43_ValuationAssumptions`, after
+`WAVE-4.15`'s groups and `WAVE-4.17`'s panel registry took 11 → 13), so the assessment is **14**
+(`20261214111835_WAVE45_ValuationAssessments`) and the plan will be **15** — not the 12 and 13 this section projected. Both
+stores carry **14** migrations and **54** tables, and neither carries a Hangfire table today: the migrated schema *is* the 54,
+which is why the two counts now agree instead of differing by the job runner's 11.
 
 ---
 

@@ -36,6 +36,9 @@ public class SqlServerDbContext : DbContext
     /// <summary>The authored peer references of those sets (WI-0261).</summary>
     public DbSet<ValuationPeerReference> ValuationPeerReferences => Set<ValuationPeerReference>();
 
+    /// <summary>Recorded spectra: one row per computed assessment, immutable once written (WAVE-4.5, WI-0249).</summary>
+    public DbSet<ValuationAssessment> ValuationAssessments => Set<ValuationAssessment>();
+
     /// <summary>The membership of tracked tickers in those groups.</summary>
     public DbSet<TickerGroupMember> TickerGroupMembers => Set<TickerGroupMember>();
 
