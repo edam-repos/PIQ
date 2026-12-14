@@ -193,7 +193,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 (+1 discovered) | `DONE` |
-| **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `IN PROGRESS` |
+| **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `PROPOSED` |
@@ -3812,7 +3812,7 @@ sequencing, decisions and traps are `docs/handoff/Stage-4-Valuation-Kickoff.md`.
 | `WAVE-4.3` | `EPIC-401` | The Authored Assumptions | The analyst's own parameters, per method and per scenario, versioned, immutable and audited, with no defaults anywhere | `DONE` |
 | `WAVE-4.4` | `EPIC-402` | The Four Methods | DCF with a measured sensitivity grid, the peer multiples, the Gordon DDM and the asset-based floor — each computing or naming its absence | `PROPOSED` |
 | `WAVE-4.5` | `EPIC-403` | The Spectrum and the Recorded Assessment | Bear/base/bull per method, the equal-weighted scenario composite, the authored probabilities, dispersion and disagreement — recorded as one row with a fingerprint | `PROPOSED` |
-| `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | The margin of safety, the maximum price and the tranche/instalment plan: arithmetic over authored numbers, labelled, and never an order | `IN PROGRESS` |
+| `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | The margin of safety, the maximum price and the tranche/instalment plan: arithmetic over authored numbers, labelled, and never an order | `DONE` |
 | `WAVE-4.7` | `EPIC-405` | The Valuation Surface | The workbench and detail panels, the range strip, the sensitivity grid and the provenance footer, with render evidence | `PROPOSED` |
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `PROPOSED` |
 | `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `PROPOSED` |
@@ -4459,15 +4459,16 @@ tranche ladder and the instalment plan — with the charter boundary written int
 document moved Step 5**: §5.5 is now *pattern-based entry timing* (delivered in `WAVE-4.9`/`WAVE-4.10`), and the
 execution tactics survive as §2's methods only, no longer as the workflow's step. **No order, no broker, no fill, no
 position** (`D9`).
-*Wave Status*: `IN PROGRESS` (opened 2026-12-14) — `WI-0250` is `DONE` (the buy arithmetic, `DEC-185`); `WI-0251` (the plan
-  table and migration **15**) follows in the same session. (This status line carried `WAVE-4.17`'s text: a scripted replace
-  wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap
-  predicted.)
+*Wave Status*: `DONE` (2026-12-14) — `WI-0250` and `WI-0251` delivered: the maximum price is the recorded composite less the
+  authored margin with the last close and the distance beside it, and the staged plan is one immutable table with two shapes,
+  validated, attributed and stating in its own row that it is not an order. (This status line carried `WAVE-4.17`'s text: a
+  scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's
+  second trap predicted.)
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0250` | `P2` | The margin of safety and the maximum price | `DONE` |
-| `WI-0251` | `P2` | The staged plan: tranches and instalments, never an order | `PROPOSED` |
+| `WI-0251` | `P2` | The staged plan: tranches and instalments, never an order | `DONE` |
 
 ### `WI-0250` — The margin of safety and the maximum price
 
@@ -4516,7 +4517,37 @@ position** (`D9`).
   positive and strictly descending; a cadence must be one of the named values and a count positive; the served plan
   carries the not-an-order statement as a field and the panel shows it; a unit fact asserts that no type in the plan
   path references a broker, an order or a fill; the migration is applied and both counts recorded.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ValuationExecutionPlan` + its configuration + **migration 15**
+  (`20261214115921_WAVE46_ValuationExecutionPlans`, table `ValuationExecutionPlans`, **55** tables / **15** migrations on both
+  stores): one immutable row with `Shape` ∈ {`Tranches`, `Instalments`}, the ladder as `TranchesJson` (allocation percent,
+  absolute price, authored discount), the instalment terms as columns (`InstalmentAmount`, `InstalmentCadence`,
+  `InstalmentCount`, `null` for the other shape), the statement field `NotAnOrderStatement`, and the inputs it names —
+  assessment id, set id **and** version, weighted value, margin, last close and **session**. Every decimal declares
+  `HasPrecision` explicitly (money `18,4`; margin `18,6`), nullable included — the trap the kickoff names. The assessment is
+  named without a foreign key; the opportunity is the one cascade path. `ValuationPlanRules` is the **pure** validator:
+  allocations sum to 100% within **0.0001** (a 33/33/24 ladder is refused naming **90**), prices positive and **strictly
+  descending**, a cadence from {`Monthly`, `Quarterly`, `SemiAnnual`, `Annual`}, a count positive, a shape named, the two
+  shapes never mixed, and each rung's price must equal the recorded weighted value less its stated discount within
+  **0.0001** — the discount and the absolute are proved to be one fact rather than two claims (`DEC-185` point 5).
+  `ValuationExecutionPlanService` refuses **409** when no assessment is recorded, when the named assessment is not the latest
+  (naming both), and when the latest holds no weighted value; **400** with every rule refusal; **404** unknown opportunity; a
+  second plan is a **second row** and the read serves the latest. Routes `POST`/`GET
+  /api/opportunities/{id}/valuation/plan` (`Thesis.Modify` / `Opportunity.Read`). **22 unit facts**
+  (`ValuationPlanRulesTests`): the workbook's 20/25/30% ladder on a 500 weighted value giving **400 / 375 / 350** with
+  33/33/34 = 100; the 90% refusal naming the sum; a price of **401** refused where the discount implies **400**; ascending rungs
+  refused; the bounds of a rung; a ladder with no weighted value refused; a quarterly schedule accepted and its cadence
+  normalised; a cadence that is not named, a non-positive count and a non-positive amount refused; an unknown or absent shape
+  refused; the two shapes not mixing; the missing assessment and reason; the not-an-order statement **as a field** of both the
+  row and the payload; and the reflection fact that no property in the plan path is named or typed as a broker, an order, a
+  fill or a position. **5 integration facts** (`ValuationExecutionPlanRouteTests`, real store): a ladder recorded and read back
+  with the assessment id, set version **1**, margin **0.20**, the recorded close **400**, prices
+  `round(weighted × (1 − discount), 4)` and the not-an-order field; a 90% plan **400** naming the sum and recording nothing; an
+  unknown and an absent assessment **409**; a second plan as a second row (the read serves the latest, the table holds **2**);
+  and the route guards — analyst **403** on the write but a **200** absence on the read, anonymous **401** on both, unknown id
+  **404** on both. Release **0/0**; unit **1029 → 1051**; integration **234 → 240**; render **admin 21/147**; smoke **14**;
+  seam **7**; image **`piq/webapi:3.3.94`**; migration **15** on both stores — development **55** tables / **15** migrations,
+  hosted **55** / **15**.
 
 ---
 

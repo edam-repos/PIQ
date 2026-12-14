@@ -228,6 +228,22 @@ one) are **guidance text in the form**, not a default the platform applies. The 
 payload as a stated fact, and the distance between it and the maximum price is arithmetic — described as a distance,
 never as a signal.
 
+**As built (`WAVE-4.6`, `WI-0250`, `DEC-185`).** `ValuationMaximumPriceCalculator` applies the margin to the recorded
+weighted value **and** to each recorded scenario composite, carrying the composite it multiplied; the read derives it from the
+recorded row on every read, using the margin of the set **that row names** (never the current set's) and the record's last
+close.
+
+| Term | As the platform serves it | What travels with it |
+| :--- | :--- | :--- |
+| the headline | `weighted value × (1 − margin)`, rounded once at four decimals | the weighted value it multiplied and the margin it used |
+| each scenario | `composite × (1 − margin)`, one row per recorded scenario | the composite and the scenario kind |
+| the margin | the set's authored number, read from the set the assessment names | the set's version and fingerprint |
+| the distance | `(maximum price − last close) / last close` as an amount and a percentage | the last close and its session; a direction **word** (`above` / `below` / `level`); a sentence that says *distance* and *not a signal* |
+| an absent close | a named absence, never a zero distance | the maximum price is still served |
+| the bands | 10–15% / 25–35% as **text** in every answer | no numeric band field exists |
+| a margin outside `(0, 1)` | refused at authoring with **400** naming `marginOfSafety`, and refused again by the calculator for a set recorded before the rule | the margin measured, in the refusal |
+| the disclosure | *the multiplication of the analyst's own inputs … the platform recommends nothing* | carried by every valuation answer; no field is named target, recommendation or rating |
+
 ### 3.8 The staged plan (§5.5)
 
 ```
@@ -240,6 +256,21 @@ descending; a cadence is one of the named ones). The record states plainly that 
 no position. A **synthetic ledger with fills** — what an earlier, withdrawn proposal called "synthetic execution" — is
 *not* in PIQ 09 and is not part of this design; the backtest engine already replays rules over recorded bars for that
 kind of question (`DEC-103`, `DEC-105`).
+
+**As built (`WAVE-4.6`, `WI-0251`, `DEC-185`).** One immutable `ValuationExecutionPlan` row with a `Shape` discriminator;
+the ladder is one JSON document (allocation percent, absolute price, authored discount), the instalment terms are columns. The
+rules and what they refuse:
+
+| Rule | What it refuses |
+| :--- | :--- |
+| `Σ allocation = 100%` within `0.0001` | a 33/33/24 ladder, naming **90** |
+| prices positive and strictly descending | an ascending or repeated level, naming the pair |
+| `price = weighted value × (1 − discount)` within `0.0001` | a price that is not the value less its stated discount, naming the rung and the implied price |
+| cadence ∈ {`Monthly`, `Quarterly`, `SemiAnnual`, `Annual`} | free text, a blank cadence |
+| count > 0, amount > 0 | a zero or negative instalment |
+| one shape only | a ladder carrying instalment terms, or the reverse |
+| the named assessment is the latest | **409** naming both ids, so a plan is never priced against a superseded value |
+| the not-an-order statement | **stored on the row**, and asserted by a unit fact that no type or property in the plan path is a broker, an order, a fill or a position |
 
 ---
 
@@ -410,11 +441,12 @@ when this design was written. Landing two tables in one wave is allowed and woul
 is actually applied, and each wave records **both** counting conventions (`sys.tables` and `__EFMigrationsHistory`) with the
 commands that produced them, per the validation index's convention.
 
-**Measured (`WAVE-4.5`, `WI-0249`).** The assumption set landed as migration **13** (`WAVE43_ValuationAssumptions`, after
-`WAVE-4.15`'s groups and `WAVE-4.17`'s panel registry took 11 → 13), so the assessment is **14**
-(`20261214111835_WAVE45_ValuationAssessments`) and the plan will be **15** — not the 12 and 13 this section projected. Both
-stores carry **14** migrations and **54** tables, and neither carries a Hangfire table today: the migrated schema *is* the 54,
-which is why the two counts now agree instead of differing by the job runner's 11.
+**Measured (`WAVE-4.5`, `WI-0249`; `WAVE-4.6`, `WI-0251`).** The assumption set landed as migration **13**
+(`WAVE43_ValuationAssumptions`, after `WAVE-4.15`'s groups and `WAVE-4.17`'s panel registry took 11 → 13), so the assessment is
+**14** (`20261214111835_WAVE45_ValuationAssessments`) and the plan is **15**
+(`20261214115921_WAVE46_ValuationExecutionPlans`) — not the 12 and 13 this section projected. Both stores carry **15**
+migrations and **55** tables, and neither carries a Hangfire table today: the migrated schema *is* the 55, which is why the two
+counts now agree instead of differing by the job runner's 11.
 
 ---
 

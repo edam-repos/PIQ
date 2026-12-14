@@ -1617,6 +1617,87 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.ToTable("ValuationAssumptionSets", (string)null);
                 });
 
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationExecutionPlan", b =>
+                {
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssumptionSetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AssumptionSetVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<decimal?>("InstalmentAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("InstalmentCadence")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int?>("InstalmentCount")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("LastClose")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime?>("LastSession")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("MarginOfSafety")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("NotAnOrderStatement")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Rationale")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Shape")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("TranchesJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("WeightedValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("PlanId");
+
+                    b.HasIndex("AssessmentId")
+                        .HasDatabaseName("IX_ValuationExecutionPlans_Assessment");
+
+                    b.HasIndex("OpportunityId", "RecordedAt")
+                        .HasDatabaseName("IX_ValuationExecutionPlans_Opportunity_RecordedAt");
+
+                    b.ToTable("ValuationExecutionPlans", (string)null);
+                });
+
             modelBuilder.Entity("PIQ.Domain.Models.ValuationPeerReference", b =>
                 {
                     b.Property<Guid>("PeerReferenceId")
@@ -2442,6 +2523,15 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("PIQ.Domain.Models.ValuationAssumptionSet", b =>
+                {
+                    b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PIQ.Domain.Models.ValuationExecutionPlan", b =>
                 {
                     b.HasOne("PIQ.Domain.Models.OpportunityItem", null)
                         .WithMany()

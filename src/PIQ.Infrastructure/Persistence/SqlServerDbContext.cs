@@ -39,6 +39,9 @@ public class SqlServerDbContext : DbContext
     /// <summary>Recorded spectra: one row per computed assessment, immutable once written (WAVE-4.5, WI-0249).</summary>
     public DbSet<ValuationAssessment> ValuationAssessments => Set<ValuationAssessment>();
 
+    /// <summary>Recorded staged plans — a tranche ladder or an instalment schedule, never an order (WAVE-4.6).</summary>
+    public DbSet<ValuationExecutionPlan> ValuationExecutionPlans => Set<ValuationExecutionPlan>();
+
     /// <summary>The membership of tracked tickers in those groups.</summary>
     public DbSet<TickerGroupMember> TickerGroupMembers => Set<TickerGroupMember>();
 

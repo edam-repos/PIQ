@@ -65,6 +65,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IValuationAssumptionService, ValuationAssumptionService>();
         services.TryAddScoped<IValuationMethodInputService, ValuationMethodInputService>();
         services.TryAddScoped<IValuationAssessmentService, ValuationAssessmentService>();
+        services.TryAddScoped<IValuationExecutionPlanService, ValuationExecutionPlanService>();
         services.TryAddScoped<ITickerGroupService, TickerGroupService>();
         services.TryAddScoped<IPanelRegistryService, PanelRegistryService>();
 

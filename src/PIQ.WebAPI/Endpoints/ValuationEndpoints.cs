@@ -176,8 +176,69 @@ public static class ValuationEndpoints
                 "a rating or a recommendation. A recorded assessment is never rewritten: a re-run records another row. Requires " +
                 "the Opportunity.Read capability.");
 
+        valuation.MapPost("/plan", async (
+                Guid opportunityId,
+                ValuationExecutionPlanDraft? draft,
+                HttpContext http,
+                IValuationExecutionPlanService service,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service
+                    .RecordAsync(opportunityId, draft, Actor(http), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.StatusCode switch
+                {
+                    201 => Results.Json(result.Plan, statusCode: StatusCodes.Status201Created),
+                    400 => PlanRefused(result),
+                    404 => OpportunityNotFound(opportunityId),
+                    _ => Results.Problem(
+                        title: "The plan was not recorded",
+                        detail: result.Problem,
+                        statusCode: result.StatusCode),
+                };
+            })
+            .RequireAuthorization(PiqCapabilities.ThesisModify)
+            .WithName("RecordValuationPlan")
+            .WithSummary(
+                "Records PIQ 09 §5.5's staged plan as one immutable row naming the recorded assessment it was built from: a " +
+                "tranche ladder (allocation percent at a price level, with the discount off the weighted value it was authored " +
+                "as) or an instalment schedule (amount, cadence, count). The ladder's allocations must sum to 100% and its prices " +
+                "must be positive and strictly descending; a price that is not the recorded weighted value less its stated " +
+                "discount is refused naming the rung; a cadence must be one of the named values and a count positive. The row " +
+                "states, as a field, that the platform places no order, holds no position and simulates no fill, and it names the " +
+                "close it used so a later session cannot silently re-price it. Requires the Thesis.Modify capability.");
+
+        valuation.MapGet("/plan", async (
+                Guid opportunityId,
+                IValuationExecutionPlanService service,
+                CancellationToken cancellationToken) =>
+            {
+                var model = await service.GetAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+                return model is null ? OpportunityNotFound(opportunityId) : Results.Ok(model);
+            })
+            .RequireAuthorization(PiqCapabilities.OpportunityRead)
+            .WithName("GetValuationPlan")
+            .WithSummary(
+                "Reads the latest recorded staged plan for one opportunity — the shape, the ladder or the instalment terms, the " +
+                "assessment, set version, weighted value, margin and last close it named, its author and instant — with the " +
+                "not-an-order statement and the note that nothing executes it; or the named absence saying why none is " +
+                "recorded. A recorded plan is never edited: a re-thought plan is another row. Requires the Opportunity.Read " +
+                "capability.");
+
         return app;
     }
+
+    private static IResult PlanRefused(ValuationExecutionPlanResult result) =>
+        Results.ValidationProblem(
+            result.Refusals
+                .GroupBy(refusal => refusal.Parameter, StringComparer.Ordinal)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(refusal => refusal.Reason).ToArray(),
+                    StringComparer.Ordinal),
+            detail: result.Problem,
+            statusCode: StatusCodes.Status400BadRequest);
 
     private static IResult Refusal(string? problem) =>
         Results.ValidationProblem(

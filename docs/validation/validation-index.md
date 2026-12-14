@@ -4734,3 +4734,46 @@ weighting rule, the dispersion and the disagreement, the fingerprint's scope, th
   maximum price's distance in `WAVE-4.6`, which records its own close.
 
 
+
+## WAVE-4.6 · Work Items `WI-0250`, `WI-0251` (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.6`. *Tier*: **`Significant`** (a new recorded table and **migration 15**). *Decision*: `DEC-185`
+(the maximum price per scenario and as one headline, where the distance stops being arithmetic, the bands as text, one plan
+table with two shapes, ladder prices as discounts **and** absolutes, what the plan names, the margin's band, the charter
+boundary).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The maximum price is `composite × (1 − margin)`, per scenario and for the weighted value | `ValuationMaximumPriceCalculator` (`src/PIQ.Domain/Analytics/ValuationMaximumPrice.cs`): the recorded weighted value **491.7153** at 20% gives **393.3722**, and the recorded composites 400 / 491.7153 / 600 give **320.0000 / 393.3722 / 480.0000**, each carrying the composite it multiplied. A 25% margin gives **368.7865** from 368.786475 — rounded once, away from zero, at four decimals |
+| The distance is arithmetic, labelled a distance, and never a signal | against a last close of **400** the maximum price sits **6.6278 below** it — **1.6570%** — with the direction served as the word `below`; against **350** it sits **43.3722 above** — **12.3921%** — and equal numbers are `level`. The sentence says *distance* and *not a signal*; a close of **0** or none leaves the distance **absent** with its reason, never zero |
+| A margin outside `(0, 1)` is a **400** | `ValuationAssumptionRules.CheckMargin` refuses **0, 1, 1.25 and −0.1** with their own reason naming `marginOfSafety` (`DEC-185` point 7, narrowing `DEC-179`'s `[0, 1)`); the calculator refuses the same band a second time, because a set recorded before the rule still exists, and the read serves that refusal rather than repairing or re-pricing anything |
+| The document's bands are guidance text, never a default | the answer carries the 10–15% / 25–35% sentence as a **string**, no property of the answer is a numeric band, and the constant itself is a `string` — a caller cannot read a low and a high bound out of it |
+| The set names the margin the multiplication used | the read takes the margin from the set the **assessment names** (read by id, without the supersede filter), never the current set's, so a re-authored margin cannot re-price a recorded value; the basis sentence names the version and the fingerprint |
+| Every valuation answer carries the disclosure and none names a target | the read now carries `Disclosure` (present even when no assessment is recorded) and the maximum-price answer carries it too — *the multiplication of the analyst's own inputs* and *the platform recommends nothing*; a reflection fact over `ValuationMaximumPriceModel`, its inputs and outputs, and both read models finds no property named target, recommendation or rating |
+| The read serves it on the real store | integration `TheReadServesTheMaximumPriceAtTheAuthoredMarginAndTheDistanceFromTheClose`: the recorded weighted value at the authored **0.20** gives the served headline `round(weighted × 0.8, 4)`, the recorded close **400** travels with it, the direction word agrees with the sign of the amount, the percentage is the amount over the close, and the bands and the disclosure are present; the base scenario's price is `round(base composite × 0.8, 4)` |
+| One plan table with two shapes | `ValuationExecutionPlan` + `ValuationExecutionPlanConfiguration` + **migration 15** (`20261214115921_WAVE46_ValuationExecutionPlans`): `Shape` ∈ {`Tranches`, `Instalments`}, the ladder as `TranchesJson` (allocation, absolute price, authored discount), the instalment terms as columns that are `null` for the other shape, the stored `NotAnOrderStatement`, and the named inputs (assessment, set id and version, weighted value, margin, last close and session). Every decimal declares its precision explicitly, nullable included — money `18,4`, margin `18,6` |
+| The ladder's allocations sum to 100% and its prices descend | the workbook's 20/25/30% ladder on a 500 weighted value gives **400 / 375 / 350** with allocations 33/33/34 = **100**; a 33/33/24 ladder is refused naming **90** and **100**; ascending rungs are refused naming the pair; a rung's allocation, price and discount must each be inside its own bounds |
+| A rung's discount and its absolute price are one fact | each rung's price must equal `weighted value × (1 − discount)` within **0.0001**: a price of **401** where 20% implies **400** is refused naming the rung and the implied price (*one fact, not two claims*); a ladder with no recorded weighted value is refused rather than checked against nothing |
+| A cadence is named and a count is positive | `Monthly` / `Quarterly` / `SemiAnnual` / `Annual` only, normalised case-insensitively (`quarterly` → `Quarterly`); an unnamed cadence, a non-positive count and a non-positive amount each answer with their own field; the two shapes never mix |
+| The plan names what it was built from, and re-records rather than edits | the row records the assessment id, the set id and version, the weighted value, the margin, the last close **and its session**, the author, the instant and the reason; an assessment that is not the **latest** is a **409** naming both ids, no assessment at all is a **409** naming the absence, and a second plan is a **second row** (the read serves the latest, the table holds **2**) |
+| No order, no broker, no fill, no position — as a field | the row and the payload carry the not-an-order statement as a stored value (*places no order, routes nothing to a broker, holds no position and simulates no fill*); a reflection fact over the plan's entity, draft, values, rules and served models finds no property named or typed as a broker, an order, a fill or a position — `NotAnOrderStatement` is the denial of one. There is no route that executes and no client that calls the write |
+| The plan records on the real store | integration `APlanIsRecordedOnTheRealStoreAndReadBackWithItsInputsAndTheNotAnOrderField`: the ladder is recorded against the latest assessment (set version **1**, margin **0.20**, close **400**) with prices `round(weighted × (1 − discount), 4)` and read back with the same id and inputs; the 90% ladder is a **400** and records nothing; the unknown and the absent assessment are **409** |
+| The routes are guarded | `POST …/valuation/plan` requires `Thesis.Modify` (analyst **403**), `GET …/valuation/plan` requires `Opportunity.Read` (analyst **200** with the named absence), anonymous **401** on both, unknown opportunity **404** on both — no new capability (`D6`) |
+| Gates | Release **0/0**; unit **1011 → 1029** (`WI-0250`, 18 new facts) **→ 1051** (`WI-0251`, 22 new facts); integration **234 → 240** (6 new facts: the maximum-price read and the five plan facts); render **admin 21 routes / 147 assertions**, exit 0; smoke **14 claims**, exit 0; seam **7 checks**, exit 0; image **`piq/webapi:3.3.94`** (id `sha256:3c9c9278…`, **158 889 433 B**), `compose.hosted.yaml` re-pinned and the container recreated; migration **15** on both stores — development **55** tables / **15** migrations, hosted **55** / **15** |
+
+### Limits
+
+* **The maximum price is derived, not recorded.** Only the composites are recorded (`WAVE-4.5`); the arithmetic is re-derived on
+  every read from the recorded row, the margin of the set it names and the current close. A later session moves the *distance*
+  and never the recorded value, and the plan records the close **it** used so a plan is not re-priced either.
+* **The bands are text by design.** A reader who wants a default margin will not find one: the platform applies no band, and
+  `DEC-185` point 3 records why.
+* **The margin's band was narrowed.** `DEC-179` recorded `[0, 1)`; the wave's binding constraint requires `(0, 1)` and the
+  authoring rule now refuses a margin of exactly zero with a **400**. A set recorded before this change that carries zero is
+  served a named refusal on the maximum-price read rather than repaired — nothing rewrites a recorded set.
+* **No client, no panel.** The write and the read are API-only; the workbench and detail panels are `WAVE-4.7` (`WI-0252`,
+  `WI-0253`) and the board is `WAVE-4.11`. The client's `PiqApiClient` gained nothing this wave.
+* **The ladder is authored in descending order.** The rule refuses an ascending ladder rather than sorting it: the record states
+  what the analyst meant, and the platform does not choose which rung is bigger.
+* **A plan is not a quantity.** It records allocation **percent** at a price level, or an amount per instalment — never a share
+  count or a position, because a position is not this system's to hold (`D9`).
