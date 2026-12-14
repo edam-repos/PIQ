@@ -4600,3 +4600,38 @@ leaving each item's block to the wave that opens it keeps the register an index 
 declined), the five reconciled status lines, the Stage 5 master rows (`EPIC-501`, `EPIC-502`, `EPIC-503`), and the plan in
 `docs/handoff/Stage-5-Planning-Brief.md`. `WAVE-5.1` and `WAVE-5.2` remain `PROPOSED`; their first item is `WI-0291` (the cloud
 arm) and `WI-0297` (bulk EOD) respectively, each subject to the decisions the brief lists.
+
+
+### DEC-189 — The first real user is deferred, the data wave opens first, and bulk EOD reads the Yahoo chart
+
+*Date*: 2026-12-14 (`Stage-5-Wave-5.2` planning) · *Status*: Accepted (the lead chose `W5.2` first, 2026-12-14)
+
+**Context.** `WAVE-5.0` registered the pool. The programme close puts deployability first and real data second, but the lead's
+direction on 2026-12-14 was to run the data wave first: `WAVE-5.1` is `Significant` and begins with a hosting decision it cannot
+make without an Azure subscription and a tenant, while `WAVE-5.2`'s blocker is provider quota rather than architecture.
+`WAVE-5.2`'s first move is the EOD source decision, and the platform already has a connector that reads the Yahoo chart with a
+date range (`GetDailyBarsAsync(symbol, from, to)`), one ticker-year per call, and an ingestion path that has recorded 1 237 bars
+for a tracked ticker.
+
+**Decision.**
+
+1. **`WAVE-5.1` is deferred with its trigger unchanged** — an Azure subscription, a tenant and a target (AKS or Container Apps).
+   Nothing about it is dropped or renumbered; the lead's authorization is what opens it, and `WAVE-5.2` does not depend on it.
+2. **`WAVE-5.2` opens first, and its bulk EOD source is the Yahoo chart endpoint**, through the existing
+   `GetDailyBarsAsync(symbol, from, to)` and the existing ingestion path: one request per ticker-year, the bars written by the
+   canonical writer, provenance recorded by the ingestion row. **No new provider, no new package, no schema change.**
+3. **The bulk operation is a year-by-year read of the tracked tickers**, driven from the platform (a service call or the existing
+   backfill path extended to every tracked ticker), bounded by the refresh budget so a bulk run cannot outspend the tier. The
+   free-tier constraint is stated, not hidden: the run's request count is reported before it is spent, as the fill plan already
+   does (`DEC-169`).
+4. **The quote endpoint's 401 stays a declared gap.** `WI-0298` (the current price and quote instant) cannot be served by the
+   chart endpoint; it is recorded as blocked on a provider path, and the wave does not fabricate a price to fill the column.
+5. **The two-store consistency and the completeness items follow the bulk read** (`WI-0299`–`WI-0304`), in the register's order.
+
+**Rationale.** The data wave is the one whose blocker is a key rather than a tenant, and the platform already carries the
+connector and the ingestion path the bulk read needs. Deferring deployability costs nothing that this wave touches; running the
+data wave first makes every later claim — a model, a multiple, a backtest — rest on a complete record instead of a named absence.
+
+**Consequences.** The EOD source is the Yahoo chart through `IMarketDataProvider.GetDailyBarsAsync`; a bulk read is one request
+per ticker-year against the recorded tickers; the fill plan's budget applies; `WAVE-5.1` remains `PROPOSED` with its trigger, and
+`WAVE-5.2`'s seed is `docs/handoff/Wave-5-2-Kickoff.md`. No code in this decision.

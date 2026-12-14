@@ -6356,7 +6356,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 *Focus*: deployability and browser identity — the track the programme close puts first because nothing else makes the platform
 usable by anyone but its author. **`Significant`**: hosting, TLS, secrets, identities and a production database, each needing
 a Level-1 decision before it is built.
-*Wave Status*: `PROPOSED` — not opened. The lead's authorization (`DEC-` for the hosting target) is the first move.
+*Wave Status*: `PROPOSED` — **deferred with its trigger unchanged** (`DEC-189`): an Azure subscription, a tenant and a target. The lead's authorization is still the first move.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
@@ -6372,7 +6372,7 @@ a Level-1 decision before it is built.
 *Session Context*: `Session: Stage-5-Wave-5.2`. Entry item `WI-0297`.
 *Focus*: the second track — until the record carries real, complete market data, the flagship analytics answer *named absence*.
 **`Standard` per item**, blocked on provider keys and quotas rather than on architecture.
-*Wave Status*: `PROPOSED` — not opened. The EOD source decision is the first move.
+*Wave Status*: `PROPOSED` — **opens next**: the lead chose the data track first (`DEC-189`); the EOD source is recorded (the Yahoo chart) and the seed is `docs/handoff/Wave-5-2-Kickoff.md`.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
