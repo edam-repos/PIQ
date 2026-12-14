@@ -78,6 +78,10 @@ builder.Services.AddPiqApplication();
 // procurement decision that has not been made (DEC-046). PIQ:Agents:Enabled gates every turn.
 builder.Services.AddPiqAgentEngine(builder.Configuration);
 
+// WAVE-6.1 (WI-0305): the host drives the turn loop. The engine stays host-free; this registration is the one place that decides
+// the loop runs, and it is idle unless PIQ:Agents:Enabled is on.
+builder.Services.AddHostedService<PIQ.WebAPI.Hosting.AgentTurnLoopService>();
+
 // Agent message bus (WAVE-2.1, DEC-096/DEC-097): the transport is configuration. The default is the in-process
 // channels; a host configured for RabbitMQ replaces that one registration with the broker transport, behind the same
 // PIQ-owned contract. Nothing connects until the first publish or subscription, so a broker that is down never stops
@@ -243,8 +247,8 @@ search.MapGet("/", async (
     .WithSummary("Ranked full-text search over news, filings and transcripts. Requires the Opportunity.Read capability.");
 
 app.MapPost("/api/agents/execute", (AgentExecutionRequest request) => Results.Problem(
-        title: "Agent roles are wired but no turn loop runs in the host",
-        detail: "The agent engine is composed (model seam with its deterministic stub, the PIQ-owned message bus, the turn executor and its audit row, the role contracts and the guardrail), but nothing drives a role's inbox in the host: the hosted turn loop is WI-0092, durable turns are WI-0095 and a per-role rate budget is WI-0091. PIQ:Agents:Enabled also gates every turn, and the bus is configured by PIQ:Agents:Bus:Transport. Authorization for Agent.Execute was evaluated before this response.",
+        title: "The turn loop runs, but this route has no host identity to publish from",
+        detail: "The hosted turn loop (WI-0305) drains each role's inbox and answers over the bus, so a turn runs when a request is published. This route cannot publish one yet: an envelope is raised from one agent role to another, and the platform has no host role to raise it from - that identity and its correlation contract are WI-0327. PIQ:Agents:Enabled gates whether the loop drains at all, and the bus is configured by PIQ:Agents:Bus:Transport. Authorization for Agent.Execute was evaluated before this response.",
         statusCode: StatusCodes.Status501NotImplemented))
     .RequireAuthorization(PiqCapabilities.AgentExecute)
     .WithTags("Agents")

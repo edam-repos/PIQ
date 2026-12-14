@@ -5169,3 +5169,26 @@ route, no contract change.
   will.
 * **A zero anchor is not an absence.** Zero is a recorded expectation and counts towards the assessable minimum; only a percentage
   against a zero base is unmeasurable, which the realised-variance field already names.
+
+## WAVE-6.1 · Work Item `WI-0305` (validated 2026-12-14)
+
+*Session*: `Stage-6-Wave-6.1` (first increment). *Tier*: **`Standard`** — a hosted service and its registration; no schema, no package,
+no route behaviour change.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The loop runs in the host and covers every role | `AgentTurnLoopService` registered with `AddHostedService`; `Roles(catalog)` returns all **8** roles; the hosted container logs *"draining 8 role(s) with model client piq-deterministic-stub"* |
+| A turn actually runs | the enabled-loop fact publishes a request from **Historian** to **OpportunityAnalyst** over the in-process bus and receives the answer on Historian's reply queue with the same correlation and non-empty text |
+| Disabled means idle | the disabled-loop fact starts the service and its `ExecuteTask` completes successfully without touching the bus |
+| A failing turn does not stop a role | the drain catches, logs and restarts after a bounded backoff (1 s doubling to 30 s); shutdown cancels every drain |
+| The route's `501` is deliberate and truthful | the detail says the loop runs, that the route has no host identity to publish from, and names `WI-0327` |
+| No package, no framework reference, no schema | the engine project is untouched; migration count stays **17** / **55** tables |
+| Gates | Release **0/0**; unit **1108 → 1111**; integration **257** (the host boots with the service registered); render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.12`** (id `sha256:3743d409…`, **159 198 805 B**) |
+
+### Limits
+
+* **Nothing publishes a request yet.** The loop drains; the only publisher would be the execute route, which waits for a host identity
+  (`WI-0327`). The hosted deployment therefore runs eight idle consumers — harmless, and visible in its log.
+* **The loop is not rate-budgeted.** `WI-0307` is the per-role budget; a burst of published requests would run at whatever pace the bus
+  delivers.
+* **No durable turn identity.** `WI-0306` is the reader-facing record; the audit row exists, but a surface over it does not.

@@ -212,6 +212,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 5** | `WAVE-5.0` | The Pool Tells the Truth | `EPIC-501` | 1 | `DONE` |
 | **Stage 5** | `WAVE-5.1` | The First Real User | `EPIC-502` | 6 | `PROPOSED` |
 | **Stage 5** | `WAVE-5.2` | Real Data | `EPIC-503` | 8 | `DONE` |
+| **Stage 6** | `WAVE-6.1` | The Agent Runtime Wakes | `EPIC-504` | 5 | `IN PROGRESS` |
 
 ---
 
@@ -6559,3 +6560,60 @@ The programme close's third track is deferred, not dropped: `WI-0305` (the hoste
 explanation), `WI-0307` (the per-role turn budget) and `WI-0308` (the capability reconciliation). It is opened as **Stage 6**
 when the lead wants a hosted pump, and it inherits `WAVE-5.1`'s hosting answer for the pump and `WAVE-5.2`'s data for anything to
 reason about.
+
+---
+
+## 8. Stage 6: The Agent Runtime
+
+*The programme close's third track (`docs/handoff/Programme-Close.md` §5, `EPIC-504`): the agent engine is composed — the model seam
+and its deterministic stub, the PIQ-owned bus, the turn executor and its audit row, the eight role contracts and the guardrail — but
+nothing drives a role's inbox in the host, so `POST /api/agents/execute` answers `501`. Stage 6 makes it run.*
+
+### WAVE-6.1: The Agent Runtime Wakes (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.1`. Entry item `WI-0305`.
+*Focus*: a hosted turn loop, a durable turn identity a reader can follow, a per-role turn budget, and a capability surface reconciled
+with the read-only tools — the four decisions `WAVE-2.1` deliberately left to this stage.
+*Wave Status*: `IN PROGRESS` (opened 2026-12-14) — `WI-0305` is `DONE`: the loop runs in the host. `WI-0306` … `WI-0308` and the
+discovered `WI-0327` follow.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0305` | `P1` | Run the turn loop as a hosted service | `DONE` |
+| `WI-0306` | `P2` | Give the agent drawer a recorded explanation to read | `PROPOSED` |
+| `WI-0307` | `P2` | Bound how many agent turns a role may run per interval | `PROPOSED` |
+| `WI-0308` | `P3` | Reconcile agent capabilities with the read-only tool surface | `PROPOSED` |
+| `WI-0327` | `P2` | The execute route publishes a request and awaits its answer (discovered) | `PROPOSED` |
+
+### `WI-0327` — The execute route publishes a request and awaits its answer
+
+* *Description*: discovered while `WI-0305` was built (`DEC-192`). The hosted turn loop drains each role's inbox, but an envelope is
+  raised from **one agent role to another**, and the platform has no host identity to raise one from: `POST /api/agents/execute`
+  therefore still answers `501`, deliberately, with that reason. This item gives the platform a host identity on the envelope (or a
+  contract that lets the route publish as the caller), the correlation it must carry, and the bounded wait for the reply — so a route
+  can turn into a run.
+* *Acceptance Criteria*: the route publishes a request and returns the recorded turn's answer (or a named timeout/refusal); the
+  envelope's sender is a host identity, not another role; authorization is still `Agent.Execute`; no credential and no tool call rides
+  the envelope (`DEC-099`); a test proves the round trip without a live model (the deterministic stub).
+* *Status*: `PROPOSED`
+* *Discovered*: `WAVE-6.1`, 2026-12-14 (`DEC-192`).
+
+### `WI-0305` — Run the turn loop as a hosted service
+
+* *Description*: the bus turn pump (`WI-0122`) is a sequence a host is meant to drive, but nothing drove it: the engine was composed
+  and idle. This item adds a **hosted turn loop** that starts one drain per role in the catalog when `PIQ:Agents:Enabled` is on, logs
+  its start, survives a failing turn without dying, and stops cleanly on host shutdown. It lives in the **host** (WebAPI), not the
+  engine, so the engine keeps no hosting dependency and the composition root stays the only place that decides what runs.
+* *Acceptance Criteria*: the loop is registered as a hosted service and covers every role the catalog holds; it no-ops when the engine
+  is disabled; a turn that throws is logged and the role's loop restarts after a bounded backoff rather than stopping; shutdown cancels
+  every drain; `POST /api/agents/execute` still answers `501` **deliberately**, with a detail that names what now runs and what is still
+  missing (a host identity on the envelope, `WI-0327`); no package, no schema.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `AgentTurnLoopService` (`src/PIQ.WebAPI/Hosting/AgentTurnLoopService.cs`) — one drain per catalog role, enable-gated, a
+  failing turn logged and retried with exponential backoff (1 s doubling to 30 s), clean cancellation; registered with
+  `AddHostedService` in `Program.cs`; the 501 route's detail now says the loop runs and the route's own dispatch is `WI-0327`. **3 unit
+  facts**: the loop covers all **8** catalog roles; a disabled engine's loop completes without touching the bus; and an enabled loop
+  **drains a role's inbox, runs the turn and publishes its answer** on the requesting role's reply queue (correlation preserved, text
+  non-empty) — the end-to-end proof that a turn actually runs. The hosted container logs the loop draining **8 role(s)**. Release
+  **0/0**; unit **1108 → 1111**; integration **257** (the host boots with the loop registered; smoke **14**); image
+  **`piq/webapi:3.4.12`**; no migration (17 / 55).

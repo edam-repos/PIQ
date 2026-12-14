@@ -4708,3 +4708,37 @@ width the record cannot support; naming it costs one sentence and keeps the scen
 
 **Consequences.** `ExpectationGovernanceCalculator.BuildRationale` appends the zero-anchor sentence; two unit facts pin the
 all-zero collapse and the zero-anchor-with-spread case. No schema, no route, no client change.
+
+
+### DEC-192 — The turn loop is hosted by the host, and the execute route waits for a host identity
+
+*Date*: 2026-12-14 (`Stage-6-Wave-6.1`, `WI-0305`) · *Status*: Accepted
+
+**Context.** The agent engine was composed and idle: the model seam, the PIQ-owned bus, the turn executor with its audit row, the eight
+role contracts and the guardrail all existed, and nothing drove a role's inbox, so `POST /api/agents/execute` answered `501`. The bus
+turn pump (`WI-0122`) is deliberately a sequence — it drains one role and returns — because hosted lifetime, turn identity and the rate
+budget were left to this stage.
+
+**Decision.**
+
+1. **The loop lives in the host, not the engine.** `AgentTurnLoopService` sits in `PIQ.WebAPI/Hosting`, registered with
+   `AddHostedService`. `PIQ.AgentEngine` keeps no hosting dependency, so the engine remains a library a worker could host differently,
+   and the composition root stays the one place that decides what runs.
+2. **One drain per role, enable-gated.** `PIQ:Agents:Enabled` decides whether the loop drains at all; disabled, it logs that it is idle
+   and returns. Enabled, it starts a drain for every role the catalog holds (**8**), so a role is never silently unserved.
+3. **A failing turn costs one turn, not the role.** The pump's stream ends with an exception when a turn throws; the loop logs it and
+   restarts that role's drain after a bounded exponential backoff (1 s doubling to 30 s), and shutdown cancels every drain.
+4. **The execute route stays `501` until a host identity exists.** An envelope is raised from one agent role to another, and there is no
+   host role to raise one from; the route's detail now says exactly that, and `WI-0327` (discovered here) carries the identity, the
+   correlation and the bounded reply wait. A route that published as another agent would forge a sender, which is worse than a refusal
+   the reader can understand.
+5. **No package, no framework reference, no schema.** The host already references the AspNetCore shared framework; the engine gained
+   nothing.
+
+**Rationale.** Hosting is a deployment concern and belongs where deployment is decided; the loop's policy (which roles, how many retries)
+is a host policy. Keeping it out of the engine also keeps the engine honest: anything that hosts the engine gets the same pump, and the
+host decides when a role runs — which is what `WI-0122` said a host would.
+
+**Consequences.** `AgentTurnLoopService` + its registration; the `501` detail names `WI-0327`; three unit facts (role coverage, the idle
+path, and an enabled loop running a turn end-to-end through the deterministic stub); the hosted container logs the loop draining eight
+roles. No route behaviour changed for a caller.
