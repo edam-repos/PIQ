@@ -55,6 +55,7 @@ public static class ConnectorsServiceCollectionExtensions
 
         services.TryAddSingleton<YahooConnector>();
         services.TryAddSingleton<IMarketDataProvider>(provider => provider.GetRequiredService<YahooConnector>());
+        services.TryAddSingleton<IOptionChainProvider>(provider => provider.GetRequiredService<YahooConnector>());
         services.AddSingleton<IConnectorProvider>(provider => provider.GetRequiredService<YahooConnector>());
 
         services.TryAddSingleton<FinnhubMarketDataConnector>();

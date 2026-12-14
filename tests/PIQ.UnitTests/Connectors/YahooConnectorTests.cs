@@ -280,4 +280,109 @@ public sealed class YahooConnectorTests
 
     private static YahooConnector CreateConnector(StubProviderHttpClient http) =>
         new(TestConnectorOptions.Create(), http, new FixedTimeProvider());
+
+    [Fact]
+    public void ReadDailyBars_CarriesTheDividendFromTheEventBucket()
+    {
+        var response = new ProviderResponse
+        {
+            ProviderId = "yahoo",
+            Category = DataCategory.MarketData,
+            Format = ProviderPayloadFormat.Json,
+            Dataset = ProviderDatasets.YahooDailyBars,
+            Payload = ChartPayload,
+            Symbol = "AAPL",
+            Provenance = TestProvenance.Create("yahoo"),
+        };
+
+        var outcome = new YahooPayloadReader().Read(response);
+
+        // WAVE-5.2 (WI-0301): a dividend the chart names rides the session it was paid on.
+        var paid = Assert.Single(outcome.TradeBars, bar => bar.TradingDate == new DateTime(2023, 11, 16));
+        Assert.Equal(0.24m, paid.Dividend);
+        Assert.Equal(0m, Assert.Single(outcome.TradeBars, bar => bar.TradingDate == new DateTime(2023, 11, 15)).Dividend);
+    }
+
+    [Fact]
+    public void ReadOptionChain_MapsCallsAndPutsToCanonicalContracts()
+    {
+        const string payload = """
+            {
+              "optionChain": {
+                "result": [
+                  {
+                    "underlyingSymbol": "AAPL",
+                    "expirationDates": [ 1767225600 ],
+                    "strikes": [ 200 ],
+                    "options": [
+                      {
+                        "expirationDate": 1767225600,
+                        "calls": [
+                          { "contractSymbol": "AAPL260101C00200000", "strike": 200, "bid": 5.1, "ask": 5.3,
+                            "lastPrice": 5.2, "volume": 1200, "openInterest": 8000,
+                            "impliedVolatility": 0.25, "expiration": 1767225600 }
+                        ],
+                        "puts": [
+                          { "contractSymbol": "AAPL260101P00200000", "strike": 200, "bid": 4.1, "ask": 4.3,
+                            "lastPrice": 4.2, "volume": 900, "openInterest": 7000,
+                            "impliedVolatility": 0.3, "expiration": 1767225600 }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "error": null
+              }
+            }
+            """;
+
+        var response = new ProviderResponse
+        {
+            ProviderId = "yahoo",
+            Category = DataCategory.MarketData,
+            Format = ProviderPayloadFormat.Json,
+            Dataset = ProviderDatasets.YahooOptionChain,
+            Payload = payload,
+            Symbol = "AAPL",
+            Provenance = TestProvenance.Create("yahoo"),
+        };
+
+        var outcome = new YahooPayloadReader().Read(response);
+
+        Assert.Equal(2, outcome.OptionContracts.Count);
+
+        var call = Assert.Single(outcome.OptionContracts, contract => contract.OptionType == "Call");
+        Assert.Equal("AAPL260101C00200000", call.ContractId);
+        Assert.Equal(200m, call.Strike);
+        Assert.Equal(new DateTime(2026, 1, 1), call.ExpirationDate);
+        Assert.Equal(5.1m, call.Bid);
+        Assert.Equal(5.3m, call.Ask);
+        Assert.Equal(5.2m, call.LastPrice);
+        Assert.Equal(1200, call.Volume);
+        Assert.Equal(8000, call.OpenInterest);
+        Assert.Equal(0.25m, call.ImpliedVolatility);
+
+        var put = Assert.Single(outcome.OptionContracts, contract => contract.OptionType == "Put");
+        Assert.Equal(900, put.Volume);
+        Assert.Equal(0.3m, put.ImpliedVolatility);
+
+        Assert.Empty(outcome.Warnings);
+        Assert.Equal(ContentArtifactCategory.ProviderPayload, Assert.IsType<RawPayloadArtifact>(outcome.RawPayload).Category);
+    }
+
+    [Fact]
+    public async Task GetOptionChain_RequestsTheOptionsEndpointWithTheExpiryAndNamesItsDataset()
+    {
+        const string payload = """{ "optionChain": { "result": [], "error": null } }""";
+        var http = new StubProviderHttpClient().Enqueue(payload);
+        var connector = CreateConnector(http);
+
+        var response = await connector.GetOptionChainAsync(
+            new OptionChainRequest(new SecurityLookup("AAPL"), new DateOnly(2026, 1, 1)),
+            CancellationToken.None);
+
+        Assert.Equal(ProviderDatasets.YahooOptionChain, response.Dataset);
+        Assert.Contains("/v7/finance/options/AAPL", http.RequestedUris[0], StringComparison.Ordinal);
+        Assert.Contains("date=", http.RequestedUris[0], StringComparison.Ordinal);
+    }
 }

@@ -14,6 +14,9 @@ public static class ProviderDatasets
     /// <summary>Yahoo ticker profile and classification.</summary>
     public const string YahooTickerProfile = "ticker-profile";
 
+    /// <summary>Yahoo listed option chain (<c>WAVE-5.2</c>, <c>WI-0301</c>).</summary>
+    public const string YahooOptionChain = "option-chain";
+
     /// <summary>Finnhub quote snapshot.</summary>
     public const string FinnhubQuote = "quote";
 

@@ -5084,3 +5084,25 @@ no route.
   why it moved.
 * **The client's dossier list shows the string as it is.** A reader sees `ProviderPayload`; a nicer label is presentation work, not
   this item's.
+
+## WAVE-5.2 · Work Item `WI-0301` (validated 2026-12-14)
+
+*Session*: `Stage-5-Wave-5.2` (fifth increment). *Tier*: **`Standard`** — a contract, a provider method and a reader; no schema, no
+route, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A chain arrives through a contract, not a vendor | `IOptionChainProvider` with `OptionChainRequest(SecurityLookup, DateOnly? Expiration)`; a consumer asks the capability router, never Yahoo |
+| The provider serves it | `YahooConnector.GetOptionChainAsync` calls `/v7/finance/options/{symbol}`, adds `?date=` for a named expiry, and names the `option-chain` dataset; DI registers the connector as `IOptionChainProvider` |
+| The payload becomes canonical contracts | `YahooPayloadReader.ReadOptionChain` maps `calls`/`puts` to `OptionContract` — identity, type, strike, expiry, bid/ask/last, volume, open interest, implied volatility — and warns rather than dropping silently when an expiry is absent |
+| Dividends ride their session | the chart reader's existing mapping is proved: **0.24** on 2023-11-16, **0** on the session before |
+| No live provider in a test | the connector fact uses the stub transport and asserts the URI and dataset; the reader facts use a seeded payload |
+| Gates | Release **0/0**; unit **1103 → 1106** (3 facts); integration **255** unchanged (the write path is `WI-0302`); render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.8`** (id `sha256:4e6c5920…`, **159 197 187 B**); no migration (17 / 55) |
+
+### Limits
+
+* **The chain is read, not yet stored.** `WI-0302` is the canonical write path and the integration fact over a recorded chain; until it
+  lands, a chain is normalized but not persisted.
+* **Greeks are absent from this provider.** Yahoo does not publish them in this payload, so the contract's Greek columns stay at zero
+  rather than being estimated — the platform does not price an option (`AGENTS.md` §2, `DEC-035`).
+* **One expiry per call.** A full ladder needs one request per expiry; the contract allows it, the wave does not schedule it.

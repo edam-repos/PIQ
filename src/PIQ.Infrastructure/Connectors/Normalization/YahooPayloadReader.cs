@@ -31,6 +31,7 @@ public sealed class YahooPayloadReader : IProviderPayloadReader
             ProviderDatasets.YahooDailyBars => ReadDailyBars(response),
             ProviderDatasets.YahooQuote => ReadQuote(response),
             ProviderDatasets.YahooTickerProfile => ReadTickerProfile(response),
+            ProviderDatasets.YahooOptionChain => ReadOptionChain(response),
             _ => throw new ProviderPayloadException(
                 $"Yahoo dataset '{response.Dataset}' has no reader. Known datasets: " +
                 $"'{ProviderDatasets.YahooDailyBars}', '{ProviderDatasets.YahooQuote}', '{ProviderDatasets.YahooTickerProfile}'."),
@@ -246,6 +247,112 @@ public sealed class YahooPayloadReader : IProviderPayloadReader
                 $"Yahoo payload for dataset '{response.Dataset}' is not valid JSON: {exception.Message}",
                 exception);
         }
+    }
+
+    /// <summary>
+    /// Reads a listed option chain (<c>WAVE-5.2</c>, <c>WI-0301</c>): each call and put becomes an
+    /// <see cref="OptionContract"/>, carrying the provider's own premium, volume, open interest and implied volatility. A contract
+    /// without an expiry is skipped with a warning, so the chain never silently loses a row.
+    /// </summary>
+    private static NormalizationOutcome ReadOptionChain(ProviderResponse response)
+    {
+        using var document = Parse(response);
+        var chain = document.RootElement.GetProperty("optionChain");
+        var error = ProviderPayload.PropertyOrNull(chain, "error");
+        if (error is { ValueKind: not JsonValueKind.Null })
+        {
+            throw new ProviderPayloadException($"Yahoo option chain returned an error: {error.Value.GetRawText()}");
+        }
+
+        var result = ProviderPayload.FirstOrNull(ProviderPayload.PropertyOrNull(chain, "result"))
+            ?? throw new ProviderPayloadException("Yahoo option chain payload carries no result element.");
+        var symbol = ProviderPayload.PropertyOrNull(result, "underlyingSymbol") is { ValueKind: JsonValueKind.String } underlying
+            ? underlying.GetString() ?? response.Symbol ?? string.Empty
+            : response.Symbol ?? string.Empty;
+
+        var warnings = new List<string>();
+        var contracts = new List<OptionContract>();
+
+        if (ProviderPayload.PropertyOrNull(result, "options") is { ValueKind: JsonValueKind.Array } buckets)
+        {
+            foreach (var bucket in buckets.EnumerateArray())
+            {
+                ReadContracts(bucket, "calls", "Call", contracts, warnings);
+                ReadContracts(bucket, "puts", "Put", contracts, warnings);
+            }
+        }
+
+        if (contracts.Count == 0)
+        {
+            warnings.Add("Yahoo option chain carried no usable contract: every listed contract lacked an expiry, or the chain was empty.");
+        }
+
+        return new NormalizationOutcome
+        {
+            Provenance = response.Provenance,
+            Category = response.Category,
+            Dataset = response.Dataset,
+            Symbol = symbol,
+            OptionContracts = contracts,
+            RawPayload = new RawPayloadArtifact(
+                Domain.Content.ContentArtifactCategory.ProviderPayload,
+                $"yahoo-option-chain-{ProviderValues.Truncate(symbol, 32)}.json",
+                response.ContentType,
+                response.Payload),
+            Warnings = warnings,
+        };
+    }
+
+    private static void ReadContracts(
+        JsonElement bucket,
+        string propertyName,
+        string optionType,
+        List<OptionContract> contracts,
+        List<string> warnings)
+    {
+        var list = ProviderPayload.PropertyOrNull(bucket, propertyName);
+        if (list is not { ValueKind: JsonValueKind.Array } entries)
+        {
+            return;
+        }
+
+        foreach (var contract in entries.EnumerateArray())
+        {
+            var expiration = ReadExpiry(contract);
+            var contractId = contract.GetStringOrNull("contractSymbol");
+
+            if (expiration is null)
+            {
+                warnings.Add($"Skipped an option contract without an expiry ({contractId ?? optionType}).");
+                continue;
+            }
+
+            contracts.Add(new OptionContract
+            {
+                ContractId = contractId ?? $"{optionType}-{contract.GetDecimalOrZero("strike")}-{expiration:yyyyMMdd}",
+                OptionType = optionType,
+                Strike = contract.GetDecimalOrZero("strike"),
+                ExpirationDate = expiration.Value,
+                Bid = contract.GetDecimalOrZero("bid"),
+                Ask = contract.GetDecimalOrZero("ask"),
+                LastPrice = contract.GetDecimalOrZero("lastPrice"),
+                Volume = (long)contract.GetDecimalOrZero("volume"),
+                OpenInterest = (long)contract.GetDecimalOrZero("openInterest"),
+                ImpliedVolatility = contract.GetDecimalOrZero("impliedVolatility"),
+            });
+        }
+    }
+
+    private static DateTime? ReadExpiry(JsonElement contract)
+    {
+        if (ProviderPayload.PropertyOrNull(contract, "expiration") is { } expiry &&
+            expiry.TryGetInt64(out var seconds) &&
+            seconds > 0)
+        {
+            return DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime;
+        }
+
+        return null;
     }
 
     private static decimal? SeriesValueAt(JsonElement series, string propertyName, int index)

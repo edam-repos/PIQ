@@ -12,7 +12,7 @@ namespace PIQ.Infrastructure.Connectors;
 /// is absent, which is why its profile declares delayed (not real-time) data and a backfill capability
 /// (PIQ 07 §3, §6).
 /// </summary>
-public sealed class YahooConnector : ConnectorProviderBase, IMarketDataProvider
+public sealed class YahooConnector : ConnectorProviderBase, IMarketDataProvider, IOptionChainProvider
 {
     /// <summary>Provider identifier recorded in provenance.</summary>
     public const string ProviderId = "yahoo";
@@ -29,7 +29,7 @@ public sealed class YahooConnector : ConnectorProviderBase, IMarketDataProvider
             | ProviderCapability.Adjusted
             | ProviderCapability.Backfill,
         Freshness = ProviderFreshness.Delayed15Minutes,
-        Feed = "chart-v8 + quote-v7 + search-v1",
+        Feed = "chart-v8 + quote-v7 + options-v7 + search-v1",
         TermsVersion = "yahoo-public-terms-2026-11",
         Quota = ProviderQuota.Unlimited,
         Entitlement = ProviderEntitlement.Free,
@@ -38,6 +38,7 @@ public sealed class YahooConnector : ConnectorProviderBase, IMarketDataProvider
             ProviderDatasets.YahooDailyBars,
             ProviderDatasets.YahooQuote,
             ProviderDatasets.YahooTickerProfile,
+            ProviderDatasets.YahooOptionChain,
         ],
     };
 
@@ -78,6 +79,35 @@ public sealed class YahooConnector : ConnectorProviderBase, IMarketDataProvider
             .ConfigureAwait(false);
 
         return CreateResponse(call, DataCategory.MarketData, ProviderPayloadFormat.Json, ProviderDatasets.YahooDailyBars, symbol);
+    }
+
+    /// <inheritdoc />
+    public async Task<ProviderResponse> GetOptionChainAsync(
+        OptionChainRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!request.Security.IsValid)
+        {
+            throw new ArgumentException("A security symbol is required to request an option chain.", nameof(request));
+        }
+
+        var symbol = request.Security.Symbol.Trim().ToUpperInvariant();
+        var uri = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Options.YahooBaseUrl.TrimEnd('/')}/v7/finance/options/{Uri.EscapeDataString(symbol)}");
+
+        if (request.Expiration is { } expiration)
+        {
+            var instant = new DateTimeOffset(expiration.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            uri = string.Create(CultureInfo.InvariantCulture, $"{uri}?date={instant.ToUnixTimeSeconds()}");
+        }
+
+        var call = await HttpClient.GetAsync(Profile, uri, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return CreateResponse(call, DataCategory.MarketData, ProviderPayloadFormat.Json, ProviderDatasets.YahooOptionChain, symbol);
     }
 
     private const string ConsentUri = "https://fc.yahoo.com";

@@ -35,6 +35,9 @@ public sealed class NormalizationOutcome
     /// <summary>Daily bars, keyed by trading date.</summary>
     public IReadOnlyList<TradeBar> TradeBars { get; init; } = [];
 
+    /// <summary>Listed option contracts, when the payload carries a chain (<c>WAVE-5.2</c>, <c>WI-0301</c>).</summary>
+    public IReadOnlyList<OptionContract> OptionContracts { get; init; } = [];
+
     /// <summary>Statement periods, keyed by period end.</summary>
     public IReadOnlyList<FinancialPeriod> FinancialPeriods { get; init; } = [];
 

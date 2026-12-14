@@ -6319,7 +6319,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0298` | `WI-0071` | Carry the current price and quote instant into `MarketStatistics` | B | A screen that shows a price | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0299` | `WI-0072` | Make ingestion consistent across the two stores | B | The first cross-store reconciliation | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0300` | `WI-0074` | Give provider payloads their own artifact category | B | A second archive consumer | **DONE** — `WAVE-5.2`, 2026-12-14 |
-| `WI-0301` | `WI-0082` | Ingest option chains and dividends | B | Attribution or contract quality over real quotes | OPEN — `WAVE-5.2` |
+| `WI-0301` | `WI-0082` | Ingest option chains and dividends | B | Attribution or contract quality over real quotes | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0302` | `WI-0138` | An ingestion path for `OptionContracts` | B | An exposure computed over a recorded chain | OPEN — `WAVE-5.2` |
 | `WI-0303` | `WI-0103` | Record the correlation a matrix needs, on the platform's side of the wire | B | A correlation read that must be reproducible | OPEN — `WAVE-5.2` |
 | `WI-0304` | `WI-0084` | Decide the dispersion floor when the anchor is zero | B | A dispersion read over a zero anchor | OPEN — `WAVE-5.2` |
@@ -6380,7 +6380,7 @@ a Level-1 decision before it is built.
 | `WI-0298` | `P2` | Carry the current price and quote instant into `MarketStatistics` | `DONE` |
 | `WI-0299` | `P2` | Make ingestion consistent across the two stores | `DONE` |
 | `WI-0300` | `P2` | Give provider payloads their own artifact category | `DONE` |
-| `WI-0301` | `P2` | Ingest option chains and dividends | `PROPOSED` |
+| `WI-0301` | `P2` | Ingest option chains and dividends | `DONE` |
 | `WI-0302` | `P2` | An ingestion path for `OptionContracts` | `PROPOSED` |
 | `WI-0303` | `P3` | Record the correlation a matrix needs, on the platform's side of the wire | `PROPOSED` |
 | `WI-0304` | `P3` | Decide the dispersion floor when the anchor is zero | `PROPOSED` |
@@ -6475,6 +6475,28 @@ a Level-1 decision before it is built.
   `category=ProviderPayload` filter answers **200**; the pre-existing ingestion fact that asserted `Other` now asserts the new
   category. Release **0/0**; unit **1103** (assertions added to existing facts); integration **254 → 255**; smoke **14**; image
   **`piq/webapi:3.4.7`**; no migration (17 / 55).
+
+### `WI-0301` — Ingest option chains and dividends
+
+* *Description*: the platform had option analytics (`OptionChainExposure`, `RecordedOptionChain`, `IOptionChainRepository`) but no
+  way for a chain to arrive from a provider: the contracts existed only as rows nobody wrote. This item gives the connector layer a
+  chain contract, makes Yahoo serve it, and has the Yahoo reader normalize calls and puts into the canonical `OptionContract` — with
+  the payload filed as a `ProviderPayload` artifact. Dividends were already carried by the chart reader (`events.dividends` →
+  `TradeBar.Dividend`); this item proves that and leaves the write path for `WI-0302`.
+* *Acceptance Criteria*: an `IOptionChainProvider` contract with a request (underlying and optional expiry) and a response on the same
+  capability router; the Yahoo connector serves `/v7/finance/options/{symbol}` with the expiry when one is named; the reader maps each
+  call and put to a contract (identity, type, strike, expiry, bid/ask/last, volume, open interest, implied volatility), skipping a
+  contract without an expiry with a warning; a chart dividend rides its session; no provider named by a consumer, no new package.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `IOptionChainProvider` + `OptionChainRequest` (`src/PIQ.Domain/Interfaces/ConnectorProviderInterfaces.cs`,
+  `ProviderExchange.cs`); `YahooConnector` implements it (`/v7/finance/options/{symbol}` with `?date=` for a named expiry), declares the
+  `option-chain` dataset and registers as the provider in DI; `ProviderDatasets.YahooOptionChain`; `NormalizationOutcome.OptionContracts`;
+  `YahooPayloadReader.ReadOptionChain` maps `calls`/`puts` into canonical contracts (a contract without an expiry is skipped with a
+  warning) and files the payload as `ProviderPayload`. The chart reader already carried dividends into `TradeBar.Dividend`.
+  **3 unit facts**: the connector requests the options endpoint with the expiry and names its dataset; a seeded chain maps two contracts
+  with every field (5.1 bid, 1200 volume, 8000 open interest, 0.25 implied volatility, expiry 2026-01-01); a chart dividend rides its
+  session (0.24 on 2023-11-16, zero on the session before) — no live provider. Release **0/0**; unit **1103 → 1106**; integration
+  **255** (unchanged — the write path is `WI-0302`); smoke **14**; image **`piq/webapi:3.4.8`**; no migration (17 / 55).
 
 ### Stage 6 (proposed, not decomposed) — the agent runtime (`EPIC-504`)
 

@@ -139,6 +139,19 @@ public interface IConnectorProviderRegistry
 }
 
 /// <summary>
+/// Option chains (<c>WAVE-5.2</c>, <c>WI-0301</c>): a listed chain of calls and puts for one underlying, on the same capability
+/// router as every other provider contract so no consumer names a vendor.
+/// </summary>
+public interface IOptionChainProvider : IConnectorProvider
+{
+    /// <summary>Retrieves a listed option chain.</summary>
+    /// <param name="request">Underlying and optional expiry.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Raw provider payload carrying the chain.</returns>
+    Task<ProviderResponse> GetOptionChainAsync(OptionChainRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// A news provider that can be asked about **one symbol** (<c>WAVE-3.33</c>, <c>WI-0215</c>): the same request carries the ticker, and
 /// the payload names it, so the rows can be recorded against the opportunity. A provider that publishes only a general feed does not
 /// implement this, and a scheduled fan-out simply skips it.

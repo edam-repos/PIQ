@@ -80,6 +80,11 @@ public sealed record SecurityLookup(string Symbol, string? Exchange = null)
 /// <param name="Adjusted">Requests split and dividend adjusted closes where the provider supports them.</param>
 public sealed record TradeBarRequest(SecurityLookup Security, DateOnly From, DateOnly To, bool Adjusted = true);
 
+/// <summary>Request for a listed option chain (<c>WAVE-5.2</c>, <c>WI-0301</c>).</summary>
+/// <param name="Security">Underlying security.</param>
+/// <param name="Expiration">One expiry to request, or <c>null</c> for the nearest listed chain.</param>
+public sealed record OptionChainRequest(SecurityLookup Security, DateOnly? Expiration = null);
+
 /// <summary>Request for statement periods and their filing context.</summary>
 /// <param name="Security">Security to retrieve.</param>
 /// <param name="FormTypes">Filing forms to consider, for example <c>10-K</c> and <c>10-Q</c>; empty means the provider default.</param>
