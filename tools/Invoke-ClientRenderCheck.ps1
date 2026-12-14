@@ -375,6 +375,21 @@ if ($canAuthorThesis -and $canAssess) {
         }
     }
 
+    # WAVE-4.8 (WI-0254): the comparison reads two recorded rows, so a fresh fixture records a second reading of the same inputs.
+    # That pair is the point — the panel says "nothing changed" rather than showing an empty list — and the check records one
+    # only when the store holds fewer than two, so repeated runs do not accumulate rows.
+    $valuationNow = Invoke-Http -Uri $valuationRoute -Headers $authHeaders
+    $comparable = $valuationNow.StatusCode -eq 200 -and ($valuationNow.Content | ConvertFrom-Json).comparison.isComparable
+
+    if (-not $comparable) {
+        $secondReading = Invoke-Http -Method 'Post' -Uri "$valuationRoute/assessment" -Headers $authHeaders `
+            -Body @{ rationale = 'Render fixture: a second reading of the same inputs, so the comparison has two recorded rows.' }
+
+        if ($secondReading.StatusCode -eq 201) {
+            Write-Host "  fixture  recorded a second assessment for $symbol so the comparison has two rows." -ForegroundColor DarkYellow
+        }
+    }
+
     $currentPlan = Invoke-Http -Uri "$valuationRoute/plan" -Headers $authHeaders
     $plan = if ($currentPlan.StatusCode -eq 200) { ($currentPlan.Content | ConvertFrom-Json).plan } else { $null }
 
@@ -858,6 +873,10 @@ $valuationAssertions = if ($canAuthorThesis) {
         @{ type = 'text'; selector = '[data-role=valuation-not-an-order]'; contains = 'no order'; description = 'the plan states in its own field that it is not an order (DEC-185)' }
         @{ type = 'count'; selector = '[data-role=valuation-provenance] li[data-input]'; atLeast = 5; description = 'the provenance footer names the inputs and their dates' }
         @{ type = 'count'; selector = '[data-role=valuation-form]'; atLeast = 1; description = 'the assumption form is offered to an account holding Thesis.Modify' }
+        @{ type = 'count'; selector = '[data-role=valuation-comparison]'; atLeast = 1; description = 'the comparison of two recorded assessments renders (WI-0254)' }
+        @{ type = 'count'; selector = '[data-role=valuation-comparison-summary]'; atLeast = 1; description = 'the comparison says in a sentence what changed, or that nothing did' }
+        @{ type = 'count'; selector = '[data-role=valuation-external]'; atLeast = 1; description = 'the external figure is quoted beside the arithmetic (WI-0255)' }
+        @{ type = 'text'; selector = '[data-role=valuation-external-label]'; contains = 'External:'; description = 'the external figure is labelled as somebody else''s number' }
     )
 } else {
     @(
@@ -865,6 +884,10 @@ $valuationAssertions = if ($canAuthorThesis) {
         @{ type = 'text'; selector = '[data-role=valuation-disclosure]'; contains = 'recommends nothing'; description = 'the disclosure reaches a reader too (DEC-185)' }
         @{ type = 'expression'; expression = "document.querySelectorAll('[data-role=valuation-form], [data-action=save-valuation-assumptions]').length"; equals = 0; description = 'an account without Thesis.Modify is offered no assumption form' }
         @{ type = 'text'; selector = '.piq-valuation-readonly'; contains = 'Thesis.Modify'; description = 'the page names the capability the form needs (WI-0200)' }
+        @{ type = 'count'; selector = '[data-role=valuation-comparison]'; atLeast = 1; description = 'a reader sees what changed since the previous assessment (WI-0254)' }
+        @{ type = 'count'; selector = '[data-role=valuation-comparison-summary]'; atLeast = 1; description = 'the comparison says in a sentence what changed, or that nothing did' }
+        @{ type = 'count'; selector = '[data-role=valuation-external]'; atLeast = 1; description = 'the external figure is quoted beside the arithmetic (WI-0255)' }
+        @{ type = 'text'; selector = '[data-role=valuation-external-label]'; contains = 'External:'; description = 'the external figure is labelled as somebody else''s number' }
     )
 }
 

@@ -394,6 +394,218 @@ public sealed class ValuationAssessmentRouteTests : IClassFixture<PiqWebApplicat
         }
     }
 
+    [Fact]
+    public async Task APriceMoveWithNoMethodChangeIsWhatTheComparisonNames()
+    {
+        var symbol = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var opportunityId = await SeedAsync(symbol, withStatements: true);
+            await CanonicalSeed.IngestBarsAsync(
+                _factory, opportunityId, symbol, [400m], new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero));
+            await AuthorAsync(opportunityId);
+
+            using var client = await AnalystAsync();
+
+            await RecordAsync(client, opportunityId, "The first look, at a 400 close.");
+
+            // A later session: the close moves, and the inputs the methods read do not.
+            await CanonicalSeed.IngestBarsAsync(
+                _factory, opportunityId, symbol, [420m], new DateTimeOffset(2026, 1, 12, 0, 0, 0, TimeSpan.Zero));
+
+            await RecordAsync(client, opportunityId, "The same inputs, a later close.");
+
+            var read = await client.GetFromJsonAsync<ValuationAssessmentRead>(
+                $"/api/opportunities/{opportunityId}/valuation",
+                Options);
+
+            var comparison = read!.Comparison;
+
+            Assert.True(comparison.IsComparable);
+            Assert.False(comparison.NothingChanged);
+            Assert.Empty(comparison.MovedMethods);
+            Assert.True(comparison.PriceMove.Moved);
+            Assert.Equal(400m, comparison.PriceMove.FromClose);
+            Assert.Equal(420m, comparison.PriceMove.ToClose);
+            Assert.Equal(20m, comparison.PriceMove.Amount);
+            Assert.Equal(5m, comparison.PriceMove.Percent);
+            Assert.Equal(ValuationComparisonCalculator.DirectionUp, comparison.PriceMove.Direction);
+            Assert.Contains("no method's value changed", comparison.PriceMove.Statement, StringComparison.Ordinal);
+            Assert.True(comparison.SetChange!.SameParameters);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
+        }
+    }
+
+    [Fact]
+    public async Task ANewAssumptionVersionIsListedParameterByParameter()
+    {
+        var symbol = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var opportunityId = await SeedAsync(symbol, withStatements: true);
+            await CanonicalSeed.IngestBarsAsync(
+                _factory, opportunityId, symbol, [400m], new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero));
+            await AuthorAsync(opportunityId);
+
+            using var client = await AnalystAsync();
+            await RecordAsync(client, opportunityId, "The first look.");
+
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var assumptions = scope.ServiceProvider.GetRequiredService<IValuationAssumptionService>();
+                var replacement = Draft() with
+                {
+                    MarginOfSafety = 0.25m,
+                    Reason = "The margin was raised after the 10-K.",
+                };
+
+                var authored = await assumptions.AuthorAsync(opportunityId, replacement, "integration-test");
+                Assert.True(authored.StatusCode == 201, authored.Problem);
+            }
+
+            await RecordAsync(client, opportunityId, "Reassessed at the new margin.");
+
+            var read = await client.GetFromJsonAsync<ValuationAssessmentRead>(
+                $"/api/opportunities/{opportunityId}/valuation",
+                Options);
+
+            var setChange = read!.Comparison.SetChange!;
+
+            Assert.False(setChange.SameParameters);
+            Assert.Equal(1, setChange.FromVersion);
+            Assert.Equal(2, setChange.ToVersion);
+            Assert.Contains(setChange.Changes, change => change.Parameter == "marginOfSafety");
+            Assert.Contains("parameter(s) differ", read.Comparison.Summary, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
+        }
+    }
+
+    [Fact]
+    public async Task TheExternalTargetIsQuotedAsExternalAndNeverEntersTheComposite()
+    {
+        var symbol = CanonicalSeed.NewSymbol();
+        Guid? runId = null;
+
+        try
+        {
+            var opportunityId = await SeedAsync(symbol, withStatements: true);
+            await CanonicalSeed.IngestBarsAsync(
+                _factory, opportunityId, symbol, [400m], new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero));
+            await AuthorAsync(opportunityId);
+
+            using var client = await AnalystAsync();
+            var first = await RecordAsync(client, opportunityId, "Before any provider snapshot.");
+
+            // The record holds no snapshot yet: the external figure is a named absence, never a zero.
+            var absent = await client.GetFromJsonAsync<ValuationAssessmentRead>(
+                $"/api/opportunities/{opportunityId}/valuation",
+                Options);
+
+            Assert.False(absent!.ExternalTarget.IsPresent);
+            Assert.Null(absent.ExternalTarget.Value);
+            Assert.Contains("No market snapshot is recorded", absent.ExternalTarget.Absence!, StringComparison.Ordinal);
+
+            runId = await InsertExternalTargetAsync(opportunityId, 520m);
+
+            var read = await client.GetFromJsonAsync<ValuationAssessmentRead>(
+                $"/api/opportunities/{opportunityId}/valuation",
+                Options);
+
+            var external = read!.ExternalTarget;
+            Assert.True(external.IsPresent);
+            Assert.Equal(520m, external.Value);
+            Assert.Equal("fixture-provider / consensus", external.Source);
+            Assert.Equal(new DateTime(2026, 1, 6, 12, 0, 0, DateTimeKind.Utc), external.AsOf);
+            Assert.Contains("External:", external.Label, StringComparison.Ordinal);
+            Assert.Contains("never enters the composite", external.Label, StringComparison.Ordinal);
+
+            // The third-party figure changed nothing: the same inputs produce the same weighted value and the same fingerprint.
+            var second = await RecordAsync(client, opportunityId, "With a provider snapshot recorded beside it.");
+
+            Assert.Equal(first.WeightedValue, second.WeightedValue);
+            Assert.Equal(first.EvidenceFingerprint, second.EvidenceFingerprint);
+            Assert.Empty(read.Comparison.MovedMethods);
+        }
+        finally
+        {
+            if (runId is { } recordedRun)
+            {
+                await DeleteRunAsync(recordedRun);
+            }
+
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
+        }
+    }
+
+    private async Task<Guid> InsertExternalTargetAsync(Guid opportunityId, decimal targetPrice)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
+
+        var runId = Guid.NewGuid();
+        var retrieved = new DateTimeOffset(2026, 1, 6, 12, 0, 0, TimeSpan.Zero);
+
+        db.ConnectorIngestionRuns.Add(new PIQ.Domain.Connectors.ConnectorIngestionRun
+        {
+            RunId = runId,
+            ProviderId = "fixture-provider",
+            Dataset = "quote",
+            Category = PIQ.Domain.Connectors.DataCategory.MarketData,
+            OpportunityId = opportunityId,
+            StartedAt = retrieved,
+            CompletedAt = retrieved,
+            ItemCount = 1,
+            CanonicalRowsWritten = 1,
+            Outcome = PIQ.Domain.Connectors.IngestionOutcome.Succeeded,
+        });
+
+        db.ConnectorIngestionRecords.Add(new PIQ.Domain.Connectors.ConnectorIngestionRecord
+        {
+            RecordId = Guid.NewGuid(),
+            RunId = runId,
+            ProviderId = "fixture-provider",
+            Feed = "consensus",
+            TermsVersion = "fixture",
+            Category = PIQ.Domain.Connectors.DataCategory.MarketData,
+            EntityType = nameof(MarketStatistics),
+            Fingerprint = new string('a', 64),
+            NaturalKey = $"target|{opportunityId:N}",
+            EffectiveDate = new DateOnly(2026, 1, 6),
+            RetrievedAt = retrieved,
+            OpportunityId = opportunityId,
+        });
+
+        var statistics = new MarketStatistics { TargetPrice = targetPrice };
+        db.MarketStatistics.Add(statistics);
+        db.Entry(statistics).Property("OpportunityId").CurrentValue = opportunityId;
+
+        await db.SaveChangesAsync();
+
+        return runId;
+    }
+
+    private async Task DeleteRunAsync(Guid runId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
+
+        var run = await db.ConnectorIngestionRuns.FindAsync(runId);
+
+        if (run is not null)
+        {
+            db.ConnectorIngestionRuns.Remove(run);
+            await db.SaveChangesAsync();
+        }
+    }
+
     private async Task<(decimal Score, int Expectations)> CountsAsync(Guid opportunityId)
     {
         using var scope = _factory.Services.CreateScope();

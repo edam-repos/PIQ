@@ -85,6 +85,8 @@ public sealed record ValuationAssessment(
     decimal? DisagreementPercent,
     int BaseMethodCount,
     decimal? FloorPerShare,
+    decimal? LastClose,
+    DateTime? LastSession,
     IReadOnlyList<ValuationSpectrumScenario> Scenarios,
     string EvidenceFingerprint,
     string Rationale,
@@ -183,8 +185,9 @@ public sealed record ValuationSensitivity(
 }
 
 /// <summary>
-/// The valuation read as the client binds it (<c>WAVE-4.7</c>, <c>WI-0252</c>): the recorded assessment, the buy arithmetic and
-/// the sensitivity grid derived beside it, or the named absence — with the disclosure sentence on every answer.
+/// The valuation read as the client binds it (<c>WAVE-4.7</c>, <c>WI-0252</c>; extended by <c>WAVE-4.8</c>): the recorded
+/// assessment, the buy arithmetic and the sensitivity grid derived beside it, what changed since the previous assessment, the
+/// external figure, or the named absence — with the disclosure sentence on every answer.
 /// </summary>
 /// <param name="OpportunityId">The opportunity read.</param>
 /// <param name="Symbol">Ticker the opportunity is filed under.</param>
@@ -193,6 +196,8 @@ public sealed record ValuationSensitivity(
 /// <param name="Note">What a recorded assessment is, and what it is not.</param>
 /// <param name="MaximumPrice">The buy arithmetic, or <c>null</c>.</param>
 /// <param name="Sensitivity">The nine-cell grid, or <c>null</c>.</param>
+/// <param name="Comparison">What changed since the previous assessment (<c>WI-0254</c>).</param>
+/// <param name="ExternalTarget">The provider's target, labelled external (<c>WI-0255</c>).</param>
 /// <param name="Disclosure">The sentence every valuation answer carries.</param>
 public sealed record ValuationRead(
     Guid OpportunityId,
@@ -202,7 +207,118 @@ public sealed record ValuationRead(
     string Note,
     ValuationMaximumPrice? MaximumPrice,
     ValuationSensitivity? Sensitivity,
+    ValuationComparison Comparison,
+    ExternalTarget ExternalTarget,
     string Disclosure);
+
+/// <summary>One method's value on both sides of a comparison (<c>WAVE-4.8</c>, <c>WI-0254</c>).</summary>
+/// <param name="Scenario">Which scenario the reading belongs to.</param>
+/// <param name="Method">Method identifier.</param>
+/// <param name="Label">What the value measured.</param>
+/// <param name="From">The earlier value, or <c>null</c>.</param>
+/// <param name="To">The later value, or <c>null</c>.</param>
+/// <param name="Delta">The later value less the earlier, or <c>null</c>.</param>
+/// <param name="Moved">Whether the two values differ.</param>
+public sealed record ValuationMethodMove(
+    string Scenario,
+    string Method,
+    string Label,
+    decimal? From,
+    decimal? To,
+    decimal? Delta,
+    bool Moved);
+
+/// <summary>One authored parameter that differs between two set versions (<c>WAVE-4.8</c>, <c>WI-0254</c>).</summary>
+/// <param name="Parameter">The parameter's name.</param>
+/// <param name="From">Its earlier value.</param>
+/// <param name="To">Its later value.</param>
+public sealed record ValuationSetParameterChange(string Parameter, string From, string To);
+
+/// <summary>The two set versions a comparison read and every parameter that differs (<c>WAVE-4.8</c>).</summary>
+/// <param name="FromVersion">The earlier version.</param>
+/// <param name="ToVersion">The later version.</param>
+/// <param name="FromFingerprint">The earlier set's digest.</param>
+/// <param name="ToFingerprint">The later set's digest.</param>
+/// <param name="SameParameters">Whether the two versions carry the same numbers.</param>
+/// <param name="Changes">Every parameter that differs.</param>
+public sealed record ValuationSetComparison(
+    int FromVersion,
+    int ToVersion,
+    string FromFingerprint,
+    string ToFingerprint,
+    bool SameParameters,
+    IReadOnlyList<ValuationSetParameterChange> Changes);
+
+/// <summary>The price move between two recorded rows (<c>WAVE-4.8</c>, <c>WI-0254</c>).</summary>
+/// <param name="FromClose">The earlier row's close, or <c>null</c>.</param>
+/// <param name="FromSession">The earlier close's session, or <c>null</c>.</param>
+/// <param name="ToClose">The later row's close, or <c>null</c>.</param>
+/// <param name="ToSession">The later close's session, or <c>null</c>.</param>
+/// <param name="Amount">The later close less the earlier, or <c>null</c>.</param>
+/// <param name="Percent">That amount as a percentage, or <c>null</c>.</param>
+/// <param name="Direction">up, down or level, or <c>null</c>.</param>
+/// <param name="Moved">Whether the close differs.</param>
+/// <param name="Statement">One sentence saying what the close did.</param>
+public sealed record ValuationPriceMove(
+    decimal? FromClose,
+    DateTime? FromSession,
+    decimal? ToClose,
+    DateTime? ToSession,
+    decimal? Amount,
+    decimal? Percent,
+    string? Direction,
+    bool Moved,
+    string Statement);
+
+/// <summary>
+/// What changed between two recorded assessments, and what did not (<c>WAVE-4.8</c>, <c>WI-0254</c>): the methods whose values
+/// moved, the parameters that differ, and the price move that changed no method — or the named absence.
+/// </summary>
+/// <param name="IsComparable">Whether two recorded assessments were compared.</param>
+/// <param name="FromAssessmentId">The earlier row's identity, or <c>null</c>.</param>
+/// <param name="FromCalculatedAt">When the earlier row was recorded, or <c>null</c>.</param>
+/// <param name="ToAssessmentId">The later row's identity, or <c>null</c>.</param>
+/// <param name="ToCalculatedAt">When the later row was recorded, or <c>null</c>.</param>
+/// <param name="NothingChanged">Whether nothing moved.</param>
+/// <param name="Summary">One sentence saying what moved, or that nothing did.</param>
+/// <param name="MovedMethods">The method values that differ.</param>
+/// <param name="UnchangedMethods">The method values that did not.</param>
+/// <param name="SetChange">The set comparison, or <c>null</c>.</param>
+/// <param name="PriceMove">The price move between the two rows.</param>
+/// <param name="Note">What a comparison is, and what it is not.</param>
+/// <param name="Absence">Why no comparison was made, or <c>null</c>.</param>
+public sealed record ValuationComparison(
+    bool IsComparable,
+    Guid? FromAssessmentId,
+    DateTimeOffset? FromCalculatedAt,
+    Guid? ToAssessmentId,
+    DateTimeOffset? ToCalculatedAt,
+    bool NothingChanged,
+    string Summary,
+    IReadOnlyList<ValuationMethodMove> MovedMethods,
+    IReadOnlyList<ValuationMethodMove> UnchangedMethods,
+    ValuationSetComparison? SetChange,
+    ValuationPriceMove PriceMove,
+    string Note,
+    string? Absence);
+
+/// <summary>
+/// A third-party figure as the client binds it (<c>WAVE-4.8</c>, <c>WI-0255</c>): the provider's target, labelled external,
+/// with its source and date and the absence when the record holds none.
+/// </summary>
+/// <param name="IsPresent">Whether a recorded snapshot carries a target.</param>
+/// <param name="Value">The provider's figure, or <c>null</c>.</param>
+/// <param name="Source">Where it came from, or <c>null</c>.</param>
+/// <param name="AsOf">When it was retrieved, or <c>null</c>.</param>
+/// <param name="Label">The sentence that says whose number it is.</param>
+/// <param name="Absence">Why there is no external figure, or <c>null</c>.</param>
+public sealed record ExternalTarget(
+    bool IsPresent,
+    decimal? Value,
+    string? Source,
+    DateTime? AsOf,
+    string Label,
+    string? Absence);
 
 /// <summary>One rung of a recorded ladder as the client binds it (<c>WAVE-4.6</c>, <c>WAVE-4.7</c>).</summary>
 /// <param name="AllocationPercent">The share of the plan the rung carries.</param>

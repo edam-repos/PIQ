@@ -2398,6 +2398,35 @@ article.piq-content.piq-content-wide {
     font-size: 0.8rem;
 }
 
+/* WAVE-4.8 (WI-0254, WI-0255): the comparison and the external figure. Both are reads over recorded rows; the external block
+   is marked apart from the platform's arithmetic on purpose, because it is somebody else's number. */
+.piq-valuation-external {
+    border-left: 3px solid var(--piq-muted);
+    display: grid;
+    gap: var(--piq-control-gap);
+    padding-left: 0.7rem;
+}
+
+.piq-valuation-comparison {
+    border-top: 1px solid var(--piq-border);
+    display: grid;
+    gap: var(--piq-control-gap);
+    padding-top: var(--piq-block-rhythm);
+}
+
+.piq-valuation-comparison-summary {
+    background: var(--piq-surface-2);
+    border: 1px solid var(--piq-border);
+    border-left: 3px solid var(--piq-accent);
+    padding: 0.5rem 0.7rem;
+}
+
+.piq-valuation-comparison-changes {
+    display: grid;
+    font-size: 0.8rem;
+    gap: 0.15rem;
+}
+
 .piq-valuation-form {
     border-top: 1px solid var(--piq-border);
     display: grid;

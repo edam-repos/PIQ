@@ -75,6 +75,7 @@ public sealed class ValuationAssessmentConfiguration : IEntityTypeConfiguration<
                      nameof(ValuationAssessment.Disagreement),
                      nameof(ValuationAssessment.DisagreementPercent),
                      nameof(ValuationAssessment.FloorPerShare),
+                     nameof(ValuationAssessment.LastClose),
                  })
         {
             builder.Property<decimal?>(money)

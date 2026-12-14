@@ -37,6 +37,8 @@ public sealed class ValuationSurfaceContractTests
             "disagreementPercent": 4.0674,
             "baseMethodCount": 3,
             "floorPerShare": 200.0,
+            "lastClose": 400.0,
+            "lastSession": "2026-01-05T00:00:00",
             "scenarios": [
               {
                 "kind": "Base",
@@ -93,6 +95,50 @@ public sealed class ValuationSurfaceContractTests
             "basis": "The record's trailing-twelve-month figures and the analyst's authored set version 2.",
             "absence": null
           },
+          "comparison": {
+            "isComparable": true,
+            "fromAssessmentId": "5b0c1d2e-3f4a-4b5c-8d9e-0f1a2b3c4d5e",
+            "fromCalculatedAt": "2026-12-14T09:00:00+00:00",
+            "toAssessmentId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+            "toCalculatedAt": "2026-12-14T11:18:35+00:00",
+            "nothingChanged": false,
+            "summary": "Between the assessments of 2026-12-14 09:00 and 2026-12-14 11:18: 1 method value(s) moved; the assumption set was replaced (version 1 → 2) and 1 parameter(s) differ; the close moved 1.2658% and changed no method.",
+            "movedMethods": [
+              { "scenario": "Base", "method": "PeerMultiples", "label": "P/E (trailing twelve months)", "from": 880.0, "to": 900.0, "delta": 20.0, "moved": true }
+            ],
+            "unchangedMethods": [
+              { "scenario": "Base", "method": "DiscountedCashFlow", "label": "Discounted cash flow", "from": 316.5382, "to": 316.5382, "delta": 0.0, "moved": false }
+            ],
+            "setChange": {
+              "fromVersion": 1,
+              "toVersion": 2,
+              "fromFingerprint": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b",
+              "toFingerprint": "9f2c4a1d5b7e8c0a3d6f9b2e5c8a1d4f7b0e3c6a9d2f5b8e1c4a7d0f3b6e9c2a",
+              "sameParameters": false,
+              "changes": [ { "parameter": "marginOfSafety", "from": "0.150000", "to": "0.200000" } ]
+            },
+            "priceMove": {
+              "fromClose": 395.0,
+              "fromSession": "2025-12-30T00:00:00",
+              "toClose": 400.0,
+              "toSession": "2026-01-05T00:00:00",
+              "amount": 5.0,
+              "percent": 1.2658,
+              "direction": "up",
+              "moved": true,
+              "statement": "The close moved 1.2658% up between the two recorded rows, and no method's value changed."
+            },
+            "note": "A comparison is two recorded assessments read side by side.",
+            "absence": null
+          },
+          "externalTarget": {
+            "isPresent": false,
+            "value": null,
+            "source": null,
+            "asOf": null,
+            "label": "External: a provider's consensus target price.",
+            "absence": "No market snapshot is recorded for this opportunity."
+          },
           "disclosure": "The maximum price is the multiplication of the analyst's own inputs and the platform recommends nothing."
         }
         """;
@@ -131,6 +177,27 @@ public sealed class ValuationSurfaceContractTests
         Assert.Equal(3, sensitivity.Cells.Count);
         Assert.True(sensitivity.Cells[1].IsBaseCell);
         Assert.Equal(393.3722m, sensitivity.BasePerShareValue);
+
+        // WAVE-4.8: what moved since the previous assessment, and the external figure quoted beside it.
+        var comparison = read.Comparison;
+        Assert.NotNull(comparison);
+        Assert.True(comparison!.IsComparable);
+        Assert.False(comparison.NothingChanged);
+        Assert.Single(comparison.MovedMethods);
+        Assert.Equal("PeerMultiples", comparison.MovedMethods[0].Method);
+        Assert.Equal(20m, comparison.MovedMethods[0].Delta);
+        Assert.Single(comparison.UnchangedMethods);
+        Assert.Equal(2, comparison.SetChange!.ToVersion);
+        Assert.Equal("marginOfSafety", Assert.Single(comparison.SetChange.Changes).Parameter);
+        Assert.True(comparison.PriceMove.Moved);
+        Assert.Equal("up", comparison.PriceMove.Direction);
+
+        var external = read.ExternalTarget;
+        Assert.NotNull(external);
+        Assert.False(external!.IsPresent);
+        Assert.Null(external.Value);
+        Assert.NotNull(external.Absence);
+        Assert.Contains("External:", external.Label, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -146,6 +213,11 @@ public sealed class ValuationSurfaceContractTests
         AssertSameShape(typeof(ValuationPlanRead), typeof(ValuationExecutionPlanRead));
         AssertSameShape(typeof(ValuationPlan), typeof(ValuationExecutionPlanModel));
         AssertSameShape(typeof(ValuationInputs), typeof(ValuationInputsModel));
+        AssertSameShape(typeof(PIQ.Client.Shared.ValuationComparison), typeof(PIQ.Domain.Analytics.ValuationComparisonModel));
+        AssertSameShape(typeof(PIQ.Client.Shared.ExternalTarget), typeof(PIQ.Application.Analytics.ExternalTargetModel));
+        AssertSameShape(typeof(PIQ.Client.Shared.ValuationSetComparison), typeof(PIQ.Domain.Analytics.ValuationSetComparisonModel));
+        AssertSameShape(typeof(PIQ.Client.Shared.ValuationMethodMove), typeof(PIQ.Domain.Analytics.ValuationMethodMove));
+        AssertSameShape(typeof(PIQ.Client.Shared.ValuationPriceMove), typeof(PIQ.Domain.Analytics.ValuationPriceMove));
     }
 
     [Fact]

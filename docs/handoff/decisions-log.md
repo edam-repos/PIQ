@@ -4447,3 +4447,64 @@ plan (allocations summing to 100%, strictly descending positive prices, a named 
 identity, the not-an-order statement, the plan path free of any execution type); integration facts that record a plan on the
 real store and read it back, refuse a 90% plan and an unknown assessment, and serve the maximum price with the recorded close.
 No new capability (`D6`), no package, no client page — the surface is `WAVE-4.7`'s panels and `WAVE-4.11`'s board.
+
+
+### DEC-186 — The comparison reads two recorded rows and the external figure stays outside the arithmetic
+
+*Date*: 2026-12-14 (`WAVE-4.8`, governing `WI-0254` and `WI-0255`) · *Status*: Accepted (the five day-one questions the
+`WAVE-4.8` kickoff listed, plus the close's storage and the refined name contract)
+
+**Context.** PIQ 09 §5.6 says to reassess when the business changes rather than when the price moves, which is only possible if
+the platform can say what changed — and §6's critique of third-party targets has to be turned on the platform itself. `WAVE-4.5`
+records an assessment with its evidence fingerprint (the aggregates and the cohort, **never the close**), `WAVE-4.6` records a
+plan with the close **it** used, and `WAVE-4.7` renders the surface. What is missing is a comparison of two recorded answers
+and a place for somebody else's number that does not let it become the platform's own.
+
+**Decision.**
+
+1. **The comparison is two recorded assessment rows, read by identity — the latest and the one before it.** It is a pure
+   function of both rows and the two set versions they name; it is **derived on every read**, never stored, and it reads the
+   **latest two** unless a caller names a pair. It watches nothing, subscribes to nothing and produces no alert, notification
+   or signal (`D9`): a reader asks for it and the answer says what moved.
+2. **The input change is the evidence fingerprint, and the close is compared on its own.** The fingerprint covers the
+   aggregates and the cohort (and names the set version), so two equal fingerprints mean no method's inputs moved (`DEC-184`
+   point 8). Because the close is deliberately outside it, the close is compared separately — which is exactly what lets the
+   answer say *the price moved and nothing else did*.
+3. **A recorded assessment now stores the close it saw.** `ValuationAssessments` gained `LastClose` and `LastSession`
+   (**migration 16**), written from the aggregates the recording route already read. Without them a price move had only one
+   end and the comparison could not be honest; they remain **outside the evidence fingerprint**, so no recorded value changes
+   because of them. A row recorded before this decision has a `null` close and the comparison says the distance is absent
+   rather than zero.
+4. **A set replacement is listed parameter by parameter.** The two versions are compared field by field (horizon, terminal
+   growth, margin, preferred equity, intangibles, the three weights, and each scenario's probability, growth, discount,
+   multiple and dividend growth), each with its old and new value. A version that repeats the same numbers is reported as
+   *not re-authored* by the fingerprint, and its parameter list is empty rather than invented.
+5. **Nothing changed is an answer, not an empty list.** When the fingerprints, the set and the close all match, the comparison
+   says so in a sentence (`NothingChanged` plus the statement). A reader must not have to infer "no findings" from a blank
+   section.
+6. **The external figure is served as `ExternalTarget`, labelled external, with the provenance the record holds.** The value is
+   `MarketStatistics.TargetPrice`; the source and date come from the **ingestion record** that wrote the snapshot (provider,
+   feed and retrieval instant), so no column is added to a canonical table and the figure stays attributable. It is served
+   beside the platform's arithmetic, never inside it: a unit fact asserts the composite's input records carry no target field,
+   so no method can read it. An absent snapshot or a non-positive target is a **named absence**, never a zero.
+7. **The name contract is refined, not abandoned.** `WAVE-4.6`'s fact said no field of a valuation answer may be named target,
+   recommendation or rating. `WI-0255` requires the external figure in a field whose name says whose number it is, so the rule
+   is now: *the word "target" may appear only with the word "external"*, and no field may be named recommendation or rating.
+   The refined fact is the unit test that enforces it.
+8. **No new capability, no new route.** The comparison and the external figure ride on `GET …/valuation` (`Opportunity.Read`);
+   the recording route (`Analytics.Execute`) is unchanged and the panel gained no write.
+
+**Rationale.** The wave's whole point is that a price move is not a reason to reassess, and that a third party's target is not
+the platform's opinion. Point 1 keeps the comparison a read over what was recorded rather than a watcher; point 2 is what makes
+"nothing but the price moved" checkable; point 3 supplies the missing end of the price move without touching a single recorded
+number; points 4 and 5 make a set change and a non-change both legible; points 6 and 7 keep the external figure in the answer
+without letting it become an input.
+
+**Consequences.** `ValuationComparisonCalculator` and its models (`src/PIQ.Domain/Analytics/ValuationComparison.cs`); the two
+close columns and **migration 16** (`20261214133758_WAVE48_AssessmentClose`); `ValuationAssessmentService` records the close,
+derives the comparison and the external figure, and `ValuationAssessmentRead` serves `Comparison` and `ExternalTarget`;
+`PiqValuationPanel` renders both and the client's contracts mirror them. Unit facts: nothing changed as a sentence, a moved
+method with its delta, the price move that moved nothing, a parameter-by-parameter set diff, an absent close, the two-row
+requirement and the reflection fact that no input record carries a target; integration facts on the real store for the price
+move, the set replacement and the external figure's provenance and non-entry into the composite. Render evidence: **23 routes /
+166 assertions** as admin and **21 / 115** as analyst.

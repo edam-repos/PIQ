@@ -195,9 +195,9 @@ public sealed class ValuationMaximumPriceTests
     public void NoFieldOfAValuationAnswerIsNamedTargetRecommendationOrRating()
     {
         // A contract fact: the payload may carry a maximum price and a distance, and may not name a target, a recommendation or
-        // a rating — the charter's non-goal made checkable (DEC-111, DEC-173, DEC-185 point 2).
-        var offending = new[] { "target", "recommendation", "rating" };
-
+        // a rating — the charter's non-goal made checkable (DEC-111, DEC-173, DEC-185 point 2). WAVE-4.8 (WI-0255) added one
+        // exception with its own rule: a third-party figure may be named only as an *external* target, so the word "target"
+        // never appears without the word that says whose number it is.
         foreach (var type in new[]
                  {
                      typeof(ValuationMaximumPriceModel),
@@ -206,13 +206,18 @@ public sealed class ValuationMaximumPriceTests
                      typeof(ValuationMaximumPriceInputs),
                      typeof(ValuationAssessmentRead),
                      typeof(ValuationAssessmentModel),
+                     typeof(PIQ.Application.Analytics.ExternalTargetModel),
                  })
         {
             foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
-                Assert.DoesNotContain(
-                    offending,
-                    word => property.Name.Contains(word, StringComparison.OrdinalIgnoreCase));
+                Assert.DoesNotContain("recommendation", property.Name, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("rating", property.Name, StringComparison.OrdinalIgnoreCase);
+
+                if (property.Name.Contains("target", StringComparison.OrdinalIgnoreCase))
+                {
+                    Assert.Contains("external", property.Name, StringComparison.OrdinalIgnoreCase);
+                }
             }
         }
     }
@@ -230,6 +235,8 @@ public sealed class ValuationMaximumPriceTests
             "note",
             null,
             null,
+            ValuationComparisonCalculator.Absent("No assessment is recorded."),
+            new ExternalTargetModel(false, null, null, null, "External", null),
             ValuationMaximumPriceCalculator.Disclosure);
 
         Assert.False(string.IsNullOrWhiteSpace(read.Disclosure));

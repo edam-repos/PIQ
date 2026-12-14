@@ -4815,3 +4815,36 @@ the tokens), `DEC-185` (the disclosure and the plan's field).
   `true`), so the attribute was corrected and `3.3.96` carries the fix; the recorded image is the one the gate passed on.
 * **The board and the workbook are not here.** `WAVE-4.11` and `WAVE-4.12` read the same routes; this wave proves the workbench
   and the detail page only.
+
+## WAVE-4.8 · Work Items `WI-0254`, `WI-0255` (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.8`. *Tier*: **`P3`**, with **one column addition — migration 16** (the close each assessment saw).
+*Decisions*: `DEC-186` (the comparison over two recorded rows, the fingerprint as the input test, the close recorded, the
+parameter-by-parameter diff, *nothing changed* as an answer, the external figure's provenance, the refined name contract).
+
+| Claim | Evidence |
+| :--- | :--- |
+| The comparison reads two recorded rows and says what moved | `ValuationComparisonCalculator` joins every method reading by scenario and method: a discounted cash flow **316.5382 → 320.0000** is one moved reading with delta **3.4618**, and the peer multiple beside it is reported as unchanged rather than dropped. It is derived on every read from the latest two rows and the set versions they name — never stored |
+| The price move that moved nothing is named as such | with the evidence fingerprint identical (it covers the aggregates and the cohort, not the close), a close of **400 → 420** gives **20** and **5.0000%**, direction `up`, and the sentence says *no method's value changed … a price move is not a reason to reassess (PIQ 09 §5.6)*. The integration fact proves it on the real store with two recorded rows |
+| *Nothing changed* is an answer, not an empty list | equal fingerprints, equal set numbers and an equal close produce `NothingChanged = true` and the explicit statement; the fact asserts the sentence, not an empty collection |
+| An assumption replacement is listed parameter by parameter | the two versions are diffed field by field: `marginOfSafety 0.15 → 0.2` and `scenarios[Base].discountRate 0.1 → 0.11` in the unit fact; the integration fact re-authors the set at a **0.25** margin and reads **versions 1 → 2** with `marginOfSafety` in the list. A version that repeats the same numbers reports *not re-authored* with an empty list |
+| The close has both ends because it is recorded | `ValuationAssessments.LastClose`/`LastSession` + **migration 16** (`20261214133758_WAVE48_AssessmentClose`), written from the aggregates the recording route already read; they stay **outside** the evidence fingerprint, so no recorded value changed. A row recorded before the migration has a `null` close and the comparison says the distance is absent rather than zero |
+| It watches nothing | there is no subscription, no job, no notification and no alert: the comparison is a read. The note says so, and no payload field is named alert, notification or signal |
+| The external figure is external, attributable and outside the arithmetic | `ExternalTargetModel` serves `MarketStatistics.TargetPrice` with the **source** and **retrieval instant** read from the ingestion record that wrote the snapshot (`fixture-provider / consensus`, `2026-01-06T12:00Z` in the integration fact) and one label — *External: … it never enters the composite*. The composite cannot read it: `ValuationAggregates` and `ValuationMethodInputs` carry no target field (unit fact), and recording a snapshot beside the assessment **changes neither the weighted value nor the evidence fingerprint** (integration fact) |
+| An absent target is a named absence | with no snapshot the read answers `IsPresent: false` and *No market snapshot is recorded…*; a non-positive target has its own reason. Neither is a zero |
+| The name contract is refined, not abandoned | `WAVE-4.6`'s fact is now: the word *target* may appear only with the word *external*, and no field may be named recommendation or rating. It is enforced by the unit test over every valuation answer type |
+| Both are rendered | the panel binds the comparison (summary, moved methods table, set changes, price statement) and the external block (value, source, as-of, or the absence), apart from the platform's arithmetic; **4 render assertions** each as admin and analyst |
+| Gates | Release **0/0**; unit **1054 → 1063** (9 new facts); integration **240 → 243** (3 new facts); render **admin 23 routes / 166 assertions**, **analyst 21 / 115**; smoke **14 claims**; seam **7 checks**; image **`piq/webapi:3.3.97`** (id `sha256:fdcc99d3…`, **159 043 884 B**), pin bumped and the container recreated; migration **16** on both stores — **55** tables / **16** migrations each |
+
+### Limits
+
+* **The comparison reads the latest two rows.** It accepts no pair from a caller; comparing an arbitrary pair is a smaller
+  addition, not something the wave needed.
+* **A recorded close is only as old as the row.** Rows written before migration 16 have no close, and the comparison says the
+  price move is absent rather than reconstructing one.
+* **The external target's provenance is the ingestion record, not a column.** If a snapshot was written without an ingestion
+  record the source falls back to *the recorded market snapshot* and the date is absent — named, not guessed.
+* **The Yahoo quote endpoint is still 401 on this host** (`WI-0208`), so in the deployment the external figure is the
+  named-absence path; the present path is proved by the integration fact's own snapshot.
+* **No alert, and that is the design.** §5.6's "reassess when the business changes" is a question a reader asks, not a watcher
+  the platform runs (`D9`).

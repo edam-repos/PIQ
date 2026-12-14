@@ -39,6 +39,8 @@ public sealed record ValuationAssessmentDraft(string? Rationale);
 /// <param name="DisagreementPercent">That spread as a percentage of the base composite, or <c>null</c>.</param>
 /// <param name="BaseMethodCount">How many methods the disagreement was measured over.</param>
 /// <param name="FloorPerShare">The liquidation floor per share, beside the spectrum and never weighted, or <c>null</c>.</param>
+/// <param name="LastClose">The close the row saw when it was computed, or <c>null</c> (<c>WAVE-4.8</c>, <c>WI-0254</c>).</param>
+/// <param name="LastSession">The session that close belongs to, or <c>null</c>.</param>
 /// <param name="Scenarios">The recorded per-method detail, one row per scenario.</param>
 /// <param name="EvidenceFingerprint">Digest of exactly the inputs the arithmetic read.</param>
 /// <param name="Rationale">Why the assessment was recorded, in the author's words.</param>
@@ -64,6 +66,8 @@ public sealed record ValuationAssessmentModel(
     decimal? DisagreementPercent,
     int BaseMethodCount,
     decimal? FloorPerShare,
+    decimal? LastClose,
+    DateTime? LastSession,
     IReadOnlyList<ValuationSpectrumScenario> Scenarios,
     string EvidenceFingerprint,
     string Rationale,
@@ -71,8 +75,27 @@ public sealed record ValuationAssessmentModel(
     DateTimeOffset CalculatedAt);
 
 /// <summary>
-/// The assessment read of one opportunity (<c>WAVE-4.5</c>, <c>WI-0249</c>; extended by <c>WAVE-4.6</c>, <c>WI-0250</c>): the
-/// latest recorded spectrum, the buy arithmetic derived from it, or the named absence saying why there is none.
+/// A third-party figure as the platform quotes it (<c>WAVE-4.8</c>, <c>WI-0255</c>): the provider's consensus target, labelled
+/// external, with the provenance the record holds and the absence when it holds none.
+/// </summary>
+/// <param name="IsPresent">Whether a recorded snapshot carries a target price.</param>
+/// <param name="Value">The provider's figure, or <c>null</c>.</param>
+/// <param name="Source">Where it came from — the provider and feed that wrote the snapshot — or <c>null</c>.</param>
+/// <param name="AsOf">The instant the snapshot was retrieved, or <c>null</c> when the provenance is not recorded.</param>
+/// <param name="Label">The sentence that says whose number it is.</param>
+/// <param name="Absence">Why there is no external figure, or <c>null</c> when there is one.</param>
+public sealed record ExternalTargetModel(
+    bool IsPresent,
+    decimal? Value,
+    string? Source,
+    DateTime? AsOf,
+    string Label,
+    string? Absence);
+
+/// <summary>
+/// The assessment read of one opportunity (<c>WAVE-4.5</c>, <c>WI-0249</c>; extended by <c>WAVE-4.6</c>, <c>WAVE-4.7</c> and
+/// <c>WAVE-4.8</c>): the latest recorded spectrum, the buy arithmetic and the grid derived from it, what changed since the
+/// previous assessment, the external figure quoted beside it, or the named absence saying why there is none.
 /// </summary>
 /// <param name="OpportunityId">The opportunity read.</param>
 /// <param name="Symbol">Ticker the opportunity is filed under.</param>
@@ -89,6 +112,15 @@ public sealed record ValuationAssessmentModel(
 /// and the set version the assessment names — the recorded row holds the method's value, not the cells that produced it — or
 /// <c>null</c> when no assessment is recorded.
 /// </param>
+/// <param name="Comparison">
+/// What changed between the latest assessment and the one before it (<c>WAVE-4.8</c>, <c>WI-0254</c>): the method values that
+/// moved, the authored parameters that differ, and the close that moved on its own — or the absence when fewer than two
+/// assessments are recorded.
+/// </param>
+/// <param name="ExternalTarget">
+/// The provider's consensus target as an <b>external</b> figure (<c>WAVE-4.8</c>, <c>WI-0255</c>): quoted with its provenance,
+/// never presented as the platform's arithmetic and never entering the composite.
+/// </param>
 /// <param name="Disclosure">
 /// The sentence every valuation answer carries: the number is the multiplication of the analyst's own inputs, and the platform
 /// recommends nothing (<c>DEC-111</c>, <c>DEC-173</c>, <c>DEC-185</c>).
@@ -101,6 +133,8 @@ public sealed record ValuationAssessmentRead(
     string Note,
     ValuationMaximumPriceModel? MaximumPrice,
     ValuationSensitivityModel? Sensitivity,
+    ValuationComparisonModel Comparison,
+    ExternalTargetModel ExternalTarget,
     string Disclosure);
 
 /// <summary>The answer to one recording attempt: the row, or the status and sentence a caller is answered with.</summary>
@@ -177,30 +211,43 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
     /// <summary>Longest rationale accepted, matching the column.</summary>
     public const int MaximumRationaleLength = 1024;
 
+    /// <summary>
+    /// The sentence that labels a third-party figure as external (<c>WAVE-4.8</c>, <c>WI-0255</c>): whose number it is, and what
+    /// it never does.
+    /// </summary>
+    public const string ExternalTargetLabel =
+        "External: a provider's consensus target price, quoted with its source and date. It is not the platform's arithmetic " +
+        "and it never enters the composite.";
+
     private readonly SqlServerDbContext _db;
     private readonly IValuationMethodInputService _methods;
     private readonly IValuationInputService _coverage;
+    private readonly IValuationAssumptionService _assumptions;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Creates the service.</summary>
     /// <param name="db">System of record.</param>
     /// <param name="methods">The one input record the four methods read (<c>DEC-181</c>).</param>
     /// <param name="coverage">The cohort read the multiples are applied over (<c>DEC-183</c>).</param>
+    /// <param name="assumptions">The authored set read, for the comparison's two versions (<c>WAVE-4.8</c>).</param>
     /// <param name="timeProvider">Clock for the recorded instant.</param>
     public ValuationAssessmentService(
         SqlServerDbContext db,
         IValuationMethodInputService methods,
         IValuationInputService coverage,
+        IValuationAssumptionService assumptions,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(methods);
         ArgumentNullException.ThrowIfNull(coverage);
+        ArgumentNullException.ThrowIfNull(assumptions);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _db = db;
         _methods = methods;
         _coverage = coverage;
+        _assumptions = assumptions;
         _timeProvider = timeProvider;
     }
 
@@ -235,6 +282,11 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
             ? null
             : await SensitivityAsync(latest, cancellationToken).ConfigureAwait(false);
 
+        // WAVE-4.8 (WI-0254, WI-0255): what moved since the previous assessment, and the provider's target quoted as an
+        // external figure. Both are derived from recorded rows on every read; neither watches anything.
+        var comparison = await ComparisonAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+        var externalTarget = await ExternalTargetAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
         return new ValuationAssessmentRead(
             opportunityId,
             symbol,
@@ -243,6 +295,8 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
             ReadNote,
             maximumPrice,
             sensitivity,
+            comparison,
+            externalTarget,
             ValuationMaximumPriceCalculator.Disclosure);
     }
 
@@ -315,6 +369,11 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
             DisagreementPercent = spectrum.DisagreementPercent,
             BaseMethodCount = spectrum.DisagreementMethodCount,
             FloorPerShare = spectrum.Floor?.PerShareValue,
+
+            // WAVE-4.8 (WI-0254): the close the row saw, recorded so a later comparison can say a price move changed nothing.
+            // It stays outside the evidence fingerprint (DEC-184 point 8): it entered no method's arithmetic.
+            LastClose = inputs.Aggregates.LastClose,
+            LastSession = inputs.Aggregates.LastSession,
             SpectrumJson = StoredSpectrum.Serialize(spectrum.Scenarios),
             EvidenceFingerprint = spectrum.EvidenceFingerprint,
             Rationale = draft!.Rationale!.Trim(),
@@ -468,6 +527,162 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
             null);
     }
 
+    /// <summary>
+    /// What changed between the latest assessment and the one before it (<c>WAVE-4.8</c>, <c>WI-0254</c>): the method values that
+    /// moved, the authored parameters that differ between the two set versions, and the close that moved on its own. Derived from
+    /// recorded rows on every read; it watches nothing and produces no alert.
+    /// </summary>
+    private async Task<ValuationComparisonModel> ComparisonAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken)
+    {
+        var rows = await _db.ValuationAssessments
+            .AsNoTracking()
+            .Where(assessment => assessment.OpportunityId == opportunityId)
+            .OrderByDescending(assessment => assessment.CalculatedAt)
+            .ThenByDescending(assessment => assessment.AssessmentId)
+            .Take(2)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (rows.Count == 0)
+        {
+            return ValuationComparisonCalculator.Absent(
+                "No assessment is recorded for this opportunity, so there is nothing to compare. Two recorded assessments are " +
+                "what a comparison reads, and neither is invented.");
+        }
+
+        if (rows.Count == 1)
+        {
+            return ValuationComparisonCalculator.Absent(
+                "Only one assessment is recorded for this opportunity. A comparison reads two recorded rows — the earlier one " +
+                "and the later one — so until a second is recorded there is nothing to compare and nothing is extrapolated.");
+        }
+
+        var later = rows[0];
+        var earlier = rows[1];
+
+        var fromSet = await SetSnapshotAsync(opportunityId, earlier.AssumptionSetVersion, cancellationToken).ConfigureAwait(false);
+        var toSet = await SetSnapshotAsync(opportunityId, later.AssumptionSetVersion, cancellationToken).ConfigureAwait(false);
+
+        return ValuationComparisonCalculator.Compare(Snapshot(earlier), Snapshot(later), fromSet, toSet);
+    }
+
+    /// <summary>One recorded set version as the comparison reads it (<c>WAVE-4.8</c>), or <c>null</c> when it is unreadable.</summary>
+    private async Task<ValuationSetSnapshot?> SetSnapshotAsync(
+        Guid opportunityId,
+        int version,
+        CancellationToken cancellationToken)
+    {
+        var read = await _assumptions.GetAsync(opportunityId, version, cancellationToken).ConfigureAwait(false);
+
+        if (read?.Active is not { } set)
+        {
+            return null;
+        }
+
+        return new(
+            set.Version,
+            set.Fingerprint,
+            set.HorizonYears,
+            set.TerminalGrowthRate,
+            set.MarginOfSafety,
+            set.PreferredEquity,
+            set.Intangibles,
+            set.PeerMultipleWeight,
+            set.DiscountedCashFlowWeight,
+            set.DividendDiscountWeight,
+            set.Scenarios
+                .Select(scenario => new ValuationSetScenarioSnapshot(
+                    scenario.Kind,
+                    scenario.Probability,
+                    scenario.GrowthRate,
+                    scenario.DiscountRate,
+                    scenario.PeerMultiple,
+                    scenario.DividendGrowthRate))
+                .ToArray());
+    }
+
+    /// <summary>One recorded row as the comparison reads it (<c>WAVE-4.8</c>), with its stored method readings.</summary>
+    private static ValuationAssessmentSnapshot Snapshot(ValuationAssessment assessment)
+    {
+        var methods = new List<ValuationMethodReadingSnapshot>();
+
+        foreach (var scenario in StoredSpectrum.Deserialize(assessment.SpectrumJson))
+        {
+            foreach (var method in scenario.Methods)
+            {
+                methods.Add(new(
+                    scenario.Kind.ToString(),
+                    method.Method,
+                    method.Label,
+                    method.PerShareValue,
+                    method.Weight));
+            }
+        }
+
+        return new(
+            assessment.AssessmentId,
+            assessment.CalculatedAt,
+            assessment.AssumptionSetVersion,
+            assessment.EvidenceFingerprint,
+            assessment.WeightedValue,
+            assessment.BaseComposite,
+            assessment.BearComposite,
+            assessment.BullComposite,
+            assessment.LastClose,
+            assessment.LastSession,
+            methods);
+    }
+
+    /// <summary>
+    /// The provider's consensus target as an <b>external</b> figure (<c>WAVE-4.8</c>, <c>WI-0255</c>): the value the recorded
+    /// snapshot carries, the provenance the ingestion record holds, and a named absence when either is missing. It is quoted
+    /// beside the platform's arithmetic and never inside it.
+    /// </summary>
+    private async Task<ExternalTargetModel> ExternalTargetAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken)
+    {
+        var snapshot = await _db.MarketStatistics
+            .AsNoTracking()
+            .Where(statistics => EF.Property<Guid>(statistics, "OpportunityId") == opportunityId)
+            .Select(statistics => new { statistics.TargetPrice })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (snapshot is null || snapshot.TargetPrice <= 0m)
+        {
+            return new(
+                false,
+                null,
+                null,
+                null,
+                ExternalTargetLabel,
+                snapshot is null
+                    ? "No market snapshot is recorded for this opportunity, so there is no external target price to quote — and none is invented."
+                    : "The recorded market snapshot carries no consensus target price: an absent third-party figure is an absence, never a zero.");
+        }
+
+        // The provenance is the ingestion record that wrote the snapshot: the provider, the feed and the retrieval instant are
+        // what make the figure attributable without adding a column to a canonical table.
+        var provenance = await _db.ConnectorIngestionRecords
+            .AsNoTracking()
+            .Where(record => record.OpportunityId == opportunityId && record.EntityType == nameof(MarketStatistics))
+            .OrderByDescending(record => record.RetrievedAt)
+            .Select(record => new { record.ProviderId, record.Feed, record.RetrievedAt })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new(
+            true,
+            snapshot.TargetPrice,
+            provenance is null ? "the recorded market snapshot" : $"{provenance.ProviderId} / {provenance.Feed}",
+            provenance?.RetrievedAt.UtcDateTime,
+            ExternalTargetLabel,
+            null);
+    }
+
     private static IReadOnlyList<ValuationScenarioComposite> Composites(ValuationAssessment assessment)
     {
         var rows = new List<ValuationScenarioComposite>(3);
@@ -514,6 +729,8 @@ public sealed class ValuationAssessmentService : IValuationAssessmentService
             assessment.DisagreementPercent,
             assessment.BaseMethodCount,
             assessment.FloorPerShare,
+            assessment.LastClose,
+            assessment.LastSession,
             StoredSpectrum.Deserialize(assessment.SpectrumJson),
             assessment.EvidenceFingerprint,
             assessment.Rationale,

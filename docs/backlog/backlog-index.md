@@ -195,7 +195,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 (+1 discovered) | `DONE` |
-| **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.11` | The Valuation Board (`PIQ 09` §4–5) | `EPIC-405`, `EPIC-408` | 2 | `PROPOSED` |
@@ -3814,7 +3814,7 @@ sequencing, decisions and traps are `docs/handoff/Stage-4-Valuation-Kickoff.md`.
 | `WAVE-4.5` | `EPIC-403` | The Spectrum and the Recorded Assessment | Bear/base/bull per method, the equal-weighted scenario composite, the authored probabilities, dispersion and disagreement — recorded as one row with a fingerprint | `PROPOSED` |
 | `WAVE-4.6` | `EPIC-404` | The Buy Arithmetic and the Staged Plan | The margin of safety, the maximum price and the tranche/instalment plan: arithmetic over authored numbers, labelled, and never an order | `DONE` |
 | `WAVE-4.7` | `EPIC-405` | The Valuation Surface | The workbench and detail panels, the range strip, the sensitivity grid and the provenance footer, with render evidence | `DONE` |
-| `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `PROPOSED` |
+| `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `DONE` |
 | `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `PROPOSED` |
 | `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `PROPOSED` |
 | `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | One row per tracked ticker — close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — plus the technical context and the entry tiers, in the shape of the sample workbook | `PROPOSED` |
@@ -4644,12 +4644,16 @@ be dropped without breaking a predecessor.
 *Focus*: PIQ 09 §5.6 — reassess on assumption changes, not price moves — made possible by comparing two recorded
 answers, and §6's critique applied to the platform itself: a third-party figure stays external. **No notification, no
 alert, no signal.**
-*Wave Status*: `PROPOSED` — not opened. (This status line carried `WAVE-4.17`'s text: a scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap predicted.)
+*Wave Status*: `DONE` (2026-12-14) — the comparison of two recorded assessments is derived on every read (the methods that
+  moved, the set parameters that differ, the price move that changed nothing, and the explicit *nothing changed*), and the
+  provider's target is quoted as an **external** figure with its ingestion provenance, never inside the arithmetic. **One
+  column addition — migration 16** — records the close each assessment saw, because a price move needs both ends. No alert, no
+  notification, no signal.
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0254` | `P3` | What changed, and what did not | `PROPOSED` |
-| `WI-0255` | `P3` | The external figure stays external | `PROPOSED` |
+| `WI-0254` | `P3` | What changed, and what did not | `DONE` |
+| `WI-0255` | `P3` | The external figure stays external | `DONE` |
 
 ### `WI-0254` — What changed, and what did not
 
@@ -4661,7 +4665,24 @@ alert, no signal.**
   input change and no new set reports "nothing changed" explicitly rather than an empty list; an assumption version
   change is listed parameter by parameter; the comparison is served under `Opportunity.Read` and rendered; no
   notification, alert or signal is produced.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ValuationComparisonCalculator` (`src/PIQ.Domain/Analytics/ValuationComparison.cs`, `DEC-186`) compares two
+  recorded rows: every method reading joined by scenario and method with its old value, new value and delta; the two set
+  versions diffed **parameter by parameter** (horizon, terminal growth, margin, preferred equity, intangibles, the three
+  weights, and each scenario's probability, growth, discount, multiple and dividend growth), each with its old and new value;
+  and the close compared on its own, because the evidence fingerprint deliberately excludes it (`DEC-184` point 8). It is
+  **derived on every read** from the latest two rows and the set versions they name, never stored; it watches nothing and
+  produces no alert (`D9`). `NothingChanged` is an answer with its own sentence, not an empty list. `ValuationAssessments`
+  gained **`LastClose` and `LastSession` (migration 16, `20261214133758_WAVE48_AssessmentClose`)** so the price move has both
+  ends; the columns stay **outside the fingerprint**, so no recorded value changed. **9 unit facts**
+  (`ValuationComparisonTests`): *nothing changed* as a sentence; a moved discounted cash flow **316.5382 → 320.0000** with
+  delta **3.4618** alongside the unchanged peer multiple; a close **395 → 400** naming **1.2658%** and *no method's value
+  changed*; a close that did not move; a set replacement listed with `marginOfSafety 0.15 → 0.2` and
+  `scenarios[Base].discountRate 0.1 → 0.11`; a version that repeats the same numbers; an absent close as an absence; the
+  two-row requirement; and the reflection fact that no valuation input record carries a target. **3 integration facts** on the
+  real store: a bar at **420** after one at **400** moves the close and no method; a re-authored set at **0.25** margin is
+  listed as versions 1 → 2 with `marginOfSafety`; and the full suite **243 / 0**. Rendered as the panel's comparison block
+  (summary, moved methods, set changes, price statement) with **4 render assertions** as admin and **4** as analyst.
 
 ### `WI-0255` — The external figure stays external
 
@@ -4672,7 +4693,19 @@ alert, no signal.**
   date, in a field whose name says so; a unit fact asserts the composite calculation cannot read it; where it is absent
   the field is a named absence, never a zero; the panel shows it beside — never instead of — the platform's own
   arithmetic.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ExternalTargetModel` served as `ValuationAssessmentRead.ExternalTarget` (`DEC-186` point 6): the recorded
+  `MarketStatistics.TargetPrice`, the **source and retrieval instant read from the ingestion record that wrote the snapshot**
+  (`provider / feed` and `RetrievedAt`, so no column was added to a canonical table), and one label sentence — *External: a
+  provider's consensus target price … it never enters the composite*. The read never computes it and the field name says whose
+  number it is. When no snapshot is recorded, or its target is not positive, the answer is a **named absence**, never a zero.
+  The composite cannot read it: a unit fact asserts `ValuationAggregates` and `ValuationMethodInputs` carry no target field, and
+  `WAVE-4.6`'s name contract is refined rather than abandoned — the word *target* may appear only with the word *external*, and
+  no field may be named recommendation or rating (the enforcement is the unit test). **1 integration fact** writes a snapshot
+  and its provenance on the real store and proves the figure is served with `fixture-provider / consensus` and a date, that
+  the absence is named before it exists, and that recording it beside the assessment **changes neither the weighted value nor
+  the evidence fingerprint**. The panel renders it in its own block, apart from the platform's arithmetic, with **2 render
+  assertions** as admin and **2** as analyst.
 
 ---
 

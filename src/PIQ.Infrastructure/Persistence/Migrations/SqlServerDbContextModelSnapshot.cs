@@ -1491,6 +1491,13 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsAssessable")
                         .HasColumnType("bit");
 
+                    b.Property<decimal?>("LastClose")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime?>("LastSession")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("OpportunityId")
                         .HasColumnType("uniqueidentifier");
 

@@ -81,6 +81,17 @@ public class ValuationAssessment
     public decimal? FloorPerShare { get; set; }
 
     /// <summary>
+    /// The last recorded close at the instant the assessment was computed, or <c>null</c> on a row recorded before
+    /// <c>WAVE-4.8</c> and when no bar was recorded (<c>WI-0254</c>). It stays <b>outside</b> the evidence fingerprint
+    /// (<c>DEC-184</c> point 8): it entered no method's arithmetic, and recording it is what lets a later comparison say that a
+    /// price move changed nothing.
+    /// </summary>
+    public decimal? LastClose { get; set; }
+
+    /// <summary>The session that close belongs to, or <c>null</c>.</summary>
+    public DateTime? LastSession { get; set; }
+
+    /// <summary>
     /// Every scenario's method readings as a JSON document: the method, its label, its authored weight, its per-share value and
     /// the reason when there is none. Stored rather than re-derived, so the read serves what was computed.
     /// </summary>

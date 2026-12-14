@@ -8,15 +8,15 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 
 | Field | Value |
 | :--- | :--- |
-| **Session** | `Session: Stage-4-Wave-4.7` |
-| **Wave range covered** | `WAVE-4.7` — **closed**: the wave that makes the recorded valuation visible — the workbench panel, the detail block and the render evidence that proves them |
-| **Work-item range** | `WI-0252`, `WI-0253` (delivered; plus `WI-0290`, the grid the surface needed served). **Next**: `WI-0254` in a **new session** — `Session: Stage-4-Wave-4.8` (what changed, and what did not); seed `docs/handoff/Wave-4-8-Kickoff.md` |
-| **Wave status** | **`DONE`** — the valuation surface renders from recorded values: the workbench panel (spectrum table, margin arithmetic with the distance as a word, hand-written SVG range strip, nine-cell grid, ladder with its not-an-order field, provenance footer, disclosure) and the detail page's compact block; the gated assumption form posts a whole version and re-reads. Release **0/0** · unit **1054** · integration **240** · render **admin 23/162**, **analyst 21/111** · smoke **14** · seam **7** · image **`piq/webapi:3.3.96`** · **no migration** (15 / 55 tables) |
+| **Session** | `Session: Stage-4-Wave-4.8` |
+| **Wave range covered** | `WAVE-4.8` — **closed**: the wave that reads two recorded answers side by side and keeps a third party's figure outside the arithmetic |
+| **Work-item range** | `WI-0254`, `WI-0255` (delivered). **Next**: `WI-0257` in a **new session** — `Session: Stage-4-Wave-4.9` (the cup and the handle); seed `docs/handoff/Wave-4-9-Kickoff.md` |
+| **Wave status** | **`DONE`** — the comparison of two recorded assessments is derived on every read: the methods that moved with their old and new values, the set parameters that differ **parameter by parameter**, and the close compared on its own because the evidence fingerprint excludes it — so a **price move that changed no method** is named as such, and identical rows answer **Nothing changed** in a sentence. `ExternalTarget` quotes the provider's consensus target as external with the ingestion record's source and instant, never inside the composite. **Migration 16** records the close each assessment saw. Release **0/0** · unit **1063** · integration **243** · render **admin 23/166**, **analyst 21/115** · smoke **14** · seam **7** · image **`piq/webapi:3.3.97`** · migration **16** / **55** tables both stores |
 | **Last updated** | 2026-12-14 |
-| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/architecture/PIQ-08-UI-Styling-Standard.md` — the surface this wave added follows it; (3) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.7`); (4) `docs/handoff/handoff-history.md` — one row per session, newest last; (5) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-185` is current); (6) `docs/validation/validation-index.md` — one section per wave (`WAVE-4.7` is the newest); (7) the newest records `docs/handoff/Wave-4-7.md` (the wave closure) and `docs/handoff/Wave-4-8-Kickoff.md` (the next session's seed); (8) the code: `src/PIQ.Client.Wasm/Shared/PiqValuationPanel.razor`, `src/PIQ.Client.Shared/ValuationContracts.cs` + `PiqApiClient.cs`, and the server's `ValuationAssessmentService.SensitivityAsync`; (9) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100. **Current numbers:** Release **0/0** · unit **1054** · integration **240** · render **admin 23/162**, `analyst` **21/111** · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.96` · **97 of 103 waves `DONE`**, **220 of 278 `*Status*:` lines `DONE`** (3 `IN PROGRESS`, 55 `PROPOSED`), `Stage 4` **16 of 22** waves |
-| **Completed in this session** | **The valuation surface** (`WI-0252`, `WI-0253`, `WI-0290`): `PiqValuationPanel` binds the recorded spectrum, the maximum price with the distance as a direction word, the nine-cell grid, the ladder and its stored not-an-order statement, the provenance footer and the disclosure — and computes nothing (`DEC-035`); the assumption form is gated on `Thesis.Modify` and posts a whole version. `OpportunityDetail` carries the compact block and links to the workbench. `PiqApiClient` gained five reads/writes; `ValuationContracts.cs` mirrors every served field, and **3 contract facts** prove the read binds, that eight client types are at parity with the server's, and that **no client method returns a number**. Discovered: the grid had no route (`WI-0290`), so it is derived on read from the record and the set version the assessment names — the integration fact proves its base cell **is** the recorded discounted cash flow's value. Render **admin 23/162** and **analyst 21/111**, with the fixture seeded through the platform's routes; image `piq/webapi:3.3.96` |
-| **Next work item** | **`WI-0254`** — what changed, and what did not, entry of `WAVE-4.8` (`P3`, no migration expected: the comparison is served over two recorded assessments and makes no alert). Then `WI-0255`, the external figure stays external |
-| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`–`WAVE-4.7` and the presentation waves `4.13`, `4.15`, `4.16`, `4.16-Refinement`, `4.17`, `4.18`, `4.18-Refinement`, `4.19` are `DONE`. `WAVE-4.8` (what changed, and what did not) is next. Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md` and `docs/architecture/PIQ-08-UI-Styling-Standard.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
+| **Where the current state lives** | **Start here, in this order:** (1) this file, top table; (2) `docs/architecture/PIQ-08-UI-Styling-Standard.md` — the surface follows it; (3) `docs/backlog/backlog-index.md` — master table and the newest wave section (§6, `WAVE-4.8`); (4) `docs/handoff/handoff-history.md` — one row per session, newest last; (5) `docs/handoff/decisions-log.md` — `DEC-001` onward, newest last (`DEC-186` is current); (6) `docs/validation/validation-index.md` — one section per wave (`WAVE-4.8` is the newest); (7) the newest records `docs/handoff/Wave-4-8.md` (the wave closure) and `docs/handoff/Wave-4-9-Kickoff.md` (the next session's seed); (8) the code: `src/PIQ.Domain/Analytics/ValuationComparison.cs`, `ValuationAssessmentService` (the comparison and the external figure), `src/PIQ.Client.Wasm/Shared/PiqValuationPanel.razor`; (9) the runnable system: `docker compose -f compose.hosted.yaml up -d --force-recreate api` then http://localhost:5100. **Current numbers:** Release **0/0** · unit **1063** · integration **243** · render **admin 23/166**, `analyst` **21/115** · smoke **14 claims** · seam **7** · image `piq/webapi:3.3.97` · **98 of 103 waves `DONE`**, **222 of 278 `*Status*:` lines `DONE`** (3 `IN PROGRESS`, 53 `PROPOSED`), `Stage 4` **17 of 22** waves |
+| **Completed in this session** | **What changed, and what did not** (`WI-0254`, `WI-0255`, `DEC-186`): `ValuationComparisonCalculator` compares the latest two recorded assessments — the method values joined by scenario and method with deltas, the set versions diffed parameter by parameter, the close on its own — and answers **Nothing changed** in a sentence when the fingerprints, the set and the close all match; `LastClose`/`LastSession` + **migration 16** record the close each row saw (outside the fingerprint). `ExternalTargetModel` quotes the provider's target as **external** with the source and instant from the ingestion record, a named absence when there is none, and the composite cannot read it. The panel renders both; `WAVE-4.6`'s name contract was **refined**, not dropped: *target* only with *external*. Unit **1054 → 1063**, integration **240 → 243**, image `piq/webapi:3.3.97` |
+| **Next work item** | **`WI-0257`** — the cup-and-handle rule set, entry of `WAVE-4.9` (`P2`, no migration expected: a versioned rule set with every tolerance named and sourced, then a pure detector and a read route). Then `WI-0258` and `WI-0259` |
+| **Proposed next stage** | `Stage 4: Valuation Discipline (PIQ 09)` — **in progress** (`DEC-173`); `WAVE-4.1`–`WAVE-4.8` and the presentation waves `4.13`, `4.15`, `4.16`, `4.16-Refinement`, `4.17`, `4.18`, `4.18-Refinement`, `4.19` are `DONE`. `WAVE-4.9` (the cup and the handle) is next. Design: `docs/architecture/PIQ-09-Ticker-Price-Calculation-Methods.md` (§3.9) and `docs/architecture/PIQ-08-UI-Styling-Standard.md`; plan: `docs/handoff/Stage-4-Valuation-Kickoff.md`; backlog: §6 |
 
 ---
 
@@ -91,6 +91,8 @@ need a human decision. If `git status` is dirty at a handoff, treat that as a de
 | `WI-0252` | The valuation panels | `DONE` | `PiqValuationPanel` (`src/PIQ.Client.Wasm/Shared/PiqValuationPanel.razor`): the workbench zone binds the recorded spectrum (three scenario rows with each method's reading, weight and value), the maximum price with the last close and the **distance as a direction word**, the **nine-cell grid**, the ladder with its not-an-order field, the provenance footer and the disclosure, and the compact block on `OpportunityDetail` (base composite, maximum price, close, distance, link) — computing nothing (`DEC-035`). The assumption form is gated on `Thesis.Modify`, seeded from the recorded set and posts a whole version; an account without the capability sees `.piq-valuation-readonly` naming it. The range strip is a hand-written SVG over the tokens, in one block of `.piq-valuation*` classes. `PiqApiClient` gained five reads/writes; `ValuationContracts.cs` mirrors every served field. **3 unit facts** (`ValuationSurfaceContractTests`): the read binds, eight types are at parity with the server, and **no client valuation method returns a number**. No package, no migration |
 | `WI-0253` | The surface's evidence | `DONE` | `tools/Invoke-ClientRenderCheck.ps1` gained two routes (`workbench-valuation`, `detail-valuation`) and seeds the set, the assessment and the plan through the platform's own routes (the plan's prices are the recorded weighted value less the authored discounts); `tools/Seed-RenderFixture.ps1` gained one recorded fiscal year so the methods have a base. **Admin 23 routes / 162 assertions**, exit 0 — three scenario rows, the margin block, the distance, the SVG strip, **nine cells with exactly one base cell**, three ladder rungs, the not-an-order text, five provenance entries and the form. **Analyst 21 / 111**, exit 0 — the panel renders, the disclosure reaches a reader, no form, the capability named. A PNG per route. The gate caught its own defect: `data-base="True"` rendered instead of `true`, corrected in image `3.3.96` |
 | `WI-0290` | The sensitivity grid is served beside the assessment (discovered) | `DONE` | `WI-0253` names the grid's nine cells and no route carried them: `SpectrumJson` stores each method's value, not its cells. `ValuationSensitivityModel` + `ValuationAssessmentRead.Sensitivity` + `ValuationAssessmentService.SensitivityAsync` derive the base case's grid on read from the record and **the set version the assessment names** (via `IValuationMethodInputService`'s new version-aware read), with a named absence when the inputs cannot be assembled. The integration fact asserts nine cells, one base cell, and that the base cell **equals the recorded DCF's own value**. No table, no migration |
+| `WI-0254` | What changed, and what did not | `DONE` | `ValuationComparisonCalculator` (`src/PIQ.Domain/Analytics/ValuationComparison.cs`, `DEC-186`): the latest two recorded assessments compared — every method value joined by scenario and method with old/new/delta (DCF **316.5382 → 320.0000**, delta **3.4618**), the two set versions diffed **parameter by parameter** (`marginOfSafety 0.15 → 0.2`, `scenarios[Base].discountRate 0.1 → 0.11`), and the close on its own because the evidence fingerprint excludes it: **400 → 420** is **5.0000%** up with *no method's value changed*, and identical fingerprints, set and close answer **Nothing changed** in a sentence. `ValuationAssessments.LastClose`/`LastSession` + **migration 16** (`20261214133758_WAVE48_AssessmentClose`) record the close each row saw, still outside the fingerprint. Derived on every read; no subscription, no alert. **9 unit + 3 integration facts**; **4 render assertions** per identity |
+| `WI-0255` | The external figure stays external | `DONE` | `ExternalTargetModel` on the read: `MarketStatistics.TargetPrice` quoted as **external** with the source and retrieval instant from the **ingestion record** that wrote the snapshot (`fixture-provider / consensus`, `2026-01-06T12:00Z`), one label — *External: … it never enters the composite* — and a **named absence** when there is no snapshot or no positive target. The composite cannot read it (no target field on `ValuationAggregates`/`ValuationMethodInputs`), and recording a snapshot changes neither the weighted value nor the evidence fingerprint. `WAVE-4.6`'s name contract **refined**: *target* may appear only with *external*. **1 integration fact**; **2 render assertions** per identity |
 
 Full evidence record: `docs/validation/validation-index.md` (`WAVE-4.5` is the newest). Wave closure:
 `docs/handoff/Wave-4-5.md`. The client's earlier evidence stays under the sections each wave wrote; decisions
@@ -111,14 +113,14 @@ dotnet build PIQ.slnx -c Release --disable-build-servers -m:1 -nodeReuse:false  
 # Release build plus a stale Debug folder reports yesterday's numbers.
 dotnet build tests/PIQ.UnitTests/PIQ.UnitTests.csproj -c Debug
 dotnet build tests/PIQ.IntegrationTests/PIQ.IntegrationTests.csproj -c Debug
-pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 1054 passed / 0 failed → verified 2026-12-14
-pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 240 passed / 0 failed → verified 2026-12-14
+pwsh -File tools/Run-PiqTests.ps1 -Suite Unit          # 1063 passed / 0 failed → verified 2026-12-14
+pwsh -File tools/Run-PiqTests.ps1 -Suite Integration   # 243 passed / 0 failed → verified 2026-12-14
 
 # The render gate (DEC-131): a browser, because a page is not a build. The host must be serving the client.
 pwsh -File tools/Seed-RenderFixture.ps1                 # once per disposable store: bars, attribution, contracts
-pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 21 routes / 111 assertions, exit 0 (light, analyst)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1           # 21 routes / 115 assertions, exit 0 (light, analyst)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm             # 17 routes / 114 assertions, exit 0 (light)
-pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 23 routes / 162 assertions, exit 0 (catalog, groups, tables, collapse, timeline, fill, assess, valuation)
+pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity admin          # 23 routes / 166 assertions, exit 0 (catalog, groups, tables, collapse, timeline, fill, assess, valuation)
 pwsh -File tools/Invoke-ClientRenderCheck.ps1 -Identity pm -Theme dark # 15 routes / 107 assertions, exit 0 (dark)
 # Exit 2 means no supported browser was found (named absence, never a pass); exit 1 names the route that failed.
 # The two archive routes (WAVE-3.21) need Opportunity.Update, so a run as `analyst` names the absence and skips them.
@@ -141,7 +143,7 @@ pwsh -File tools/Verify-SessionSeam.ps1                     # 7 checks passed, e
 
 ```powershell
 pwsh -File tools/Start-HostedGroup.ps1              # the whole check, in order: groups, schema, image, migrations, 9 claims
-pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.96; prints id, size, digest
+pwsh -File tools/Build-PiqImage.ps1                 # or the pieces: publish + build piq/webapi:3.3.97; prints id, size, digest
 docker compose -f compose.hosted.yaml up -d         # system-of-record (1435) + api (5100)
 # the schema is applied by an operator, never at startup:
 $env:PIQ_SQLSERVER_CONNECTION = 'Server=localhost,1435;Database=PIQ_SystemOfRecord;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=True;'
@@ -167,7 +169,7 @@ workbench asset comes from a CDN. Deep links are answered by the SPA fallback: `
 `/surfaces/{id}` **200**, `/thesis-map/{id}` **200**, `/opportunities/{id}` **200**, `/workbench/screening` **200**,
 `/workbench/memory` **200**, `/workbench/thesis/{id}` **200**, `/workbench/risk/{id}` **200**.
 
-Database (SQL Server, integrated security, `PIQ_SystemOfRecord` — **54 tables and 14 applied migrations** on the
+Database (SQL Server, integrated security, `PIQ_SystemOfRecord` — **55 tables and 16 applied migrations** on the
 development host and on the hosted group alike; neither carries a Hangfire table today, so the two counts agree):
 
 ```powershell
@@ -219,7 +221,7 @@ src/PIQ.AgentEngine/     Model/ · Channels/ · Audit/ · Guardrails/ · Roles/ 
                          Bus/ (IAgentMessageBus, AgentBusOptions, AgentMessageLedger, InProcessAgentMessageBus,
                                AgentBusTurnPump) · Collaboration/ · AddPiqAgentEngine
 src/PIQ.Messaging.RabbitMq/  MassTransit 8.5.7 + MassTransit.RabbitMQ 8.5.7 (DEC-096)
-src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, the entity configurations, 15 migrations;
+src/PIQ.Infrastructure/  Security/ · Persistence/ (SqlServerDbContext, the entity configurations, 16 migrations;
                          Repositories/) · Search/ · Catalog/ · Configuration/ (DotEnvFile, EnvironmentPlaceholders,
                          SqlServerDbContextDesignTimeFactory) · Connectors/
 src/PIQ.Application/     AddPiqApplication · Opportunities/ (query, onboarding, archive/restore — DEC-146) · Financials/ · Thesis/ ·
@@ -233,18 +235,18 @@ src/PIQ.WebAPI/          Program.cs (security, CORS, persistence, agents + bus t
                                      OptionExposure, RiskModel, CohortQuery)
 src/PIQ.Client.Wasm/     Layout/ · Shared/ · Components/ · Pages/ · Services/ (PiqSessionStorage, PiqSessionPersistence,
                          PiqTraceStorage, PiqTracePreference, PiqChartTheme) · wwwroot/js (theme, trace level, chart palette, session, price chart, mermaid, diagnostics, vendored assets)
-tests/PIQ.UnitTests/     1054 tests     tests/PIQ.IntegrationTests/ 240 tests
+tests/PIQ.UnitTests/     1063 tests     tests/PIQ.IntegrationTests/ 243 tests
 docs/architecture/       PIQ-02 (×2 + Agent-Message-Bus), PIQ-04 (§8 hosted group and the served client), PIQ-05, PIQ-06, PIQ-07,
                          PIQ-08 (the UI styling standard), PIQ-09 (the valuation design, §3.6 as built)
 tools/                   Verify-SessionSeam.ps1 · Run-PiqTests.ps1 · piq-test-runner/ · Build-PiqImage.ps1 ·
                          Start-HostedGroup.ps1 · Invoke-HostedSmokeTest.ps1 · Seed-RenderFixture.ps1 ·
                          Invoke-ClientRenderCheck.ps1 + client-render-check/ (DEC-131)
-docs/handoff/            Wave closures … Wave-4-3 … Wave-4-7 ·
+docs/handoff/            Wave closures … Wave-4-3 … Wave-4-8 ·
                          Wave-3-26-Kickoff.md (the next session's seed — the rest of the thesis document) ·
                          Wave-3-36-Kickoff.md (the seed after it — purge, unauthorized) ·
                          UI-Session-2-Kickoff.md (the broader UI track) ·
                          Programme-Close.md (the hand-over) · Post-Stage-3-Decision.md ·
-                         decisions-log (DEC-001 … DEC-185)
+                         decisions-log (DEC-001 … DEC-186)
 ```
 
 ## 4. Deliberate Scaffold Behaviour (do not mistake for a defect)

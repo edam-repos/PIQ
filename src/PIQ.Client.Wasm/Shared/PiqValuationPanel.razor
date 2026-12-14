@@ -175,6 +175,38 @@
             </div>
         }
 
+        @* WAVE-4.8 (WI-0255): a provider's target is quoted as an external figure, with its provenance and never as the
+           platform's arithmetic. Its absence is named, never drawn as a zero. *@
+        @if (Valuation.ExternalTarget is { } external)
+        {
+            <div class="piq-valuation-external" data-role="valuation-external" data-present="@(external.IsPresent ? "true" : "false")">
+                <h3 class="piq-zone-subheading">The provider's target, quoted as external</h3>
+                <p class="piq-muted" data-role="valuation-external-label">@external.Label</p>
+
+                @if (external.IsPresent)
+                {
+                    <div class="piq-valuation-facts">
+                        <div class="piq-fact">
+                            <span class="piq-tile-label">External target</span>
+                            <p class="piq-valuation-number" data-role="valuation-external-value">@Number(external.Value)</p>
+                        </div>
+                        <div class="piq-fact">
+                            <span class="piq-tile-label">Source</span>
+                            <p>@external.Source</p>
+                        </div>
+                        <div class="piq-fact">
+                            <span class="piq-tile-label">As of</span>
+                            <p>@(external.AsOf is { } asOf ? asOf.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "not recorded")</p>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <p class="piq-absent" data-role="valuation-external-absence">@external.Absence</p>
+                }
+            </div>
+        }
+
         @if (Valuation.Sensitivity is { } sensitivity)
         {
             <div class="piq-valuation-sensitivity" data-role="valuation-sensitivity" data-assessable="@(sensitivity.IsAssessable ? "true" : "false")">
@@ -306,6 +338,89 @@
             </p>
         }
     </div>
+
+    @* WAVE-4.8 (WI-0254): what changed since the previous assessment, and what did not. It is a comparison of two recorded
+       rows, not a watcher: no alert, no notification, no signal. *@
+    @if (Valuation?.Comparison is { } comparison)
+    {
+        <div class="piq-valuation-comparison" data-role="valuation-comparison" data-comparable="@(comparison.IsComparable ? "true" : "false")">
+            <h3 class="piq-zone-subheading">What changed since the previous assessment</h3>
+
+            @if (!comparison.IsComparable)
+            {
+                <p class="piq-absent" data-role="valuation-comparison-absence">@comparison.Absence</p>
+            }
+            else
+            {
+                <p class="piq-valuation-comparison-summary" data-role="valuation-comparison-summary" data-nothing-changed="@(comparison.NothingChanged ? "true" : "false")">
+                    @comparison.Summary
+                </p>
+
+                @if (comparison.MovedMethods.Count > 0)
+                {
+                    <div class="piq-table-wrap">
+                        <table class="piq-valuation-table piq-table" data-role="valuation-comparison-moves">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Scenario</th>
+                                    <th scope="col">Method</th>
+                                    <th scope="col">Earlier</th>
+                                    <th scope="col">Later</th>
+                                    <th scope="col">Moved</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var move in comparison.MovedMethods)
+                                {
+                                    <tr data-move="@($"{move.Scenario}:{move.Method}")">
+                                        <th scope="row">@move.Scenario</th>
+                                        <td>@move.Method</td>
+                                        <td class="piq-valuation-number">@Number(move.From)</td>
+                                        <td class="piq-valuation-number">@Number(move.To)</td>
+                                        <td class="piq-valuation-number">@Number(move.Delta)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="piq-muted" data-role="valuation-comparison-unmoved">No method value moved between the two recorded rows.</p>
+                }
+
+                @if (comparison.SetChange is { } setChange)
+                {
+                    <p class="piq-muted" data-role="valuation-comparison-set">
+                        @if (setChange.SameParameters)
+                        {
+                            <text>The assumption set was not re-authored: versions @setChange.FromVersion and @setChange.ToVersion carry the same numbers.</text>
+                        }
+                        else
+                        {
+                            <text>The assumption set was replaced: version @setChange.FromVersion → @setChange.ToVersion, @setChange.Changes.Count parameter(s) differ.</text>
+                        }
+                    </p>
+
+                    @if (setChange.Changes.Count > 0)
+                    {
+                        <ul class="piq-plain-list piq-valuation-comparison-changes">
+                            @foreach (var change in setChange.Changes)
+                            {
+                                <li data-change="@change.Parameter">
+                                    <strong>@change.Parameter</strong>
+                                    <span class="piq-valuation-number">@change.From → @change.To</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+
+                <p class="piq-muted" data-role="valuation-comparison-price">@comparison.PriceMove.Statement</p>
+                <p class="piq-absent">@comparison.Note</p>
+            }
+        </div>
+    }
 
     @if (Inputs is { } inputs)
     {
