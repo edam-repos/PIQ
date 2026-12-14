@@ -4882,3 +4882,26 @@ condition, the projections' band, the structural boundary).
   client-side arithmetic (`DEC-035`).
 * **Fixture series, not a market.** The integration series is ingested through the platform's chart reader so the route is
   proved end to end; it is a shape, not a recommendation, and it is deleted with its opportunity.
+
+## WAVE-4.10 · Work Item `WI-0260` (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.10`. *Tier*: **`P3` surface** — no package, no migration, no client-side arithmetic.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The overlay draws exactly the served points | `PiqCupAndHandleOverlayProjection` produces four points — left rim, bottom, right rim, handle low — each the served session and price, and two levels — the pivot and the projected target. The unit fact asserts the kinds, the sessions and the values against the served detection |
+| Nothing is drawn without a pattern | `NotAPattern` and a named absence both project to **null**; the unit fact asserts both, and the chart then draws nothing and says why |
+| The client binds the server's shape | parity facts over the detection, geometry, projections, tolerance and read types; the interop still exports **four** names, with the overlay as a third payload |
+| It is drawn over the recorded bars | `piq-price-chart.js` adds a dashed line series with point markers for the measured points and price lines for the pivot and the target, in `--piq-caution`, and removes both when the detection is not a pattern; a theme change redraws it |
+| The gate proves it on a measured series | the render fixture gained a **120-session qualifying series** (2027-01-01 onward: rims 100, bottom 88, handle 94.5, clearing close 101 on 3× volume); **admin 23 routes / 169 assertions**, exit 0, with `data-pattern="true"` and `data-state="PivotCleared"` |
+| No package | the publish gained no dependency; the drawing is the vendored library and the theme tokens (`DEC-063`, `DEC-132`) |
+| Gates | Release **0/0**; unit **1078 → 1082** (4 new facts); integration **246** (the route was proved in `WAVE-4.9`); render **admin 23/169**; smoke **14**; image **`piq/webapi:3.3.99`** (id `sha256:38272683…`, **159 123 088 B**); **no migration** (16 / 55) |
+
+### Limits
+
+* **The overlay is a dashed polyline plus markers**, not a filled cup: it draws the measured points and the two levels, and the
+  shape between them is implied by the recorded candles, never by an interpolated curve.
+* **The fixture series is a shape, not a market.** It lives in the disposable hosted store from 2027-01-01 and is destroyed with
+  the volume; the gate asserts it, the platform does not claim it.
+* **A detection older than the drawn window** is still drawn over the latest bars: the overlay uses the sessions the detection
+  served, so a point outside the current window is clipped by the library rather than moved.

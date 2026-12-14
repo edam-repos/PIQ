@@ -197,7 +197,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.8` | What Changed, and What Did Not (`PIQ 09`) | `EPIC-406` | 2 | `DONE` |
 | **Stage 4** | `WAVE-4.9` | The Cup and the Handle (`PIQ 09` §3.5) | `EPIC-407` | 3 | `DONE` |
-| **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `PROPOSED` |
+| **Stage 4** | `WAVE-4.10` | The Pattern on the Chart (`PIQ 09` §3.5) | `EPIC-407` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.11` | The Valuation Board (`PIQ 09` §4–5) | `EPIC-405`, `EPIC-408` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.12` | The Workbook (`PIQ 09` §4–5) | `EPIC-408` | 1 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.13` | Only What Exists | `EPIC-105`, `EPIC-111` | 4 | `DONE` |
@@ -3816,7 +3816,7 @@ sequencing, decisions and traps are `docs/handoff/Stage-4-Valuation-Kickoff.md`.
 | `WAVE-4.7` | `EPIC-405` | The Valuation Surface | The workbench and detail panels, the range strip, the sensitivity grid and the provenance footer, with render evidence | `DONE` |
 | `WAVE-4.8` | `EPIC-406` | What Changed, and What Did Not | Reassessment as a comparison of recorded answers; the external consensus figure labelled as external | `DONE` |
 | `WAVE-4.9` | `EPIC-407` | The Cup and the Handle | The pattern the updated §3.5 adds, measured over recorded bars as a **state and a geometry** with every tolerance named: rims, cup depth, U-shape, handle retracement and volume, pivot, projection and stop distance | `DONE` |
-| `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `PROPOSED` |
+| `WAVE-4.10` | `EPIC-407` | The Pattern on the Chart | The shape drawn over the bars it was measured on — nothing recomputed in the browser, nothing drawn when the detection says it is not a pattern | `DONE` |
 | `WAVE-4.11` | `EPIC-405`, `EPIC-408` | The Valuation Board | One row per tracked ticker — close, multiples, method values, bear/base/bull composite, weighted value, margin, maximum entry, required price change — plus the technical context and the entry tiers, in the shape of the sample workbook | `PROPOSED` |
 | `WAVE-4.12` | `EPIC-408` | The Workbook | The recorded assessment exported in the sample workbook's six-sheet layout, for a reader who wants Excel; provenance on every row | `PROPOSED` |
 | `WAVE-4.13` | `EPIC-105`, `EPIC-111` | Only What Exists | **One** server-side visibility predicate — a real ticker shape, not the platform fixture, an identity that resolved — applied to every read that lists or addresses an opportunity, so no user-facing surface ever shows a row that is not a useful security | `DONE` |
@@ -4808,11 +4808,13 @@ gives one and the platform's wherever it does not. **No schema, no provider call
 *Focus*: draw the geometry on the price chart that already renders the bars — the two rims, the cup bottom, the handle,
   the pivot line and the projected target — only when a detection says so. **No package, no client-side arithmetic**
   (`DEC-035`).
-*Wave Status*: `PROPOSED` — not opened. (This status line carried `WAVE-4.17`'s text: a scripted replace wrote one wave's status into nine sections. Corrected 2026-12-13 with the wave's own state, as the kickoff's second trap predicted.)
+*Wave Status*: `DONE` (2026-12-14) — the shape is drawn over the bars it was measured on: the served rim, bottom and handle
+  points, the pivot line and the pattern's projected target, labelled with the state and the rule set, and **nothing** when the
+  detection is not a pattern. **No package, no client-side arithmetic** (`DEC-035`).
 
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
-| `WI-0260` | `P3` | The shape drawn over the bars it was measured on | `PROPOSED` |
+| `WI-0260` | `P3` | The shape drawn over the bars it was measured on | `DONE` |
 
 ### `WI-0260` — The shape drawn over the bars it was measured on
 
@@ -4823,7 +4825,18 @@ gives one and the platform's wherever it does not. **No schema, no provider call
   geometry is what the interop receives); no overlay on `NotAPattern` or on a named absence; the render check asserts the
   overlay's presence on a seeded series and its absence otherwise; the drawing uses the existing theme tokens
   (`piq-price-chart.js`); no package in the publish.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `PiqCupAndHandleOverlayProjection` (`src/PIQ.Client.Shared/PiqChartPayloads.cs`) projects the served detection into
+  the four measured points — left rim, bottom, right rim, handle low — and the two levels — the pivot and the pattern's projected
+  target — and returns **`null`** for `NotAPattern` or a named absence, so the chart draws nothing. `PiqPriceChart` takes the
+  detection, passes the overlay to the interop as a **third payload** (a fourth argument, never a fifth export), and renders a
+  labelled note and overlay block carrying `data-state`/`data-pattern` for the gate. `piq-price-chart.js` draws the points as a
+  dashed line with markers and the levels as price lines, in `--piq-caution`, and removes both when the detection is not a
+  pattern; `applyTheme` redraws it. **4 unit facts**: the overlay carries exactly the served points and levels; no pattern and
+  no absence draw nothing; the client's contracts are field-for-field at parity with the server's five types; and the interop
+  surface is still four exports with the payload grown (plus its overlay contract). The render fixture gained a **120-session
+  qualifying series** from 2027-01-01 so the gate has a measured shape: **admin 23 routes / 169 assertions**, exit 0, with the
+  overlay present and `data-state="PivotCleared"`. No package, no migration.
 
 ---
 

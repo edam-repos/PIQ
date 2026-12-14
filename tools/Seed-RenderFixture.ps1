@@ -83,6 +83,31 @@ BEGIN
          2000, 900, 300, 200, 20, 20, 1.5);
 END
 
+-- WAVE-4.10 (WI-0260): 120 qualifying sessions after the fixture's own, so the price chart has a measured cup-and-handle to
+-- draw. The detector reads the most recent 120 sessions, so the shape occupies exactly that window: left rim 100, rounded
+-- bottom 88, right rim 100, handle 94.5 and a clearing close 101 on three times the volume.
+IF NOT EXISTS (SELECT 1 FROM TradeBars WHERE OpportunityId = @opportunityId AND TradingDate >= '2027-01-01')
+BEGIN
+    ;WITH numbers AS (SELECT TOP (120) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1 AS i FROM sys.all_objects)
+    INSERT INTO TradeBars (Id, OpportunityId, TradingDate, [Open], [High], [Low], [Close], AdjustedClose, [Volume], Dividend, SplitRatio)
+    SELECT NEWID(), @opportunityId, DATEADD(day, i, CAST('2027-01-01' AS date)),
+        shaped.p, shaped.p, shaped.p, shaped.p, shaped.p,
+        CASE WHEN i = 119 THEN 3000000 ELSE 1000000 END,
+        0, 1
+    FROM (
+        SELECT i,
+            CASE
+                WHEN i = 0 THEN CAST(85 AS decimal(18, 4))
+                WHEN i = 10 THEN 100
+                WHEN i BETWEEN 50 AND 56 THEN 88 + ((i - 50) * 0.3)
+                WHEN i = 100 THEN 100
+                WHEN i BETWEEN 101 AND 118 THEN 94.5
+                WHEN i = 119 THEN 101
+                ELSE 95.5
+            END AS p
+        FROM numbers) shaped;
+END
+
 -- One attribution whose parts reconcile (1.2 + 0.4 + 0.1 = 1.7), so the Apex panel draws bars rather than a warning.
 IF NOT EXISTS (SELECT 1 FROM PerformanceRecords WHERE OpportunityId = @opportunityId)
 BEGIN

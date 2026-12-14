@@ -7,8 +7,8 @@
 //
 // Contract with C# (PiqPriceChart.razor), which is pinned by PiqChartInteropContractTests:
 //   isAvailable()                  -> bool, whether the vendored library is present
-//   render(handle, id, rows, line) -> number, a handle the caller must dispose
-//   update(handle, rows, line)     -> void, replaces the drawn series and line
+//   render(handle, id, rows, line, overlay) -> number, a handle the caller must dispose
+//   update(handle, rows, line, overlay)     -> void, replaces the drawn series, line and overlay
 //   dispose(handle)                -> void, removes the chart and every DOM node it created
 //
 // `line` is `{ label, points: [{ time, value }] }` or null/empty for "no line". It grew as an argument rather than a
@@ -43,7 +43,8 @@ function palette() {
         axis: css('--piq-chart-axis', 'rgba(91, 103, 115, 0.35)'),
         line: css('--piq-chart-line', '#1f6feb'),
         up: css('--piq-healthy', '#1a7f37'),
-        down: css('--piq-critical', '#cf222e')
+        down: css('--piq-critical', '#cf222e'),
+        pattern: css('--piq-caution', '#bf8700')
     };
 }
 
@@ -96,6 +97,67 @@ function draw(state, rows) {
     state.rows = rows;
     state.candles.setData(toCandles(rows));
     state.volumes.setData(toVolumes(rows, colours));
+}
+
+// WAVE-4.10 (WI-0260): the cup-and-handle overlay. Every point and every level arrives in the payload; this draws them and
+// measures nothing. A detection that is not a pattern arrives as null, and the previous overlay is removed.
+function applyOverlay(state, overlay) {
+    if (state.patternSeries) {
+        try {
+            state.chart.removeSeries(state.patternSeries);
+        } catch {
+            // The chart may already have been torn down; the series goes with it.
+        }
+
+        state.patternSeries = null;
+    }
+
+    if (Array.isArray(state.patternLines)) {
+        state.patternLines.forEach((line) => {
+            try {
+                state.candles.removePriceLine(line);
+            } catch {
+                // Same: a removed chart owns nothing.
+            }
+        });
+    }
+
+    state.patternLines = [];
+    state.overlay = overlay;
+
+    if (!overlay || !Array.isArray(overlay.points) || overlay.points.length === 0) {
+        return;
+    }
+
+    const colour = palette().pattern;
+
+    const series = state.chart.addSeries(state.lib.LineSeries, {
+        color: colour,
+        lineWidth: 1,
+        lineStyle: 2,
+        pointMarkersVisible: true,
+        pointMarkersRadius: 3,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        title: overlay.label
+    });
+
+    series.setData(overlay.points.map((point) => ({
+        time: point.time,
+        value: Number(point.value)
+    })));
+
+    const lines = (overlay.lines || []).map((line) => state.candles.createPriceLine({
+        price: Number(line.value),
+        color: colour,
+        lineWidth: 1,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: line.label
+    }));
+
+    state.patternSeries = series;
+    state.patternLines = lines;
 }
 
 // Draws the served line, replaces it when the window or the points moved, and removes it when the read carried none.
@@ -155,6 +217,10 @@ function applyTheme(state) {
 
     state.line?.applyOptions({ color: colours.line });
 
+    // The overlay is redrawn rather than recoloured: its price lines are created against the candle series and cannot be
+    // recoloured in place.
+    applyOverlay(state, state.overlay);
+
     if (Array.isArray(state.rows)) {
         state.volumes.setData(toVolumes(state.rows, colours));
     }
@@ -164,7 +230,7 @@ export function isAvailable() {
     return library() !== null;
 }
 
-export function render(elementId, rows, line) {
+export function render(elementId, rows, line, overlay) {
     const lib = library();
     const element = document.getElementById(elementId);
 
@@ -208,7 +274,7 @@ export function render(elementId, rows, line) {
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
 
     const handle = nextHandle++;
-    const state = { chart, candles, volumes, element, lib, line: null, rows: null, onTheme: null };
+    const state = { chart, candles, volumes, element, lib, line: null, rows: null, onTheme: null, patternSeries: null, patternLines: [], overlay: null };
     charts.set(handle, state);
 
     state.onTheme = () => applyTheme(state);
@@ -216,11 +282,12 @@ export function render(elementId, rows, line) {
 
     draw(state, rows);
     applyLine(state, line);
+    applyOverlay(state, overlay);
 
     return handle;
 }
 
-export function update(handle, rows, line) {
+export function update(handle, rows, line, overlay) {
     const state = charts.get(handle);
 
     if (!state || !Array.isArray(rows) || rows.length === 0) {
@@ -229,6 +296,7 @@ export function update(handle, rows, line) {
 
     draw(state, rows);
     applyLine(state, line);
+    applyOverlay(state, overlay);
 }
 
 export function dispose(handle) {

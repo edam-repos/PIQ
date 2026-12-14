@@ -607,6 +607,9 @@ $routes = @(
             @{ type = 'count'; selector = '.apexcharts-canvas'; atLeast = 1; description = 'the ApexCharts attribution panel draws' }
             @{ type = 'colour'; selector = '.apexcharts-text'; property = 'fill'; equals = $chartText; description = "the Apex labels are the $Theme palette text" }
             @{ type = 'colour'; selector = '.apexcharts-gridline'; property = 'stroke'; equals = $chartGrid; description = "the Apex grid is the $Theme palette grid" }
+            @{ type = 'attribute'; selector = '[data-role=cup-and-handle-note]'; name = 'data-pattern'; equals = 'true'; description = 'the seeded series measures as a pattern (WAVE-4.10, WI-0260)' }
+            @{ type = 'count'; selector = '[data-role=cup-and-handle-overlay]'; atLeast = 1; description = 'the measured geometry is drawn over the recorded bars' }
+            @{ type = 'attribute'; selector = '[data-role=cup-and-handle-overlay]'; name = 'data-state'; equals = 'PivotCleared'; description = 'the overlay names the state it drew' }
         )
         then = @{
             action     = "import('./js/piq-theme.js').then(module => module.set('$otherTheme'))"

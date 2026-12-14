@@ -329,6 +329,7 @@ else
             else
             {
                 <PiqPriceChart Series="bars"
+                               Detection="detection"
                                Attribution="attribution"
                                AttributionProblem="@attributionProblem" />
             }
@@ -452,6 +453,7 @@ else
 
     private OpportunityBarSeries? bars;
     private string? barsProblem;
+    private CupAndHandleDetection? detection;
 
     private PerformanceAttributionState? attribution;
     private string? attributionProblem;
@@ -525,6 +527,7 @@ else
             var notificationsRead = Api.GetNotificationsAsync(OpportunityId);
             var barsRead = Api.GetBarsAsync(OpportunityId);
             var attributionRead = Api.GetAttributionAsync(OpportunityId);
+            var detectionRead = Api.GetCupAndHandleAsync(OpportunityId);
 
             // One failing route must not blank the dashboard: each zone reports its own surface, which is why the
             // reads are held separately instead of being awaited into a single failure.
@@ -538,7 +541,8 @@ else
                 recalibrationsRead,
                 notificationsRead,
                 barsRead,
-                attributionRead);
+                attributionRead,
+                detectionRead);
 
             var opportunityResult = await opportunityRead;
             opportunity = opportunityResult.Value;
@@ -579,6 +583,9 @@ else
             var barsResult = await barsRead;
             bars = barsResult.Value;
             barsProblem = Problem(barsResult);
+
+            var detectionResult = await detectionRead;
+            detection = detectionResult.Value?.Detection;
 
             var attributionResult = await attributionRead;
             attribution = attributionResult.Value;

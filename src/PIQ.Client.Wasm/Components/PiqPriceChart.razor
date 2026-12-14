@@ -88,6 +88,25 @@ else
     <p class="piq-muted">
         @MovingAverageSentence(series)
     </p>
+
+    @* WAVE-4.10 (WI-0260): the shape drawn over the bars it was measured on. The overlay carries only the points the detection
+       served, and a detection that is not a pattern draws nothing. *@
+    <p class="piq-muted piq-pattern-note"
+       data-role="cup-and-handle-note"
+       data-state="@(Detection?.State ?? "none")"
+       data-pattern="@(Overlay is not null ? "true" : "false")">
+        @PatternSentence()
+    </p>
+
+    @if (Overlay is { } overlay)
+    {
+        <div class="piq-pattern-overlay" data-role="cup-and-handle-overlay" data-state="@overlay.State">
+            <p class="piq-muted">
+                <strong>@overlay.Label</strong> — the measured geometry is drawn over the recorded bars:
+                @overlay.Points.Count point(s) and @overlay.Lines.Count level(s), every one of them served by the platform.
+            </p>
+        </div>
+    }
 }
 
 <h3 class="piq-zone-subheading">Recorded return attribution</h3>
@@ -110,6 +129,13 @@ else
     /// <summary>The recorded bar series as the route returned it, or <c>null</c> until one has been read.</summary>
     [Parameter]
     public OpportunityBarSeries? Series { get; set; }
+
+    /// <summary>
+    /// The cup-and-handle detection for this opportunity, or <c>null</c> when it was not read (WAVE-4.10, WI-0260). The overlay
+    /// draws the points it served and nothing else.
+    /// </summary>
+    [Parameter]
+    public CupAndHandleDetection? Detection { get; set; }
 
     /// <summary>The recorded return attribution to draw beside the candles, or <c>null</c> when it was not read.</summary>
     [Parameter]
@@ -142,7 +168,7 @@ else
         {
             try
             {
-                await module.InvokeVoidAsync("update", chartHandle, Payload(), LinePayload());
+                await module.InvokeVoidAsync("update", chartHandle, Payload(), LinePayload(), OverlayPayload());
             }
             catch (JSException exception)
             {
@@ -220,7 +246,7 @@ else
                 return;
             }
 
-            chartHandle = await module.InvokeAsync<long>("render", ChartElementId, Payload(), LinePayload());
+            chartHandle = await module.InvokeAsync<long>("render", ChartElementId, Payload(), LinePayload(), OverlayPayload());
         }
         catch (JSException exception)
         {
@@ -253,6 +279,43 @@ else
     /// The platform's moving-average line as the interop receives it (<c>WI-0102</c>, <c>DEC-082</c>), or <c>null</c>
     /// when the read carried no line. The values are served by the API; nothing here averages a close.
     /// </summary>
+    /// <summary>The overlay as the interop receives it, or <c>null</c> when there is no pattern to draw.</summary>
+    private PiqCupAndHandleOverlay? Overlay => PiqCupAndHandleOverlayProjection.From(Detection);
+
+    private object? OverlayPayload() => Overlay;
+
+    /// <summary>
+    /// What the panel says about the shape: the state and its rule set when one was measured, or the reason nothing is drawn
+    /// (WAVE-4.10). It never invents a shape the detection did not serve.
+    /// </summary>
+    private string PatternSentence()
+    {
+        if (Detection is not { } detection)
+        {
+            return "No shape was read for this opportunity, so no overlay is drawn.";
+        }
+
+        if (Overlay is not null)
+        {
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "The platform measured a {0} over {1} recorded session(s) with rule set {2} v{3} (bars fingerprint {4}); the " +
+                "geometry and the pattern's own projections are drawn over the candles, and the shape is context, not a signal.",
+                detection.State,
+                detection.SessionsRead,
+                detection.RuleSetIdentity,
+                detection.RuleSetVersion,
+                detection.BarsFingerprint[..12]);
+        }
+
+        return detection.Absence
+            ?? string.Format(
+                CultureInfo.InvariantCulture,
+                "No pattern is drawn: the platform measured {0} and the first condition that failed is {1}.",
+                detection.State,
+                detection.FailedCondition ?? "not recorded");
+    }
+
     private object? LinePayload()
     {
         if (PiqMovingAverageLine.From(Series?.MovingAverage) is not { } line)

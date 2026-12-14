@@ -316,3 +316,90 @@ public sealed record PiqSurfaceGrid(
             measure);
     }
 }
+
+/// <summary>
+/// One measured point the cup-and-handle overlay draws (<c>WAVE-4.10</c>, <c>WI-0260</c>): the recorded session and the price
+/// the detector measured at it, with the kind of point it is.
+/// </summary>
+/// <param name="Time">Recorded session as the chart library's business day.</param>
+/// <param name="Value">The measured price, exactly as served.</param>
+/// <param name="Kind"><c>rimLeft</c>, <c>bottom</c>, <c>rimRight</c> or <c>handleLow</c>.</param>
+public readonly record struct PiqOverlayPoint(string Time, decimal Value, string Kind);
+
+/// <summary>One horizontal level the overlay draws (<c>WAVE-4.10</c>): the pivot or the pattern's projected target.</summary>
+/// <param name="Value">The level, exactly as served.</param>
+/// <param name="Label">The label the level carries.</param>
+/// <param name="Kind"><c>pivot</c> or <c>target</c>.</param>
+public readonly record struct PiqOverlayLine(decimal Value, string Label, string Kind);
+
+/// <summary>
+/// The cup-and-handle overlay as the chart receives it (<c>WAVE-4.10</c>): the state, the rule set that measured it, the points
+/// and the levels — all of them served, none of them computed here.
+/// </summary>
+/// <param name="State">The served state.</param>
+/// <param name="Label">The label that names the state and the rule set.</param>
+/// <param name="Points">The measured points, oldest first.</param>
+/// <param name="Lines">The pivot and the projected target.</param>
+public sealed record PiqCupAndHandleOverlay(
+    string State,
+    string Label,
+    IReadOnlyList<PiqOverlayPoint> Points,
+    IReadOnlyList<PiqOverlayLine> Lines);
+
+/// <summary>
+/// Projects the served detection into the overlay the chart draws (<c>WAVE-4.10</c>, <c>WI-0260</c>, <c>DEC-035</c>).
+/// </summary>
+/// <remarks>
+/// <b>Bind, do not compute.</b> Every point is a session and a price the detection served, and every level is the pivot or the
+/// target it served. A detection that is not a pattern — <c>NotAPattern</c> or a named absence — produces <c>null</c>, so the
+/// chart draws nothing rather than a shape nobody measured.
+/// </remarks>
+public static class PiqCupAndHandleOverlayProjection
+{
+    /// <summary>The overlay for one detection, or <c>null</c> when there is no pattern to draw.</summary>
+    /// <param name="detection">The served detection, or <c>null</c> when none was read.</param>
+    /// <returns>The overlay, or <c>null</c>.</returns>
+    public static PiqCupAndHandleOverlay? From(CupAndHandleDetection? detection)
+    {
+        if (detection is not { Geometry: { } geometry } || !detection.IsPattern)
+        {
+            return null;
+        }
+
+        var points = new List<PiqOverlayPoint>(4)
+        {
+            new(PiqCandleSeries.BusinessDay(geometry.RimLeftSession), geometry.RimLeft, "rimLeft"),
+            new(PiqCandleSeries.BusinessDay(geometry.BottomSession), geometry.Bottom, "bottom"),
+            new(PiqCandleSeries.BusinessDay(geometry.RimRightSession), geometry.RimRight, "rimRight"),
+        };
+
+        if (geometry is { HandleLow: { } handleLow, HandleLowSession: { } handleSession })
+        {
+            points.Add(new(PiqCandleSeries.BusinessDay(handleSession), handleLow, "handleLow"));
+        }
+
+        // The library wants one point per time and ascending order; the measured points are already in session order and a
+        // duplicated session keeps the first measurement rather than drawing two points on one candle.
+        var ordered = points
+            .OrderBy(point => point.Time, StringComparer.Ordinal)
+            .GroupBy(point => point.Time, StringComparer.Ordinal)
+            .Select(group => group.First())
+            .ToArray();
+
+        var lines = new List<PiqOverlayLine>(2)
+        {
+            new(geometry.Pivot, "Pivot (the right rim's high)", "pivot"),
+        };
+
+        if (detection.Projections?.Target is { } target)
+        {
+            lines.Add(new(target, "Pattern target (pivot + depth)", "target"));
+        }
+
+        return new(
+            detection.State,
+            $"{detection.State} · {detection.RuleSetIdentity} v{detection.RuleSetVersion}",
+            ordered,
+            lines);
+    }
+}

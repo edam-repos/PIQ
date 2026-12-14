@@ -657,6 +657,21 @@ public sealed class PiqApiClient
             $"api/opportunities/{opportunityId}/valuation/inputs",
             cancellationToken);
 
+    /// <summary>
+    /// Reads PIQ 09 §3.5's cup-and-handle detection over the recorded sessions (<c>WAVE-4.10</c>, <c>WI-0260</c>): the state, the
+    /// geometry, the projections, the rule set that measured it and the fingerprint of the bars it read — or the named absence.
+    /// The client draws the served points and computes nothing (<c>DEC-035</c>).
+    /// </summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The detection, or the reason it could not be read.</returns>
+    public Task<PiqResult<CupAndHandleRead>> GetCupAndHandleAsync(
+        Guid opportunityId,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<CupAndHandleRead>(
+            $"api/opportunities/{opportunityId}/technical/cup-and-handle",
+            cancellationToken);
+
     /// <summary>Reads the authored assumption set and its version history (<c>WAVE-4.3</c>).</summary>
     /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>

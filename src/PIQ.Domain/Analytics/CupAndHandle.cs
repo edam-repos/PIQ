@@ -212,6 +212,7 @@ public readonly record struct CupAndHandleBar(
 /// <param name="UShapeSessions">Sessions inside the U-shape proximity of the bottom.</param>
 /// <param name="PriorUptrendPercent">The rise into the left rim, as a percentage.</param>
 /// <param name="HandleLow">The lowest low after the right rim, before the pivot, or <c>null</c> when there is no handle.</param>
+/// <param name="HandleLowSession">The session that low belongs to, or <c>null</c>.</param>
 /// <param name="HandleSessions">Sessions after the right rim up to the pivot, or <c>null</c>.</param>
 /// <param name="HandleRetracement">The handle's retracement of the depth, or <c>null</c>.</param>
 /// <param name="HandleVolumeRatio">The handle's mean volume over the cup's last third, or <c>null</c>.</param>
@@ -231,6 +232,7 @@ public sealed record CupAndHandleGeometry(
     int UShapeSessions,
     decimal PriorUptrendPercent,
     decimal? HandleLow,
+    DateTime? HandleLowSession,
     int? HandleSessions,
     decimal? HandleRetracement,
     decimal? HandleVolumeRatio,
@@ -466,7 +468,7 @@ public static class CupAndHandleDetector
                 series,
                 rules,
                 CupAndHandleStates.CupForming,
-                Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, null, null, null, null, false, null),
+                Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, null, null, null, null, null, false, null),
                 Projections(rimLeft, rimRight, bottom, depth, null, rules),
                 null,
                 null);
@@ -482,13 +484,15 @@ public static class CupAndHandleDetector
                 series,
                 rules,
                 CupAndHandleStates.CupForming,
-                Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, null, handleSessions, null, null, false, null),
+                Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, null, null, handleSessions, null, null, false, null),
                 Projections(rimLeft, rimRight, bottom, depth, null, rules),
                 null,
                 null);
         }
 
-        var handleLow = series.Skip(handleStart).Take(handleSessions).Min(bar => bar.Low);
+        var handleBars = series.Skip(handleStart).Take(handleSessions).ToArray();
+        var handleLowBar = handleBars.OrderBy(bar => bar.Low).First();
+        var handleLow = handleLowBar.Low;
         var retracement = (rimRight - handleLow) / depth;
 
         if (retracement < (rules.Value(CupAndHandleRuleSet.HandleRetracementLow) ?? 0.33m) ||
@@ -532,7 +536,7 @@ public static class CupAndHandleDetector
                 series,
                 rules,
                 CupAndHandleStates.HandleForming,
-                Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, handleLow, handleSessions, retracement, volumeRatio, false, null),
+                Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, handleLow, handleLowBar.TradingDate, handleSessions, retracement, volumeRatio, false, null),
                 Projections(rimLeft, rimRight, bottom, depth, handleLow, rules),
                 null,
                 null);
@@ -548,7 +552,7 @@ public static class CupAndHandleDetector
                 series,
                 rules,
                 CupAndHandleStates.HandleForming,
-                Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, handleLow, handleSessions, retracement, volumeRatio, false, breakoutRatio),
+                Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, handleLow, handleLowBar.TradingDate, handleSessions, retracement, volumeRatio, false, breakoutRatio),
                 Projections(rimLeft, rimRight, bottom, depth, handleLow, rules),
                 "breakoutVolume",
                 null);
@@ -558,7 +562,7 @@ public static class CupAndHandleDetector
             series,
             rules,
             CupAndHandleStates.PivotCleared,
-            Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, handleLow, handleSessions, retracement, volumeRatio, true, breakoutRatio),
+            Geometry(series, leftIndex, rightIndex, bottomIndex, rimLeft, rimRight, meanRim, depth, cupSessions, uSessions, uptrend, handleLow, handleLowBar.TradingDate, handleSessions, retracement, volumeRatio, true, breakoutRatio),
             Projections(rimLeft, rimRight, bottom, depth, handleLow, rules),
             null,
             null);
@@ -662,6 +666,7 @@ public static class CupAndHandleDetector
         int uSessions,
         decimal uptrend,
         decimal? handleLow,
+        DateTime? handleLowSession,
         int? handleSessions,
         decimal? retracement,
         decimal? volumeRatio,
@@ -680,6 +685,7 @@ public static class CupAndHandleDetector
             uSessions,
             Round(uptrend, PercentDecimalPlaces),
             handleLow is { } low ? Round(low, PercentDecimalPlaces) : null,
+            handleLowSession,
             handleSessions,
             retracement is { } value ? Round(value, PercentDecimalPlaces) : null,
             volumeRatio is { } ratio ? Round(ratio, PercentDecimalPlaces) : null,

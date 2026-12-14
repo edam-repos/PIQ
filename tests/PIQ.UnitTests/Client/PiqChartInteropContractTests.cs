@@ -29,15 +29,33 @@ public sealed class PiqChartInteropContractTests
     }
 
     [Fact]
-    public void TheLineGrewAnArgumentRatherThanAFifthExport()
+    public void ThePayloadsGrewArgumentsRatherThanExports()
     {
         var module = File.ReadAllText(Path.Combine(ClientRoot, "wwwroot", "js", "piq-price-chart.js"));
 
-        // The surface stays four names; the two drawing calls take the served line as a second payload (DEC-082).
+        // The surface stays four names; the drawing calls take the served line and the served overlay as payloads
+        // (DEC-082, WAVE-4.10).
         Assert.Equal(4, Regex.Matches(module, @"(?m)^export function ").Count);
-        Assert.Contains("export function render(elementId, rows, line)", module, StringComparison.Ordinal);
-        Assert.Contains("export function update(handle, rows, line)", module, StringComparison.Ordinal);
+        Assert.Contains("export function render(elementId, rows, line, overlay)", module, StringComparison.Ordinal);
+        Assert.Contains("export function update(handle, rows, line, overlay)", module, StringComparison.Ordinal);
         Assert.DoesNotContain("export function drawLine(", module, StringComparison.Ordinal);
+        Assert.DoesNotContain("export function drawOverlay(", module, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheOverlayDrawsTheServedPointsAndIsRemovedWhenNoPatternIsServed()
+    {
+        var module = File.ReadAllText(Path.Combine(ClientRoot, "wwwroot", "js", "piq-price-chart.js"));
+
+        // A series for the measured points and price lines for the pivot and the target, both from the payload.
+        Assert.Contains("function applyOverlay(state, overlay)", module, StringComparison.Ordinal);
+        Assert.Contains("pointMarkersVisible: true", module, StringComparison.Ordinal);
+        Assert.Contains("state.candles.createPriceLine(", module, StringComparison.Ordinal);
+        Assert.Contains("value: Number(point.value)", module, StringComparison.Ordinal);
+
+        // The overlay measures nothing and is taken away when the detection is not a pattern.
+        Assert.Contains("state.chart.removeSeries(state.patternSeries)", module, StringComparison.Ordinal);
+        Assert.DoesNotContain(".reduce(", module, StringComparison.Ordinal);
     }
 
     [Fact]
