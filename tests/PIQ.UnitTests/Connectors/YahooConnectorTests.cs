@@ -1,5 +1,7 @@
 using System.Net;
 using PIQ.Domain.Connectors;
+using PIQ.Domain.Content;
+using PIQ.Domain.Normalization;
 using PIQ.Infrastructure.Connectors;
 using PIQ.Infrastructure.Connectors.Normalization;
 
@@ -161,6 +163,9 @@ public sealed class YahooConnectorTests
         };
 
         var outcome = new YahooPayloadReader().Read(response);
+
+        // WAVE-5.2 (WI-0300): a raw provider payload is filed under its own category, not among research artifacts.
+        Assert.Equal(ContentArtifactCategory.ProviderPayload, Assert.IsType<RawPayloadArtifact>(outcome.RawPayload).Category);
 
         var bar = Assert.Single(outcome.TradeBars);
         Assert.Equal(190.0m, bar.Close);

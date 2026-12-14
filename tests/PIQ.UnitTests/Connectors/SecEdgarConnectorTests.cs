@@ -1,4 +1,5 @@
 using PIQ.Domain.Connectors;
+using PIQ.Domain.Content;
 using PIQ.Infrastructure.Connectors;
 using PIQ.Infrastructure.Connectors.Normalization;
 
@@ -147,6 +148,7 @@ public sealed class SecEdgarConnectorTests
         Assert.Equal(118254000000m - 9447000000m, period.FreeCashFlow);
         Assert.Equal(180683000000m / 391035000000m * 100m, period.GrossMarginPercent);
         Assert.NotNull(outcome.RawPayload);
+        Assert.Equal(ContentArtifactCategory.ProviderPayload, outcome.RawPayload!.Category);
     }
 
     [Fact]

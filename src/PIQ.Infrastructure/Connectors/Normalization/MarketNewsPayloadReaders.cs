@@ -185,7 +185,7 @@ public sealed class FinnhubPayloadReader : IProviderPayloadReader
             News = news,
             SearchDocuments = documents,
             RawPayload = new RawPayloadArtifact(
-                Domain.Content.ContentArtifactCategory.Other,
+                Domain.Content.ContentArtifactCategory.ProviderPayload,
                 $"finnhub-market-news-{response.Provenance.RetrievedAt.UtcDateTime:yyyyMMddHHmmss}.json",
                 response.ContentType,
                 response.Payload),
@@ -419,7 +419,7 @@ public sealed class RssPayloadReader : IProviderPayloadReader
             News = news,
             SearchDocuments = documents,
             RawPayload = new RawPayloadArtifact(
-                Domain.Content.ContentArtifactCategory.Other,
+                Domain.Content.ContentArtifactCategory.ProviderPayload,
                 $"news-feed-{response.Provenance.RetrievedAt.UtcDateTime:yyyyMMddHHmmss}.xml",
                 response.ContentType,
                 response.Payload),

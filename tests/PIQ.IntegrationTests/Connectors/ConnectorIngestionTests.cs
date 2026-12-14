@@ -50,9 +50,10 @@ public sealed class ConnectorIngestionTests : IClassFixture<PiqWebApplicationFac
             Assert.False(string.IsNullOrWhiteSpace(first.CatalogPath));
 
             // The raw payload is stored before anything references it, so provenance can always be re-read.
+            // WAVE-5.2 (WI-0300): the raw payload is filed under the payload category, not among research artifacts.
             Assert.True(await catalog.ExistsAsync(
                 first.OpportunityId,
-                ContentArtifactCategory.Other,
+                ContentArtifactCategory.ProviderPayload,
                 $"yahoo-chart-{symbol}.json",
                 CancellationToken.None));
 

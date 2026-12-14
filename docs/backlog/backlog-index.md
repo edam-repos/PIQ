@@ -6318,7 +6318,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0297` | `WI-0136` | Bulk historical EOD ingestion and its data-source decision | B | Any claim about a model or a backtest in production | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0298` | `WI-0071` | Carry the current price and quote instant into `MarketStatistics` | B | A screen that shows a price | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0299` | `WI-0072` | Make ingestion consistent across the two stores | B | The first cross-store reconciliation | **DONE** — `WAVE-5.2`, 2026-12-14 |
-| `WI-0300` | `WI-0074` | Give provider payloads their own artifact category | B | A second archive consumer | OPEN — `WAVE-5.2` |
+| `WI-0300` | `WI-0074` | Give provider payloads their own artifact category | B | A second archive consumer | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0301` | `WI-0082` | Ingest option chains and dividends | B | Attribution or contract quality over real quotes | OPEN — `WAVE-5.2` |
 | `WI-0302` | `WI-0138` | An ingestion path for `OptionContracts` | B | An exposure computed over a recorded chain | OPEN — `WAVE-5.2` |
 | `WI-0303` | `WI-0103` | Record the correlation a matrix needs, on the platform's side of the wire | B | A correlation read that must be reproducible | OPEN — `WAVE-5.2` |
@@ -6379,7 +6379,7 @@ a Level-1 decision before it is built.
 | `WI-0297` | `P1` | Bulk historical EOD ingestion and its data-source decision | `DONE` |
 | `WI-0298` | `P2` | Carry the current price and quote instant into `MarketStatistics` | `DONE` |
 | `WI-0299` | `P2` | Make ingestion consistent across the two stores | `DONE` |
-| `WI-0300` | `P2` | Give provider payloads their own artifact category | `PROPOSED` |
+| `WI-0300` | `P2` | Give provider payloads their own artifact category | `DONE` |
 | `WI-0301` | `P2` | Ingest option chains and dividends | `PROPOSED` |
 | `WI-0302` | `P2` | An ingestion path for `OptionContracts` | `PROPOSED` |
 | `WI-0303` | `P3` | Record the correlation a matrix needs, on the platform's side of the wire | `PROPOSED` |
@@ -6455,6 +6455,26 @@ a Level-1 decision before it is built.
   `Succeeded` run with rows written and no documents, the read serving it with a zero projection count; unknown **404**, anonymous
   **401**. Release **0/0**; unit **1099 → 1103**; integration **252 → 254**; smoke **14**; image **`piq/webapi:3.4.6`**; no
   migration (17 / 55).
+
+### `WI-0300` — Give provider payloads their own artifact category
+
+* *Description*: the connectors' raw payloads — the chart, news and company-facts JSON kept for provenance and replay — were filed
+  as `Other` (or, for SEC facts, as `Filing`), so a reader browsing the dossier could not tell a payload from a document. This item
+  gives them **`ContentArtifactCategory.ProviderPayload`**, filed by the readers themselves, so the category says what the bytes
+  are and a second archive consumer can find them by it.
+* *Acceptance Criteria*: the category exists and is a valid catalog filter; every raw payload the readers emit is filed under it
+  (the chart, the market-news payload, the SEC company-facts payload); no payload is filed as `Other` or `Filing`; the catalog list
+  serves it by name; no schema change.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `ContentArtifactCategory.ProviderPayload = 4` (`src/PIQ.Domain/Content/ContentArtifactCategory.cs`) with its
+  definition — a payload, not a document. The three readers now emit it (`YahooPayloadReader` chart, `MarketNewsPayloadReaders`
+  market news, `SecEdgarPayloadReader` company facts — the last two were `Other`, the SEC one was `Filing`). The catalog's category
+  filter parses the enum by name, so `?category=ProviderPayload` is valid without a route change, and the artifact list serves the
+  category string. **3 unit facts** (each reader's `RawPayload.Category` is `ProviderPayload`) and **1 integration fact**: after a
+  bars ingestion the catalog holds the `yahoo-chart-*` artifact under `ProviderPayload`, no `Other` `yahoo-chart-*` remains, and the
+  `category=ProviderPayload` filter answers **200**; the pre-existing ingestion fact that asserted `Other` now asserts the new
+  category. Release **0/0**; unit **1103** (assertions added to existing facts); integration **254 → 255**; smoke **14**; image
+  **`piq/webapi:3.4.7`**; no migration (17 / 55).
 
 ### Stage 6 (proposed, not decomposed) — the agent runtime (`EPIC-504`)
 

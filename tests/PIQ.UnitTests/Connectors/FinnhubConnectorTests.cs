@@ -1,4 +1,5 @@
 using PIQ.Domain.Connectors;
+using PIQ.Domain.Content;
 using PIQ.Domain.Interfaces;
 using PIQ.Infrastructure.Connectors;
 using PIQ.Infrastructure.Connectors.Normalization;
@@ -140,6 +141,7 @@ public sealed class FinnhubConnectorTests
         Assert.Equal("Apple shipped a new chip.", article.Summary);
         Assert.Single(outcome.SearchDocuments);
         Assert.NotNull(outcome.RawPayload);
+        Assert.Equal(ContentArtifactCategory.ProviderPayload, outcome.RawPayload!.Category);
         Assert.Contains("/company-news?symbol=AAPL", http.RequestedUris[0], StringComparison.Ordinal);
     }
 

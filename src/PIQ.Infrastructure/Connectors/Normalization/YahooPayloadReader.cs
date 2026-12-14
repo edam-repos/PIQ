@@ -129,7 +129,7 @@ public sealed class YahooPayloadReader : IProviderPayloadReader
             Symbol = symbol,
             TradeBars = bars,
             RawPayload = new RawPayloadArtifact(
-                Domain.Content.ContentArtifactCategory.Other,
+                Domain.Content.ContentArtifactCategory.ProviderPayload,
                 $"yahoo-chart-{ProviderValues.Truncate(symbol, 32)}.json",
                 response.ContentType,
                 response.Payload),
@@ -181,7 +181,7 @@ public sealed class YahooPayloadReader : IProviderPayloadReader
                 TargetPrice = quote.GetDecimalOrZero("targetMeanPrice"),
             },
             RawPayload = new RawPayloadArtifact(
-                Domain.Content.ContentArtifactCategory.Other,
+                Domain.Content.ContentArtifactCategory.ProviderPayload,
                 $"yahoo-quote-{ProviderValues.Truncate(symbol, 32)}.json",
                 response.ContentType,
                 response.Payload),
@@ -221,7 +221,7 @@ public sealed class YahooPayloadReader : IProviderPayloadReader
                 IsActive = true,
             },
             RawPayload = new RawPayloadArtifact(
-                Domain.Content.ContentArtifactCategory.Other,
+                Domain.Content.ContentArtifactCategory.ProviderPayload,
                 $"yahoo-profile-{ProviderValues.Truncate(symbol, 32)}.json",
                 response.ContentType,
                 response.Payload),

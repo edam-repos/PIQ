@@ -56,6 +56,45 @@ public sealed class CatalogAdminRouteTests : IClassFixture<PiqWebApplicationFact
     }
 
     [Fact]
+    public async Task AProviderPayload_IsFiledUnderItsOwnCategory()
+    {
+        var symbol = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var opportunityId = await CanonicalSeed.CreateOpportunityAsync(_factory, symbol);
+            await CanonicalSeed.IngestBarsAsync(
+                _factory,
+                opportunityId,
+                symbol,
+                [400m],
+                new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero));
+
+            using var client = await CanonicalSeed.CreateAuthenticatedClientAsync(_factory, AdminUser, AdminPassword);
+
+            var entries = await client.GetFromJsonAsync<CatalogEntry[]>(
+                $"/api/catalog/artifacts?opportunityId={opportunityId}");
+
+            // WAVE-5.2 (WI-0300): the chart payload is a payload, filed under its own category — and no longer an "Other".
+            Assert.Contains(
+                entries!,
+                entry => entry.Category == "ProviderPayload" && entry.FileName.StartsWith("yahoo-chart-", StringComparison.Ordinal));
+            Assert.DoesNotContain(
+                entries!,
+                entry => entry.Category == "Other" && entry.FileName.StartsWith("yahoo-chart-", StringComparison.Ordinal));
+
+            // The new category is also a valid filter, not only a value.
+            var filtered = await client.GetAsync("/api/catalog/artifacts?category=ProviderPayload");
+
+            Assert.Equal(HttpStatusCode.OK, filtered.StatusCode);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
+        }
+    }
+
+    [Fact]
     public async Task Deleting_AnUnknownArtifact_Returns404()
     {
         using var client = await CanonicalSeed.CreateAuthenticatedClientAsync(_factory, AdminUser, AdminPassword);
@@ -90,4 +129,6 @@ public sealed class CatalogAdminRouteTests : IClassFixture<PiqWebApplicationFact
     private sealed record OpportunityList(IReadOnlyList<OpportunityRow> Items);
 
     private sealed record OpportunityRow(Guid OpportunityId, string Symbol);
+
+    private sealed record CatalogEntry(string Category, string FileName);
 }

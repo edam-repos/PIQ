@@ -18,4 +18,11 @@ public enum ContentArtifactCategory
 
     /// <summary>Anything else that belongs to the opportunity dossier.</summary>
     Other = 3,
+
+    /// <summary>
+    /// The raw payload a provider returned, kept for provenance and replay (<c>WAVE-5.2</c>, <c>WI-0300</c>). It is a
+    /// <b>payload</b>, not a document: the chart, news and company-facts JSON the connectors returned, filed under their own
+    /// category so a second archive consumer can find them by what they are and a filing stays a filing.
+    /// </summary>
+    ProviderPayload = 4,
 }

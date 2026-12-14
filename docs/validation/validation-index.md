@@ -5062,3 +5062,25 @@ schema, no package. *Decision*: `DEC-189` (the data wave first, the Yahoo chart 
   the run's own detail is what says what that run wrote.
 * **No forced failure in a test.** The failure path is unit-fact territory (the rule) and the catch is reviewed rather than
   integration-proved; a broken search store is not something a suite should simulate on the shared host.
+
+## WAVE-5.2 · Work Item `WI-0300` (validated 2026-12-14)
+
+*Session*: `Stage-5-Wave-5.2` (fourth increment). *Tier*: **`Standard`** — an enum value and the readers that emit it; no schema,
+no route.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A payload has a category of its own | `ContentArtifactCategory.ProviderPayload = 4`, documented as *a payload, not a document* |
+| Every raw payload the readers emit is filed under it | the chart reader (`YahooPayloadReader`), the market-news reader and the SEC company-facts reader emit `ProviderPayload` — the last two were `Other`, the SEC one `Filing` |
+| The catalog serves it by name and as a filter | the list maps `Category.ToString()`; `?category=ProviderPayload` parses and answers **200** |
+| Nothing is misfiled | the integration fact asserts the `yahoo-chart-*` artifact is under `ProviderPayload` and that no `Other` entry with that name remains; the pre-existing ingestion fact's `Other` assertion was updated to the new truth |
+| Gates | Release **0/0**; unit **1103** (3 existing facts gained the category assertion); integration **254 → 255**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.7`** (id `sha256:63cd3375…`, **159 201 865 B**); no migration (17 / 55) |
+
+### Limits
+
+* **The category is a filing decision, not a migration.** Existing artifacts stay where they were recorded; a re-ingest files a new
+  payload under the new category.
+* **No filing document exists yet.** `Filing` now means an actual filing document; the company-facts JSON is a payload, which is
+  why it moved.
+* **The client's dossier list shows the string as it is.** A reader sees `ProviderPayload`; a nicer label is presentation work, not
+  this item's.

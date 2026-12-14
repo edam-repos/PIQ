@@ -299,7 +299,7 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             Symbol = symbol,
             FinancialPeriods = periods,
             RawPayload = new RawPayloadArtifact(
-                Domain.Content.ContentArtifactCategory.Filing,
+                Domain.Content.ContentArtifactCategory.ProviderPayload,
                 $"sec-companyfacts-{ProviderValues.Truncate(symbol, 32)}.json",
                 response.ContentType,
                 response.Payload),
@@ -513,7 +513,7 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             Symbol = symbol,
             SegmentPerformances = segments,
             RawPayload = new RawPayloadArtifact(
-                Domain.Content.ContentArtifactCategory.Filing,
+                Domain.Content.ContentArtifactCategory.ProviderPayload,
                 $"sec-segments-{ProviderValues.Truncate(symbol, 32)}.xml",
                 response.ContentType,
                 response.Payload),
@@ -659,7 +659,7 @@ public sealed class SecEdgarPayloadReader : IProviderPayloadReader
             CorporateEvents = events,
             SearchDocuments = documents,
             RawPayload = new RawPayloadArtifact(
-                Domain.Content.ContentArtifactCategory.Filing,
+                Domain.Content.ContentArtifactCategory.ProviderPayload,
                 $"sec-filings-{ProviderValues.Truncate(symbol, 32)}.json",
                 response.ContentType,
                 response.Payload),
