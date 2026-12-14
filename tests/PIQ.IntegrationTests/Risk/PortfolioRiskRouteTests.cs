@@ -343,4 +343,45 @@ public sealed class PortfolioRiskRouteTests : IClassFixture<PiqWebApplicationFac
 
         return options;
     }
+
+    [Fact]
+    public async Task TheMatrixIsReproducibleAcrossReads()
+    {
+        // WAVE-5.2 (WI-0303): the trigger is "a correlation read that must be reproducible". The same recorded bars must
+        // answer the same coefficients and the same evidence fingerprint on every read — the platform's arithmetic, with no
+        // clock and no client in the loop (DEC-107).
+        var first = CanonicalSeed.NewSymbol();
+        var second = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var closes = Enumerable.Range(0, 25).Select(index => 100m + (index % 6) * 2m).ToArray();
+            var firstId = await CreateWithHistoryAsync(first, closes);
+            var secondId = await CreateWithHistoryAsync(second, closes.Select(close => close + 10m).ToArray());
+
+            using var client = await PortfolioManagerAsync();
+            var uri = $"/api/analytics/correlation?ids={firstId},{secondId}";
+
+            var one = await client.GetFromJsonAsync<CorrelationMatrixModel>(uri, Options);
+            var two = await client.GetFromJsonAsync<CorrelationMatrixModel>(uri, Options);
+
+            Assert.NotNull(one);
+            Assert.NotNull(two);
+            Assert.Equal(one!.EvidenceFingerprint, two!.EvidenceFingerprint);
+            Assert.Equal(one.Members, two.Members);
+            Assert.Equal(one.Pairs.Count, two.Pairs.Count);
+
+            var onePair = Assert.Single(one.Pairs);
+            var twoPair = Assert.Single(two.Pairs);
+
+            Assert.Equal(onePair.Coefficient, twoPair.Coefficient);
+            Assert.Equal(onePair.EvidenceFingerprint, twoPair.EvidenceFingerprint);
+            Assert.Equal(onePair.SessionsUsed, twoPair.SessionsUsed);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, first);
+            await CanonicalSeed.DeleteAsync(_factory, second);
+        }
+    }
 }

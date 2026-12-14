@@ -6321,7 +6321,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0300` | `WI-0074` | Give provider payloads their own artifact category | B | A second archive consumer | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0301` | `WI-0082` | Ingest option chains and dividends | B | Attribution or contract quality over real quotes | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0302` | `WI-0138` | An ingestion path for `OptionContracts` | B | An exposure computed over a recorded chain | **DONE** — `WAVE-5.2`, 2026-12-14 |
-| `WI-0303` | `WI-0103` | Record the correlation a matrix needs, on the platform's side of the wire | B | A correlation read that must be reproducible | OPEN — `WAVE-5.2` |
+| `WI-0303` | `WI-0103` | Record the correlation a matrix needs, on the platform's side of the wire | B | A correlation read that must be reproducible | **DONE** — `WAVE-5.2`, 2026-12-14 (delivered by `WAVE-2.4`, `WI-0132`/`DEC-107`; pinned here) |
 | `WI-0304` | `WI-0084` | Decide the dispersion floor when the anchor is zero | B | A dispersion read over a zero anchor | OPEN — `WAVE-5.2` |
 | `WI-0305` | `WI-0092` | Run the turn loop as a hosted service | C | Any turn to actually run (`POST /api/agents/execute` is `501`) | OPEN — Stage 6 (`EPIC-504`) |
 | `WI-0306` | `WI-0095` | Give the agent drawer a recorded explanation to read | C | The first agent answer a reader sees | OPEN — Stage 6 |
@@ -6382,7 +6382,7 @@ a Level-1 decision before it is built.
 | `WI-0300` | `P2` | Give provider payloads their own artifact category | `DONE` |
 | `WI-0301` | `P2` | Ingest option chains and dividends | `DONE` |
 | `WI-0302` | `P2` | An ingestion path for `OptionContracts` | `DONE` |
-| `WI-0303` | `P3` | Record the correlation a matrix needs, on the platform's side of the wire | `PROPOSED` |
+| `WI-0303` | `P3` | Record the correlation a matrix needs, on the platform's side of the wire | `DONE` |
 | `WI-0304` | `P3` | Decide the dispersion floor when the anchor is zero | `PROPOSED` |
 
 ### `WI-0297` — Bulk historical EOD ingestion and its data-source decision
@@ -6515,6 +6515,25 @@ a Level-1 decision before it is built.
   interest, **8000** calls / **7000** puts, and **0** delta exposure because the provider published no Greek — the read does not invent
   one; a re-delivery with a new bid (**5.5**) updates the same two contracts (`CanonicalRowsUpdated >= 1`) and the chain still holds two
   rows. Release **0/0**; unit **1106**; integration **255 → 256**; smoke **14**; image **`piq/webapi:3.4.9`**; no migration (17 / 55).
+
+### `WI-0303` — Record the correlation a matrix needs, on the platform's side of the wire
+
+* *Description*: the register kept this item open, but the need was met in `WAVE-2.4` (`WI-0132`, `DEC-107`): the correlation matrix
+  is the platform's arithmetic over recorded daily bars — returns aligned by recorded session, a per-pair evidence fingerprint, an
+  absence rather than a zero below 20 aligned returns, and a served `GET /api/analytics/correlation` under `Risk.Execute`. Nothing
+  computes it in the browser. This item therefore **pins the trigger** — *a correlation read that must be reproducible* — with a fact
+  that the same recorded bars answer the same coefficients and the same fingerprint on every read, and closes the register row with
+  the delivery it points at.
+* *Acceptance Criteria*: the matrix is computed and served by the platform, never in the client; the same cohort and recorded bars
+  answer the same coefficients and the same evidence fingerprint across reads; an absent pair names its shortfall; no new code path,
+  no schema change.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `CorrelationMatrixCalculator` (`src/PIQ.Domain/Analytics/CorrelationMatrix.cs`) — simple daily returns per series,
+  intersected on `TradingDate`, Pearson to four places, `MinimumCommonReturnSessions = 20`, a SHA-256 fingerprint over the pair and
+  every aligned session, no diagonal; `GET /api/analytics/correlation` (`Risk.Execute`) serves it. **1 new integration fact**: the same
+  cohort read twice answers identical `EvidenceFingerprint`, members, pairs, coefficients and session counts — the reproducibility the
+  trigger names — beside the three facts that already pinned the matrix's shape and absences (`PortfolioRiskRouteTests`). Release
+  **0/0**; unit **1106**; integration **256 → 257**; smoke **14**; image **`piq/webapi:3.4.10`**; no migration (17 / 55).
 
 ### Stage 6 (proposed, not decomposed) — the agent runtime (`EPIC-504`)
 

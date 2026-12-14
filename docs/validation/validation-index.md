@@ -5127,3 +5127,24 @@ route.
   kept as a series, and a contract that disappears from the chain is not removed.
 * **Greeks stay zero** until a provider publishes them; the exposure read weights what is recorded and says so.
 * **One request per expiry** remains the caller's job; the ingestion path accepts whatever chain it is handed.
+
+## WAVE-5.2 · Work Item `WI-0303` (validated 2026-12-14)
+
+*Session*: `Stage-5-Wave-5.2` (seventh increment). *Tier*: **`Standard`** — one integration fact pinning an existing read; no code path
+added, no schema change.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The correlation is the platform's arithmetic | `CorrelationMatrixCalculator` computes returns, alignment and Pearson from recorded bars; the route only delegates; nothing is computed in the browser (`DEC-035`) |
+| The read is reproducible | the same cohort read twice answers an identical matrix `EvidenceFingerprint`, identical pair fingerprints, coefficients and session counts — the new fact |
+| An absent pair is named, not zeroed | below **20** aligned return sessions the coefficient is `null` with the shortfall in its note; the existing facts assert it |
+| The diagonal is a definition, not a measurement | the calculator emits off-diagonal pairs only, and the existing route fact asserts it |
+| The register row was stale, and this is said plainly | the item was delivered by `WAVE-2.4` (`WI-0132`, `DEC-107`); the register marked it open, and this closure points at the delivery rather than claiming new work |
+| Gates | Release **0/0**; unit **1106** (unchanged); integration **256 → 257** (the reproducibility fact); render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.10`** (id `sha256:41a0d516…`, **159 197 652 B**); no migration (17 / 55) |
+
+### Limits
+
+* **Recomputed on read, not stored as a row.** Reproducibility comes from the recorded bars and the fingerprint, not from a persisted
+  matrix; a bar corrected later changes the next read and its fingerprint, which is the intended honesty of a derived read.
+* **The evidence fingerprint is content-derived, not a timestamp.** Two reads agree because nothing about them is time-dependent; a
+  reader comparing fingerprints across a data change will see the change.
