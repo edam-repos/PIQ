@@ -8,8 +8,9 @@ namespace PIQ.Domain.Analytics;
 /// <param name="Sector">Recorded sector, the cohort's basis.</param>
 /// <param name="Pe">Recorded-price ÷ trailing-twelve-month EPS, when both are recorded and positive.</param>
 /// <param name="Ps">Recorded market value ÷ trailing-twelve-month revenue, when both are recorded and positive.</param>
-/// <param name="Note">Why a multiple is absent for this peer, or <c>null</c> when both were computed.</param>
-public sealed record PeerMultipleRow(string Symbol, string Sector, decimal? Pe, decimal? Ps, string? Note);
+/// <param name="Note">Why a multiple is absent for this peer, or <c>null</c> when all were computed.</param>
+/// <param name="Ebitda">Enterprise value ÷ trailing-twelve-month EBITDA, when the record supports both (DEC-183).</param>
+public sealed record PeerMultipleRow(string Symbol, string Sector, decimal? Pe, decimal? Ps, string? Note, decimal? Ebitda = null);
 
 /// <summary>
 /// The median of one peer multiple over a cohort (<c>WAVE-4.1</c>), with the evidence a median needs to be read: how many
@@ -86,3 +87,4 @@ public static class PeerMultipleCalculator
             $"Median over {included.Length} assessable peer(s); {excluded} excluded for a missing fact.");
     }
 }
+

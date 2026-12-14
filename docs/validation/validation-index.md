@@ -4660,3 +4660,35 @@ re-run: the gates recorded for `piq/webapi:3.3.90` still hold.
   the standard documents what exists, and adopting a component system remains its own Level-1 decision.
 * **`.piq-groups-*` is named after its first user.** It is the editor's workspace pattern in practice; a second user should
   either reuse it or be renamed by the same decision.
+
+---
+
+## WAVE-4.4-Refinement · Work Items `WI-0246`, `WI-0247` (validated 2026-12-14)
+
+*Session*: `Stage-4-Wave-4.4..4.4-Refinement` — the second half of `WAVE-4.4`, whose split was declared before it opened. *Tier*:
+`Standard` (two calculators and one cohort extension; **no table, no migration, no route, no package**). *Decision*: `DEC-183`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| Three measures, one cohort, no pooling | `PeerMultiplesCalculator` (`src/PIQ.Domain/Analytics/`): P/E, P/S and EV/EBITDA per scenario; the unit fact pins the hand-computed example — net income 400 × the 20 median = **8 000** (**800**/share), revenue 800 × 5 = **4 000** (**400**/share), EBITDA 560 × 12 = **6 720** of enterprise value (**612**/share after the bridge) — and that P/S does not converge on P/E |
+| The applied multiple is the cohort's; the analyst's travels beside it | the P/E row serves the median **20**, the authored **22.5** and the **12.5%** deviation, and the value is computed from 20; a measure with no median is an **absence** naming the measure *and* the analyst's 22.5, because "a multiple nobody else's record supports is not a peer multiple" |
+| A median below three peers is not applied | the two-peer `PeerMultipleMedian` (`IsAssessable: false`) produces an absence carrying the median's own reason |
+| The enterprise value crosses to equity by a **named** bridge | `total debt − cash` is served as `Bridge` (900 − 300 = 600) and the per-share figure divides the **equity** value by the shares (6 120 ÷ 10 = 612); a period lacking either term answers an absence naming it, while the enterprise value itself is still served |
+| The cohort grew an EV/EBITDA of its own kind | the cohort read derives it per tracked peer — `(close × shares) + (debt − cash)` over `operating income + D&A` — and returns its median (`ValuationCohortModel.Ebitda`); `EV/EBITDA` is admitted as an authored peer metric, and `PeerMultipleSetBuilder` hands the calculator the **medians**, not the peers |
+| Every multiple says its window | every label contains *trailing twelve months*; the method note states the backward-looking construction and the equity/enterprise asymmetry ("never averaged together") |
+| It computes on the real store | integration `TheThreeMeasuresComputeOnTheRecordedCohort`: three seeded peers give medians P/E **4.75**, P/S **2.375**, EV/EBITDA **4.4643**; the subject's values are **2 375**, **2 850** and **3 125.01** of enterprise value, and **237.5 / 285 / 252.501** per share after the recorded 600 of net debt. Without a cohort the measure is an absence (`WithoutACohortTheMultipleIsAnAbsenceAndNotAFigure`) |
+| The dividend value is Gordon growth over the recorded dividend | `DividendDiscountCalculator`: a trailing 2.00 grown at 3% and discounted at 10% is **29.4286**; a **non-payer is an absence** ("a non-payer is not a zero"), and `r ≤ g_div` is an absence naming both rates |
+| The floor is the balance sheet less the authored deductions | `AssetFloorCalculator`: (5 000 − 3 000 − 100 − 400) ÷ 10 = **150**, labelled **Liquidation floor**; every missing term is named (assets, liabilities, a share count); a stated zero deduction is an authored zero, not an absence |
+| Both compute on the real store | integration `TheDividendValueAndTheFloorComputeOnTheRecordedTicker`: the same numbers live, with the authored 100/400 taken from the set; `ANonPayerIsAnAbsenceOnTheRealRecord` shows the dividend method absent while the floor still computes |
+| Gates | Release **0/0**; unit **973 → 990** (11 + 6 new facts); integration **225 → 229** (2 + 2); render **admin 21 / 147** and `analyst` 19/104 (unchanged: no page changed); smoke **14 claims**; seam **7**; image **`piq/webapi:3.3.92`** (id `sha256:9bb41b4d…`, **158 756 377 B**); migration **13** unchanged on both stores |
+
+### Limits
+
+* **Two calculators in one item.** `WI-0247` delivered the dividend discount and the floor together because the floor has no
+  scenario dimension; a later change to either is its own item.
+* **The floor does not enter the composite.** The ledger keeps it beside the others (`PIQ 09` §3.4 calls it a floor, and the
+  set's three weights cover peer/DCF/DDM only), which `WAVE-4.5` must honour.
+* **The analyst's multiple is compared only with the P/E median.** The authored field is a single price multiple per scenario;
+  comparing it with a P/S or EV/EBITDA median would be comparing different measures, so those rows carry no analyst figure.
+* **A measured EV/EBITDA exists only where the balance sheet does.** A peer whose latest period lacks debt or cash is
+  excluded from that measure's count and named by the row's note.

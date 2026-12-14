@@ -229,11 +229,25 @@ public sealed class ValuationInputService : IValuationInputService
                     : null,
                 aggregates.Revenue);
 
-            rows.Add(new PeerMultipleRow(peer.Symbol, peer.Sector, pe, ps, Note(aggregates, pe, ps)));
+            // WAVE-4.4 (WI-0246, DEC-183): the tracked cohort also carries an EV/EBITDA, derived from the same record — the
+            // market value plus net debt over EBITDA — so the enterprise-value measure has a median of its own kind.
+            var ebitda = Multiple(
+                aggregates.LastClose is { } marketClose && aggregates.SharesOutstanding is { } marketShares &&
+                aggregates.Stocks is { TotalDebt: { } debt, CashAndEquivalents: { } cash }
+                    ? (marketClose * marketShares) + (debt - cash)
+                    : null,
+                aggregates.OperatingIncome is { } operating && aggregates.DepreciationAndAmortization is { } depreciation
+                    ? operating + depreciation
+                    : null);
+
+            rows.Add(new PeerMultipleRow(peer.Symbol, peer.Sector, pe, ps, Note(aggregates, pe, ps, ebitda), ebitda));
         }
 
-        var peMedian = PeerMultipleCalculator.Median("P/E", rows.Select(row => row.Pe).ToArray());
-        var psMedian = PeerMultipleCalculator.Median("P/S", rows.Select(row => row.Ps).ToArray());
+        var peMedian = PeerMultipleCalculator.Median(PeerMeasures.PriceToEarnings, rows.Select(row => row.Pe).ToArray());
+        var psMedian = PeerMultipleCalculator.Median(PeerMeasures.PriceToSales, rows.Select(row => row.Ps).ToArray());
+        var ebitdaMedian = PeerMultipleCalculator.Median(
+            PeerMeasures.EnterpriseValueToEbitda,
+            rows.Select(row => row.Ebitda).ToArray());
 
         var basis = peers is { Count: > 0 }
             ? $"Cohort named by the caller: {peers.Count} opportunity identifier(s); the subject is never its own peer" +
@@ -249,6 +263,7 @@ public sealed class ValuationInputService : IValuationInputService
             rows,
             peMedian,
             psMedian,
+            ebitdaMedian,
             [],
             [],
             CohortNote);
@@ -292,8 +307,9 @@ public sealed class ValuationInputService : IValuationInputService
             $"because the companies a valuation is compared against are usually not the ones this platform tracks." +
             self,
             [],
-            NotRead("P/E"),
-            NotRead("P/S"),
+            NotRead(PeerMeasures.PriceToEarnings),
+            NotRead(PeerMeasures.PriceToSales),
+            NotRead(PeerMeasures.EnterpriseValueToEbitda),
             references,
             medians,
             CohortNote);
@@ -371,9 +387,9 @@ public sealed class ValuationInputService : IValuationInputService
             ? Math.Round(numerator.Value / denominator.Value, 4, MidpointRounding.AwayFromZero)
             : null;
 
-    private static string? Note(ValuationAggregates aggregates, decimal? pe, decimal? ps)
+    private static string? Note(ValuationAggregates aggregates, decimal? pe, decimal? ps, decimal? ebitda = null)
     {
-        if (pe is not null && ps is not null)
+        if (pe is not null && ps is not null && ebitda is not null)
         {
             return null;
         }
@@ -473,3 +489,4 @@ public sealed class ValuationInputService : IValuationInputService
                 ? absence ?? "The record does not hold this statement figure."
                 : null);
 }
+

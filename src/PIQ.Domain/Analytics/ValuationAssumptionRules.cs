@@ -191,8 +191,16 @@ public static class ValuationAssumptionRules
     /// <summary>Longest projection horizon the document states.</summary>
     public const int MaximumHorizonYears = 15;
 
-    /// <summary>The metrics a peer reference may carry: a price multiple, or a price-to-funds-from-operations.</summary>
-    public static IReadOnlyList<string> PeerMetrics { get; } = ["P/E", "P/FFO"];
+    /// <summary>
+    /// The metrics a peer reference may carry: a price multiple, a price-to-funds-from-operations, and the enterprise-value
+    /// multiple <c>DEC-183</c> admits so that EV/EBITDA has a cohort of its own kind.
+    /// </summary>
+    public static IReadOnlyList<string> PeerMetrics { get; } =
+    [
+        PeerMeasures.PriceToEarnings,
+        PeerMeasures.PriceToFundsFromOperations,
+        PeerMeasures.EnterpriseValueToEbitda,
+    ];
 
     /// <summary>Longest peer symbol accepted, matching the column.</summary>
     public const int MaximumSymbolLength = 32;
@@ -704,3 +712,4 @@ public static class ValuationAssumptionRules
         return peers;
     }
 }
+

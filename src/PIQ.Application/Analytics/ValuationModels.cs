@@ -89,6 +89,7 @@ public sealed record ValuationAuthoredPeerModel(
 /// <param name="Rows">One row per tracked peer, including the peers that could not be measured; empty when the cohort is authored.</param>
 /// <param name="Pe">The P/E median over the tracked cohort.</param>
 /// <param name="Ps">The P/S median over the tracked cohort.</param>
+/// <param name="Ebitda">The EV/EBITDA median over the tracked cohort, derived from the recorded balance sheet.</param>
 /// <param name="AuthoredPeers">The authored peer references, when the current assumption set names its own peers.</param>
 /// <param name="AuthoredMedians">
 /// One median per metric the authored references carry, with its count, its range and its reason — so a P/FFO cohort is
@@ -103,6 +104,8 @@ public sealed record ValuationCohortModel(
     IReadOnlyList<PeerMultipleRow> Rows,
     PeerMultipleMedian Pe,
     PeerMultipleMedian Ps,
+    PeerMultipleMedian Ebitda,
     IReadOnlyList<ValuationAuthoredPeerModel> AuthoredPeers,
     IReadOnlyList<PeerMultipleMedian> AuthoredMedians,
     string Note);
+

@@ -191,7 +191,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.2` | The Balance Sheet the Methods Need (`PIQ 09`) | `EPIC-401` | 2 (+1 discovered) | `DONE` |
 | **Stage 4** | `WAVE-4.2-Refinement` | The Tier Budget's Basis (`WI-0256`) | `EPIC-401` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.3` | The Assumptions Are Authored and Versioned (`PIQ 09`) | `EPIC-401` | 3 | `DONE` |
-| **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `IN PROGRESS` |
+| **Stage 4** | `WAVE-4.4` | The Four Methods (`PIQ 09`) | `EPIC-402` | 3 | `DONE` |
 | **Stage 4** | `WAVE-4.5` | The Spectrum and the Recorded Assessment (`PIQ 09`) | `EPIC-403` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.6` | The Buy Arithmetic and the Staged Plan (`PIQ 09`) | `EPIC-404` | 2 | `PROPOSED` |
 | **Stage 4** | `WAVE-4.7` | The Valuation Surface (`PIQ 09`) | `EPIC-405` | 2 | `PROPOSED` |
@@ -4255,7 +4255,7 @@ migration is the **13th**, not the 14th; both figures are recorded with the comm
 *Focus*: PIQ 09 §3's four methods as pure, tested arithmetic in `src/PIQ.Domain/Analytics/`, each computing a value or
 naming its absence, with the sensitivity the document says must always accompany a point output. **No route per
 method** — the assessment route in `WAVE-4.5` serves them together.
-*Wave Status*: `IN PROGRESS` — `WI-0245` delivered 2026-12-13 (the discounted cash flow and its measured sensitivity grid,
+*Wave Status*: `DONE` — all three items delivered: `WI-0245` (2026-12-13, `Session: Stage-4-Wave-4.4..4.4`), `WI-0246` and `WI-0247` (2026-12-14, `Session: Stage-4-Wave-4.4..4.4-Refinement`). Release **0/0**; unit **973 → 990**; integration **225 → 229**; render **admin 21 / 147**; smoke **14**; seam **7**; image **`piq/webapi:3.3.92`**; no migration. Validation: `docs/validation/validation-index.md` (`WAVE-4.4`, `WAVE-4.4-Refinement`); closure: `docs/handoff/Wave-4-4.md`.
 `DEC-181`); unit **959 → 973**, integration **218 → 222**, image `piq/webapi:3.3.88`, no migration. `WI-0246` and `WI-0247`
 continue in **`WAVE-4.4-Refinement`** — the split the kickoff declared at the start, taken at this session's close because the
 DCF was the session's work. `WI-0276`/`WI-0277` remain the two residuals that keep the live derivation mostly absent.
@@ -4263,8 +4263,8 @@ DCF was the session's work. `WI-0276`/`WI-0277` remain the two residuals that ke
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0245` | `P2` | DCF, and the sensitivity the document only claims | `DONE` |
-| `WI-0246` | `P2` | The multiples over the recorded cohort | `PROPOSED` |
-| `WI-0247` | `P2` | The dividend discount and the asset-based floor | `PROPOSED` |
+| `WI-0246` | `P2` | The multiples over the recorded cohort | `DONE` |
+| `WI-0247` | `P2` | The dividend discount and the asset-based floor | `DONE` |
 
 ### `WI-0245` — DCF, and the sensitivity the document only claims
 
@@ -4307,7 +4307,23 @@ DCF was the session's work. `WI-0276`/`WI-0277` remain the two residuals that ke
 * *Acceptance Criteria*: unit facts for each multiple against a computed peer median; a P/S value that differs from the
   P/E value on the same company (they must not converge on one formula); an absence when the median is unavailable; the
   TTM label present in the payload; the EBITDA multiple absent when D&A is absent, with the component named.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `PeerMultipleSet` + `PeerMultiplesCalculator` (`src/PIQ.Domain/Analytics/`, `DEC-183`): three measures per
+  scenario — **P/E** from trailing-twelve-month net income × the cohort's P/E median, **P/S** from revenue × its P/S median,
+  **EV/EBITDA** from EBITDA × its median — every value divided once by the share count and rounded once at four decimals,
+  every label carrying *trailing twelve months*. The **applied multiple is always the cohort's median**; the scenario's
+  authored `PeerMultiple` travels beside the P/E median with its measured deviation and is **not applied**, and a measure with
+  no median is an **absence** naming the measure and the analyst's number rather than an uncheckable multiple. The
+  enterprise-value measure crosses to equity by the **named** bridge `total debt − cash` served beside it, and a missing term
+  is an absence naming it (the enterprise value itself is still served). The cohort read now derives an **EV/EBITDA per
+  tracked peer** (`market cap + net debt` over `operating income + D&A`) and its median (`ValuationCohortModel.Ebitda`),
+  `EV/EBITDA` is admitted as an authored peer metric, and `PeerMultipleSetBuilder` hands the calculator the **medians** rather
+  than the peers. **11 unit facts** (`ComparativeMultiplesTests`: the hand-computed 800 / 400 / 612 example, the bridge, the
+  analyst's 22.5 beside the median's 20 and the 12.5% deviation, no median, a two-peer median refused, each missing metric,
+  the bridge-less enterprise value, no share count, the window label, three scenarios at one median, the asymmetry note) and
+  **2 integration facts** on the real store (three seeded peers give P/E **4.75**, P/S **2.375**, EV/EBITDA **4.4643**; the
+  subject's values are **2 375 / 2 850 / 3 125.01** and, after the recorded 600 of net debt, **237.5 / 285 / 252.501** per
+  share; without a cohort the measure is an absence).
 
 ### `WI-0247` — The dividend discount and the asset-based floor
 
@@ -4319,7 +4335,17 @@ DCF was the session's work. `WI-0276`/`WI-0277` remain the two residuals that ke
   **never** a zero value; `r ≤ g_div` → absence; the asset floor computed as assets − liabilities − authored preferred
   − authored intangibles, divided by shares; an absence per missing term, naming the term; the served label says
   liquidation floor, not going-concern value.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `DividendDiscountCalculator` and `AssetFloorCalculator`
+  (`src/PIQ.Domain/Analytics/DividendDiscountAndAssetFloor.cs`). **DDM** — Gordon growth per scenario over the recorded
+  trailing dividend (`DPS × (1 + g_div) / (r − g_div)`), with a **non-payer an absence** naming that no dividend was recorded
+  ("a non-payer is not a zero") and `r ≤ g_div` an absence naming both rates; the answer carries the trailing dividend, the
+  next one and its source. **Floor** — `(total assets − total liabilities − authored preferred − authored intangibles) /
+  shares`, labelled **Liquidation floor**, with every missing term named (assets, liabilities, a share count) and the two
+  deductions taken from the set (a stated zero is an authored zero, not an absence). **6 unit facts**
+  (`DividendDiscountAndAssetFloorTests`: the hand-computed 2.06 ÷ 0.07 = **29.4286**, the non-payer, `r ≤ g`, the floor
+  (5 000 − 3 000 − 100 − 400) ÷ 10 = **150**, the authored zero, every missing term) and **2 integration facts** on the real
+  store (the same numbers live; a non-payer's dividend method is absent while the floor still computes).
 
 ---
 

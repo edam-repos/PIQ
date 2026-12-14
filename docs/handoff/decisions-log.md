@@ -4247,3 +4247,45 @@ it is real, which is exactly what the per-ticker write could not offer.
 `Opportunities` page's editor rebuilt around two tabs and a staged selection; the group pane's styles added to `app.css`;
 the render gate rewritten to drive the tabs and reuse one group. No table, no migration, no package, no new capability.
 
+### DEC-183 — A peer multiple is applied only where peers exist, and EV/EBITDA crosses to equity by name
+
+*Date*: 2026-12-14 (`WAVE-4.4-Refinement`, governing `WI-0246`) · *Status*: Accepted (executed by `WI-0246`; the three day-one
+questions the `WAVE-4.4-Refinement` kickoff listed)
+
+**Context.** `DEC-181` made the calculators pure functions of one input record, and `WI-0245` proved the pattern with the
+discounted cash flow. The multiples are a different shape: their input is a **cohort**, which is a read rather than an authored
+parameter, and the document names three measures whose arithmetic does not agree on what they produce — P/E and P/S produce an
+**equity** value, EV/EBITDA produces an **enterprise** value. The specification is silent on the bridge between them.
+
+**Decision.**
+
+1. **The applied multiple is the cohort's median, and the analyst's own multiple travels beside it.** Each measure is applied
+   at the median over its cohort (`PeerMultipleCalculator.Median`: three assessable peers or an absence). The scenario's
+   authored `PeerMultiple` is served as *the analyst's stated multiple* with the deviation from the median, because it is the
+   number the analyst expects and a reader should see where the applied number came from. **When the cohort has no median the
+   method is an absence**, naming the measure and the analyst's multiple: a number nobody else's record supports is not a peer
+   multiple, whatever it is called.
+2. **`EV/EBITDA` is the third measure, computed on both sides.** It is admitted as an authored peer metric (the column is a
+   string, so no migration) **and** derived for the tracked cohort — `market cap + total debt − cash` over
+   `operating income + depreciation and amortisation`. The medians are **one per measure** and are never pooled: an EV/EBITDA
+   must not be averaged with a P/E, because they value different things.
+3. **EV/EBITDA crosses to equity by name.** `equity = enterprise value − (total debt − cash)`, with both components served; the
+   method is absent naming the term when debt or cash is not recorded, rather than valuing the firm and calling it a share
+   price. P/E and P/S are equity values directly; the asymmetry is stated in the answer so the composite cannot treat a
+   two-method comparison as like-for-like.
+4. **A cohort is an argument, not a field.** The calculator takes a `PeerMultipleSet` — the medians keyed by measure plus the
+   basis that produced them — so it cannot re-derive a median of its own and cannot disagree with the cohort read.
+5. **Per-share once, TTM always.** Every measure converts once, divides once, rounds once at four decimals, and says
+   *trailing twelve months* in its label: the figures are backward-looking by construction and the document's own §6 critique
+   applies to the platform as much as to a commercial screen.
+
+**Rationale.** The three decisions are the same decision seen from three sides: a multiple is a comparison, so it needs peers,
+it needs its own measure, and it must say whether the number it produces is a share of the equity or of the enterprise. Making
+those three explicit is what stops the composite (`WAVE-4.5`) from averaging a firm value with a share value and calling the
+result a valuation.
+
+**Consequences.** `PeerMultipleSet` and `PeerMultiplesCalculator` in `src/PIQ.Domain/Analytics/`; `EV/EBITDA` admitted in
+`ValuationAssumptionRules.PeerMetrics`; the cohort read extended with a per-peer EV/EBITDA and its median
+(`ValuationCohortModel.Ebitda`); a `PeerMultipleSet` builder over the cohort in `src/PIQ.Application/Analytics/`. Unit facts per
+measure and per absence, integration facts that compute on the recorded cohort. No migration, no route, no package.
+
