@@ -209,6 +209,9 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 4** | `WAVE-4.18` | The Group Editor, Rebuilt | `EPIC-111` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.18-Refinement` | One Control Style | `EPIC-111` | 1 | `DONE` |
 | **Stage 4** | `WAVE-4.19` | The UI Styling Standard | `EPIC-111` | 1 | `DONE` |
+| **Stage 5** | `WAVE-5.0` | The Pool Tells the Truth | `EPIC-501` | 1 | `DONE` |
+| **Stage 5** | `WAVE-5.1` | The First Real User | `EPIC-502` | 6 | `PROPOSED` |
+| **Stage 5** | `WAVE-5.2` | Real Data | `EPIC-503` | 8 | `PROPOSED` |
 
 ---
 
@@ -5021,7 +5024,7 @@ unit **894 / 0**; integration **204 / 0**; render **admin 20 routes / 132 assert
   ticker; `tools/Invoke-ClientRenderCheck.ps1` drives the detail, dashboard, workbench, archive and restore routes from that
   subject's identifier and asserts its symbol, not `SMOKE-ZZ`; the gate returns to green with its route and assertion counts
   recorded; no page or export passes `includeHidden`.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` — the item table and the wave closure carry the evidence; this line was left stale when the wave closed. Reconciled 2026-12-14 (`W5.0`).
 
 ### `WI-0266` — The gates opt in, and no reader ever does
 
@@ -5204,7 +5207,7 @@ editor is `WAVE-4.16`**: until it lands a group is reachable by API only.
   name; adding the same ticker twice is idempotent (one row, 200); a retired group's membership still reads by id; the
   state transition Active → Inactive → Retired is recorded with the principal and instant for each step; every write
   records who did it.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` — the item table and the wave closure carry the evidence; this line was left stale when the wave closed. Reconciled 2026-12-14 (`W5.0`).
 
 ### `WI-0271` — The group routes, and the lifecycle they enforce
 
@@ -5216,7 +5219,7 @@ editor is `WAVE-4.16`**: until it lands a group is reachable by API only.
   capability `D13` names), **404** (unknown or retired group on a write), **401** anonymous; a retired group's member
   operations are **409** naming the state; restore returns it to its previous state; integration facts per status; no
   route calls a provider.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` — the item table and the wave closure carry the evidence; this line was left stale when the wave closed. Reconciled 2026-12-14 (`W5.0`).
 
 ---
 
@@ -5526,7 +5529,7 @@ every main panel carries a unique key, and a unit fact asserts the keys are uniq
 non-empty; the registry read returns each panel with its state and the last promotion; a panel's state changes without a
 deployment; the promotion records the principal, the instant and the reason, and a demotion records the same; a retired
 panel reads as such and is offered nowhere; the migration is applied with both counts recorded.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` — the item table and the wave closure carry the evidence; this line was left stale when the wave closed. Reconciled 2026-12-14 (`W5.0`).
 
 ### `WI-0275` — The gate: a draft is not rendered, its read is not called, and the promotion is an audited act
 
@@ -5541,7 +5544,7 @@ panel reads as such and is offered nowhere; the migration is applied with both c
   inspection); the gate seeds or runs as `admin` for the panels it asserts, and that change is stated in the validation
   record; promoting a panel makes it appear for the analyst on the next navigation without a deploy; a retired panel
   appears for nobody and is not requested; the render check asserts the admin/analyst difference as its own number.
-* *Status*: `PROPOSED`
+* *Status*: `DONE` — the item table and the wave closure carry the evidence; this line was left stale when the wave closed. Reconciled 2026-12-14 (`W5.0`).
 
 ---
 
@@ -6262,3 +6265,129 @@ closed; `WI-0104` stays `PROPOSED`. Closure record: `docs/handoff/Wave-2-3-2-4.m
 
 
 
+
+---
+
+## 7. Stage 5: Deployability, Identity and Real Data
+
+*The programme close (`docs/handoff/Programme-Close.md` §5) names three tracks in the order this programme would take them:
+deployability and browser identity, real data, then the agent runtime. Stage 5 takes the first two; the agent runtime is Stage
+6's unless the lead pulls it forward. The plan behind this section is `docs/handoff/Stage-5-Planning-Brief.md`; the
+re-identification of the pool is `DEC-188`.*
+
+### WAVE-5.0: The Pool Tells the Truth (`EPIC-501`)
+
+*Session Context*: `Session: Stage-5-Wave-5.0`. Entry item `WI-0326`.
+*Focus*: reconcile the 40 deferred items the programme close records with the backlog as it actually stands — re-identify each
+against the code, allocate a fresh id to every open one, record the delivered and the declined, and fix the five item blocks
+that were left stale when their waves closed. **The record changes; no code, no schema, no image.**
+*Wave Status*: `DONE` (2026-12-14) — the register below is the pool's index; `DEC-188` records the renumbering and the decline.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0326` | `P2` | The deferred pool, re-identified and registered | `DONE` |
+
+### `WI-0326` — The deferred pool, re-identified and registered
+
+* *Description*: the programme close's §3 list is a record of what was deferred on 2026-11-26, not a live pool: three of its ids
+  were reused by later waves for different work and are `DONE`, most of its items exist only as prose bullets, and five item
+  blocks still read `PROPOSED` while their waves closed. This item re-identifies every one of the 40 against the backlog and the
+  code, gives every open item a fresh id from `WI-0291`, records the delivered and the declined, and reconciles the five stale
+  status lines.
+* *Acceptance Criteria*: every one of the close's 40 items appears in the register with a verdict — open (with a new id), delivered
+  (with the evidence), or declined (with the decision); no open item carries an id the backlog already uses; the five stale blocks
+  read `DONE` with the reconciliation noted; the Stage 5 waves and their items are in the master table; `DEC-188` records the
+  renumbering and the decline; the session seam passes.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: the **register** below (35 open with fresh ids `WI-0291` … `WI-0325`, four delivered, one declined), the five
+  reconciled blocks (`WI-0270`, `WI-0271`, `WI-0274`, `WI-0275`, `WI-0279`), the Stage 5 master rows (`WAVE-5.0`–`5.2`,
+  `EPIC-501`–`503`) and `DEC-188`. Verified on 2026-12-14: the backlog's own `WI-0136` is *history backfill* and `WI-0160` is
+  *one scheduler in a multi-replica deployment*, both `DONE` — neither is the close's item of the same number. Seam **7/7**; no
+  source file, migration or image changed.
+
+#### The register — `Programme-Close.md` §3, re-identified
+
+| New id | Close id | Title | Theme | Trigger | Verdict |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `WI-0291` | `WI-0158` | The cloud arm: AKS or Container Apps, registry, ingress/TLS, Key Vault, tenant, production database | A | An Azure subscription, a tenant and a target choice | OPEN — `WAVE-5.1` |
+| `WI-0292` | `WI-0097` | How a production browser client obtains a platform application credential | A | The first real browser user | OPEN — `WAVE-5.1` |
+| `WI-0293` | `WI-0042` | Per-service managed identities | A | `WI-0291`'s hosting decision | OPEN — `WAVE-5.1` |
+| `WI-0294` | `WI-0043` | Explicit resource-scope ACLs for agent and service identities | A | The first multi-tenant or per-opportunity scope | OPEN — `WAVE-5.1` |
+| `WI-0295` | `WI-0041` | `ILicenseProvider` / `IAuditProvider` over the security event repository | A | A licensing or audit requirement from a real deployment | OPEN — `WAVE-5.1` |
+| `WI-0296` | `WI-0048` | Switch the catalog to the relational target and revalidate | A | A catalog workload the filesystem target cannot carry | OPEN — `WAVE-5.1` |
+| `WI-0297` | `WI-0136` | Bulk historical EOD ingestion and its data-source decision | B | Any claim about a model or a backtest in production | OPEN — `WAVE-5.2` |
+| `WI-0298` | `WI-0071` | Carry the current price and quote instant into `MarketStatistics` | B | A screen that shows a price | OPEN — `WAVE-5.2` |
+| `WI-0299` | `WI-0072` | Make ingestion consistent across the two stores | B | The first cross-store reconciliation | OPEN — `WAVE-5.2` |
+| `WI-0300` | `WI-0074` | Give provider payloads their own artifact category | B | A second archive consumer | OPEN — `WAVE-5.2` |
+| `WI-0301` | `WI-0082` | Ingest option chains and dividends | B | Attribution or contract quality over real quotes | OPEN — `WAVE-5.2` |
+| `WI-0302` | `WI-0138` | An ingestion path for `OptionContracts` | B | An exposure computed over a recorded chain | OPEN — `WAVE-5.2` |
+| `WI-0303` | `WI-0103` | Record the correlation a matrix needs, on the platform's side of the wire | B | A correlation read that must be reproducible | OPEN — `WAVE-5.2` |
+| `WI-0304` | `WI-0084` | Decide the dispersion floor when the anchor is zero | B | A dispersion read over a zero anchor | OPEN — `WAVE-5.2` |
+| `WI-0305` | `WI-0092` | Run the turn loop as a hosted service | C | Any turn to actually run (`POST /api/agents/execute` is `501`) | OPEN — Stage 6 (`EPIC-504`) |
+| `WI-0306` | `WI-0095` | Give the agent drawer a recorded explanation to read | C | The first agent answer a reader sees | OPEN — Stage 6 |
+| `WI-0307` | `WI-0091` | Bound how many agent turns a role may run per interval | C | The first hosted pump | OPEN — Stage 6 |
+| `WI-0308` | `WI-0094` | Reconcile agent capabilities with the read-only tool surface | C | The first agent that writes | OPEN — Stage 6 |
+| `WI-0309` | `WI-0113` | A catalog read for the browser client | D | The catalogue viewer being used in anger | OPEN — unassigned |
+| `WI-0310` | `WI-0115` | Serve the memory record's narrative | D | A memory read that must show its lesson | OPEN — unassigned |
+| `WI-0311` | `WI-0101` | Trim the canonical domain assembly from the client bundle | D | A bundle-size budget | OPEN — unassigned |
+| `WI-0312` | `WI-0104` | Simulate a scenario distribution, or record that the platform does not | D | A scenario surface | OPEN — unassigned |
+| `WI-0313` | `WI-0106` | The 5.08 MB Plotly wrapper assembly | D | A bundle-size budget | OPEN — unassigned |
+| `WI-0314` | `WI-0111` | The 5.28 MB vendored Mermaid distribution | D | A diagram page's load budget | OPEN — unassigned |
+| `WI-0315` | `WI-0109` | Record the assumption dependency the thesis map cannot draw | D | A thesis map that must show dependencies | OPEN — unassigned |
+| `WI-0316` | `WI-0067` | PIQ 01, 03 and 08 architecture documents | E | A reader who needs the domain or UI rationale | OPEN — unassigned |
+| `WI-0317` | `WI-0090` | Record a correction when a recorded outcome turns out to be wrong | E | The first corrected outcome | OPEN — unassigned |
+| `WI-0318` | `WI-0087` | Scope notifications to their recipient, or record Phase 1 as single-tenant | E | A second user | OPEN — unassigned |
+| `WI-0319` | `WI-0088` | A `Guid` identity for `IndustryEvent` | E | A key that must be shared across the two event tables | OPEN — unassigned |
+| `WI-0320` | `WI-0093` | Stable paging for the metadata read | E | A page boundary in use | OPEN — unassigned |
+| `WI-0321` | `WI-0110` | Record the event-to-expectation link, or record that there is none | E | An event that must move an expectation | OPEN — unassigned |
+| `WI-0322` | `WI-0149` | The `ML.NET` package decision | E | A model surface the platform's arithmetic cannot cover | OPEN — unassigned |
+| `WI-0323` | `WI-0150` | A durable applied-weights record | E | Applying a calibration proposal without a code change | OPEN — unassigned |
+| `WI-0324` | `WI-0137` | A recorded portfolio and position model | F | Any portfolio-level claim (today the reads are cohort reads, `DEC-106`) | OPEN — unassigned |
+| `WI-0325` | `WI-0139` | A risk workbench surface over the cohort reads | F | A user who must see the risk reads in one place | OPEN — unassigned |
+| — | `WI-0096` | The render gate | D | — | **DELIVERED** — `WAVE-3.11`, `DEC-131`; today `tools/Invoke-ClientRenderCheck.ps1` |
+| — | `WI-0112` | A thesis-authoring write path for the client | D | — | **DELIVERED** — `WAVE-3.24`, `DEC-150` (the workbench editor) |
+| — | `WI-0114` | The component-system decision | D | — | **DELIVERED** — `DEC-132`, the hand-written arm is the standard |
+| — | `WI-0160` | One scheduler across replicas | F | — | **DELIVERED** — the backlog's `WI-0160` (*one scheduler in a multi-replica deployment*) is `DONE` |
+| — | `WI-0068` | The PIQ 07 §6 stock-price prediction recommendation | C | — | **DECLINED** — `DEC-188` point 3: out of category (`AGENTS.md` §1, `D1`, `D9`) |
+
+### WAVE-5.1: The First Real User (`EPIC-502`)
+
+*Session Context*: `Session: Stage-5-Wave-5.1`. Entry item `WI-0291`.
+*Focus*: deployability and browser identity — the track the programme close puts first because nothing else makes the platform
+usable by anyone but its author. **`Significant`**: hosting, TLS, secrets, identities and a production database, each needing
+a Level-1 decision before it is built.
+*Wave Status*: `PROPOSED` — not opened. The lead's authorization (`DEC-` for the hosting target) is the first move.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0291` | `P1` | The cloud arm: AKS or Container Apps, registry, ingress/TLS, Key Vault, tenant, production database | `PROPOSED` |
+| `WI-0292` | `P1` | How a production browser client obtains a platform application credential | `PROPOSED` |
+| `WI-0293` | `P2` | Per-service managed identities | `PROPOSED` |
+| `WI-0294` | `P2` | Explicit resource-scope ACLs for agent and service identities | `PROPOSED` |
+| `WI-0295` | `P2` | `ILicenseProvider` / `IAuditProvider` over the security event repository | `PROPOSED` |
+| `WI-0296` | `P3` | Switch the catalog to the relational target and revalidate | `PROPOSED` |
+
+### WAVE-5.2: Real Data (`EPIC-503`)
+
+*Session Context*: `Session: Stage-5-Wave-5.2`. Entry item `WI-0297`.
+*Focus*: the second track — until the record carries real, complete market data, the flagship analytics answer *named absence*.
+**`Standard` per item**, blocked on provider keys and quotas rather than on architecture.
+*Wave Status*: `PROPOSED` — not opened. The EOD source decision is the first move.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0297` | `P1` | Bulk historical EOD ingestion and its data-source decision | `PROPOSED` |
+| `WI-0298` | `P2` | Carry the current price and quote instant into `MarketStatistics` | `PROPOSED` |
+| `WI-0299` | `P2` | Make ingestion consistent across the two stores | `PROPOSED` |
+| `WI-0300` | `P2` | Give provider payloads their own artifact category | `PROPOSED` |
+| `WI-0301` | `P2` | Ingest option chains and dividends | `PROPOSED` |
+| `WI-0302` | `P2` | An ingestion path for `OptionContracts` | `PROPOSED` |
+| `WI-0303` | `P3` | Record the correlation a matrix needs, on the platform's side of the wire | `PROPOSED` |
+| `WI-0304` | `P3` | Decide the dispersion floor when the anchor is zero | `PROPOSED` |
+
+### Stage 6 (proposed, not decomposed) — the agent runtime (`EPIC-504`)
+
+The programme close's third track is deferred, not dropped: `WI-0305` (the hosted turn loop), `WI-0306` (the drawer's recorded
+explanation), `WI-0307` (the per-role turn budget) and `WI-0308` (the capability reconciliation). It is opened as **Stage 6**
+when the lead wants a hosted pump, and it inherits `WAVE-5.1`'s hosting answer for the pump and `WAVE-5.2`'s data for anything to
+reason about.

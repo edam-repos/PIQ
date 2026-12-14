@@ -4971,3 +4971,25 @@ so the runtime gained no spreadsheet dependency.
 * **The audited clusters are the ones the audit named**; a new control row must take `.piq-actions` or the token, and the
   render gate only measures the clusters it visits.
 * **No inline margins were found** by the audit and none were introduced; a future inline `style` would escape this measurement.
+
+## WAVE-5.0 · Work Item `WI-0326` (validated 2026-12-14)
+
+*Session*: `Stage-5-Wave-5.0`. *Tier*: **records only** — no source file, no migration, no image. *Decision*: `DEC-188`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| Every one of the close's 40 deferred items has a verdict | the register in the backlog's Stage 5 section: 35 **OPEN** with fresh ids `WI-0291` … `WI-0325` and their triggers, 4 **DELIVERED** (`WI-0096`, `WI-0112`, `WI-0114`, `WI-0160`, each with its evidence) and 1 **DECLINED** (`WI-0068`, `DEC-188` point 3) |
+| No open item carries an id the backlog already uses | the close's reused ids (`WI-0136`, `WI-0072`, `WI-0160`) keep their existing meaning; the open items take ids from `WI-0291`, the highest previously allocated being `WI-0290` |
+| The five stale blocks are reconciled | `WI-0270`, `WI-0271`, `WI-0274`, `WI-0275` and `WI-0279` now read `DONE`, the line itself noting that its evidence is the wave table and closure — not repeated here |
+| The prediction recommendation is refused, not dropped | `WI-0068` is registered as **DECLINED** with `DEC-188` naming the `AGENTS.md` §1 / `PIQ 07 §6` conflict and resolving it toward the charter |
+| Stage 5 exists as three waves | master rows `WAVE-5.0` (DONE, `EPIC-501`), `WAVE-5.1` (PROPOSED, `EPIC-502`, 6 items), `WAVE-5.2` (PROPOSED, `EPIC-503`, 8 items); the agent runtime is `EPIC-504` and Stage 6's |
+| Nothing else moved | Release **0/0**, unit **1090**, integration **248**, render **admin 24/179** and **analyst 22/128**, smoke **14**, seam **7/7** — the Stage 4 close's numbers, unchanged because the wave changes only the record; image stays `piq/webapi:3.4.3`, schema **16 migrations / 55 tables** |
+
+### Limits
+
+* **The register is an index, not a second backlog.** Each open item's block and acceptance criteria are written by the wave that
+  opens it (`DEC-188` point 2); until then the register carries the title, the theme and the trigger.
+* **`WAVE-5.1` is not authorized yet.** It is `Significant` and needs the hosting decision (`WAVE-5.1`'s first move), so the
+  register's items stay `PROPOSED` even though they have ids.
+* **The programme close is left as written.** It is the record of 2026-11-26; `DEC-188` and this register are the correction, not
+  a rewrite of that record.

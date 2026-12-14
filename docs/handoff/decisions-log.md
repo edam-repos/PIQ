@@ -4555,3 +4555,48 @@ passed-in bar list; `ICupAndHandleService` reading the recorded series through `
 series, the V-base, the 60% retracement, the rising handle volume, the short window as an absence, the target identity and the
 stop band, and the structural boundary. Integration facts: **200/404/401** and the geometry with its fingerprint on the seeded
 record. No table, no migration, no package, no provider call, no new capability.
+
+
+### DEC-188 — The deferred pool is re-identified, its ids allocated afresh, and the prediction recommendation is declined
+
+*Date*: 2026-12-14 (`Stage-5-Wave-5.0`, governing `WI-0291` … `WI-0325`) · *Status*: Accepted (the lead approved the Stage 5 shape
+on 2026-12-14, then authorized the renumbering and the decline)
+
+**Context.** `Programme-Close.md` §3 records **40 deferred items in six themes** and says each is `PROPOSED` in the backlog with
+its own acceptance criteria. Measured on 2026-12-14, that is no longer true: most of them exist only as prose bullets inside
+closed wave sections; three ids the close uses (`WI-0136`, `WI-0072`, `WI-0160`) were **reused** by later waves for different
+items and are now `DONE`; and five item blocks still read `PROPOSED` while their wave tables and closures say `DONE` (`WI-0270`,
+`WI-0271`, `WI-0274`, `WI-0275`, `WI-0279`). A stage planned on that pool would plan work that already exists, or skip work that
+does not.
+
+**Decision.**
+
+1. **Every open deferred item gets a fresh id, allocated from `WI-0291` in the close's theme order** (A→F). The old ids keep the
+   meaning the backlog gave them; the register in `WAVE-5.0` maps the close's id to the new one, so neither record loses its
+   sense. The alternative — keeping the reused ids and adding titles — was declined because one id would then carry two meanings
+   for ever.
+2. **The register is the pool's index, and the wave that opens an item writes its block.** Each open item has one row: its new
+   id, the close's id, its title, its theme and the trigger that makes it worth opening. A wave writes the item's description and
+   acceptance criteria when it opens it, so the register cannot drift into a second, unmaintained specification.
+3. **`WI-0068` — the PIQ 07 §6 stock-price prediction recommendation — is `DECLINED`.** PIQ is an Investment Intelligence
+   Management system, not a prediction engine (`AGENTS.md` §1, `D1`, `D9`); a stock-price prediction recommendation is out of
+   category whatever PIQ 07 §6 suggests. The source conflict is recorded here and resolved toward the charter, which is the
+   higher authority. The item stays in the register with its verdict so the refusal is evidence rather than a silence.
+4. **Five stale status lines are reconciled to `DONE`**, with the evidence left where it already is (the wave table and its
+   closure) and the reconciliation noted in the line itself. The `PROPOSED` bullets inside closed waves are **not** stale: they
+   are the deferred items this decision registers.
+5. **Stage 5 takes the programme close's order**: `WAVE-5.0` the pool (this decision), `WAVE-5.1` the first real user
+   (deployability and identity, `EPIC-502`), `WAVE-5.2` real data (`EPIC-503`). The **agent runtime** is `Stage 6`'s
+   (`EPIC-504`) unless the lead pulls it forward, because a hosted pump needs `WAVE-5.1`'s hosting answer and its data needs
+   `WAVE-5.2`'s.
+6. **No code, no schema, no image.** `WAVE-5.0` changes the record only; the gates it records are the ones Stage 4 closed with.
+
+**Rationale.** A pool that cannot be trusted is worse than an empty one: it invites a stage to be planned against work that is
+already delivered, and it hides work that was quietly deferred. Allocating ids afresh costs one mapping table and buys one
+meaning per id; declining the prediction item costs one sentence and keeps the charter's boundary from eroding by drift; and
+leaving each item's block to the wave that opens it keeps the register an index rather than a second backlog.
+
+**Consequences.** `WAVE-5.0` in `docs/backlog/backlog-index.md` with its register (`WI-0291` … `WI-0325`, four delivered, one
+declined), the five reconciled status lines, the Stage 5 master rows (`EPIC-501`, `EPIC-502`, `EPIC-503`), and the plan in
+`docs/handoff/Stage-5-Planning-Brief.md`. `WAVE-5.1` and `WAVE-5.2` remain `PROPOSED`; their first item is `WI-0291` (the cloud
+arm) and `WI-0297` (bulk EOD) respectively, each subject to the decisions the brief lists.
