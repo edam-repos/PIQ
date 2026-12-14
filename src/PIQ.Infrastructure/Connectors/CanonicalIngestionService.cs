@@ -190,7 +190,32 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
             _db.ConnectorIngestionRuns.Add(run);
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-            var indexed = await _search.IndexAsync(documents, cancellationToken).ConfigureAwait(false);
+            var indexed = 0;
+            string? projectionFailure = null;
+
+            try
+            {
+                indexed = await _search.IndexAsync(documents, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                projectionFailure = exception.Message;
+            }
+
+            // WAVE-5.2 (WI-0299): the projection is the second store, so its result is recorded on the run rather than left to a
+            // caller that only saw the canonical rows. A short write leaves the run PartiallySucceeded with the counts, and the
+            // canonical rows stand because the projection is derived and rebuildable.
+            var projection = IngestionProjectionRule.Evaluate(documents.Length, indexed, projectionFailure);
+            var warnings = outcome.Warnings.ToList();
+
+            if (projection.Detail is { } projectionDetail)
+            {
+                warnings.Add(projectionDetail);
+                run.Outcome = projection.Outcome;
+                run.Detail = string.Join(" | ", warnings);
+                run.SearchDocumentsWritten = indexed;
+                await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
 
             // Events are also semi-structured, so the same evidence is projected into PostgreSQL as jsonb (PIQ 02,
             // §4.2). The entry identity is the fact's own fingerprint, which is why this write follows the canonical

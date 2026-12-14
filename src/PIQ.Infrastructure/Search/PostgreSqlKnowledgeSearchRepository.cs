@@ -98,6 +98,14 @@ public sealed class PostgreSqlKnowledgeSearchRepository : IKnowledgeSearchReposi
     }
 
     /// <inheritdoc />
+    public Task<int> CountByOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default)
+    {
+        return _context.KnowledgeSearch
+            .Where(document => document.OpportunityId == opportunityId)
+            .CountAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<int> DeleteByOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default)
     {
         return _context.KnowledgeSearch

@@ -6317,7 +6317,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0296` | `WI-0048` | Switch the catalog to the relational target and revalidate | A | A catalog workload the filesystem target cannot carry | OPEN — `WAVE-5.1` |
 | `WI-0297` | `WI-0136` | Bulk historical EOD ingestion and its data-source decision | B | Any claim about a model or a backtest in production | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0298` | `WI-0071` | Carry the current price and quote instant into `MarketStatistics` | B | A screen that shows a price | **DONE** — `WAVE-5.2`, 2026-12-14 |
-| `WI-0299` | `WI-0072` | Make ingestion consistent across the two stores | B | The first cross-store reconciliation | OPEN — `WAVE-5.2` |
+| `WI-0299` | `WI-0072` | Make ingestion consistent across the two stores | B | The first cross-store reconciliation | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0300` | `WI-0074` | Give provider payloads their own artifact category | B | A second archive consumer | OPEN — `WAVE-5.2` |
 | `WI-0301` | `WI-0082` | Ingest option chains and dividends | B | Attribution or contract quality over real quotes | OPEN — `WAVE-5.2` |
 | `WI-0302` | `WI-0138` | An ingestion path for `OptionContracts` | B | An exposure computed over a recorded chain | OPEN — `WAVE-5.2` |
@@ -6378,7 +6378,7 @@ a Level-1 decision before it is built.
 | :--- | :--- | :--- | :--- |
 | `WI-0297` | `P1` | Bulk historical EOD ingestion and its data-source decision | `DONE` |
 | `WI-0298` | `P2` | Carry the current price and quote instant into `MarketStatistics` | `DONE` |
-| `WI-0299` | `P2` | Make ingestion consistent across the two stores | `PROPOSED` |
+| `WI-0299` | `P2` | Make ingestion consistent across the two stores | `DONE` |
 | `WI-0300` | `P2` | Give provider payloads their own artifact category | `PROPOSED` |
 | `WI-0301` | `P2` | Ingest option chains and dividends | `PROPOSED` |
 | `WI-0302` | `P2` | An ingestion path for `OptionContracts` | `PROPOSED` |
@@ -6430,6 +6430,31 @@ a Level-1 decision before it is built.
   not a price; no bars change nothing) and **1 integration fact**: a **2026-01-05 / 400** close is served with its date, and a
   later backfill of **2025-12-01 / 300** leaves both unchanged. The provider's quote `401` is recorded, not worked around.
   Release **0/0**; unit **1094 → 1099**; integration **251 → 252**; smoke **14**; image **`piq/webapi:3.4.5`**.
+
+### `WI-0299` — Make ingestion consistent across the two stores
+
+* *Description*: the canonical rows are the system of record and the search documents are their projection, but a run only
+  recorded what it wrote to the first: an indexing failure surfaced as an exception **after** the canonical commit, and a short
+  projection was invisible. This item makes the run account for both stores — a projection that wrote every document is a
+  success, one that wrote fewer, or failed, leaves the run `PartiallySucceeded` with the counts and the reason in its detail and
+  in the result's warnings — and adds the reconciliation read that serves the runs beside the projection's current count.
+* *Acceptance Criteria*: a run's records carry the canonical rows and the search documents it wrote; a short or failed projection
+  is `PartiallySucceeded` with the counts and reason, the canonical rows stand, and the caller receives the warning rather than an
+  exception; a read serves the recent runs and the projection's current count under `Opportunity.Read`; unknown **404**,
+  anonymous **401**; no schema change.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `IngestionProjectionRule` (`src/PIQ.Domain/Analytics/IngestionProjection.cs`) decides the outcome — every document
+  written is a success, a short write is `PartiallySucceeded` naming *X of Y document(s)*, a failure names its reason and says the
+  canonical rows stand. `CanonicalIngestionService` now indexes inside a guard, computes that outcome, writes it into the run
+  (`Outcome`, `Detail`, `SearchDocumentsWritten`), saves it, and returns the warning in `IngestionResult.Warnings` instead of
+  throwing after the canonical commit. `IKnowledgeSearchRepository` gained `CountByOpportunityAsync` (the projection's current
+  count). `IngestionHistoryService` + `GET /api/connectors/ingestion-runs/{opportunityId}` (`Opportunity.Read`) serve the recent
+  runs (provider, dataset, instant, outcome, rows written, documents written, detail) and the projection's current count. **4 unit
+  facts** (every document → Succeeded; 2 of 3 → *wrote 2 of 3 document(s) … the two stores disagree*; a failure names its reason
+  and the standing rows; no documents is not a partial success) and **2 integration facts**: a bars ingestion records a
+  `Succeeded` run with rows written and no documents, the read serving it with a zero projection count; unknown **404**, anonymous
+  **401**. Release **0/0**; unit **1099 → 1103**; integration **252 → 254**; smoke **14**; image **`piq/webapi:3.4.6`**; no
+  migration (17 / 55).
 
 ### Stage 6 (proposed, not decomposed) — the agent runtime (`EPIC-504`)
 

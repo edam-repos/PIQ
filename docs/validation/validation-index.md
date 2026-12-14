@@ -5040,3 +5040,25 @@ schema, no package. *Decision*: `DEC-189` (the data wave first, the Yahoo chart 
 * **The snapshot row now exists for every ticker with bars**, so the "no snapshot" absence became a "no target price" absence.
   The valuation suite's external-target fact was updated to assert the fact rather than one sentence.
 * **A bar's session is midnight UTC.** The instant names the session, not a time of day.
+
+## WAVE-5.2 · Work Item `WI-0299` (validated 2026-12-14)
+
+*Session*: `Stage-5-Wave-5.2` (third increment). *Tier*: **`Standard`** — a read and the run's own accounting; no schema change.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A run accounts for both stores | `CanonicalIngestionService` sets the run's `CanonicalRowsWritten`, `SearchDocumentsWritten`, `Outcome` and `Detail`; the projection is indexed inside a guard, so a short write is recorded instead of surfacing as an exception after the canonical commit |
+| A shortfall is a sentence, not a silence | `IngestionProjectionRule`: every document written → `Succeeded` with no detail; 2 of 3 → `PartiallySucceeded` naming *wrote 2 of 3 document(s) … the two stores disagree*; a failure names its reason and says the canonical rows stand; no documents is not a partial success |
+| The canonical rows stand and the caller learns both facts | the projection failure is caught and returned in `IngestionResult.Warnings`, not rethrown; the run row is saved again with the outcome and detail |
+| The disagreement is detectable | `GET /api/connectors/ingestion-runs/{opportunityId}` (`Opportunity.Read`) serves the recent runs with both counts and the search repository's current document count (`CountByOpportunityAsync`) |
+| It is proved on the store | integration: a bars ingestion records a `Succeeded` run with rows written and zero documents, the read serving it with a zero projection count; unknown **404**, anonymous **401** |
+| Gates | Release **0/0**; unit **1099 → 1103** (4 rule facts); integration **252 → 254** (2 read facts); render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.6`** (id `sha256:6553a4f6…`, **159 201 061 B**); no migration (17 / 55) |
+
+### Limits
+
+* **The read reports; it does not repair.** A projection that fell short is visible with its counts; rebuilding it from the
+  canonical rows is a separate item, and the projection stays rebuildable by design.
+* **The projection's current count is the whole store's** for the opportunity, not per run: a later run or a purge changes it, and
+  the run's own detail is what says what that run wrote.
+* **No forced failure in a test.** The failure path is unit-fact territory (the rule) and the catch is reviewed rather than
+  integration-proved; a broken search store is not something a suite should simulate on the shared host.

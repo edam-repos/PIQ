@@ -29,6 +29,12 @@ public interface IKnowledgeSearchRepository
         IReadOnlyCollection<KnowledgeSearchDocument> documents,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Counts the documents currently indexed for one opportunity.</summary>
+    /// <param name="opportunityId">Canonical opportunity identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>How many documents the projection holds for it.</returns>
+    Task<int> CountByOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default);
+
     /// <summary>Removes every indexed document belonging to an opportunity.</summary>
     /// <param name="opportunityId">Canonical opportunity identifier.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
