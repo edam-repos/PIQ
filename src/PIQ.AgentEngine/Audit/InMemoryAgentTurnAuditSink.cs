@@ -11,12 +11,30 @@ namespace PIQ.AgentEngine.Audit;
 /// concurrent and <see cref="Records"/> returns a snapshot rather than a live view. Nothing here is persisted — the
 /// durable writer arrives with the memory repository (<c>WI-0033</c>, <c>DEC-045</c>).
 /// </remarks>
-public sealed class InMemoryAgentTurnAuditSink : IAgentTurnAuditSink
+public sealed class InMemoryAgentTurnAuditSink : IAgentTurnAuditSink, IAgentTurnReader
 {
     private readonly ConcurrentQueue<AgentTurnRecord> _records = new();
 
     /// <summary>Every turn recorded so far, oldest first.</summary>
     public IReadOnlyList<AgentTurnRecord> Records => _records.ToArray();
+
+    /// <summary>Most turns one read serves, so a drawer cannot ask the process for a whole history.</summary>
+    public const int MaximumTake = 100;
+
+    /// <inheritdoc />
+    public ValueTask<IReadOnlyList<AgentTurnRecord>> ReadRecentAsync(
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var size = Math.Clamp(take, 1, MaximumTake);
+
+        IReadOnlyList<AgentTurnRecord> recent = _records
+            .Reverse()
+            .Take(size)
+            .ToArray();
+
+        return ValueTask.FromResult(recent);
+    }
 
     /// <inheritdoc />
     public ValueTask RecordAsync(AgentTurnRecord record, CancellationToken cancellationToken = default)

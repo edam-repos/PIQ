@@ -46,7 +46,9 @@ public static class AgentEngineServiceCollectionExtensions
         // The seam and its stub. A provider-backed client replaces exactly this line.
         services.TryAddSingleton<IAgentModelClient, DeterministicAgentModelClient>();
 
-        services.TryAddSingleton<IAgentTurnAuditSink, InMemoryAgentTurnAuditSink>();
+        services.TryAddSingleton<InMemoryAgentTurnAuditSink>();
+        services.TryAddSingleton<IAgentTurnAuditSink>(provider => provider.GetRequiredService<InMemoryAgentTurnAuditSink>());
+        services.TryAddSingleton<IAgentTurnReader>(provider => provider.GetRequiredService<InMemoryAgentTurnAuditSink>());
         services.TryAddSingleton<IAgentCollaborationAuditSink, InMemoryAgentCollaborationAuditSink>();
 
         services.TryAddSingleton<IAgentChannelRouter>(provider =>
@@ -160,6 +162,7 @@ public static class AgentEngineServiceCollectionExtensions
         return new AgentOptions
         {
             Enabled = section.GetValue("Enabled", defaults.Enabled),
+            TurnLoopEnabled = section.GetValue("TurnLoop", defaults.TurnLoopEnabled),
             ModelClientId = section["ModelClient"] ?? defaults.ModelClientId,
             ChannelCapacity = capacity,
             TurnTimeoutSeconds = timeoutSeconds,

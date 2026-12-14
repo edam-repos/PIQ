@@ -1,4 +1,5 @@
 @inject PiqSessionState Session
+@inject PiqApiClient Api
 
 <aside class="piq-drawer @(IsOpen ? "is-open" : null)" aria-hidden="@(!IsOpen)" aria-label="Agent reasoning">
     <header class="piq-drawer-header">
@@ -15,13 +16,57 @@
             <p class="piq-drawer-subject">Selected: <strong>@symbol</strong></p>
         }
 
-        <p class="piq-empty">
-            No agent explanation is recorded for this view. The drawer reads the turns the agent engine wrote, each
-            attached to the evidence fingerprint it explains, and the platform does not expose that read yet: recorded
-            turns live only in an in-process sink that does not survive a restart, the execution route answers
-            <code>501</code> until the hosted loop lands, and no route lists them (<code>WI-0095</code>,
-            <code>DEC-065</code>). Showing a written summary here without that route would invent a source of numbers.
-        </p>
+        @if (_loading)
+        {
+            <p class="piq-empty">Reading the recorded turns&hellip;</p>
+        }
+        else if (_problem is { Length: > 0 })
+        {
+            <p class="piq-empty">The recorded turns could not be read: @_problem</p>
+        }
+        else if (_turns.Count == 0)
+        {
+            <p class="piq-empty" data-role="agent-turns-empty">
+                No agent turn is recorded for this view. The drawer reads the turns the engine wrote — which role ran, what it
+                answered, which evidence it explains — and this process has recorded none yet. A turn runs when a request reaches a
+                role's inbox; the route that raises one is still owed (<code>WI-0327</code>).
+            </p>
+        }
+        else
+        {
+            <p class="piq-drawer-note" data-role="agent-turns-note">@_note</p>
+
+            <ul class="piq-agent-turns" data-role="agent-turns">
+                @foreach (var turn in _turns)
+                {
+                    <li class="piq-agent-turn" data-role="agent-turn">
+                        <p class="piq-agent-turn-head">
+                            <strong>@turn.Role</strong>
+                            <span class="piq-agent-turn-outcome" data-outcome="@turn.Outcome">@turn.Outcome</span>
+                        </p>
+                        <p class="piq-agent-turn-meta">
+                            @turn.StartedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm") &middot;
+                            @turn.DurationMilliseconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ms &middot;
+                            @turn.ModelId
+                        </p>
+                        @if (turn.AnswerText.Length > 0)
+                        {
+                            <p class="piq-agent-turn-answer" data-role="agent-turn-answer">@turn.AnswerText</p>
+                        }
+                        else
+                        {
+                            <p class="piq-agent-turn-answer is-absent" data-role="agent-turn-answer">
+                                No answer was recorded: @turn.Detail
+                            </p>
+                        }
+                        @if (turn.EvidenceFingerprint.Length > 0)
+                        {
+                            <p class="piq-agent-turn-evidence">Evidence @Short(turn.EvidenceFingerprint)</p>
+                        }
+                    </li>
+                }
+            </ul>
+        }
     </div>
 </aside>
 
@@ -33,4 +78,43 @@
     /// <summary>Raised when the analyst closes the drawer.</summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<AgentTurnModel> _turns = [];
+    private string? _note;
+    private string? _problem;
+    private bool _loading;
+    private bool _loaded;
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        // WAVE-6.1 (WI-0306): the drawer reads the recorded turns when it first opens, once — a reader opening it twice in a
+        // session is not two reads, and a failed read is shown with its reason rather than retried in a loop.
+        if (IsOpen && !_loaded)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loaded = true;
+        _loading = true;
+
+        var result = await Api.GetAgentTurnsAsync();
+
+        _loading = false;
+
+        if (result.IsSuccess && result.Value is { } page)
+        {
+            _turns = page.Turns;
+            _note = page.Note;
+            return;
+        }
+
+        _problem = result.ProblemDetail;
+    }
+
+    private static string Short(string fingerprint) =>
+        fingerprint.Length <= 12 ? fingerprint : fingerprint[..12];
 }

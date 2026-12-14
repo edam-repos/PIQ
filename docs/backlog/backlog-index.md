@@ -6580,10 +6580,31 @@ discovered `WI-0327` follow.
 | WI | Priority | Title | Status |
 | :--- | :--- | :--- | :--- |
 | `WI-0305` | `P1` | Run the turn loop as a hosted service | `DONE` |
-| `WI-0306` | `P2` | Give the agent drawer a recorded explanation to read | `PROPOSED` |
+| `WI-0306` | `P2` | Give the agent drawer a recorded explanation to read | `DONE` |
 | `WI-0307` | `P2` | Bound how many agent turns a role may run per interval | `PROPOSED` |
 | `WI-0308` | `P3` | Reconcile agent capabilities with the read-only tool surface | `PROPOSED` |
 | `WI-0327` | `P2` | The execute route publishes a request and awaits its answer (discovered) | `PROPOSED` |
+
+### `WI-0306` — Give the agent drawer a recorded explanation to read
+
+* *Description*: the drawer said, honestly, that no explanation was recorded and that the platform exposed no read of one. This item
+  gives the audit seam a **reader** (the answer text included), serves the turns at `GET /api/agents/turns`, and binds the drawer to
+  it: a reader opens the drawer and reads the recent turns — role, outcome, model, instant, the explanation itself and its evidence
+  fingerprint — or a named absence that says why none is there.
+* *Acceptance Criteria*: the record carries the answer text it produced; a read serves the turns newest first under `Agent.Execute`;
+  the drawer renders them (role, outcome, duration, model, answer text, evidence) and keeps an honest absence when there are none; the
+  client binds and computes nothing; no schema, no package.
+* *Status*: `DONE` (2026-12-14)
+* *Evidence*: `AgentTurnRecord.AnswerText` (the explanation, recorded by the executor on a completed turn);
+  `IAgentTurnReader.ReadRecentAsync` (newest first, clamped to 100) implemented by `InMemoryAgentTurnAuditSink` and registered beside
+  the writer; `GET /api/agents/turns?take=` (`Agent.Execute`) serving `AgentTurnPage` with the note that the sink is in-process;
+  `PiqApiClient.GetAgentTurnsAsync`; the drawer loads once on open and renders the turns — `.piq-agent-turn*` styles use tokens only.
+  **2 unit facts** (the reader serves newest first, clamps, and a recorded turn carries a non-empty `AnswerText` — asserted inside the
+  end-to-end loop fact) and **2 integration facts** (anonymous **401**; a recorded turn appears with its explanation text and evidence
+  fingerprint, with the note saying the sink is in-process). The hosted loop gained an explicit `PIQ:Agents:TurnLoop` gate so a test host
+  can enable the engine without the loop competing for the broker's queues (the RabbitMQ facts now pass). Release **0/0**; unit
+  **1111 → 1112**; integration **257 → 259**; render **admin 24/179**, **analyst 22/128**; smoke **14**; image
+  **`piq/webapi:3.4.13`**; no migration (17 / 55).
 
 ### `WI-0327` — The execute route publishes a request and awaits its answer
 

@@ -166,6 +166,7 @@ app.MapPiqEventIntelligenceEndpoints();
 // WAVE-1.18's candlestick chart will read. A read over TradeBars; no migration and no write path.
 app.MapPiqBarSeriesEndpoints();
 app.MapPiqBulkHistoryEndpoints();
+app.MapPiqAgentTurnEndpoints();
 app.MapPiqIngestionHistoryEndpoints();
 
 // Recorded option contracts (WAVE-1.18, WI-0038): the strikes, expirations, implied volatilities and Greeks the

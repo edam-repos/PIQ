@@ -635,6 +635,15 @@ public sealed class PiqApiClient
     /// <summary>Reads the cross-company valuation board, one row per tracked ticker (<c>WAVE-4.11</c>, <c>WI-0262</c>).</summary>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The board, or the reason it could not be read.</returns>
+    /// <summary>Reads the agent turns the engine recorded, newest first (<c>WAVE-6.1</c>, <c>WI-0306</c>).</summary>
+    /// <param name="take">How many turns to read.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The turns with their note, or the reason they could not be read.</returns>
+    public Task<PiqResult<AgentTurnPage>> GetAgentTurnsAsync(
+        int take = 10,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<AgentTurnPage>($"api/agents/turns?take={take}", cancellationToken);
+
     public Task<PiqResult<ValuationBoardRead>> GetValuationBoardAsync(
         CancellationToken cancellationToken = default) =>
         SendSignedInAsync<ValuationBoardRead>("api/valuation/board", cancellationToken);

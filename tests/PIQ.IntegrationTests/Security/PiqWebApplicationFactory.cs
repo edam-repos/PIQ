@@ -68,7 +68,9 @@ public class PiqWebApplicationFactory : WebApplicationFactory<Program>
 
                 // Local identities are configuration, not code (DEC-016): the test host supplies its own two
                 // users so the suite never depends on the developer's .env.
-                ["PIQ:Security:Default:Users:0:UserName"] = AnalystUserName,
+                // WAVE-6.1 (WI-0305): tests own the bus; the hosted loop is started only where a fact drives it.
+            ["PIQ:Agents:TurnLoop"] = "false",
+            ["PIQ:Security:Default:Users:0:UserName"] = AnalystUserName,
                 ["PIQ:Security:Default:Users:0:Password"] = AnalystPassword,
                 ["PIQ:Security:Default:Users:0:DisplayName"] = AnalystDisplayName,
                 ["PIQ:Security:Default:Users:0:Capabilities:0"] = PiqCapabilities.OpportunityRead,

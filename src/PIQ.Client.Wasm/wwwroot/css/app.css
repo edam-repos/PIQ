@@ -2498,3 +2498,66 @@ input[type="checkbox"] {
     width: 1rem;
 }
 
+
+/* WAVE-6.1 (WI-0306): the agent drawer reads the recorded turns; one rule per control, tokens only. */
+.piq-drawer-note {
+    margin: 0;
+    padding: var(--piq-control-gap) 0;
+    color: var(--piq-text-muted);
+    font-size: 0.8rem;
+}
+
+.piq-agent-turns {
+    display: flex;
+    flex-direction: column;
+    gap: var(--piq-control-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.piq-agent-turn {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--piq-control-gap) / 2);
+    padding: var(--piq-control-gap);
+    border: 1px solid var(--piq-border);
+    border-radius: var(--piq-radius);
+    background: var(--piq-surface);
+}
+
+.piq-agent-turn-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--piq-control-gap);
+    margin: 0;
+}
+
+.piq-agent-turn-outcome {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--piq-text-muted);
+}
+
+.piq-agent-turn-outcome[data-outcome="Failed"] {
+    color: var(--piq-caution);
+}
+
+.piq-agent-turn-meta,
+.piq-agent-turn-evidence {
+    margin: 0;
+    color: var(--piq-text-muted);
+    font-size: 0.75rem;
+}
+
+.piq-agent-turn-answer {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.piq-agent-turn-answer.is-absent {
+    color: var(--piq-text-muted);
+    font-style: italic;
+}

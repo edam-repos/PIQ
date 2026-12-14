@@ -5192,3 +5192,26 @@ no route behaviour change.
 * **The loop is not rate-budgeted.** `WI-0307` is the per-role budget; a burst of published requests would run at whatever pace the bus
   delivers.
 * **No durable turn identity.** `WI-0306` is the reader-facing record; the audit row exists, but a surface over it does not.
+
+## WAVE-6.1 · Work Item `WI-0306` (validated 2026-12-14)
+
+*Session*: `Stage-6-Wave-6.1` (second increment). *Tier*: **`Standard`** — a reader seam, a route, a client contract and the drawer;
+no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The record carries the explanation, not only its fingerprint | `AgentTurnRecord.AnswerText`, set by the executor from the response envelope on a completed turn |
+| The read exists and is newest-first | `IAgentTurnReader.ReadRecentAsync` (clamped to **100**), implemented by the in-process sink and registered beside the writer |
+| The route is served and guarded | `GET /api/agents/turns?take=` under `Agent.Execute`, returning `AgentTurnPage` with the note that the sink is in-process; anonymous **401** |
+| The drawer reads it | `PiqAgentDrawer` loads once when opened, renders role, outcome, instant, duration, model, the answer text and the evidence fingerprint, and keeps a named absence when nothing is recorded; the client binds only |
+| The turn is proved end to end | the loop fact's recorded turn has a non-empty `AnswerText`; the route fact records a turn and reads it back with its explanation and evidence |
+| The engine can be enabled without the loop | `PIQ:Agents:TurnLoop` gates the hosted service, so a test host that owns the broker's queues is not competed with — the RabbitMQ facts pass |
+| Gates | Release **0/0**; unit **1111 → 1112**; integration **257 → 259**; render **admin 24/179**, **analyst 22/128**, both exit 0; smoke **14**; image **`piq/webapi:3.4.13`** (id `sha256:6e409e5c…`, **159 221 744 B**); no migration (17 / 55) |
+
+### Limits
+
+* **The sink is in-process.** A restart forgets the turns; `WI-0033` is the durable writer, and the reader contract is what it will
+  implement, so neither the route nor the drawer changes when it arrives.
+* **The drawer shows no turn until one is recorded.** Nothing publishes a request yet (`WI-0327`), so on a fresh host the drawer shows
+  the named absence rather than an example.
+* **The explanation is the model's text, rendered as received.** No summary, no rewrite, no number derived from it (`DEC-035`).

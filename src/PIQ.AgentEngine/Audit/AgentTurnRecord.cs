@@ -52,6 +52,12 @@ public sealed record AgentTurnRecord
     /// <summary>Digest of the answer; empty when the turn produced none.</summary>
     public string ResponseFingerprint { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The explanation the turn produced, or empty when it produced none (<c>WAVE-6.1</c>, <c>WI-0306</c>). This is the text a
+    /// reader reads in the agent drawer; the fingerprints identify it, and this field is the answer itself.
+    /// </summary>
+    public string AnswerText { get; init; } = string.Empty;
+
     /// <summary>Fingerprint of the recorded fact the answer explains; empty when it explains nothing recorded.</summary>
     public string EvidenceFingerprint { get; init; } = string.Empty;
 

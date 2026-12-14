@@ -30,7 +30,7 @@ public sealed class AgentTurnLoopServiceTests
     [Fact]
     public async Task ADisabledLoopIsIdleAndCompletes()
     {
-        var (loop, _) = CreateLoop(enabled: false);
+        var (loop, _, _) = CreateLoop(enabled: false);
 
         await loop.StartAsync(CancellationToken.None);
         await loop.ExecuteTask!;
@@ -43,7 +43,7 @@ public sealed class AgentTurnLoopServiceTests
     [Fact]
     public async Task AnEnabledLoopRunsATurnAndPublishesItsAnswer()
     {
-        var (loop, bus) = CreateLoop(enabled: true);
+        var (loop, bus, sink) = CreateLoop(enabled: true);
         var correlation = Guid.NewGuid();
 
         await loop.StartAsync(CancellationToken.None);
@@ -80,16 +80,22 @@ public sealed class AgentTurnLoopServiceTests
         Assert.Equal(PiqAgentRole.Historian, response.Recipient);
         Assert.False(string.IsNullOrWhiteSpace(response.Text));
 
+        // WAVE-6.1 (WI-0306): the recorded turn carries the explanation the drawer reads, not only its fingerprint.
+        var recorded = Assert.Single(sink.Records);
+        Assert.Equal(PiqAgentRole.OpportunityAnalyst, recorded.Role);
+        Assert.False(string.IsNullOrWhiteSpace(recorded.AnswerText));
+
         await loop.StopAsync(CancellationToken.None);
     }
 
-    private static (AgentTurnLoopService Loop, IAgentMessageBus Bus) CreateLoop(bool enabled)
+    private static (AgentTurnLoopService Loop, IAgentMessageBus Bus, InMemoryAgentTurnAuditSink Sink) CreateLoop(bool enabled)
     {
         var options = new AgentOptions { Enabled = enabled };
         var bus = new InProcessAgentMessageBus(new AgentChannelRouter(64), new AgentMessageLedger(128));
+        var sink = new InMemoryAgentTurnAuditSink();
         var executor = new AgentTurnExecutor(
             new DeterministicAgentModelClient(),
-            new InMemoryAgentTurnAuditSink(),
+            sink,
             options,
             AgentRoleCatalog.Default,
             TimeProvider.System);
@@ -101,6 +107,37 @@ public sealed class AgentTurnLoopServiceTests
             options,
             NullLogger<AgentTurnLoopService>.Instance);
 
-        return (loop, bus);
+        return (loop, bus, sink);
+    }
+
+    [Fact]
+    public async Task TheReaderServesNewestFirstAndClampsThePage()
+    {
+        var sink = new InMemoryAgentTurnAuditSink();
+
+        for (var index = 0; index < 3; index++)
+        {
+            await sink.RecordAsync(new AgentTurnRecord
+            {
+                TurnId = Guid.NewGuid(),
+                CorrelationId = Guid.NewGuid(),
+                Role = PiqAgentRole.Historian,
+                Sender = PiqAgentRole.OpportunityAnalyst,
+                ModelId = "piq-deterministic-stub",
+                RequestFingerprint = "r",
+                ResponseFingerprint = "s",
+                EvidenceFingerprint = "e",
+                Outcome = AgentTurnOutcome.Completed,
+                Detail = "Completed.",
+                StartedAtUtc = new DateTimeOffset(2026, 12, 14, 12, 0, index, TimeSpan.Zero),
+                DurationMilliseconds = index,
+            });
+        }
+
+        var recent = await sink.ReadRecentAsync(take: 2);
+
+        Assert.Equal(2, recent.Count);
+        Assert.True(recent[0].StartedAtUtc > recent[1].StartedAtUtc);
+        Assert.Single(await sink.ReadRecentAsync(take: 0));
     }
 }

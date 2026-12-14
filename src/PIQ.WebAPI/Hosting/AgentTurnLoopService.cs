@@ -76,10 +76,10 @@ public sealed class AgentTurnLoopService : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!_options.Enabled)
+        if (!_options.Enabled || !_options.TurnLoopEnabled)
         {
             _logger.LogInformation(
-                "The agent turn loop is idle: {Section}:Enabled is off, so no role's inbox is drained.",
+                "The agent turn loop is idle: the engine is disabled or the loop is switched off ({Section}).",
                 AgentOptions.SectionName);
 
             return;

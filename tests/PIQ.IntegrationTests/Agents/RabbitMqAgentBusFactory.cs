@@ -49,6 +49,8 @@ public sealed class RabbitMqAgentBusFactory : PiqWebApplicationFactory
                 ["PIQ:Agents:Bus:RabbitMq:ConnectionTimeoutSeconds"] = "10",
                 ["PIQ:Agents:CollaborationTimeoutSeconds"] = "10",
                 ["PIQ:Agents:TurnTimeoutSeconds"] = "30",
+                // WAVE-6.1 (WI-0305): the hosted loop would compete for these queues; the facts drive the pump themselves.
+                ["PIQ:Agents:TurnLoop"] = "false",
             }));
     }
 }

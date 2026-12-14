@@ -200,6 +200,7 @@ public sealed class AgentTurnExecutor
             ModelId = modelId,
             RequestFingerprint = modelRequest?.Fingerprint ?? string.Empty,
             ResponseFingerprint = responseFingerprint,
+            AnswerText = response?.Text ?? string.Empty,
             EvidenceFingerprint = request.EvidenceFingerprint,
             OpportunityId = request.OpportunityId,
             Outcome = outcome,

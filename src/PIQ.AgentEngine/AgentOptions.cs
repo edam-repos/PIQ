@@ -39,6 +39,12 @@ public sealed class AgentOptions
     public bool Enabled { get; init; }
 
     /// <summary>
+    /// Whether the host drives the turn loop (<c>WAVE-6.1</c>, <c>WI-0305</c>). Defaults to <c>true</c> so an enabled engine is
+    /// drained; a test host sets it off when it must own the bus itself (<c>PIQ:Agents:TurnLoop</c>).
+    /// </summary>
+    public bool TurnLoopEnabled { get; init; } = true;
+
+    /// <summary>
     /// Identifier of the configured model client. Recorded on a turn that produced no answer, so the audit row still
     /// names what the platform was configured to ask.
     /// </summary>
