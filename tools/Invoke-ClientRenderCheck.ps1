@@ -932,6 +932,7 @@ $routes += @(
             @{ type = 'count'; selector = '[data-role=board-table] th'; atLeast = 16; description = 'the workbook columns are the table header' }
             @{ type = 'count'; selector = 'svg[data-role=board-strip]'; atLeast = 1; description = 'a range strip is drawn per row, hand-written over the tokens' }
             @{ type = 'count'; selector = '[data-role=board-table] tr[data-context]'; atLeast = 1; description = 'the technical context is drawn beside each row' }
+            @{ type = 'expression'; expression = "(() => { const a = document.querySelector('[data-role=board-ticker]'); if (!a) { return 'missing'; } const text = (a.innerText || '').trim(); const title = (a.getAttribute('title') || '').trim(); const cell = a.closest('th'); const name = cell ? cell.querySelector('.piq-muted') : null; return (text.length > 0 && text.indexOf(' ') === -1 && title.length > 0 && !name) ? 'ticker-only' : ('text=' + text + ',title=' + (title || 'none') + ',name=' + !!name); })()"; equals = 'ticker-only'; description = 'the ticker is the cell and its company name is the hover, not a second line (WAVE-6.7, WI-0334)' }
             @{ type = 'count'; selector = '[data-role=board-tiers] li[data-tiers]'; atLeast = 1; description = 'the recorded tiers are listed' }
         )
     }

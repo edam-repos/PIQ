@@ -80,8 +80,11 @@ else if (board is { } recorded)
                         {
                             <tr data-symbol="@row.Symbol" data-maximum="@(row.MaximumEntry.IsPresent ? "true" : "false")">
                                 <th scope="row">
-                                    <a href="@($"opportunities/{row.OpportunityId}")">@row.Symbol</a>
-                                    <span class="piq-muted">@row.CompanyName</span>
+                                    @* WAVE-6.7 (WI-0334): the ticker is the cell; the company name is the hover, so the row header stays one width. *@
+                                    <a href="@($"opportunities/{row.OpportunityId}")"
+                                       title="@row.CompanyName"
+                                       aria-label="@($"{row.Symbol} — {row.CompanyName}")"
+                                       data-role="board-ticker">@row.Symbol</a>
                                 </th>
                                 <td class="piq-valuation-number">@Cell(row.ReferenceClose)</td>
                                 <td class="piq-valuation-number">@Cell(row.OwnMultiple)</td>

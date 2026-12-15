@@ -218,6 +218,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.4` | The Records Catch Up | `EPIC-504` | 2 | `DONE` |
 | **Stage 6** | `WAVE-6.5` | The Cell Says the Value, Not the Column | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.6` | The Scorecard Is a Look, Not a Sentence | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.7` | The Ticker Is the Cell | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6851,3 +6852,27 @@ it becomes an eye icon with an accessible name, and the column header drops the 
   (18px, `currentColor`). The render gate gains the assertion — **admin 24 routes / 181 assertions**, **analyst 22 / 130**, both exit 0 — proving the cell
   is an icon with an accessible name and no text. Release **0/0**; unit **1119**; integration **266**; smoke **14**; image **`piq/webapi:3.4.20`**; no
   migration (18 / 56).
+
+### WAVE-6.7: The Ticker Is the Cell (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.7`. Entry item `WI-0334`.
+*Focus*: the valuation board's row header printed the ticker and the company name on two lines, so the first column sized itself to the longest company
+name. The cell is the ticker; the name is the hover.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0334` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0334` | `P3` | The board's row header is the ticker, and the name is its title | `DONE` |
+
+### `WI-0334` — The board's row header is the ticker, and the name is its title
+
+* *Description*: `ValuationBoard.razor` rendered `<a>@row.Symbol</a>` beside `<span class="piq-muted">@row.CompanyName</span>`, making the first column as
+  wide as the longest company name and putting two facts in a cell whose header names one. This item keeps the ticker as the cell's text and moves the
+  company name to the link's `title` (hover) and `aria-label` (assistive technology).
+* *Acceptance Criteria*: the row header's visible text is the ticker alone; the company name is the link's `title`; the link keeps a descriptive
+  `aria-label`; no separate name element remains; the render gate asserts it; no schema, no package.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: the board's row header is `<a title="@row.CompanyName" aria-label="SYMBOL — Company" data-role="board-ticker">@row.Symbol</a>` with no
+  `piq-muted` name element; the render gate gains the assertion — **admin 24 routes / 182 assertions**, **analyst 22 / 131**, both exit 0 — that the
+  cell's text is the ticker (no space), its `title` is non-empty and no name element sits beside it. Release **0/0**; unit **1119**; integration **266**;
+  smoke **14**; image **`piq/webapi:3.4.21`**; no migration (18 / 56).

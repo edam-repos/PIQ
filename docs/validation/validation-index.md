@@ -5380,3 +5380,22 @@ engine contract change. *Decision*: `DEC-194`.
 * **The icon is a familiar shape, not a label.** A reader who has never seen an eye must hover or use a screen reader; that is the trade the user asked
   for, and the `title` covers it.
 * **The gate matches the action's `data-action`.** A future control that reuses the eye without that attribute is outside the assertion.
+
+## WAVE-6.7 · Work Item `WI-0334` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.7`. *Tier*: **`Standard`** — one row header and one assertion; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The cell is the ticker | the row header's visible text is `row.Symbol` alone (no space), and the `piq-muted` name element is gone |
+| The name is the hover | the link carries `title="@row.CompanyName"`, and `aria-label="SYMBOL — Company"` for assistive technology |
+| The column stops sizing to the longest name | the first column now measures the ticker, not *Taiwan Semiconductor Manufacturing Company Limited* |
+| The gate proves it | the board route asserts the ticker cell has no space, a non-empty title, and no name element beside it: **admin 24/182**, **analyst 22/131**, both exit 0 |
+| Links still work | the row header remains an `<a>` to the opportunity, with `data-role="board-ticker"` for the gate |
+| Gates | Release **0/0**; unit **1119**; integration **266**; smoke **14**; image **`piq/webapi:3.4.21`** (id `sha256:c4d64bef…`, **159 252 302 B**); no migration (18 / 56) |
+
+### Limits
+
+* **A hover is not visible on touch.** A phone reader gets the ticker and the `aria-label`; the name is not printed. That is the trade the user asked for.
+* **The gate selects the first ticker.** Every row uses the same markup, and the first row proves the shape; a row that diverged would need its own
+  assertion.
