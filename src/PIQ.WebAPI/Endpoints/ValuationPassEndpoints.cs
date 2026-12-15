@@ -22,13 +22,28 @@ public static class ValuationPassEndpoints
         ArgumentNullException.ThrowIfNull(app);
 
         app.MapGet("/api/valuation/pass/plan", async (
-                Guid? groupId,
+                string? groupId,
                 bool? includeArchived,
                 IValuationPassService service,
                 CancellationToken cancellationToken) =>
             {
+                // An empty scope parameter is "all tracked tickers", not a binding failure; a malformed one is a 400 naming the field.
+                Guid? scope = null;
+
+                if (!string.IsNullOrWhiteSpace(groupId) && !Guid.TryParse(groupId, out var parsed))
+                {
+                    return Results.Problem(
+                        title: "The scope could not be read",
+                        detail: $"'{groupId}' is not a ticker group identifier.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+                else if (!string.IsNullOrWhiteSpace(groupId))
+                {
+                    scope = Guid.Parse(groupId);
+                }
+
                 var plan = await service
-                    .PlanAsync(groupId, includeArchived ?? false, cancellationToken)
+                    .PlanAsync(scope, includeArchived ?? false, cancellationToken)
                     .ConfigureAwait(false);
 
                 return plan is null

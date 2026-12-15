@@ -127,4 +127,23 @@ public sealed class ValuationPassRouteTests : IClassFixture<PiqWebApplicationFac
         int Failed,
         IReadOnlyList<ValuationPassItemModel> Items,
         string Note);
+
+    [Fact]
+    public async Task AnEmptyScopeMeansAllTrackedAndAMalformedOneIsABadRequest()
+    {
+        // WAVE-6.9 (WI-0336): the board's picker sends an empty groupId for "All tracked". That is the default scope, not a binding
+        // failure — and a malformed value is the caller's 400, not the server's 500.
+        using var client = await AnalystAsync();
+
+        var empty = await client.GetAsync("/api/valuation/pass/plan?groupId=&includeArchived=false");
+
+        Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
+
+        var malformed = await client.GetAsync("/api/valuation/pass/plan?groupId=not-a-guid");
+
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+
+        var body = await malformed.Content.ReadAsStringAsync();
+        Assert.Contains("not a ticker group identifier", body, StringComparison.OrdinalIgnoreCase);
+    }
 }

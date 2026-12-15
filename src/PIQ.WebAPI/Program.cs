@@ -55,6 +55,9 @@ EnvironmentPlaceholders.ApplyOptionalTo(
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 
+// WAVE-6.9 (WI-0336): a parameter that cannot be bound is the caller's 400, not the server's 500.
+builder.Services.AddExceptionHandler<PIQ.WebAPI.Errors.PiqExceptionHandler>();
+
 // Enums travel as names over the wire so capability and agent-role vocabularies stay readable.
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));

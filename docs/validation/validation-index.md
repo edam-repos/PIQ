@@ -5422,3 +5422,21 @@ engine contract change. *Decision*: `DEC-194`.
   run is not free at scale.
 * **No run record of its own.** The assessments it writes carry the principal and instant; the pass itself is not stored as a row, so "which tickers did
   the last pass touch" is answered by the report a caller kept.
+
+## WAVE-6.9 · Work Item `WI-0336` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.9`. *Tier*: **`Standard`** — one filter, one route parameter, one client call and one handler; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The empty scope is the default scope | `?groupId=&includeArchived=false` answers **200** with the all-tracked plan; the client no longer sends an empty parameter |
+| A malformed scope is the caller''s error | `?groupId=not-a-guid` answers **400** with *"''not-a-guid'' is not a ticker group identifier"* |
+| A binding failure anywhere is a 400 | `PiqExceptionHandler` maps `BadHttpRequestException` to **400** with the binding detail; anything else falls through to the platform''s default **500** |
+| The fault the lead saw cannot recur | the exact call (`GET /api/valuation/pass/plan?groupId=&includeArchived=false`) is the fact''s first assertion |
+| Gates | Release **0/0**; unit **1119**; integration **269 → 270**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image **`piq/webapi:3.4.23`** (id `sha256:fe56deff…`, **159 275 239 B**); no migration (18 / 56) |
+
+### Limits
+
+* **The handler reports the binding message as it is.** It is written for a developer; a friendlier sentence per parameter is a later refinement.
+* **Only `BadHttpRequestException` is remapped.** A JSON body that cannot be deserialized may still surface as a 500 from another exception type; the
+  fact covers the query case the lead hit.

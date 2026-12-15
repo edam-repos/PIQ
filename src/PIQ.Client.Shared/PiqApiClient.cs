@@ -649,7 +649,9 @@ public sealed class PiqApiClient
         bool includeArchived = false,
         CancellationToken cancellationToken = default) =>
         SendSignedInAsync<ValuationPassPlanModel>(
-            $"api/valuation/pass/plan?groupId={groupId}&includeArchived={(includeArchived ? "true" : "false")}",
+            groupId is { } scoped
+                ? $"api/valuation/pass/plan?groupId={scoped}&includeArchived={(includeArchived ? "true" : "false")}"
+                : $"api/valuation/pass/plan?includeArchived={(includeArchived ? "true" : "false")}",
             cancellationToken);
 
     /// <summary>Runs the group-scoped valuation pass and reads its report (<c>WAVE-6.8</c>).</summary>

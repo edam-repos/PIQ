@@ -220,6 +220,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.6` | The Scorecard Is a Look, Not a Sentence | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.7` | The Ticker Is the Cell | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.8` | The Group-Scoped Valuation Pass | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.9` | The Empty Scope Is Not an Error | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6910,3 +6911,31 @@ missing.
   assessed + skipped + failed == targets and a detail on every item; an unknown group is **404** and anonymous is **401**. **2 render assertions**: the
   board carries the one control and the scope picker. Release **0/0**; unit **1119**; integration **266 → 269**; render **admin 24/184**, **analyst
   22/133**; smoke **14**; image **`piq/webapi:3.4.22`**; no migration (18 / 56).
+
+### WAVE-6.9: The Empty Scope Is Not an Error (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.9`. Entry item `WI-0336`.
+*Focus*: the lead pressed **Run** on the valuation board and got `500 Failed to bind parameter "Nullable<Guid> groupId" from ""` — the picker's
+*All tracked* option sent an empty `groupId=`, and the platform reported the caller's request as its own fault.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0336` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0336` | `P2` | An empty scope means every tracked ticker, and a malformed one is a 400 (discovered) | `DONE` |
+
+### `WI-0336` — An empty scope means every tracked ticker, and a malformed one is a 400
+
+* *Description*: the board's picker binds '' for *All tracked*, the client sent `groupId=`, and minimal-API binding threw
+  `BadHttpRequestException` — which the default exception handler turned into **500**. This item fixes the three layers: the client omits an absent
+  group, the plan route reads the scope as text and treats empty as *all tracked* (a malformed value is a **400** naming the field), and a
+  `BadHttpRequestException` anywhere in the API is answered as **400** instead of **500**.
+* *Acceptance Criteria*: `?groupId=` answers the same plan as no parameter (**200**); a malformed value answers **400** with a sentence naming what is
+  wrong; the client sends no empty parameter; a binding failure on any route is a **400** with its detail; every other exception still falls through to
+  the default handler; no schema, no package.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `PiqExceptionHandler` (`src/PIQ.WebAPI/Errors/`) registered with `AddExceptionHandler`, answering `400` for
+  `BadHttpRequestException` and `false` for everything else; the plan route takes `string? groupId`, treats empty/whitespace as the all-tracked scope
+  and refuses a malformed value with *"… is not a ticker group identifier"*; `PiqApiClient.GetValuationPassPlanAsync` omits the parameter when no group
+  is selected. **1 integration fact**: `?groupId=&includeArchived=false` → **200**, `?groupId=not-a-guid` → **400** whose body names the field.
+  Release **0/0**; unit **1119**; integration **269 → 270**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image
+  **`piq/webapi:3.4.23`**; no migration (18 / 56).
