@@ -214,6 +214,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 5** | `WAVE-5.2` | Real Data | `EPIC-503` | 8 | `DONE` |
 | **Stage 6** | `WAVE-6.1` | The Agent Runtime Wakes | `EPIC-504` | 5 | `DONE` |
 | **Stage 6** | `WAVE-6.2` | The Turn History Outlives the Process | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.3` | The Applied Weight Contract | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6719,3 +6720,36 @@ discovered `WI-0327` follow.
   **1119** (unchanged); integration **262 → 263**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image
   **`piq/webapi:3.4.17`**; migration **17** (55 tables on SQL Server — the turn table lives in PostgreSQL, which is scripted, not
   migrated).
+
+### WAVE-6.3: The Applied Weight Contract (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.3`. Entry item `WI-0329`.
+*Focus*: a calibration proposal could describe a better weight contract but applying it took a code change. This wave makes the applied contract
+a **durable, reviewed record**, read by the composite, so changing what an opportunity score means is an administrative act with an audit
+trail rather than a deployment.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0329` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0329` | `P2` | The applied MOIF weight contract, recorded and used | `DONE` |
+
+### `WI-0329` — The applied MOIF weight contract, recorded and used
+
+* *Description*: `WAVE-3.2` made the seven weights a versioned, fingerprinted contract (`MoifWeightSet`, `WI-0145`) and let the composite be
+  computed under a named set — but nothing stored an applied set, so the platform always scored under `MOIF-W1` and a proposal could only
+  be applied by a code change. This item records applied sets (`ScoringWeightProfiles`, **migration 18**), serves them, applies a reviewed
+  one under the next version, and has the metrics read the newest.
+* *Acceptance Criteria*: an applied set is durable and versioned, the newest active; every later score names the version it used; applying is
+  `Administration.Manage`, reading is `Opportunity.Read`; a set that does not form a contract is **400**, a version already on record is
+  **409**; the baseline is used with a named reason when nothing is applied; no package beyond the migration.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `ScoringWeightProfile` (`src/PIQ.Domain/Models`) + its configuration (explicit precision on the seven weights, unique version,
+  indexed applied instant) + **migration 18** (`20261215114938_WAVE63_ScoringWeightProfiles`; **56** tables / **18** migrations on both
+  stores). `ScoringWeightService`: reads the newest applied set, or the baseline with the reason; applies `MoifWeightSet.NextVersion` after
+  `MoifWeightSet.Create` validation, refusing an invalid set (**400**) or a version on record (**409**), recording source, principal, instant
+  and note. `OpportunityMetricsService` now computes under the active set, so the composite's rationale names it. Routes
+  `GET /api/analytics/scoring-weights` (`Opportunity.Read`) and `POST /api/analytics/scoring-weights/apply` (`Administration.Manage`).
+  **3 integration facts**: the read serves the active contract or the baseline with a reason; an administrator applies the next version and a
+  fresh scorecard's rationale names it (the row removed afterwards); a portfolio manager is **403** and an invalid set is **400**. Release
+  **0/0**; unit **1119**; integration **263 → 266**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image
+  **`piq/webapi:3.4.18`**.

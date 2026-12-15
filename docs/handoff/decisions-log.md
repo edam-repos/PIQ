@@ -4807,3 +4807,36 @@ infrastructure.
 **Consequences.** `AgentTurnEntry`, `IAgentTurnPersistence`, `PostgreSqlAgentTurnPersistence`, `DurableAgentTurnStore`, the DDL, the host
 wiring, and the note/drawer text that no longer claims the turns are in-process. The durability fact writes through one unit of work and
 reads through another.
+
+
+### DEC-195 — The applied weight contract is a durable, reviewed record the metrics read
+
+*Date*: 2026-12-15 (`Stage-6-Wave-6.3`, `WI-0329`) · *Status*: Accepted
+
+**Context.** `DEC-115` made the seven MOIF weights a versioned, fingerprinted contract and refused to let a configuration edit change what an
+opportunity score means; `WAVE-3.2` built the contract (`MoifWeightSet`, `WI-0145`) and the composite overload that computes under a named
+set. What was missing is the record: no applied set was stored, so the platform always scored under `MOIF-W1` and applying a calibration
+proposal needed a deployment.
+
+**Decision.**
+
+1. **Applied sets are rows in the system of record** (`ScoringWeightProfiles`), keyed by a unique version, holding the seven weights, the
+   label, the source, the principal, the instant and the operator's note. The **newest applied row is the active contract**; older rows stay,
+   so reverting is naming an earlier version again rather than remembering what it was.
+2. **Applying is an administrative act, reading is a read.** `POST /api/analytics/scoring-weights/apply` requires `Administration.Manage` and
+   takes the next version from the active one; `GET /api/analytics/scoring-weights` requires `Opportunity.Read`. That is the reviewed-decision
+   property `DEC-115` asked for, kept while dropping the code change.
+3. **Validation is the contract's own.** The request builds a `MoifWeightSet` through `Create` (seven weights, each inside the documented band,
+   summing to one), so an invalid set is refused **400** with the domain's sentence and a version already on record is **409**.
+4. **The metrics read the active set, and every score names it.** `OpportunityMetricsService` computes under the active contract, so the
+   rationale names the version; a score recorded before and after an application can only be compared after checking that they were weighted
+   alike.
+5. **The baseline is used with a named reason.** Before any application the read serves `MOIF-W1` and says why, rather than inventing a set.
+6. **Migration 18; no package.** The table is relational and belongs to the system of record; the weights' precision is declared explicitly.
+
+**Rationale.** The weights are a judgment, and a judgment that can change is only safe when the change is reviewed, recorded and visible in
+every number it produced. This decision makes the application an administrative act with an audit trail — the smallest step from `DEC-115`'s
+"a set is a contract" to "a set can be in force".
+
+**Consequences.** The entity, configuration, migration, `ScoringWeightService`, the routes, the metrics wiring, and three integration facts. The
+composite's contract is unchanged: it already accepted a weight set and named it.

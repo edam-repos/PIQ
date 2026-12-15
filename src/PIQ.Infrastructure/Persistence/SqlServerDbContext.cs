@@ -78,6 +78,9 @@ public class SqlServerDbContext : DbContext
     /// <summary>Options intelligence contracts.</summary>
     public DbSet<OptionContract> OptionContracts => Set<OptionContract>();
 
+    /// <summary>Applied MOIF weight contracts (WAVE-6.3, WI-0323).</summary>
+    public DbSet<ScoringWeightProfile> ScoringWeightProfiles => Set<ScoringWeightProfile>();
+
     /// <summary>Corporate, industry and macro events.</summary>
     public DbSet<CorporateEvent> CorporateEvents => Set<CorporateEvent>();
 

@@ -5299,3 +5299,25 @@ engine contract change. *Decision*: `DEC-194`.
 * **The store is not purged with an opportunity.** A ticker's erasure removes its artifacts and memory; the turn history is platform
   operational history and is not cascaded. That is a retention decision still owed.
 * **No streaming read.** The drawer reads a bounded page; a year of turns would need paging, which nothing asks for yet.
+
+## WAVE-6.3 · Work Item `WI-0329` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.3`. *Tier*: **`Significant`** — a schema change (**migration 18**), a store, a service and two routes.
+*Decision*: `DEC-195`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| An applied set is durable and versioned | `ScoringWeightProfiles` (unique version, seven weights with explicit precision, indexed applied instant); **migration 18** on both stores — **56** tables / **18** migrations |
+| The newest applied set is what scores | `OpportunityMetricsService` computes under `GetAsync().Active`; the composite's rationale names it, and the fresh-scorecard fact asserts `Weights MOIF-Wn` for the version just applied |
+| Applying is reviewed, reading is a read | apply requires `Administration.Manage` (a portfolio manager is **403**), read requires `Opportunity.Read` |
+| An invalid set is refused by the contract | seven weights summing to **0.9** answer **400** with `MoifWeightSet.Create`'s sentence; a version on record answers **409** |
+| The baseline is named, not invented | before an application the read serves `MOIF-W1` with the reason; the fact asserts a `MOIF-W` version and a non-empty note |
+| Gates | Release **0/0**; unit **1119** (unchanged); integration **263 → 266**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.18`** (id `sha256:5e8e7a7f…`, **159 252 006 B**) |
+
+### Limits
+
+* **Apply takes the next version; it does not name one.** The sequence is the audit trail; an operator who needs a specific identifier gets it
+  from the read.
+* **The metrics read the active set on every score.** One extra read per scorecard; correct, and cheap while the scoring surface is small.
+* **A calibration proposal is still a record, not an application.** Nothing applies a proposal automatically: the operator applies, which is the
+  reviewed act `DEC-115` wanted.

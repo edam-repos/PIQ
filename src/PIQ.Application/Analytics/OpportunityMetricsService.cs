@@ -23,17 +23,24 @@ public sealed class OpportunityMetricsService : IOpportunityMetricsService
     private static readonly JsonSerializerOptions DetailSerialization = new(JsonSerializerDefaults.Web);
 
     private readonly IOpportunityMetricsRepository _metrics;
+    private readonly IScoringWeightService _weights;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Creates the service.</summary>
     /// <param name="metrics">Score reads and writes over the system of record.</param>
+    /// <param name="weights">The applied weight contract the composite is a mean under (<c>WI-0323</c>).</param>
     /// <param name="timeProvider">Clock for the recorded calculation instant.</param>
-    public OpportunityMetricsService(IOpportunityMetricsRepository metrics, TimeProvider timeProvider)
+    public OpportunityMetricsService(
+        IOpportunityMetricsRepository metrics,
+        IScoringWeightService weights,
+        TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(metrics);
+        ArgumentNullException.ThrowIfNull(weights);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _metrics = metrics;
+        _weights = weights;
         _timeProvider = timeProvider;
     }
 
@@ -81,7 +88,8 @@ public sealed class OpportunityMetricsService : IOpportunityMetricsService
         }
 
         var asOf = _timeProvider.GetUtcNow().UtcDateTime;
-        var composite = MoifCompositeCalculator.Compute(snapshot.ToContext(asOf));
+        var weights = await _weights.GetAsync(cancellationToken).ConfigureAwait(false);
+        var composite = MoifCompositeCalculator.Compute(snapshot.ToContext(asOf), weights.Active);
 
         return new OpportunityScorecardModel(
             opportunityId,
@@ -115,7 +123,8 @@ public sealed class OpportunityMetricsService : IOpportunityMetricsService
         }
 
         var calculatedAt = _timeProvider.GetUtcNow().UtcDateTime;
-        var composite = MoifCompositeCalculator.Compute(snapshot.ToContext(calculatedAt));
+        var weights = await _weights.GetAsync(cancellationToken).ConfigureAwait(false);
+        var composite = MoifCompositeCalculator.Compute(snapshot.ToContext(calculatedAt), weights.Active);
 
         var opportunity = await _metrics.FindForUpdateAsync(opportunityId, cancellationToken).ConfigureAwait(false);
         if (opportunity is null)

@@ -69,6 +69,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IValuationExecutionPlanService, ValuationExecutionPlanService>();
         services.TryAddScoped<IBulkHistoryService, BulkHistoryService>();
         services.TryAddScoped<IIngestionHistoryService, IngestionHistoryService>();
+        services.TryAddScoped<IScoringWeightService, ScoringWeightService>();
         services.TryAddScoped<IValuationBoardService, ValuationBoardService>();
         services.TryAddScoped<IValuationWorkbookService, ValuationWorkbookService>();
         services.TryAddScoped<ICupAndHandleService>(provider =>
