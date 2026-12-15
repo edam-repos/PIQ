@@ -54,9 +54,9 @@ public static class AgentTurnEndpoints
 {
     /// <summary>What the read serves, and what it does not claim.</summary>
     public const string ReadNote =
-        "These are the turns this process recorded, newest first. The sink is in-process: a restart forgets them, and the durable " +
-        "writer (WI-0033) is still owed. The answer text is the explanation the engine recorded; the platform does not generate one " +
-        "here, and the drawer renders it as received.";
+        "These are the turns the platform recorded, newest first, kept in the search store so they outlive the process that ran " +
+        "them. The answer text is the explanation the engine recorded; the platform does not generate one here, and the drawer " +
+        "renders it as received.";
 
     /// <summary>Maps <c>/api/agents/turns</c>.</summary>
     /// <param name="app">Application to extend.</param>

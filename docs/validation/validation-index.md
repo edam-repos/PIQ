@@ -5277,3 +5277,25 @@ no package.
 * **One turn per request.** No batching and no streaming; a caller who needs many turns publishes them or waits.
 * **A shared broker namespace is a real hazard.** Two hosts on the same prefix compete for the same queues; the test that runs a real turn
   uses the in-process bus for that reason.
+
+## WAVE-6.2 · Work Item `WI-0328` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.2`. *Tier*: **`Standard`** — a store, a seam, an adapter and a scripted table; no EF migration, no package, no
+engine contract change. *Decision*: `DEC-194`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A turn is durable, not remembered | the fact writes an entry through one scope and reads it back through another: the answer text and identity come from the database, not from a record list |
+| The row is typed and queryable | `agent_turns` (keyed by `TurnId`, indexed by correlation and by the instant), mapped in `PostgreSqlDbContext`; the reader orders by the instant and clamps to **100** |
+| The engine keeps its contracts | `IAgentTurnAuditSink`/`IAgentTurnReader` unchanged; the host's adapter maps record ↔ entry and scopes each call |
+| The schema has one authority | the DDL lives in the idempotent init script (PostgreSQL is scripted, not migrated) and was applied to the running store; `SELECT count(*)` on `agent_turns` answers |
+| Nothing claims the old truth | the route's note and the drawer's absence now say the turns are kept in the search store |
+| Gates | Release **0/0**; unit **1119** (unchanged); integration **262 → 263**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image **`piq/webapi:3.4.17`** (id `sha256:fc8432cb…`, **159 234 467 B**); SQL Server still **17** migrations / **55** tables |
+
+### Limits
+
+* **The script must be applied to a store.** A fresh database gets the table from the init script; an existing one needs the script run
+  (it is idempotent). That is a deployment step, stated in the script's usage comment, not a migration the app performs.
+* **The store is not purged with an opportunity.** A ticker's erasure removes its artifacts and memory; the turn history is platform
+  operational history and is not cascaded. That is a retention decision still owed.
+* **No streaming read.** The drawer reads a bounded page; a year of turns would need paging, which nothing asks for yet.

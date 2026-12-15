@@ -39,7 +39,7 @@ public sealed class RabbitMqAgentBusHostTests : IClassFixture<RabbitMqAgentBusFa
 
         var bus = _factory.Services.GetRequiredService<IAgentMessageBus>();
         var executor = _factory.Services.GetRequiredService<AgentTurnExecutor>();
-        var audit = (InMemoryAgentTurnAuditSink)_factory.Services.GetRequiredService<IAgentTurnAuditSink>();
+        var turns = _factory.Services.GetRequiredService<IAgentTurnReader>();
         var correlation = Guid.NewGuid();
         var evidence = $"broker-round-trip-{correlation:N}";
 
@@ -83,8 +83,10 @@ public sealed class RabbitMqAgentBusHostTests : IClassFixture<RabbitMqAgentBusFa
         Assert.Equal(turn.Response!.Text, reply.Text);
         Assert.Equal(turn.Response.Fingerprint, reply.Fingerprint);
 
+        var recorded = await turns.ReadRecentAsync(50);
+
         Assert.Contains(
-            audit.Records,
+            recorded,
             record => record.CorrelationId == correlation &&
                       record.Role == PiqAgentRole.ThesisGuardian &&
                       record.Sender == PiqAgentRole.OpportunityAnalyst &&
@@ -157,7 +159,7 @@ public sealed class RabbitMqAgentBusHostTests : IClassFixture<RabbitMqAgentBusFa
         var pump = _factory.Services.GetRequiredService<AgentBusTurnPump>();
         var outcomeSink = (InMemoryAgentCollaborationAuditSink)_factory.Services
             .GetRequiredService<IAgentCollaborationAuditSink>();
-        var turnAudit = (InMemoryAgentTurnAuditSink)_factory.Services.GetRequiredService<IAgentTurnAuditSink>();
+        var turnAudit = _factory.Services.GetRequiredService<IAgentTurnReader>();
 
         var correlation = Guid.NewGuid();
 
@@ -199,7 +201,8 @@ public sealed class RabbitMqAgentBusHostTests : IClassFixture<RabbitMqAgentBusFa
             outcomeSink.Outcomes,
             recorded => recorded.CorrelationId == correlation && recorded.Status == AgentConsensusStatus.Consensus);
 
-        var turns = turnAudit.Records
+        var recorded = await turnAudit.ReadRecentAsync(50);
+        var turns = recorded
             .Where(record => record.CorrelationId == correlation && record.IsCompleted)
             .ToArray();
 

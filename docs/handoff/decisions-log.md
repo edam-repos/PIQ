@@ -4773,3 +4773,37 @@ consuming another's allowance, and tightening-only overrides match the temperatu
 **Consequences.** `AgentTurnBudget` (`src/PIQ.AgentEngine/Runtime/AgentTurnBudget.cs`), its registration and options parsing, the
 executor's refusal path, and five unit facts (spend then refuse, the next window admits, windows are per role, a role allowance
 tightens, a spent budget refuses with its detail and records it).
+
+
+### DEC-194 — The agent-turn history lives in the search store as typed rows, applied by the init script
+
+*Date*: 2026-12-15 (`Stage-6-Wave-6.2`, `WI-0328`) · *Status*: Accepted
+
+**Context.** `WAVE-6.1` made the agent runtime run, but its audit sink and reader were the in-process sink: a restart forgot every turn, the
+drawer said so, and the execute route's answer was only as durable as the process. `DEC-045` already decided the history's home — the
+Digital Investment Memory rather than a copy — and the sink's own remarks named `WI-0033` as the durable writer.
+
+**Decision.**
+
+1. **The turns live in the search store**, in a table `agent_turns`: one row per turn, keyed by `TurnId`, indexed by `CorrelationId`
+   and by `StartedAtUtc` descending.
+2. **Typed columns, not a JSONB blob.** The reader filters by correlation and orders by the instant, so a turn is a row the platform
+   queries; the JSONB precedent (`EventMetadataEntry`) is for payloads whose shape belongs to the provider.
+3. **The schema is applied by the idempotent init script**, not by an EF migration: the PostgreSQL store is scripted by design (its
+   `tsvector`, GIN and `jsonb` DDL is not EF's), and an EF migration would be a second, diverging authority. The script is safe to
+   re-run and was applied to the running store.
+4. **A persistence seam keeps the layering.** The engine keeps `IAgentTurnAuditSink`/`IAgentTurnReader`; the store speaks
+   `AgentTurnEntry` through `IAgentTurnPersistence`; the host's `DurableAgentTurnStore` maps between them and creates a scope per call,
+   because the engine holds its sink as a singleton and the database access is scoped.
+5. **The in-memory sink stays, and stops being the host's.** It remains the engine's default for a test that constructs it directly; the
+   host replaces it when the search store is configured, so no production path is in-process.
+6. **No package, no EF migration, no engine contract change.** The reader the drawer and the route already use is the same one.
+
+**Rationale.** A turn is a fact the platform promises to keep: which role ran, what it answered, which evidence it explains. Keeping it in
+the memory the platform already indexes, in typed rows the reader can query, is the smallest change that makes that promise true. Using
+the scripted DDL keeps one authority for the PostgreSQL schema, and the persistence seam keeps the engine free of both the store and the
+infrastructure.
+
+**Consequences.** `AgentTurnEntry`, `IAgentTurnPersistence`, `PostgreSqlAgentTurnPersistence`, `DurableAgentTurnStore`, the DDL, the host
+wiring, and the note/drawer text that no longer claims the turns are in-process. The durability fact writes through one unit of work and
+reads through another.

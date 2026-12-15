@@ -213,6 +213,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 5** | `WAVE-5.1` | The First Real User | `EPIC-502` | 6 | `PROPOSED` |
 | **Stage 5** | `WAVE-5.2` | Real Data | `EPIC-503` | 8 | `DONE` |
 | **Stage 6** | `WAVE-6.1` | The Agent Runtime Wakes | `EPIC-504` | 5 | `DONE` |
+| **Stage 6** | `WAVE-6.2` | The Turn History Outlives the Process | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6684,3 +6685,37 @@ discovered `WI-0327` follow.
   non-empty) — the end-to-end proof that a turn actually runs. The hosted container logs the loop draining **8 role(s)**. Release
   **0/0**; unit **1108 → 1111**; integration **257** (the host boots with the loop registered; smoke **14**); image
   **`piq/webapi:3.4.12`**; no migration (17 / 55).
+
+### WAVE-6.2: The Turn History Outlives the Process (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.2`. Entry item `WI-0328`.
+*Focus*: `WAVE-6.1` made the agent runtime run, but its turns lived in the process. This wave gives the turn history a **durable home** —
+  the search store, per `DEC-045` — so the drawer, the execute route and a reader after a restart all see the same fact.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0328` is `DONE`: the search store keeps the turns and the host wires the engine to it.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0328` | `P2` | The durable agent-turn store the engine reads and writes | `DONE` |
+
+### `WI-0328` — The durable agent-turn store the engine reads and writes
+
+* *Description*: the engine's audit sink and reader were the in-process sink, so a restart forgot every turn and the drawer said so. This
+  item adds a **durable store over the search store** (`agent_turns`, typed columns, `DEC-194`), a persistence seam that keeps the
+  infrastructure out of the engine, an adapter the host registers in place of the in-memory sink, and the DDL in the idempotent init
+  script. Nothing in the engine's contracts changed: the reader the drawer and the route already use is the same one.
+* *Acceptance Criteria*: a turn written through the sink is read back through a fresh unit of work (the database, not the process); the
+  reader serves newest first and clamps the page; the route, the drawer and the loop are unchanged in behaviour; the in-memory sink
+  remains the engine's default for a test that constructs it directly; the note and the drawer's absence no longer claim the turns are
+  in-process; the schema is applied to every store the platform uses; no package, no EF migration.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `AgentTurnEntry` (`src/PIQ.Domain/Search`) + `PostgreSqlDbContext.AgentTurns` (typed columns, two indexes, mapped to
+  `agent_turns`); `IAgentTurnPersistence` (`PIQ.Domain.Interfaces`) and `PostgreSqlAgentTurnPersistence` (write replaces by identity, read
+  orders by the instant, clamps to **100**); `DurableAgentTurnStore` (`src/PIQ.WebAPI/Hosting`) as the singleton adapter the host
+  registers in place of the engine's in-memory sink and reader, creating a scope per call; the DDL appended to
+  `Persistence/Scripts/init_postgres_tsvector.sql` (idempotent) and applied to the running store — the table exists and answers
+  `SELECT count(*)`. **1 integration fact**: a turn written through one unit of work and read through another comes back with its answer
+  text (the durability claim, not a memory claim); the two route facts and the RabbitMQ negotiation fact now read through the same
+  reader. The route's note and the drawer's absence were rewritten to say the turns are kept in the search store. Release **0/0**; unit
+  **1119** (unchanged); integration **262 → 263**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image
+  **`piq/webapi:3.4.17`**; migration **17** (55 tables on SQL Server — the turn table lives in PostgreSQL, which is scripted, not
+  migrated).

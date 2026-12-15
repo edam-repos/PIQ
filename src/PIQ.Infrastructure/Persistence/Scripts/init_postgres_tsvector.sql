@@ -286,3 +286,42 @@ COMMENT ON FUNCTION piq_search_memory(text, integer, uuid, varchar) IS
     'Ranked Digital Investment Memory search over memory_records and knowledge_search (WI-0033).';
 
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- 6. Agent turns (WAVE-6.2, WI-0033, DEC-045)
+--    The durable history of the agent turn loop. Typed columns rather than a
+--    JSONB blob: a turn is read back by its correlation and ordered by the
+--    instant it started, so it is a row the platform queries.
+-- ---------------------------------------------------------------------------
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS agent_turns (
+    "TurnId"               uuid                PRIMARY KEY,
+    "CorrelationId"        uuid                NOT NULL,
+    "Role"                 varchar(32)         NOT NULL,
+    "Sender"               varchar(32)         NOT NULL,
+    "ModelId"              varchar(128)        NOT NULL DEFAULT '',
+    "Outcome"              varchar(32)         NOT NULL,
+    "Detail"               text                NOT NULL DEFAULT '',
+    "AnswerText"           text                NOT NULL DEFAULT '',
+    "RequestFingerprint"   varchar(64)         NOT NULL DEFAULT '',
+    "ResponseFingerprint"  varchar(64)         NOT NULL DEFAULT '',
+    "EvidenceFingerprint"  varchar(64)         NOT NULL DEFAULT '',
+    "OpportunityId"        uuid                NULL,
+    "StartedAtUtc"         timestamptz         NOT NULL,
+    "DurationMilliseconds" double precision    NOT NULL DEFAULT 0,
+
+    CONSTRAINT ck_agent_turns_outcome
+        CHECK ("Outcome" IN ('Completed', 'Failed', 'Refused', 'Cancelled'))
+);
+
+CREATE INDEX IF NOT EXISTS ix_agent_turns_correlation
+    ON agent_turns ("CorrelationId");
+
+CREATE INDEX IF NOT EXISTS ix_agent_turns_started
+    ON agent_turns ("StartedAtUtc" DESC);
+
+COMMENT ON TABLE agent_turns IS
+    'Durable agent-turn history: what each role ran, what it answered and which evidence it explained (WAVE-6.2).';
+
+COMMIT;

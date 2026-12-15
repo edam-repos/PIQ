@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PIQ.AgentEngine;
 using PIQ.AgentEngine.Bus;
 using PIQ.Application;
@@ -93,6 +94,15 @@ if (AgentBusOptions.ParseTransport(builder.Configuration["PIQ:Agents:Bus:Transpo
 
 // Search & metadata engine: PostgreSQL tsvector full-text search and JSONB event payloads.
 builder.Services.AddPiqPostgreSqlSearch(builder.Configuration);
+
+// WAVE-6.2 (WI-0033): the turn history is durable. The search store is configured, so the engine's in-memory sink and reader are
+// replaced by the durable store — the adapter creates a scope per call because the engine holds its sink as a singleton.
+builder.Services.TryAddScoped<PIQ.Domain.Interfaces.IAgentTurnPersistence, PIQ.Infrastructure.Search.PostgreSqlAgentTurnPersistence>();
+builder.Services.RemoveAll<PIQ.AgentEngine.Audit.IAgentTurnAuditSink>();
+builder.Services.RemoveAll<PIQ.AgentEngine.Audit.IAgentTurnReader>();
+builder.Services.AddSingleton<PIQ.WebAPI.Hosting.DurableAgentTurnStore>();
+builder.Services.AddSingleton<PIQ.AgentEngine.Audit.IAgentTurnAuditSink>(provider => provider.GetRequiredService<PIQ.WebAPI.Hosting.DurableAgentTurnStore>());
+builder.Services.AddSingleton<PIQ.AgentEngine.Audit.IAgentTurnReader>(provider => provider.GetRequiredService<PIQ.WebAPI.Hosting.DurableAgentTurnStore>());
 
 // Unstructured content catalog: filings, transcripts and research reports via Edam.Data.Catalog.
 builder.Services.AddPiqContentCatalog(builder.Configuration);

@@ -44,10 +44,12 @@ public sealed class AgentTurnRouteTests : IClassFixture<PiqWebApplicationFactory
         var before = await client.GetFromJsonAsync<AgentTurnPage>("/api/agents/turns?take=5", Options);
 
         Assert.NotNull(before);
-        Assert.Contains("in-process", before!.Note, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("search store", before!.Note, StringComparison.OrdinalIgnoreCase);
 
         // A turn recorded by the host's sink is what the drawer reads: the explanation text travels, not only its fingerprint.
-        var sink = _factory.Services.GetRequiredService<InMemoryAgentTurnAuditSink>();
+        // WAVE-6.2 (WI-0033): the host registers the durable store, so the test writes through the engine's sink and reads it
+        // back over the route — the same path a production turn takes.
+        var sink = _factory.Services.GetRequiredService<IAgentTurnAuditSink>();
         var correlation = Guid.NewGuid();
 
         await sink.RecordAsync(new AgentTurnRecord
@@ -135,4 +137,44 @@ public sealed class AgentTurnRouteTests : IClassFixture<PiqWebApplicationFactory
         string Purpose,
         IReadOnlyList<string> Tools,
         IReadOnlyList<string> UnavailableTools);
+
+    [Fact]
+    public async Task ATurnSurvivesTheScopeThatWroteIt()
+    {
+        // WAVE-6.2 (WI-0033): the write goes through one unit of work and the read through another, so the turn is in the search
+        // store rather than in the process's memory — which is what "durable" has to mean.
+        var correlation = Guid.NewGuid();
+        var entry = new PIQ.Domain.Search.AgentTurnEntry
+        {
+            TurnId = Guid.NewGuid(),
+            CorrelationId = correlation,
+            Role = "Historian",
+            Sender = "OpportunityAnalyst",
+            ModelId = "piq-deterministic-stub",
+            Outcome = "Completed",
+            Detail = "Completed.",
+            AnswerText = "A turn that outlives the scope that wrote it.",
+            RequestFingerprint = new string('d', 64),
+            ResponseFingerprint = new string('e', 64),
+            EvidenceFingerprint = new string('f', 64),
+            StartedAtUtc = DateTimeOffset.UtcNow,
+            DurationMilliseconds = 3.5,
+        };
+
+        using (var writer = _factory.Services.CreateScope())
+        {
+            await writer.ServiceProvider
+                .GetRequiredService<PIQ.Domain.Interfaces.IAgentTurnPersistence>()
+                .WriteAsync(entry);
+        }
+
+        using var reader = _factory.Services.CreateScope();
+        var read = await reader.ServiceProvider
+            .GetRequiredService<PIQ.Domain.Interfaces.IAgentTurnPersistence>()
+            .ReadRecentAsync(50);
+
+        var stored = Assert.Single(read, turn => turn.CorrelationId == correlation);
+        Assert.Equal(entry.AnswerText, stored.AnswerText);
+        Assert.Equal(entry.TurnId, stored.TurnId);
+    }
 }

@@ -30,12 +30,39 @@ public class PostgreSqlDbContext : DbContext
     /// <summary>Digital Investment Memory records: post-mortems, lessons learned and outcome narratives (WI-0033).</summary>
     public DbSet<MemoryRecord> MemoryRecords => Set<MemoryRecord>();
 
+    /// <summary>The durable agent-turn history (WAVE-6.2, WI-0033).</summary>
+    public DbSet<AgentTurnEntry> AgentTurns => Set<AgentTurnEntry>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
+
+        // WAVE-6.2 (WI-0033): the durable agent-turn history. Typed columns, not JSONB: a turn is read by correlation and ordered
+        // by its instant, so it is a row the platform queries, not a semi-structured payload.
+        modelBuilder.Entity<AgentTurnEntry>(entity =>
+        {
+            entity.ToTable("agent_turns");
+            entity.HasKey(turn => turn.TurnId);
+            entity.Property(turn => turn.TurnId).HasColumnName("TurnId").ValueGeneratedNever();
+            entity.Property(turn => turn.CorrelationId).HasColumnName("CorrelationId");
+            entity.Property(turn => turn.Role).HasColumnName("Role").HasMaxLength(32);
+            entity.Property(turn => turn.Sender).HasColumnName("Sender").HasMaxLength(32);
+            entity.Property(turn => turn.ModelId).HasColumnName("ModelId").HasMaxLength(128);
+            entity.Property(turn => turn.Outcome).HasColumnName("Outcome").HasMaxLength(32);
+            entity.Property(turn => turn.Detail).HasColumnName("Detail");
+            entity.Property(turn => turn.AnswerText).HasColumnName("AnswerText");
+            entity.Property(turn => turn.RequestFingerprint).HasColumnName("RequestFingerprint").HasMaxLength(64);
+            entity.Property(turn => turn.ResponseFingerprint).HasColumnName("ResponseFingerprint").HasMaxLength(64);
+            entity.Property(turn => turn.EvidenceFingerprint).HasColumnName("EvidenceFingerprint").HasMaxLength(64);
+            entity.Property(turn => turn.OpportunityId).HasColumnName("OpportunityId");
+            entity.Property(turn => turn.StartedAtUtc).HasColumnName("StartedAtUtc");
+            entity.Property(turn => turn.DurationMilliseconds).HasColumnName("DurationMilliseconds");
+            entity.HasIndex(turn => turn.CorrelationId).HasDatabaseName("ix_agent_turns_correlation");
+            entity.HasIndex(turn => turn.StartedAtUtc).HasDatabaseName("ix_agent_turns_started");
+        });
 
         modelBuilder.Entity<KnowledgeSearchDocument>(entity =>
         {
