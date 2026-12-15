@@ -223,6 +223,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.9` | The Empty Scope Is Not an Error | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.10` | The Pass Tells the Truth | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.11` | The Reason Is Required | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.12` | The Form Says What It Saves | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6996,3 +6997,30 @@ assessment it attempted was refused for having no stated reason. The pass was ly
   any call is made. The server's refusal was verified as the cause (`400`, `errors.reason`); `ReadProblem` already surfaces its `detail`. Release
   **0/0**; unit **1119**; integration **271**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image **`piq/webapi:3.4.25`**; no migration
   (18 / 56).
+
+### WAVE-6.12: The Form Says What It Saves (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.12`. Entry item `WI-0339`.
+*Focus*: the lead saved **the thesis** for MSFT and expected the valuation to fill. The workbench page carries two records with two Save buttons — the
+thesis and the valuation parameters — and nothing on the page said which one the pass needs. The thesis is not a valuation input; a ticker is ready only
+when a set is saved in the valuation panel.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0339` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0339` | `P3` | The valuation form says it saves the parameters, separately from the thesis (discovered) | `DONE` |
+
+### `WI-0339` — The valuation form says it saves the parameters, separately from the thesis
+
+* *Description*: two records share one workbench page — the living thesis and the analyst's valuation parameters — each with its own Save. Saving the
+  thesis records the statement, confidence and predictability; it is not a valuation input, so the pass still reports *no-assumptions*. This item states
+  the difference where a reader is about to press Save, and the read that follows shows the ticker fill once the parameters exist.
+* *Acceptance Criteria*: the valuation form states that it records the valuation parameters, that the thesis above is a separate record, and that a ticker
+  becomes ready only once a set is saved; the thesis save is unchanged; the pass still refuses a ticker with no set; no schema, no package.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `PiqValuationPanel` carries a `piq-muted` line (`data-role="valuation-form-scope"`): *"Saving here records the valuation parameters; the
+  thesis above is a separate record with its own Save. A ticker is ready for the valuation pass only once a set is saved here."* MSFT was then authored as
+  `admin` (version 1, reason naming DCF 60 / peers 20 / dividend 20 because MSFT pays a dividend) and assessed: the board row reads close **439.91**, DCF
+  **167.36**, weighted **186.30**, maximum entry **149.04**, required change **−66.12%**. The render gate asserts the scope line exists at most once on
+  the board route. Release **0/0**; unit **1119**; integration **271**; render **admin 24/185**, **analyst 22/134**; smoke **14**; image
+  **`piq/webapi:3.4.26`**; no migration (18 / 56).

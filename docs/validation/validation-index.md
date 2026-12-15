@@ -5477,3 +5477,20 @@ engine contract change. *Decision*: `DEC-194`.
 
 * **The guard is client-side.** A caller posting directly still gets the server's 400, which is correct.
 * **The reason is free text.** No minimum length beyond non-blank; a reviewer reads the sentence.
+
+## WAVE-6.12 · Work Item `WI-0339` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.12`. *Tier*: **`Standard`** — one sentence and an assertion; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The page says which save the pass needs | the valuation form's scope line names the valuation parameters as this form's record, the thesis as a separate one, and readiness as a property of a saved set |
+| The thesis save is unchanged | it records the thesis; the pass still reports *no-assumptions* for a ticker whose parameters are not saved — proved by MSFT before its set was authored |
+| The ticker fills once the set exists | MSFT after authoring: close **439.91**, DCF **167.36**, weighted **186.30**, maximum entry **149.04**, required change **−66.12%** |
+| The gate sees the line | the board route asserts the scope line appears at most once |
+| Gates | Release **0/0**; unit **1119**; integration **271**; render **admin 24/185**, **analyst 22/134**; smoke **14**; image **`piq/webapi:3.4.26`** (id `sha256:a064b889…`, **159 276 345 B**); no migration (18 / 56) |
+
+### Limits
+
+* **The two records stay separate by design.** A thesis statement is not a discount rate; merging the saves would hide which record a number belongs to.
+* **The line is prose, not a gate.** A caller can still save either record in any order; the pass reports what is missing.
