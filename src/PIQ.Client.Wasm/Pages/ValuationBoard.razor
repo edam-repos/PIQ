@@ -148,9 +148,9 @@ else if (board is { } recorded)
                             <tr class="piq-board-context" data-context="@row.Symbol">
                                 <td colspan="16">
                                     <span class="piq-muted">
-                                        Technical context — 50-session distance @Percent(row.Technical.DistanceFromMa50),
-                                        200-session distance @Percent(row.Technical.DistanceFromMa200),
-                                        14-session index @Cell(row.Technical.Rsi14), pattern @(row.Technical.PatternState ?? "not read").
+                                        Technical context — 50-session distance @PercentCell(row.Technical.DistanceFromMa50),
+                                        200-session distance @PercentCell(row.Technical.DistanceFromMa200),
+                                        14-session index @Index(row.Technical.Rsi14), pattern @(row.Technical.PatternState ?? "not read").
                                         Context, not a signal.
                                     </span>
                                     @if (row.Review is { } review)
@@ -185,7 +185,7 @@ else if (board is { } recorded)
                             {
                                 <span class="piq-valuation-number" data-tier="@tier.DiscountPercent">
                                     @tier.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture)% off →
-                                    @Cell(tier.Price) at @Percent(tier.AllocationPercent)
+                                    @Cell(tier.Price) at @PercentCell(tier.AllocationPercent)
                                 </span>
                             }
                         </li>
@@ -304,6 +304,13 @@ else
     /// <summary>A cell that already carries a percentage, formatted as one.</summary>
     private static string PercentCell(BoardCell cell) =>
         cell.Value is { } value ? value.ToString("0.00", CultureInfo.InvariantCulture) + "%" : "—";
+
+    /// <summary>
+    /// An index cell — the 14-session RSI — at one decimal. It is a level between 0 and 100, not a percentage, so it carries no sign and no
+    /// scaling (<c>WAVE-6.13</c>, <c>WI-0340</c>).
+    /// </summary>
+    private static string Index(BoardCell cell) =>
+        cell.Value is { } value ? value.ToString("0.0", CultureInfo.InvariantCulture) : "—";
 
     /// <summary>A percentage cell: the served fraction scaled for reading, or its absence.</summary>
     private static string Percent(BoardCell cell) =>

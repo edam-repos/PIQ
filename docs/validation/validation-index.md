@@ -5494,3 +5494,21 @@ engine contract change. *Decision*: `DEC-194`.
 
 * **The two records stay separate by design.** A thesis statement is not a discount rate; merging the saves would hide which record a number belongs to.
 * **The line is prose, not a gate.** A caller can still save either record in any order; the pass reports what is missing.
+
+## WAVE-6.13 · Work Item `WI-0340` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.13`. *Tier*: **`Standard`** — three call sites and a formatter; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The percentages are scaled once | the distances and the tier allocation render through `PercentCell` (served value + `%`); the margin still renders 0.2 as 20.00% through `Percent` |
+| The index is a level, not a percentage | the RSI renders at one decimal, no sign and no scaling |
+| The numbers now read as the record | AAPL: **5.94%** and **-47.44%** (served 5.9366 and -47.4427), index **83.3** (served 83.3179) |
+| The gate catches a double scale | the board route asserts both distance formats and that each magnitude is ≤ 100; the first version of the assertion, misplaced in the opportunities block, failed and was moved to the board block |
+| Gates | Release **0/0**; unit **1119**; integration **271**; render **admin 24/186**, **analyst 22/135**; smoke **14**; image **`piq/webapi:3.4.27`** (id `sha256:a1d2b371…`, **159 275 791 B**); no migration (18 / 56) |
+
+### Limits
+
+* **The line is still one sentence per row.** It is context by design (`D11`, "context, not a signal"); a reader who wants it out of the table would
+  need the row moved into a disclosure, which is a presentation decision rather than a defect.
+* **The magnitude bound is 100%.** A legitimate distance beyond that would fail the gate rather than pass silently — deliberate for a context line.

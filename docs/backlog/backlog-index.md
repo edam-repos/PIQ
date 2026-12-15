@@ -224,6 +224,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.10` | The Pass Tells the Truth | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.11` | The Reason Is Required | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.12` | The Form Says What It Saves | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.13` | The Context Is Scaled Once | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -7024,3 +7025,28 @@ when a set is saved in the valuation panel.
   **167.36**, weighted **186.30**, maximum entry **149.04**, required change **−66.12%**. The render gate asserts the scope line exists at most once on
   the board route. Release **0/0**; unit **1119**; integration **271**; render **admin 24/185**, **analyst 22/134**; smoke **14**; image
   **`piq/webapi:3.4.26`**; no migration (18 / 56).
+
+### WAVE-6.13: The Context Is Scaled Once (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.13`. Entry item `WI-0340`.
+*Focus*: the lead read the valuation board''s technical context and saw *"50-session distance 593.66%, 200-session distance -4744.27%, 14-session index
+83.3179"*. The served numbers were **5.94%**, **-47.44%** and **83.3**: the page multiplied percentages that were already percentages, and printed the
+index to four decimals. A context line that reads as absurd is worse than no context line.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0340` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0340` | `P2` | The technical context is formatted once, not scaled twice (discovered) | `DONE` |
+
+### `WI-0340` — The technical context is formatted once, not scaled twice
+
+* *Description*: the board's `Percent` helper multiplied by 100 and was applied to the technical distances (already percentages) and to the tier
+  allocation (already a percentage). The RSI, a level between 0 and 100, was printed through the four-decimal number formatter. This item applies the
+  percentage formatter to the percentage values, keeps the fraction formatter for the margin (a fraction of one), and formats the index to one decimal.
+* *Acceptance Criteria*: the technical distances and the tier allocation are shown as served (5.94%, -47.44%, a 25% tranche as 25.00%); the margin (a
+  fraction) still shows 20.00%; the RSI shows one decimal; the render gate asserts the formats and a sane magnitude; no schema, no package.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `ValuationBoard.razor` uses `PercentCell` (value already a percentage) for the 50- and 200-session distances and the tier allocation, keeps
+  `Percent` (×100) for the margin fraction, and a new `Index` formatter for the RSI at one decimal. The gate asserts the line's format and magnitude —
+  **admin 24 routes / 186 assertions**, **analyst 22 / 135**, both exit 0: AAPL now reads *"50-session distance 5.94%, 200-session distance -47.44%,
+  14-session index 83.3"*. Release **0/0**; unit **1119**; integration **271**; smoke **14**; image **`piq/webapi:3.4.27`**; no migration (18 / 56).
