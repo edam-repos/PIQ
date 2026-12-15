@@ -5440,3 +5440,22 @@ engine contract change. *Decision*: `DEC-194`.
 * **The handler reports the binding message as it is.** It is written for a developer; a friendlier sentence per parameter is a later refinement.
 * **Only `BadHttpRequestException` is remapped.** A JSON body that cannot be deserialized may still surface as a 500 from another exception type; the
   fact covers the query case the lead hit.
+
+## WAVE-6.10 · Work Item `WI-0337` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.10`. *Tier*: **`Standard`** — two predicates and a rationale; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| Readiness is the authored set | the plan now reads `inputs.Inputs`; a ticker with bars but no assumptions is `no-assumptions`, not `ready` |
+| The pass states why it assessed | `new ValuationAssessmentDraft(PassRationale)` on every row it writes; the refusal *"Every assessment records why it was made"* can no longer occur |
+| The plan and the run agree | the fact walks every target: a ready one is never skipped for missing assumptions or an unstated reason; a not-ready one is skipped with its reason |
+| The live behaviour matches | the hosted run reports `AAPL assessed …`, five `skipped — no-assumptions`, `1 assessed, 5 skipped, 0 failed of 6` |
+| Gates | Release **0/0**; unit **1119**; integration **270 → 271**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image **`piq/webapi:3.4.24`** (id `sha256:255e775e…`, **159 275 040 B**); no migration (18 / 56) |
+
+### Limits
+
+* **A skipped ticker still has no valuation.** The fix makes the pass honest, not omniscient: AMZN, MSFT, NVDA, TSM and the smoke ticker genuinely have
+  no authored assumptions, so their board cells stay absent until an analyst records them in the valuation panel.
+* **The pass still does not record the composite for a skipped ticker.** The MOIF assessment needs no assumptions, so assessing it would fill part of the
+  board; that is a behaviour change, offered as the next item rather than made here.

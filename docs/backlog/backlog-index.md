@@ -221,6 +221,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.7` | The Ticker Is the Cell | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.8` | The Group-Scoped Valuation Pass | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.9` | The Empty Scope Is Not an Error | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.10` | The Pass Tells the Truth | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6939,3 +6940,32 @@ missing.
   is selected. **1 integration fact**: `?groupId=&includeArchived=false` → **200**, `?groupId=not-a-guid` → **400** whose body names the field.
   Release **0/0**; unit **1119**; integration **269 → 270**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image
   **`piq/webapi:3.4.23`**; no migration (18 / 56).
+
+### WAVE-6.10: The Pass Tells the Truth (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.10`. Entry item `WI-0337`.
+*Focus*: after the empty-scope fix the lead ran the pass again, saw no error, and the board still showed only AAPL. The report — once read — said
+`0 assessed, 6 skipped`: the plan had called every ticker *ready* because the readiness check read the projection rather than the authored set, and every
+assessment it attempted was refused for having no stated reason. The pass was lying about what it could do.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0337` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0337` | `P2` | Readiness is the authored set, and an assessment states its reason (discovered) | `DONE` |
+
+### `WI-0337` — Readiness is the authored set, and an assessment states its reason
+
+* *Description*: two defects made the pass report nothing while claiming five tickers ready. **Readiness** tested the read projection (`inputs is null`)
+  rather than the authored set it carries (`inputs.Inputs is null`), so a ticker with bars and no assumptions looked ready. **The recorded assessment**
+  passed `draft: null`, and the valuation service refuses a row with no stated rationale — so even the ready ticker was skipped, with the refusal as its
+  detail. This item fixes both and pins the agreement between the plan and the run.
+* *Acceptance Criteria*: readiness is the authored assumption set; the pass records its assessments with a stated rationale; a ready target's outcome is
+  never *skipped* for missing assumptions or an unstated reason; a not-ready target is skipped with its reason; the live report matches the live plan; no
+  schema, no package.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `ValuationPassService` — readiness is `inputs?.Inputs is null ? NoAssumptions : Ready`, and the run records
+  `new ValuationAssessmentDraft(PassRationale)` (*"Group-scoped valuation pass: assessed from the recorded assumptions."*). **1 integration fact** asserts
+  the plan and the run agree: a ready target's detail never says *no authored assumption set* or *unstated reason*; a not-ready target is `skipped` with
+  its reason. The live report after the fix: `AAPL assessed (valuation 201; composite 70.6)`, the other five `skipped — no-assumptions`, `1 assessed,
+  5 skipped, 0 failed of 6`. Release **0/0**; unit **1119**; integration **270 → 271**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image
+  **`piq/webapi:3.4.24`**; no migration (18 / 56).

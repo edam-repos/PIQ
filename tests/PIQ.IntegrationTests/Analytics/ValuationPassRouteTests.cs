@@ -146,4 +146,46 @@ public sealed class ValuationPassRouteTests : IClassFixture<PiqWebApplicationFac
         var body = await malformed.Content.ReadAsStringAsync();
         Assert.Contains("not a ticker group identifier", body, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task AReadyTickerIsActuallyAssessedAndANotReadyOneIsSkipped()
+    {
+        // WAVE-6.10 (WI-0337): the readiness the plan states and the outcome the run reports must agree. A ready ticker whose detail says
+        // "no authored assumption set" (or "an unstated reason") means the pass lied about what it could do.
+        using var client = await CanonicalSeed.CreateAuthenticatedClientAsync(
+            _factory,
+            PiqWebApplicationFactory.PortfolioManagerUserName,
+            PiqWebApplicationFactory.PortfolioManagerPassword);
+
+        var plan = await client.GetFromJsonAsync<ValuationPassPlanModel>("/api/valuation/pass/plan", Options);
+        Assert.NotNull(plan);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/valuation/pass",
+            new { groupId = (Guid?)null, includeArchived = false });
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {body[..Math.Min(400, body.Length)]}");
+
+        var report = JsonSerializer.Deserialize<ValuationPassReportModel>(body, Options);
+        Assert.NotNull(report);
+
+        var outcomes = report!.Items.ToDictionary(item => item.Symbol, StringComparer.Ordinal);
+
+        foreach (var target in plan!.Targets)
+        {
+            var item = outcomes[target.Symbol];
+
+            if (target.Readiness == "ready")
+            {
+                Assert.DoesNotContain("no authored assumption set", item.Detail, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("unstated reason", item.Detail, StringComparison.OrdinalIgnoreCase);
+            }
+            else
+            {
+                Assert.Equal("skipped", item.Outcome);
+                Assert.False(string.IsNullOrWhiteSpace(item.Detail));
+            }
+        }
+    }
 }

@@ -114,6 +114,9 @@ public sealed class ValuationPassService : IValuationPassService
     /// <summary>The readiness a target carries when no assumptions are recorded.</summary>
     public const string NoAssumptions = "no-assumptions — the valuation needs the analyst's assumptions";
 
+    /// <summary>The reason the pass records on every assessment it writes, so the row says why it exists.</summary>
+    public const string PassRationale = "Group-scoped valuation pass: assessed from the recorded assumptions.";
+
     private readonly SqlServerDbContext _db;
     private readonly ITickerGroupService _groups;
     private readonly IValuationMethodInputService _inputs;
@@ -165,10 +168,11 @@ public sealed class ValuationPassService : IValuationPassService
         {
             var inputs = await _inputs.GetAsync(ticker.OpportunityId, cancellationToken).ConfigureAwait(false);
 
+            // WAVE-6.10 (WI-0337): the read returns a projection even when nothing is authored — readiness is the authored set, not the read.
             targets.Add(new(
                 ticker.OpportunityId,
                 ticker.Symbol,
-                inputs is null ? NoAssumptions : Ready));
+                inputs?.Inputs is null ? NoAssumptions : Ready));
         }
 
         var ready = targets.Count(target => target.IsReady);
@@ -220,7 +224,11 @@ public sealed class ValuationPassService : IValuationPassService
                     .ConfigureAwait(false);
 
                 var valuation = await _assessments
-                    .RecordAsync(target.OpportunityId, draft: null, author: actor, cancellationToken)
+                    .RecordAsync(
+                        target.OpportunityId,
+                        new ValuationAssessmentDraft(PassRationale),
+                        actor,
+                        cancellationToken)
                     .ConfigureAwait(false);
 
                 if (valuation.Assessment is null)
