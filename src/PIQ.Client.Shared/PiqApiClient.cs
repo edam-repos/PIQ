@@ -639,6 +639,38 @@ public sealed class PiqApiClient
     /// <param name="take">How many turns to read.</param>
     /// <param name="cancellationToken">Cancellation token for the call.</param>
     /// <returns>The turns with their note, or the reason they could not be read.</returns>
+    /// <summary>Plans the group-scoped valuation pass without writing anything (<c>WAVE-6.8</c>, <c>WI-0335</c>).</summary>
+    /// <param name="groupId">Group to scope to, or <c>null</c> for every tracked ticker.</param>
+    /// <param name="includeArchived">Whether archived tickers are included.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The plan, or the reason it could not be read.</returns>
+    public Task<PiqResult<ValuationPassPlanModel>> GetValuationPassPlanAsync(
+        Guid? groupId,
+        bool includeArchived = false,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInAsync<ValuationPassPlanModel>(
+            $"api/valuation/pass/plan?groupId={groupId}&includeArchived={(includeArchived ? "true" : "false")}",
+            cancellationToken);
+
+    /// <summary>Runs the group-scoped valuation pass and reads its report (<c>WAVE-6.8</c>).</summary>
+    /// <param name="groupId">Group to scope to, or <c>null</c> for every tracked ticker.</param>
+    /// <param name="includeArchived">Whether archived tickers are included.</param>
+    /// <param name="cancellationToken">Cancellation token for the call.</param>
+    /// <returns>The report, or the reason the pass did not run.</returns>
+    public Task<PiqResult<ValuationPassReportModel>> RunValuationPassAsync(
+        Guid? groupId,
+        bool includeArchived = false,
+        CancellationToken cancellationToken = default) =>
+        SendSignedInJsonAsync<ValuationPassReportModel>(
+            new HttpRequestMessage(HttpMethod.Post, "api/valuation/pass")
+            {
+                Content = JsonContent.Create(
+                    new { groupId, includeArchived },
+                    options: PiqClientJson.Options),
+            },
+            "Sign in to run the valuation pass; the platform records who assessed what.",
+            cancellationToken);
+
     public Task<PiqResult<AgentTurnPage>> GetAgentTurnsAsync(
         int take = 10,
         CancellationToken cancellationToken = default) =>

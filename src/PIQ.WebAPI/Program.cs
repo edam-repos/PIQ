@@ -178,6 +178,7 @@ app.MapPiqBarSeriesEndpoints();
 app.MapPiqBulkHistoryEndpoints();
 app.MapPiqAgentTurnEndpoints();
 app.MapPiqScoringWeightEndpoints();
+app.MapPiqValuationPassEndpoints();
 app.MapPiqIngestionHistoryEndpoints();
 
 // Recorded option contracts (WAVE-1.18, WI-0038): the strikes, expirations, implied volatilities and Greeks the

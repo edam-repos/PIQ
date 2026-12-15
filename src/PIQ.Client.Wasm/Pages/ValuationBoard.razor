@@ -41,6 +41,31 @@ else if (board is { } recorded)
     </header>
 
     <p class="piq-muted" data-role="board-note">@recorded.Note</p>
+    @* WAVE-6.8 (WI-0335): the group-scoped valuation pass. The scope is the group's membership (or every tracked ticker), the plan states
+       what it would do before it does it, and a ticker without the analyst's assumptions is skipped and named rather than assessed. *@
+    <div class="piq-actions" data-role="valuation-pass">
+        <label class="piq-field" for="valuation-pass-group">
+            <span>Assess</span>
+            <select id="valuation-pass-group" @bind="passGroupId" disabled="@passRunning">
+                <option value="">All tracked</option>
+                @foreach (var group in groups)
+                {
+                    <option value="@group.GroupId">@group.Name</option>
+                }
+            </select>
+        </label>
+        <button type="button"
+                class="piq-button piq-button-primary"
+                disabled="@passRunning"
+                data-action="run-valuation-pass"
+                @onclick="RunPassAsync">
+            @(passRunning ? "Assessing…" : "Run")
+        </button>
+    </div>
+    @if (passNote is not null)
+    {
+        <p class="piq-muted" data-role="valuation-pass-note">@passNote</p>
+    }
 
     @if (recorded.Rows.Count == 0)
     {
@@ -184,6 +209,11 @@ else
     private string? problem;
     private bool loading;
 
+    private IReadOnlyList<TickerGroup> groups = [];
+    private string passGroupId = string.Empty;
+    private bool passRunning;
+    private string? passNote;
+
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
@@ -192,6 +222,7 @@ else
         if (Session.Credentials.IsSignedIn)
         {
             await LoadAsync();
+            await LoadGroupsAsync();
         }
     }
 
@@ -203,6 +234,49 @@ else
         await LoadAsync();
         StateHasChanged();
     });
+
+    private async Task LoadGroupsAsync()
+    {
+        var read = await Api.GetTickerGroupsAsync();
+
+        if (read.IsSuccess && read.Value is { } loaded)
+        {
+            groups = loaded;
+        }
+    }
+
+    private async Task RunPassAsync()
+    {
+        passRunning = true;
+        passNote = null;
+
+        try
+        {
+            Guid? groupId = Guid.TryParse(passGroupId, out var parsed) ? parsed : null;
+
+            var plan = await Api.GetValuationPassPlanAsync(groupId);
+
+            if (!plan.IsSuccess || plan.Value is null)
+            {
+                passNote = plan.ProblemDetail ?? $"The plan could not be read (HTTP {plan.StatusCode}).";
+                return;
+            }
+
+            passNote = plan.Value.Note;
+
+            var run = await Api.RunValuationPassAsync(groupId);
+
+            passNote = run.IsSuccess && run.Value is { } report
+                ? report.Note
+                : run.ProblemDetail ?? $"The pass did not run (HTTP {run.StatusCode}).";
+
+            await LoadAsync();
+        }
+        finally
+        {
+            passRunning = false;
+        }
+    }
 
     private async Task LoadAsync()
     {

@@ -219,6 +219,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.5` | The Cell Says the Value, Not the Column | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.6` | The Scorecard Is a Look, Not a Sentence | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.7` | The Ticker Is the Cell | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.8` | The Group-Scoped Valuation Pass | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6876,3 +6877,36 @@ name. The cell is the ticker; the name is the hover.
   `piq-muted` name element; the render gate gains the assertion — **admin 24 routes / 182 assertions**, **analyst 22 / 131**, both exit 0 — that the
   cell's text is the ticker (no space), its `title` is non-empty and no name element sits beside it. Release **0/0**; unit **1119**; integration **266**;
   smoke **14**; image **`piq/webapi:3.4.21`**; no migration (18 / 56).
+
+### WAVE-6.8: The Group-Scoped Valuation Pass (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.8`. Entry item `WI-0335`.
+*Focus*: a newly tracked ticker showed named absences on the valuation board until its assessment and assumptions existed. This wave adds the pass that
+fills them — scoped to the analyst's selected group, or to every tracked ticker when none is selected, and never assessing a ticker whose inputs are
+missing.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0335` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0335` | `P2` | The group-scoped valuation pass, planned before it runs | `DONE` |
+
+### `WI-0335` — The group-scoped valuation pass, planned before it runs
+
+* *Description*: the board's valuation cells come from recorded assessments and authored assumptions, so a ticker without them shows named absences. This
+  item adds a pass that assesses a **scope** — the selected ticker group's membership, or every tracked ticker when no group is named, archived excluded
+  unless asked for — after **planning** it: the plan states the scope, each ticker's readiness and the counts before anything is written; the run records
+  the MOIF assessment and the valuation assessment for every ready ticker and skips the rest with the reason.
+* *Acceptance Criteria*: the scope is a group's membership resolved at run time (or every tracked ticker, archived excluded by default); the plan writes
+  nothing and states readiness per ticker; a ticker without assumptions is skipped and named, never assessed from a default; the run reports
+  assessed/skipped/failed per ticker; the routes are `Opportunity.Read` (plan) and `Opportunity.Update` (run); unknown group **404**, anonymous **401**;
+  the board offers the scope picker and the run control; no schema, no package.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `ValuationPassService` — resolves the scope (group members via `ITickerGroupService`, or every tracked opportunity with `ArchivedAt == null`
+  unless included), reads each ticker's assumptions (`IValuationMethodInputService`) for readiness, and on the run calls the existing
+  `IOpportunityMetricsService.AssessAsync` and `IValuationAssessmentService.RecordAsync(…, draft: null, author)`, recording a per-ticker outcome. Routes
+  `GET /api/valuation/pass/plan` and `POST /api/valuation/pass` (`src/PIQ.WebAPI/Endpoints/ValuationPassEndpoints.cs`); client contracts and methods; the
+  board's **Assess** picker (*All tracked* plus each group) and **Run** control, with the plan/run sentence shown and the board reloaded afterwards. **3
+  integration facts**: the plan states its scope and readiness (ready + skipped == targets); the run reports one item per target with
+  assessed + skipped + failed == targets and a detail on every item; an unknown group is **404** and anonymous is **401**. **2 render assertions**: the
+  board carries the one control and the scope picker. Release **0/0**; unit **1119**; integration **266 → 269**; render **admin 24/184**, **analyst
+  22/133**; smoke **14**; image **`piq/webapi:3.4.22`**; no migration (18 / 56).

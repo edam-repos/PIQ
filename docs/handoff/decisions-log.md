@@ -4870,3 +4870,31 @@ contract (`DEC-195`) already cover the "learn from outcomes" need with reviewed 
 what keeps this a decision rather than an omission: the item closes, and a future session knows exactly what it would take to reopen it.
 
 **Consequences.** `WI-0149` closes as **declined**; no package reference, no code, no schema. The register keeps the row with its verdict.
+
+
+### DEC-197 — The valuation pass is scoped by a group, resolved at run time, and assesses only what has inputs
+
+*Date*: 2026-12-15 (`Stage-6-Wave-6.8`, `WI-0335`) · *Status*: Accepted
+
+**Context.** The valuation board shows a number only where the platform recorded one, so a newly tracked ticker shows named absences in every valuation
+column until someone runs its assessment and authors its assumptions. The analyst already groups tickers, and the lead's direction was explicit: never
+assess an arbitrary list of registered tickers — the selected group, or every tracked ticker when no group is selected.
+
+**Decision.**
+
+1. **The scope is a group's membership, resolved at run time** — a ticker added to the group is included next run, and nothing is frozen into a list. With
+   no group named, the scope is **every tracked ticker**, archived ones excluded unless the caller asks for them (`DEC-146` keeps a removed ticker's record).
+2. **The pass assesses only what has inputs.** It records the MOIF assessment and the valuation assessment for a ticker whose authored assumptions exist,
+   and **skips** the rest with the reason on the report. The platform does not author assumptions for the analyst: a valuation built on defaults would be a
+   number the platform invented.
+3. **Plan-then-run, with per-ticker outcomes.** The plan states the scope and each ticker's readiness before anything is written; the run reports
+   `assessed`, `skipped` and `failed` per ticker, so "it ran and did nothing for this ticker" is distinguishable from "it never ran".
+4. **The write is the existing one.** The pass calls the same metrics assessment and valuation assessment the UI calls, with the principal as author; it
+   adds no second write path and no schema.
+5. **The capability is the assessment write** (`Opportunity.Update`), and the plan is readable under `Opportunity.Read`.
+
+**Rationale.** A bulk action that assesses whatever happens to be registered is how a platform starts producing numbers nobody asked for. Scoping by the
+analyst's own grouping, resolving it at run time and naming every skip keeps the action under the analyst's hand and the record honest.
+
+**Consequences.** `IValuationPassService`/`ValuationPassService`, the two routes (`GET /api/valuation/pass/plan`, `POST /api/valuation/pass`), the client
+contracts and methods, the board's scope picker and run control, three integration facts, and two render assertions.

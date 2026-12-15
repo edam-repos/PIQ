@@ -5399,3 +5399,26 @@ engine contract change. *Decision*: `DEC-194`.
 * **A hover is not visible on touch.** A phone reader gets the ticker and the `aria-label`; the name is not printed. That is the trade the user asked for.
 * **The gate selects the first ticker.** Every row uses the same markup, and the first row proves the shape; a row that diverged would need its own
   assertion.
+
+## WAVE-6.8 · Work Item `WI-0335` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.8`. *Tier*: **`Standard`** — a service, two routes, client bindings and a board control; no schema, no package.
+*Decision*: `DEC-197`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The scope is the group, not a typed list | the plan and the run resolve the group''s membership at run time; no group means every tracked opportunity, `ArchivedAt == null` unless `includeArchived` |
+| The plan writes nothing and states readiness | `GET /api/valuation/pass/plan` reads the assumptions per ticker and returns ready/skipped counts; the facts assert ready + skipped == targets |
+| A ticker without inputs is skipped and named | the run records `skipped` with the readiness sentence; the fact asserts a detail on every item and assessed + skipped + failed == items |
+| The pass reuses the existing writes | `IOpportunityMetricsService.AssessAsync` and `IValuationAssessmentService.RecordAsync(…, draft: null, author)` — no second write path |
+| The board offers it | the **Assess** picker (*All tracked* + each group) and **Run** control, the plan/run sentence, and a reload; two render assertions prove the control and the picker |
+| Guarded | plan `Opportunity.Read`; run `Opportunity.Update`; unknown group **404**; anonymous **401** |
+| Gates | Release **0/0**; unit **1119**; integration **266 → 269**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image **`piq/webapi:3.4.22`** (id `sha256:c3e6790f…`, **159 272 214 B**); no migration (18 / 56) |
+
+### Limits
+
+* **A skipped ticker stays skipped.** The pass does not author assumptions: the analyst still records them in the valuation panel, then runs the pass again.
+* **Every ready ticker is assessed on every run.** Re-running re-records the assessments; that is deliberate (the assessment is a snapshot) but it means a
+  run is not free at scale.
+* **No run record of its own.** The assessments it writes carry the principal and instant; the pass itself is not stored as a row, so "which tickers did
+  the last pass touch" is answered by the report a caller kept.
