@@ -4840,3 +4840,33 @@ every number it produced. This decision makes the application an administrative 
 
 **Consequences.** The entity, configuration, migration, `ScoringWeightService`, the routes, the metrics wiring, and three integration facts. The
 composite's contract is unchanged: it already accepted a weight set and named it.
+
+
+### DEC-196 — `ML.NET` is not adopted: the platform's claims are arithmetic and explanation
+
+*Date*: 2026-12-15 (`Stage-6-Wave-6.4`, `WI-0331`) · *Status*: Accepted
+
+**Context.** The programme close lists a package decision (`WI-0149`): whether the platform adopts `ML.NET` for a model surface its arithmetic cannot
+cover. The trigger is exactly that — *a model surface the platform's arithmetic cannot cover* — and the platform's guardrail is that it is not a
+prediction engine (`AGENTS.md` §1): analytics determine facts, AI explains meaning. The calibration engine (`WAVE-3.2`) and the applied-weight
+contract (`DEC-195`) already cover the "learn from outcomes" need with reviewed arithmetic.
+
+**Decision.**
+
+1. **Not adopted now.** No surface in the platform needs a learned model: scores are weighted means of recorded evidence, expections are population
+   statistics, risk is recorded Greeks and cohort correlations, and a learned model would be a new claim the backlog has not asked for.
+2. **The package is a decision, not a dependency.** `ML.NET` would add a third-party dependency with a security, licensing and versioning review; under
+   `AGENTS.md` §4 that review precedes the reference, and there is nothing to review it for.
+3. **Reopening criteria are stated, so the item is not a silent "no":**
+   * a surface where the platform's arithmetic demonstrably fails against recorded outcomes (a backtest, a calibration, a ranking), measured rather
+     than asserted;
+   * a decision to change the non-goal — the platform would have to start making forecasts, which `AGENTS.md` §1 forbids and no decision has
+     overturned;
+   * a package review that clears security, licensing and the .NET 10 LTS support, attached to the surface it would serve.
+4. **The learning loop keeps its home.** Calibration proposals and applied weights remain the reviewed record (`DEC-115`, `DEC-195`); the memory and
+   the agent turn history remain the learning surfaces (`WAVE-6.2`).
+
+**Rationale.** A platform that refuses to predict should refuse the tooling of prediction too, unless a measured need appears. Naming the criteria is
+what keeps this a decision rather than an omission: the item closes, and a future session knows exactly what it would take to reopen it.
+
+**Consequences.** `WI-0149` closes as **declined**; no package reference, no code, no schema. The register keeps the row with its verdict.

@@ -5321,3 +5321,22 @@ engine contract change. *Decision*: `DEC-194`.
 * **The metrics read the active set on every score.** One extra read per scorecard; correct, and cheap while the scoring surface is small.
 * **A calibration proposal is still a record, not an application.** Nothing applies a proposal automatically: the operator applies, which is the
   reviewed act `DEC-115` wanted.
+
+## WAVE-6.4 · Work Items `WI-0330`, `WI-0331` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.4`. *Tier*: **records only** — no code, no schema, no package, no image. *Decision*: `DEC-196`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The three missing architecture documents exist | `PIQ-01-Investment-Intelligence-LMP.md`, `PIQ-03-Solution-Architecture.md`, `PIQ-08-UI-Taxonomy-and-Workbench.md`, each naming its source `.docx`, its companions and its status table |
+| Each is reconciled with what was built | every pillar, component, zone and taxonomy category is mapped to where it lives and marked delivered or `PROPOSED`; the papers' anticipations (portfolio model, automated discovery, a real model provider) are named as gaps |
+| No fact is duplicated | the styling contract stays in `PIQ-08-UI-Styling-Standard.md`, the canonical model in `PIQ-05-…`, the plan in the backlog; each document points rather than restates |
+| The `ML.NET` question is decided | `DEC-196`: not adopted now, with the three criteria that would reopen it; `WI-0149`/`WI-0322` close as **declined** |
+| Gates | Release **0/0** (unchanged); unit **1119**, integration **266** (unchanged); render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; seam **7**; no migration (18 / 56); image unchanged at **`piq/webapi:3.4.18`** because nothing in the build changed |
+
+### Limits
+
+* **Derived documents, not the papers.** Each says what the paper says and where the solution put it; it does not restate the paper.
+* **Status is as of this wave.** A capability named `PROPOSED` here may be delivered later; the backlog remains the authority, and the document
+  points at it rather than holding a second, drifting plan.
+* **`DECLINED` is not a deletion.** The `ML.NET` row stays in the register with its verdict and the decision that closed it.

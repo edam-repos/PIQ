@@ -215,6 +215,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.1` | The Agent Runtime Wakes | `EPIC-504` | 5 | `DONE` |
 | **Stage 6** | `WAVE-6.2` | The Turn History Outlives the Process | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.3` | The Applied Weight Contract | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.4` | The Records Catch Up | `EPIC-504` | 2 | `DONE` |
 
 ---
 
@@ -6337,13 +6338,13 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0313` | `WI-0106` | The 5.08 MB Plotly wrapper assembly | D | A bundle-size budget | OPEN — unassigned |
 | `WI-0314` | `WI-0111` | The 5.28 MB vendored Mermaid distribution | D | A diagram page's load budget | OPEN — unassigned |
 | `WI-0315` | `WI-0109` | Record the assumption dependency the thesis map cannot draw | D | A thesis map that must show dependencies | OPEN — unassigned |
-| `WI-0316` | `WI-0067` | PIQ 01, 03 and 08 architecture documents | E | A reader who needs the domain or UI rationale | OPEN — unassigned |
+| `WI-0316` | `WI-0067` | PIQ 01, 03 and 08 architecture documents | E | A reader who needs the domain or UI rationale | **DONE** — `WAVE-6.4`, 2026-12-15 |
 | `WI-0317` | `WI-0090` | Record a correction when a recorded outcome turns out to be wrong | E | The first corrected outcome | OPEN — unassigned |
 | `WI-0318` | `WI-0087` | Scope notifications to their recipient, or record Phase 1 as single-tenant | E | A second user | OPEN — unassigned |
 | `WI-0319` | `WI-0088` | A `Guid` identity for `IndustryEvent` | E | A key that must be shared across the two event tables | OPEN — unassigned |
 | `WI-0320` | `WI-0093` | Stable paging for the metadata read | E | A page boundary in use | OPEN — unassigned |
 | `WI-0321` | `WI-0110` | Record the event-to-expectation link, or record that there is none | E | An event that must move an expectation | OPEN — unassigned |
-| `WI-0322` | `WI-0149` | The `ML.NET` package decision | E | A model surface the platform's arithmetic cannot cover | OPEN — unassigned |
+| `WI-0322` | `WI-0149` | The `ML.NET` package decision | E | A model surface the platform's arithmetic cannot cover | **DECLINED** — `DEC-196`, `WAVE-6.4`, 2026-12-15 |
 | `WI-0323` | `WI-0150` | A durable applied-weights record | E | Applying a calibration proposal without a code change | **DONE** — `WAVE-6.3`, 2026-12-15 |
 | `WI-0324` | `WI-0137` | A recorded portfolio and position model | F | Any portfolio-level claim (today the reads are cohort reads, `DEC-106`) | OPEN — unassigned |
 | `WI-0325` | `WI-0139` | A risk workbench surface over the cohort reads | F | A user who must see the risk reads in one place | OPEN — unassigned |
@@ -6753,3 +6754,43 @@ trail rather than a deployment.
   fresh scorecard's rationale names it (the row removed afterwards); a portfolio manager is **403** and an invalid set is **400**. Release
   **0/0**; unit **1119**; integration **263 → 266**; render **admin 24/179**, **analyst 22/128** (no page changed); smoke **14**; image
   **`piq/webapi:3.4.18`**.
+
+### WAVE-6.4: The Records Catch Up (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.4`. Entry item `WI-0330`.
+*Focus*: two records the register owed — the architecture documents the platform's rationale depends on, and the package decision the programme close
+left open. **No code, no schema, no image**: this wave changes what a reader can find, not what the platform does.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0330` and `WI-0331` are `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0330` | `P2` | The PIQ 01, 03 and 08 architecture documents | `DONE` |
+| `WI-0331` | `P3` | The `ML.NET` package decision | `DONE` |
+
+### `WI-0330` — The PIQ 01, 03 and 08 architecture documents
+
+* *Description*: three of the source papers had no derived architecture document, so a reader had to open a Word file to learn why the platform is
+  shaped as it is. This item writes them from the sources and reconciles each with what was actually built: the strategy and its pillars, the
+  solution's eight components and layers, and the UI taxonomy and workbench map.
+* *Acceptance Criteria*: each document names its source paper, maps every component/pillar/zone to where it lives in the solution and its status,
+  names what is **not** built as `PROPOSED` items rather than implying delivery, and duplicates no fact already held by a companion document (the
+  styling standard, the canonical model, the backlog).
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `docs/architecture/PIQ-01-Investment-Intelligence-LMP.md` (the five pillars, the lifecycle, MOIF, the six intelligence domains, the AI
+  principle, the phase-to-stage mapping, the boundaries, and the discovery/portfolio gaps named); `PIQ-03-Solution-Architecture.md` (the eight
+  components mapped to projects and routes with status, the layered solution, the cross-cutting decisions, the three things the paper anticipates and
+  the platform has not built); `PIQ-08-UI-Taxonomy-and-Workbench.md` (the dashboard zones and drawer mapped to components, the four workbenches, the
+  A–D taxonomy as built, the state/interop rules, the three `PROPOSED` surfaces, and a deliberate divergence from the paper's chart stack recorded
+  with its decisions). Each names its source `.docx` and its companions. No code, no schema, no package.
+
+### `WI-0331` — The `ML.NET` package decision
+
+* *Description*: the programme close left the `ML.NET` question open. This item closes it as a **declined** decision with stated reopening criteria,
+  rather than leaving an open dependency question in the register.
+* *Acceptance Criteria*: the decision is recorded (`DEC-196`) with its rationale and the criteria that would reopen it; no package reference is added;
+  the register row carries the verdict; the learning loop's existing homes are named.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `DEC-196` — not adopted now (no surface needs a learned model; scores are weighted means of recorded evidence; a package adds a
+  security/licensing/versioning review with nothing to review it for), with the three reopening criteria stated (a measured surface where the
+  arithmetic fails; a change to the non-goal; a package review attached to a surface). `WI-0149` in the register closes as **declined**. No package,
+  no code, no schema.
