@@ -5459,3 +5459,21 @@ engine contract change. *Decision*: `DEC-194`.
   no authored assumptions, so their board cells stay absent until an analyst records them in the valuation panel.
 * **The pass still does not record the composite for a skipped ticker.** The MOIF assessment needs no assumptions, so assessing it would fill part of the
   board; that is a behaviour change, offered as the next item rather than made here.
+
+## WAVE-6.11 · Work Item `WI-0338` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.11`. *Tier*: **`Standard`** — a label, a guard and a style; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The 400 the lead saw was the reason | reproduced against the live API: the same body with an empty `reason` answers `400` with *"Every version records why it exists…"* under `errors.reason`; the same body with a reason answers `201` |
+| The field is visibly required | the label carries a `required` marker over the caution token; the placeholder says what to write |
+| An empty reason never reaches the API | `SaveAsync` refuses it with the same sentence and returns before the call |
+| The server is still the authority | the route's validation is unchanged; the client guard only anticipates it |
+| The form's defaults are otherwise valid | a seed-default body with a reason and a DDM weight of 0.2 over a non-payer was accepted (201), so the reason was the only refusal |
+| Gates | Release **0/0**; unit **1119**; integration **271**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image **`piq/webapi:3.4.25`** (id `sha256:1decca1c…`, **159 276 664 B**); no migration (18 / 56) |
+
+### Limits
+
+* **The guard is client-side.** A caller posting directly still gets the server's 400, which is correct.
+* **The reason is free text.** No minimum length beyond non-blank; a reviewer reads the sentence.

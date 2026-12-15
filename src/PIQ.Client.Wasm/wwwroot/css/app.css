@@ -277,6 +277,14 @@ code {
     line-height: 1;
 }
 
+.piq-required {
+    margin-left: calc(var(--piq-control-gap) / 2);
+    color: var(--piq-caution);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
 .piq-icon {
     display: block;
     width: 18px;

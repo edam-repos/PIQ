@@ -525,8 +525,11 @@
             </div>
 
             <label class="piq-field" for="valuation-reason">
-                <span>Why this version exists</span>
-                <input id="valuation-reason" @bind="draft.Reason" autocomplete="off" />
+                <span>Why this version exists <span class="piq-required" aria-hidden="true">required</span></span>
+                <input id="valuation-reason"
+                       @bind="draft.Reason"
+                       autocomplete="off"
+                       placeholder="One sentence a reviewer can audit" />
             </label>
 
             <div class="piq-sample-row">
@@ -603,6 +606,14 @@
 
     private async Task SaveAsync()
     {
+        // WAVE-6.11 (WI-0338): the server requires a reason for every version, and refuses an unstated one. Say it before the call so
+        // the analyst is not left reading a 400 whose sentence they have to decode.
+        if (string.IsNullOrWhiteSpace(draft.Reason))
+        {
+            formProblem = "Every version records why it exists: say why this set exists before saving.";
+            return;
+        }
+
         saving = true;
         formProblem = null;
         formNote = null;

@@ -222,6 +222,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.8` | The Group-Scoped Valuation Pass | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.9` | The Empty Scope Is Not an Error | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.10` | The Pass Tells the Truth | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.11` | The Reason Is Required | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6969,3 +6970,29 @@ assessment it attempted was refused for having no stated reason. The pass was ly
   its reason. The live report after the fix: `AAPL assessed (valuation 201; composite 70.6)`, the other five `skipped — no-assumptions`, `1 assessed,
   5 skipped, 0 failed of 6`. Release **0/0**; unit **1119**; integration **270 → 271**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image
   **`piq/webapi:3.4.24`**; no migration (18 / 56).
+
+### WAVE-6.11: The Reason Is Required (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.11`. Entry item `WI-0338`.
+*Focus*: the lead filled the valuation form for AMZN and pressed **Save**, and the platform answered `400` with no visible explanation. The refusal was the
+**reason**: every authored version must record why it exists, the form's reason field was empty and unmarked, and the save was attempted anyway.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0338` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0338` | `P3` | The reason field says it is required, and an empty one never reaches the API (discovered) | `DONE` |
+
+### `WI-0338` — The reason field says it is required, and an empty one never reaches the API
+
+* *Description*: the assumptions form lets an analyst save a set whose reason is empty; the server refuses it (*"Every version records why it exists: a
+  replacement is an opinion someone will be asked about, and an unstated reason cannot be audited."*), and the form said nothing about the field being
+  mandatory. This item marks the field **required**, explains it in a placeholder, and refuses the save client-side with the same sentence rather than
+  spending a round trip on a 400.
+* *Acceptance Criteria*: the reason field is visibly required; an empty reason is refused before the call with a sentence that says why; the server refusal
+  remains the authority; no schema, no package.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `PiqValuationPanel` — the field label carries a `required` marker (`.piq-required`, the caution token) and a placeholder (*"One sentence a
+  reviewer can audit"*); `SaveAsync` refuses an empty reason with *"Every version records why it exists: say why this set exists before saving."* before
+  any call is made. The server's refusal was verified as the cause (`400`, `errors.reason`); `ReadProblem` already surfaces its `detail`. Release
+  **0/0**; unit **1119**; integration **271**; render **admin 24/184**, **analyst 22/133**; smoke **14**; image **`piq/webapi:3.4.25`**; no migration
+  (18 / 56).
