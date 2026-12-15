@@ -6327,9 +6327,9 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0303` | `WI-0103` | Record the correlation a matrix needs, on the platform's side of the wire | B | A correlation read that must be reproducible | **DONE** — `WAVE-5.2`, 2026-12-14 (delivered by `WAVE-2.4`, `WI-0132`/`DEC-107`; pinned here) |
 | `WI-0304` | `WI-0084` | Decide the dispersion floor when the anchor is zero | B | A dispersion read over a zero anchor | **DONE** — `WAVE-5.2`, 2026-12-14 |
 | `WI-0305` | `WI-0092` | Run the turn loop as a hosted service | C | Any turn to actually run (`POST /api/agents/execute` is `501`) | OPEN — Stage 6 (`EPIC-504`) |
-| `WI-0306` | `WI-0095` | Give the agent drawer a recorded explanation to read | C | The first agent answer a reader sees | OPEN — Stage 6 |
-| `WI-0307` | `WI-0091` | Bound how many agent turns a role may run per interval | C | The first hosted pump | OPEN — Stage 6 |
-| `WI-0308` | `WI-0094` | Reconcile agent capabilities with the read-only tool surface | C | The first agent that writes | OPEN — Stage 6 |
+| `WI-0306` | `WI-0095` | Give the agent drawer a recorded explanation to read | C | The first agent answer a reader sees | **DONE** — `WAVE-6.1`, 2026-12-14 |
+| `WI-0307` | `WI-0091` | Bound how many agent turns a role may run per interval | C | The first hosted pump | **DONE** — `WAVE-6.1`, 2026-12-14 |
+| `WI-0308` | `WI-0094` | Reconcile agent capabilities with the read-only tool surface | C | The first agent that writes | **DONE** — `WAVE-6.1`, 2026-12-14 |
 | `WI-0309` | `WI-0113` | A catalog read for the browser client | D | The catalogue viewer being used in anger | OPEN — unassigned |
 | `WI-0310` | `WI-0115` | Serve the memory record's narrative | D | A memory read that must show its lesson | OPEN — unassigned |
 | `WI-0311` | `WI-0101` | Trim the canonical domain assembly from the client bundle | D | A bundle-size budget | OPEN — unassigned |
@@ -6344,7 +6344,7 @@ that were left stale when their waves closed. **The record changes; no code, no 
 | `WI-0320` | `WI-0093` | Stable paging for the metadata read | E | A page boundary in use | OPEN — unassigned |
 | `WI-0321` | `WI-0110` | Record the event-to-expectation link, or record that there is none | E | An event that must move an expectation | OPEN — unassigned |
 | `WI-0322` | `WI-0149` | The `ML.NET` package decision | E | A model surface the platform's arithmetic cannot cover | OPEN — unassigned |
-| `WI-0323` | `WI-0150` | A durable applied-weights record | E | Applying a calibration proposal without a code change | OPEN — unassigned |
+| `WI-0323` | `WI-0150` | A durable applied-weights record | E | Applying a calibration proposal without a code change | **DONE** — `WAVE-6.3`, 2026-12-15 |
 | `WI-0324` | `WI-0137` | A recorded portfolio and position model | F | Any portfolio-level claim (today the reads are cohort reads, `DEC-106`) | OPEN — unassigned |
 | `WI-0325` | `WI-0139` | A risk workbench surface over the cohort reads | F | A user who must see the risk reads in one place | OPEN — unassigned |
 | — | `WI-0096` | The render gate | D | — | **DELIVERED** — `WAVE-3.11`, `DEC-131`; today `tools/Invoke-ClientRenderCheck.ps1` |
