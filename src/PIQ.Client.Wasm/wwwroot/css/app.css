@@ -277,6 +277,13 @@ code {
     line-height: 1;
 }
 
+.piq-icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+    color: inherit;
+}
+
 .piq-icon-button:hover {
     border-color: var(--piq-accent);
 }

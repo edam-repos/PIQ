@@ -5361,3 +5361,22 @@ engine contract change. *Decision*: `DEC-194`.
 * **The assertion covers `.piq-table`.** A future table that does not use the class is outside the measurement, which is why the styling standard names
   the class as the rule's carrier.
 * **The gallery keeps its labels on purpose.** It exists to show the components, so a caption there is the content.
+
+## WAVE-6.6 · Work Item `WI-0333` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.6`. *Tier*: **`Standard`** — one cell, one header, one icon style, one assertion; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A row action is a look, not a sentence | the cell is a `.piq-icon-button` holding a hand-written eye `svg.piq-icon`; the visible text is empty |
+| It stays accessible | `title` and `aria-label` read *Read the live scorecard for {symbol}*; the SVG is `aria-hidden` |
+| The header drops the word *Live* | the column says **Scorecard**; *live* survives where it carries meaning — the accessible name and the section heading that explains the read |
+| The gate proves it | the screening route asserts an icon-only cell whose `aria-label` starts *Read the live scorecard*: **admin 24/181**, **analyst 22/130**, both exit 0 |
+| The action is unchanged | `InspectAsync(row)` still reads the scorecard for that row only; the page's one-read discipline is untouched |
+| Gates | Release **0/0**; unit **1119**; integration **266**; smoke **14**; image **`piq/webapi:3.4.20`** (id `sha256:9a8dc372…`, **159 253 418 B**); no migration (18 / 56) |
+
+### Limits
+
+* **The icon is a familiar shape, not a label.** A reader who has never seen an eye must hover or use a screen reader; that is the trade the user asked
+  for, and the `title` covers it.
+* **The gate matches the action's `data-action`.** A future control that reuses the eye without that attribute is outside the assertion.

@@ -217,6 +217,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.3` | The Applied Weight Contract | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.4` | The Records Catch Up | `EPIC-504` | 2 | `DONE` |
 | **Stage 6** | `WAVE-6.5` | The Cell Says the Value, Not the Column | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.6` | The Scorecard Is a Look, Not a Sentence | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6823,3 +6824,30 @@ left open. **No code, no schema, no image**: this wave changes what a reader can
   styling standard gains **§10a** with the rule and its exceptions, and the render gate gains the assertion — **admin 24 routes / 180 assertions**,
   **analyst 22 / 129**, both exit 0. Release **0/0**; unit **1119**; integration **266** (unchanged); smoke **14**; image **`piq/webapi:3.4.19`**;
   no migration (18 / 56).
+
+### WAVE-6.6: The Scorecard Is a Look, Not a Sentence (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.6`. Entry item `WI-0333`.
+*Focus*: the screening table's last column rendered a text button reading **Read live scorecard** in every row. A row action is a look, not a sentence:
+it becomes an eye icon with an accessible name, and the column header drops the word *Live*.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0333` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0333` | `P3` | The scorecard column is an icon with an accessible name | `DONE` |
+
+### `WI-0333` — The scorecard column is an icon with an accessible name
+
+* *Description*: the screening grid's last column held a `piq-button` whose text was **Read live scorecard** — a sentence repeated in every row, widening
+  the table for a single action. This item replaces it with an **eye icon** (hand-written SVG over the tokens, `DEC-063`) in the one icon-button style,
+  keeps the accessible name (*Read the live scorecard for AAPL*), and renames the header to **Scorecard** because *Live* distinguished the read from the
+  recorded assessment in prose, not in a column three words wide.
+* *Acceptance Criteria*: the cell is an icon-only button with an `aria-label` and a `title` naming the action and the row; the visible cell carries no text;
+  the column header says **Scorecard**; the action still reads the scorecard for that row and no other; the render gate asserts the icon-only cell; no
+  schema, no package.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `WorkbenchScreening.razor` — the header is **Scorecard**; the cell is a `.piq-icon-button` with a hand-written eye `svg.piq-icon`, a
+  `title`/`aria-label` of *Read the live scorecard for {symbol}*, and `data-action="read-live-scorecard"` for the gate. `.piq-icon` joins the token layer
+  (18px, `currentColor`). The render gate gains the assertion — **admin 24 routes / 181 assertions**, **analyst 22 / 130**, both exit 0 — proving the cell
+  is an icon with an accessible name and no text. Release **0/0**; unit **1119**; integration **266**; smoke **14**; image **`piq/webapi:3.4.20`**; no
+  migration (18 / 56).

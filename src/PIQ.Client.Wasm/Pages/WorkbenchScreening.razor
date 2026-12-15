@@ -129,7 +129,7 @@ else
                             <th scope="col">Risks</th>
                             <th scope="col">Catalysts</th>
                             <th scope="col">Last assessed</th>
-                            <th scope="col">Live scorecard</th>
+                            <th scope="col">Scorecard</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -164,8 +164,16 @@ else
                                     }
                                 </td>
                                 <td>
-                                    <button type="button" class="piq-button" @onclick="() => InspectAsync(row)">
-                                        Read live scorecard
+                                    <button type="button"
+                                            class="piq-icon-button"
+                                            title="@($"Read the live scorecard for {row.Symbol}")"
+                                            aria-label="@($"Read the live scorecard for {row.Symbol}")"
+                                            data-action="read-live-scorecard"
+                                            @onclick="() => InspectAsync(row)">
+                                        <svg class="piq-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                                            <path d="M12 5c-5 0-9 4.5-9 7s4 7 9 7 9-4.5 9-7-4-7-9-7z" fill="none" stroke="currentColor" stroke-width="1.6" />
+                                            <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6" />
+                                        </svg>
                                     </button>
                                 </td>
                             </tr>
