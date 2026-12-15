@@ -258,8 +258,8 @@ else
                                 {
                                     <tr>
                                         <td class="piq-cell-wrap">@assumption.Statement</td>
-                                        <td><PiqStatusTag Label="Status" Value="@assumption.ValidationStatus" /></td>
-                                        <td><PiqScoreBadge Label="Confidence" Score="assumption.ConfidenceScore" /></td>
+                                        <td><PiqStatusTag Value="@assumption.ValidationStatus" /></td>
+                                        <td><PiqScoreBadge Score="assumption.ConfidenceScore" /></td>
                                         <td>
                                             @if (assumption.LastEvaluatedDate is { } evaluated)
                                             {

@@ -149,7 +149,7 @@ else
                         {
                             <tr>
                                 <td class="piq-cell-wrap"><strong>@risk.Name</strong></td>
-                                <td><PiqStatusTag Label="Severity" Value="@risk.Severity" /></td>
+                                <td><PiqStatusTag Value="@risk.Severity" /></td>
                                 <td>@Percent(risk.ProbabilityPercent)</td>
                                 <td class="piq-cell-wrap">@risk.Description</td>
                                 <td class="piq-cell-wrap">@risk.Mitigation</td>
@@ -220,7 +220,7 @@ else
                         {
                             <tr>
                                 <td>@contract.ExpirationDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
-                                <td><PiqStatusTag Label="Type" Value="@contract.OptionType" /></td>
+                                <td><PiqStatusTag Value="@contract.OptionType" /></td>
                                 <td>@contract.Strike.ToString("0.##", CultureInfo.InvariantCulture)</td>
                                 <td>@contract.ImpliedVolatility.ToString("0.####", CultureInfo.InvariantCulture)</td>
                                 <td>@contract.Delta.ToString("0.####", CultureInfo.InvariantCulture)</td>

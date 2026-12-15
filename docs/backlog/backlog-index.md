@@ -216,6 +216,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.2` | The Turn History Outlives the Process | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.3` | The Applied Weight Contract | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.4` | The Records Catch Up | `EPIC-504` | 2 | `DONE` |
+| **Stage 6** | `WAVE-6.5` | The Cell Says the Value, Not the Column | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -6794,3 +6795,31 @@ left open. **No code, no schema, no image**: this wave changes what a reader can
   security/licensing/versioning review with nothing to review it for), with the three reopening criteria stated (a measured surface where the
   arithmetic fails; a change to the non-goal; a package review attached to a surface). `WI-0149` in the register closes as **declined**. No package,
   no code, no schema.
+
+### WAVE-6.5: The Cell Says the Value, Not the Column (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.5`. Entry item `WI-0332`.
+*Focus*: several tables rendered each cell as `<column name> <value>` — `Predictability 62` under a header that already said **Predictability** —
+  costing the row a word of width for no information. This wave removes the repetition from every table cell, keeps the label where it is genuinely
+  the caption (a chip row, a scorecard tile, a gallery), and proves the rule in the render gate.
+*Wave Status*: `DONE` (2026-12-15) — `WI-0332` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0332` | `P3` | A table cell carries the value, never its own column name | `DONE` |
+
+### `WI-0332` — A table cell carries the value, never its own column name
+
+* *Description*: `PiqScoreBadge` and `PiqStatusTag` always rendered a label beside their value, so every table that reused them under a named column
+  repeated the column name in the cell. This item makes the label **optional**, removes it from every table cell, states the rule in the styling
+  standard, and adds a render assertion that no `.piq-badge-label` or `.piq-status-label` appears inside a `.piq-table` cell.
+* *Acceptance Criteria*: no table cell repeats its column header; a standalone chip row, scorecard tile or the component gallery keeps its label; an
+  `aria-label` stays descriptive; the components render the value alone when no label is given, with a tooltip that still says what it measures; the
+  rule is measured in the render gate; no schema, no package.
+* *Status*: `DONE` (2026-12-15)
+* *Evidence*: `PiqScoreBadge`/`PiqStatusTag` take an optional `Label` and render only the value (and a tooltip) when it is absent; **12** table cells
+  across `Dashboard` (2), `Opportunities` (4), `WorkbenchMemory` (1), `WorkbenchRisk` (2) and `WorkbenchScreening` (4) lost their repeated label;
+  header chip rows (`piq-detail-tags`, `piq-detail-facts`), the scorecard tile groups and the gallery keep theirs because no header names them. The
+  styling standard gains **§10a** with the rule and its exceptions, and the render gate gains the assertion — **admin 24 routes / 180 assertions**,
+  **analyst 22 / 129**, both exit 0. Release **0/0**; unit **1119**; integration **266** (unchanged); smoke **14**; image **`piq/webapi:3.4.19`**;
+  no migration (18 / 56).

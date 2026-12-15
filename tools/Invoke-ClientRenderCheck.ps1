@@ -563,6 +563,7 @@ $routes = @(
             @{ type = 'count'; selector = '[data-action=ticker-groups]'; atLeast = 1; description = 'the group editor is one icon, not a panel (WI-0273)' }
             @{ type = 'count'; selector = '[data-action=group-filter]'; atLeast = 1; description = 'a group can scope the list (WI-0272)' }
             @{ type = 'count'; selector = 'tbody tr'; atLeast = 1; description = 'the list renders recorded rows' }
+            @{ type = 'count'; selector = '.piq-table td .piq-badge-label, .piq-table td .piq-status-label'; atLeast = 0; atMost = 0; description = 'no table cell repeats its own column name (WAVE-6.5, WI-0332)' }
             @{ type = 'text'; selector = 'tbody'; contains = $symbol; description = "the list holds $symbol" }
             @{ type = 'count'; selector = '.piq-add-opportunity'; atLeast = 1; description = 'the onboarding form is on the page (DEC-144)' }
             @{ type = 'text'; selector = '.piq-add-opportunity h2'; contains = 'Track a new opportunity'; description = 'the form names what it does' }

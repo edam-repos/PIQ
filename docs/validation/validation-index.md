@@ -5340,3 +5340,24 @@ engine contract change. *Decision*: `DEC-194`.
 * **Status is as of this wave.** A capability named `PROPOSED` here may be delivered later; the backlog remains the authority, and the document
   points at it rather than holding a second, drifting plan.
 * **`DECLINED` is not a deletion.** The `ML.NET` row stays in the register with its verdict and the decision that closed it.
+
+## WAVE-6.5 · Work Item `WI-0332` (validated 2026-12-15)
+
+*Session*: `Stage-6-Wave-6.5`. *Tier*: **`Standard`** — two presentation components and twelve call sites; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A cell no longer repeats its header | **12** cells lost the label: `Dashboard` assumptions grid (2), `Opportunities` list (4, including the lifecycle and tracking cells), `WorkbenchMemory` search hits (1), `WorkbenchRisk` risks and chain (2), `WorkbenchScreening` (4) |
+| The label is still there where it is the caption | header chips (`piq-detail-tags`, `piq-detail-facts`), scorecard tile groups (`Dashboard`, `WorkbenchScreening`, `WorkbenchThesis`), the gallery, and every `aria-label` — an accessible name is not visible text |
+| The components decide, not each screen | `PiqScoreBadge`/`PiqStatusTag` take an optional `Label`; without one they render the value alone and keep a tooltip that names what is measured |
+| The rule is measured, not asserted in prose | the render gate asserts that **no** `.piq-badge-label`/`.piq-status-label` sits inside a `.piq-table` cell: **admin 24/180**, **analyst 22/129**, both exit 0 |
+| The rule is recorded | `PIQ-08-UI-Styling-Standard.md` §10a (header names the column, cell carries the value; the exceptions listed) |
+| Gates | Release **0/0**; unit **1119**; integration **266** (unchanged); render **admin 24/180**, **analyst 22/129**; smoke **14**; image **`piq/webapi:3.4.19`** (id `sha256:1fcae49b…`, **159 252 939 B**); no migration (18 / 56) |
+
+### Limits
+
+* **The tooltip still names the measure.** A badge with no visible label keeps `title="Predictability: High"` for a pointer and a screen reader; the
+  visible cell is the value alone.
+* **The assertion covers `.piq-table`.** A future table that does not use the class is outside the measurement, which is why the styling standard names
+  the class as the rule's carrier.
+* **The gallery keeps its labels on purpose.** It exists to show the components, so a caption there is the content.

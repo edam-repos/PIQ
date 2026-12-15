@@ -168,14 +168,14 @@ else
                         </td>
                         <td>@item.CompanyName</td>
                         <td>@item.Sector</td>
-                        <td><PiqScoreBadge Label="Thesis health" Score="item.Thesis.ThesisHealthScore" /></td>
-                        <td><PiqScoreBadge Label="Confidence" Score="item.Thesis.ConfidenceScore" /></td>
+                        <td><PiqScoreBadge Score="item.Thesis.ThesisHealthScore" /></td>
+                        <td><PiqScoreBadge Score="item.Thesis.ConfidenceScore" /></td>
                         <td>
-                            <PiqStatusTag Label="Lifecycle" Value="@item.Thesis.LifecycleState.ToString()" />
+                            <PiqStatusTag Value="@item.Thesis.LifecycleState.ToString()" />
                         </td>
                         <td>
                             <span class="piq-archive-state">
-                                <PiqStatusTag Label="Archive" Value="@(item.IsArchived ? "Archived" : "Tracked")" />
+                                <PiqStatusTag Value="@(item.IsArchived ? "Archived" : "Tracked")" />
                             </span>
                         </td>
                         <td>

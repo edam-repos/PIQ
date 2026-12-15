@@ -1,26 +1,33 @@
-﻿@using System.Globalization
+@using System.Globalization
 @using PIQ.Client.Shared
 
 <span class="piq-badge @PiqScoreScale.CssClass(Tone)" title="@Tooltip">
-    <span class="piq-badge-label">@Label</span>
+    @if (HasLabel)
+    {
+        <span class="piq-badge-label">@Label</span>
+    }
     <span class="piq-badge-value">@Value</span>
 </span>
 
 @code {
     private PiqScoreTone Tone => PiqScoreScale.ToneFor(Score);
 
+    private bool HasLabel => !string.IsNullOrWhiteSpace(Label);
+
     private string Value => Score is null
         ? "—"
         : Score.Value.ToString("0.#", CultureInfo.InvariantCulture);
 
     private string Tooltip => Score is null
-        ? $"{Label}: no score recorded"
-        : $"{Label}: {PiqScoreScale.Label(Tone)}";
+        ? (HasLabel ? $"{Label}: no score recorded" : "No score recorded")
+        : (HasLabel ? $"{Label}: {PiqScoreScale.Label(Tone)}" : PiqScoreScale.Label(Tone));
 
-    /// <summary>What the score measures, for example "Thesis health".</summary>
+    /// <summary>
+    /// What the score measures, for example "Thesis health". Omitted when the surrounding column or section already names it: a table cell
+    /// shows the value alone rather than repeating its own header.
+    /// </summary>
     [Parameter]
-    [EditorRequired]
-    public string Label { get; set; } = string.Empty;
+    public string? Label { get; set; }
 
     /// <summary>The score exactly as the platform recorded it, or <c>null</c> when none was recorded.</summary>
     [Parameter]

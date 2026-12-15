@@ -1,15 +1,20 @@
-﻿@using PIQ.Client.Shared
+@using PIQ.Client.Shared
 
 <span class="piq-status @(Tone is null ? null : PiqScoreScale.CssClass(Tone.Value))">
-    <span class="piq-status-label">@Label</span>
+    @if (!string.IsNullOrWhiteSpace(Label))
+    {
+        <span class="piq-status-label">@Label</span>
+    }
     <span class="piq-status-value">@Value</span>
 </span>
 
 @code {
-    /// <summary>What the value classifies, for example "Lifecycle".</summary>
+    /// <summary>
+    /// What the value classifies, for example "Lifecycle". Omitted when the surrounding column or section already names it: a table cell
+    /// shows the value alone rather than repeating its own header.
+    /// </summary>
     [Parameter]
-    [EditorRequired]
-    public string Label { get; set; } = string.Empty;
+    public string? Label { get; set; }
 
     /// <summary>The recorded value, or <c>null</c> when the platform recorded none.</summary>
     [Parameter]

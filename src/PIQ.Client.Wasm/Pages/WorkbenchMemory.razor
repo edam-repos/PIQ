@@ -139,7 +139,7 @@ else
                         @foreach (var hit in hits)
                         {
                             <tr class="@(IsSelected(hit) ? "is-selected" : null)">
-                                <td><PiqStatusTag Label="Source" Value="@hit.SourceLabel" /></td>
+                                <td><PiqStatusTag Value="@hit.SourceLabel" /></td>
                                 <td class="piq-cell-wrap">
                                     @(string.IsNullOrWhiteSpace(hit.Title) ? "Untitled record" : hit.Title)
                                 </td>

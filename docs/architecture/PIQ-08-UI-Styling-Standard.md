@@ -174,6 +174,16 @@ A style claim is a measurement (`DEC-131`). Assert computed style, not appearanc
 * A gate that mutates shared state owns **exactly one fixture** and leaves it clean — a store with no delete route makes that
   mandatory (`WAVE-4.18`'s `Render fixture` group).
 
+## 10a. Tables: the header names the column, the cell carries the value (`WAVE-6.5`, `WI-0332`)
+
+A table cell must never repeat the name of its own column. If the `<th>` says **Predictability**, the cell says **62**, not **Predictability 62** —
+and the same for a badge, a tag or a chip inside a cell: pass the value alone (`<PiqScoreBadge Score="…" />`, `<PiqStatusTag Value="…" />`) and omit
+`Label`. The label is the caption of a standalone tile or a header chip; inside a table it is a second copy of the header and it costs the row the
+width of a word.
+
+Where the label is right: a `piq-detail-tags`/`piq-detail-facts` chip row with no column headers (`Lifecycle Validated`), a scorecard tile group, the
+component gallery, and an `aria-label` — an accessible name is not visible text and must stay descriptive.
+
 ## 11. Anti-patterns (each one has cost us a session)
 
 | Do not | Because |
