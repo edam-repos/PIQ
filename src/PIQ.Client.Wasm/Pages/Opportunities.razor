@@ -211,7 +211,8 @@ else
                             <a href="@($"dashboard/{item.OpportunityId}")">Six zones</a>
                         </td>
                         <td>
-                            <a href="@($"workbench/thesis/{item.OpportunityId}")">Thesis workbench</a>
+                            @* WAVE-6.18 (WI-0345): the column already says Workbench; the cell names only the workbench. *@
+                            <a href="@($"workbench/thesis/{item.OpportunityId}")">Thesis</a>
                         </td>
                     </tr>
                 }

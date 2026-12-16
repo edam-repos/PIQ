@@ -229,6 +229,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.15` | The Fixtures Are Not Work | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.16` | The Context Is a Look, Not a Line | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.17` | The Button Sits With Its Control | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.18` | The Cell Says the Workbench, Not the Column | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -7166,3 +7167,25 @@ cluster now aligns its children to the bottom, and the button takes the control'
   gate adds two assertions — the **Run** button bottom-aligned with the scope select and the same height, and the **Add opportunity** button with the
   ticker input: **admin 24/188**, **analyst 22/137**, both exit 0. Release **0/0**; unit **1120**; integration **273**; smoke **14**; image
   **`piq/webapi:3.4.31`**; no migration (19 / 56).
+
+### WAVE-6.18: The Cell Says the Workbench, Not the Column (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.18`. Entry item `WI-0345`.
+*Focus*: the opportunities list's **Workbench** column printed **Thesis workbench** in every cell — the column's own name again. The cell now says **Thesis**.
+*Wave Status*: `DONE` (2026-12-16) — `WI-0345` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0345` | `P3` | The Workbench column's cell says Thesis, not the column name again | `DONE` |
+
+### `WI-0345` — The Workbench column's cell says Thesis, not the column name again
+
+* *Description*: under the heading **Workbench** the cell rendered the link text **Thesis workbench**, repeating the column's name. This item shortens the
+  cell to **Thesis** — the same rule as `WI-0332` (the header names the thing, the cell carries the value) — and pins it in the render gate.
+* *Acceptance Criteria*: the Workbench column's cells read **Thesis**; the link still opens that ticker's thesis workbench; the render gate asserts it;
+  no schema, no package.
+* *Status*: `DONE` (2026-12-16)
+* *Evidence*: `Opportunities.razor` — the table cell's link text is `Thesis`; the separate *Thesis workbench* buttons elsewhere (dashboard, thesis map,
+  risk workbench) are unchanged because they are standalone controls, not a column's cell. The render gate asserts every `.piq-table` link to
+  `workbench/thesis` reads exactly **Thesis** — **admin 24/189**, **analyst 22/138**, both exit 0. Release **0/0**; unit **1120**; integration **273**;
+  smoke **14**; image **`piq/webapi:3.4.32`**; no migration (19 / 56).

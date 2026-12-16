@@ -5586,3 +5586,17 @@ engine contract change. *Decision*: `DEC-194`.
 
 * **`:has()` needs a modern browser.** The render browser supports it; an older engine would fall back to the centred alignment (misaligned, never broken).
 * **The assertion measures one cluster per page.** The CSS rule is shared; a page that invents a new container outside these classes would need its own rule and assertion.
+
+## WAVE-6.18 · Work Item `WI-0345` (validated 2026-12-16)
+
+*Session*: `Stage-6-Wave-6.18`. *Tier*: **`Standard`** — one cell and one assertion; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The cell no longer repeats its column | the **Workbench** column's link reads **Thesis**; the gate asserts every `.piq-table` link to `workbench/thesis` says exactly *Thesis* |
+| It is only the table cell that changed | the standalone *Thesis workbench* buttons (dashboard header, thesis map, risk workbench) still name the destination, because no column header does |
+| Gates | Release **0/0**; unit **1120**; integration **273**; render **admin 24/189**, **analyst 22/138**; smoke **14**; image **`piq/webapi:3.4.32`** (id `sha256:6d2a9d18…`, **159 286 509 B**); no migration (19 / 56) |
+
+### Limits
+
+* **The gate looks at `.piq-table` links.** A future table naming the workbench differently in a non-table link is outside it.
