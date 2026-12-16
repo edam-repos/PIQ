@@ -79,6 +79,12 @@ public sealed class ValuationAssumptionSetConfiguration : IEntityTypeConfigurati
         builder.Property(set => set.Intangibles)
             .HasPrecision(PersistenceConventions.MoneyPrecision, PersistenceConventions.MoneyScale);
 
+        // WAVE-6.14 (WI-0341, DEC-198): a provisional default is marked, never mistaken for an analyst's set. Existing sets were
+        // analyst-authored, so the column defaults to false.
+        builder.Property(set => set.IsPlatformDefault)
+            .HasDefaultValue(false)
+            .IsRequired();
+
         builder.HasIndex(set => new { set.OpportunityId, set.Version })
             .IsUnique()
             .HasDatabaseName("IX_ValuationAssumptionSets_Opportunity_Version");

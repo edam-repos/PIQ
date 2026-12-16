@@ -19,7 +19,8 @@ public sealed class AgentChannelRouterTests
     {
         var router = new AgentChannelRouter(8);
 
-        Assert.Equal(8, Enum.GetValues<PiqAgentRole>().Length);
+        // WAVE-6.1 added the platform sender as a role value; the router still opens a queue pair for every value.
+        Assert.Equal(9, Enum.GetValues<PiqAgentRole>().Length);
 
         foreach (var role in Enum.GetValues<PiqAgentRole>())
         {

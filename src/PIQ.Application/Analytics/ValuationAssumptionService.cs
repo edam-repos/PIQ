@@ -55,6 +55,7 @@ public sealed record ValuationAssumptionPeerModel(
 /// <param name="DividendDiscountWeight">Weight of the dividend-discount method.</param>
 /// <param name="Scenarios">The three scenarios.</param>
 /// <param name="Peers">The authored peer references.</param>
+/// <param name="IsPlatformDefault">Whether the set is a provisional default the pass recorded (<c>DEC-198</c>).</param>
 public sealed record ValuationAssumptionSetModel(
     Guid OpportunityId,
     int Version,
@@ -71,7 +72,8 @@ public sealed record ValuationAssumptionSetModel(
     decimal DiscountedCashFlowWeight,
     decimal DividendDiscountWeight,
     IReadOnlyList<ValuationAssumptionScenarioModel> Scenarios,
-    IReadOnlyList<ValuationAssumptionPeerModel> Peers);
+    IReadOnlyList<ValuationAssumptionPeerModel> Peers,
+    bool IsPlatformDefault);
 
 /// <summary>One version as the history serves it (<c>WAVE-4.3</c>, <c>WI-0244</c>).</summary>
 /// <param name="Version">Version ordinal.</param>
@@ -82,6 +84,7 @@ public sealed record ValuationAssumptionSetModel(
 /// <param name="SupersededBy">Principal that replaced it, or <c>null</c> while it is current.</param>
 /// <param name="Fingerprint">Digest of its content.</param>
 /// <param name="IsCurrent">Whether this is the current version.</param>
+/// <param name="IsPlatformDefault">Whether this version is a provisional default the pass recorded.</param>
 public sealed record ValuationAssumptionVersionModel(
     int Version,
     string Author,
@@ -90,7 +93,8 @@ public sealed record ValuationAssumptionVersionModel(
     DateTimeOffset? SupersededAt,
     string? SupersededBy,
     string Fingerprint,
-    bool IsCurrent);
+    bool IsCurrent,
+    bool IsPlatformDefault);
 
 /// <summary>
 /// The assumption read of one opportunity (<c>WAVE-4.3</c>, <c>WI-0244</c>): the current set, every version's audit line,
@@ -154,17 +158,24 @@ public interface IValuationAssumptionService
     /// <param name="author">Principal authoring the version.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The new version, or the refusals it was answered with.</returns>
+    /// <param name="isPlatformDefault">
+    /// Whether the version is a provisional default the valuation pass recorded (<c>DEC-198</c>); an analyst's version is
+    /// <c>false</c>.
+    /// </param>
     Task<ValuationAssumptionResult> AuthorAsync(
         Guid opportunityId,
         ValuationAssumptionDraft? draft,
         string author,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool isPlatformDefault = false);
 }
 
 /// <summary>
-/// Records the analyst's own numbers and never invents one (<c>WAVE-4.3</c>). There is no route that computes a value here,
-/// no default that fills a blank, and no path that edits a recorded version: a replacement writes the next version and
-/// supersedes the current one, so every number a later assessment reports can be traced to the set it came from.
+/// Records the analyst's own numbers and never invents one (<c>WAVE-4.3</c>). There is no route that computes a value here and no
+/// path that edits a recorded version: a replacement writes the next version and supersedes the current one, so every number a
+/// later assessment reports can be traced to the set it came from. Since <c>DEC-198</c> the valuation pass may record one
+/// exception — a <b>provisional default</b> made of the form's starting values, marked <c>IsPlatformDefault</c> and superseded like
+/// any other version once an analyst states their own set.
 /// </summary>
 public sealed class ValuationAssumptionService : IValuationAssumptionService
 {
@@ -172,13 +183,15 @@ public sealed class ValuationAssumptionService : IValuationAssumptionService
     public const string ReadNote =
         "These parameters are the analyst's, not the platform's: every rate, multiple, probability, margin and weight here " +
         "was stated by the author named with the version, and a replacement supersedes a version rather than editing it. " +
-        "The platform states none of these numbers itself, and a valuation computed from a set names the version it used.";
+        "The one exception is a version marked IsPlatformDefault: the valuation pass recorded the form's starting values because " +
+        "no analyst set existed, and the analyst's own set supersedes it like any other version. A valuation computed from a set " +
+        "names the version it used.";
 
     /// <summary>What the read says when no set is recorded.</summary>
     public const string AbsenceNote =
-        "No assumption set is recorded for this opportunity. The platform does not state a growth rate, a discount rate, a " +
-        "terminal growth rate, a peer multiple, a probability or a margin of its own, so the methods that read them stay " +
-        "absent until an account holding Thesis.Modify authors a set.";
+        "No assumption set is recorded for this opportunity. The valuation pass may record a provisional default from the form's " +
+        "starting values and marks it as such; the platform otherwise states no growth rate, a discount rate, a terminal growth " +
+        "rate, a peer multiple, a probability or a margin of its own. The methods that read them stay absent until a set exists.";
 
     private readonly SqlServerDbContext _db;
     private readonly TimeProvider _timeProvider;
@@ -220,7 +233,8 @@ public sealed class ValuationAssumptionService : IValuationAssumptionService
                 set.SupersededAt,
                 set.SupersededBy,
                 set.Fingerprint,
-                set.SupersededAt == null))
+                set.SupersededAt == null,
+                set.IsPlatformDefault))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -270,7 +284,8 @@ public sealed class ValuationAssumptionService : IValuationAssumptionService
         Guid opportunityId,
         ValuationAssumptionDraft? draft,
         string author,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool isPlatformDefault = false)
     {
         if (await SymbolAsync(opportunityId, cancellationToken).ConfigureAwait(false) is null)
         {
@@ -318,6 +333,7 @@ public sealed class ValuationAssumptionService : IValuationAssumptionService
             Author = author,
             AuthoredAt = now,
             Reason = draft!.Reason!.Trim(),
+            IsPlatformDefault = isPlatformDefault,
             HorizonYears = values.HorizonYears,
             TerminalGrowthRate = values.TerminalGrowthRate,
             MarginOfSafety = values.MarginOfSafety,
@@ -437,5 +453,6 @@ public sealed class ValuationAssumptionService : IValuationAssumptionService
                     peer.Source,
                     peer.AsOf,
                     peer.Caveat))
-                .ToArray());
+                .ToArray(),
+            set.IsPlatformDefault);
 }

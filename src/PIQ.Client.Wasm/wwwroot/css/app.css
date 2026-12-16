@@ -1448,6 +1448,18 @@ code {
     outline: 1px solid var(--piq-accent);
 }
 
+.piq-default-mark {
+    background: var(--piq-caution);
+    border-radius: 999px;
+    color: var(--piq-on-caution);
+    font-size: 0.65rem;
+    font-weight: 600;
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.35rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
 .piq-review-mark {
     background: var(--piq-caution);
     border-radius: 999px;

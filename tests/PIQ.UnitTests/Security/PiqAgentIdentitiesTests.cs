@@ -9,7 +9,7 @@ public sealed class PiqAgentIdentitiesTests
     {
         Assert.Equal(8, PiqAgentIdentities.Defaults.Count);
         Assert.Equal(
-            Enum.GetValues<PiqAgentRole>().Order().ToArray(),
+            Enum.GetValues<PiqAgentRole>().Where(role => role != PiqAgentRole.Platform).Order().ToArray(),
             PiqAgentIdentities.Defaults.Select(profile => profile.Role).Order().ToArray());
     }
 

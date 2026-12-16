@@ -18,7 +18,7 @@ public sealed class AgentRoleContractTests
 
         Assert.Equal(8, catalog.Contracts.Count);
         Assert.Equal(
-            Enum.GetValues<PiqAgentRole>().OrderBy(role => role).ToArray(),
+            Enum.GetValues<PiqAgentRole>().Where(role => role != PiqAgentRole.Platform).OrderBy(role => role).ToArray(),
             catalog.Contracts.Select(contract => contract.Role).ToArray());
 
         foreach (var contract in catalog.Contracts)

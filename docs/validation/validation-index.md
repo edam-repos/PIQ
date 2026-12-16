@@ -5512,3 +5512,24 @@ engine contract change. *Decision*: `DEC-194`.
 * **The line is still one sentence per row.** It is context by design (`D11`, "context, not a signal"); a reader who wants it out of the table would
   need the row moved into a disclosure, which is a presentation decision rather than a defect.
 * **The magnitude bound is 100%.** A legitimate distance beyond that would fail the gate rather than pass silently — deliberate for a context line.
+
+## WAVE-6.14 · Work Item `WI-0341` (validated 2026-12-16)
+
+*Session*: `Stage-6-Wave-6.14`. *Tier*: **`Significant`** — a schema change (**migration 19**), a behaviour change in the pass and new markings.
+*Decision*: `DEC-198`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A ticker without a set is filled by the run | the plan now reports `withSet` / `needDefault`; the run records a provisional default before assessing. A ticker with any set is never overwritten |
+| The default is the form's starting values | `ValuationPassService.PlatformDefaults()` — horizon 5, terminal 2.5%, margin 20%, DCF 0.4 / peers 0.4 / dividend 0.2, Bear/Base/Bull from the form's seeded draft, no peers; a unit fact proves the draft is a valid `ValuationAssumptionRules` submission |
+| It is marked as a default | `IsPlatformDefault` column (**migration 19**, 56 tables / 19 migrations on both stores); reason says *"Platform provisional default … not a recommendation. Review and supersede."*; version model and client contracts carry the flag |
+| The board and the panel say so | the board row shows a **default** mark and `isPlatformDefault`; the panel shows the provisional-default sentence |
+| The mark follows the numbers | the board reads the set named on the assessment, so a superseded default stays marked until a new assessment runs under the analyst's set |
+| The facts | **1 unit fact** (the defaults are a valid draft with the right reason); **1 integration fact**: a fresh ticker scoped to a group is planned as platform-default, run → provisional default recorded (version 1) and assessed or refused on the record; the assumption read says `IsPlatformDefault`; the board marks the row; an analyst set is 201 and supersedes (version 2, not default); after the next run the board mark is gone. Stale role tests (Platform enum) and the absence-note assertion were reconciled |
+| Gates | Release **0/0**; unit **1119 → 1120**; integration **271 → 272**; render **admin 24/186**, **analyst 22/135**; smoke **14**; image **`piq/webapi:3.4.28`** (id `sha256:53df2b11…`, **159 285 901 B**); migration **19** (56 tables) on both stores |
+
+### Limits
+
+* **The default is the form's starting point, not a valuation view.** The reader must review and supersede it; the mark stays until the assessment runs under their set.
+* **A hidden fixture ticker** (`SMOKE-ZZ`, hidden by WI-0265) is included in the all-tracked scope and gets a default; its assessment is then refused by the valuation method read (the record is hidden). Recorded rather than hidden.
+* **No per-role default sets.** The same starting values apply to every ticker; an analyst's set is the way to differ.

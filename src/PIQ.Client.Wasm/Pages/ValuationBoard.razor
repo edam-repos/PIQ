@@ -110,6 +110,13 @@ else if (board is { } recorded)
                                        title="@row.CompanyName"
                                        aria-label="@($"{row.Symbol} — {row.CompanyName}")"
                                        data-role="board-ticker">@row.Symbol</a>
+                                    @if (row.IsPlatformDefault)
+                                    {
+                                        @* WAVE-6.14 (WI-0341, DEC-198): the values rest on a provisional default; say so where the row is read. *@
+                                        <span class="piq-default-mark"
+                                              title="Provisional default assumptions recorded by the pass; review and supersede"
+                                              data-role="board-default">default</span>
+                                    }
                                 </th>
                                 <td class="piq-valuation-number">@Cell(row.ReferenceClose)</td>
                                 <td class="piq-valuation-number">@Cell(row.OwnMultiple)</td>

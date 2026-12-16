@@ -24,9 +24,11 @@ public enum ValuationScenarioKind
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Authored, never inferred.</b> PIQ 09's §4 table lists every one of these as "absent by design — they are the
-/// analyst's, not the platform's". A set is therefore a record of somebody's judgement, carrying who stated it, when and
-/// why — not a setting, and not a default (<c>D6</c>).
+/// <b>Authored, never inferred — except a marked provisional default.</b> PIQ 09's §4 table lists every one of these as "absent
+/// by design — they are the analyst's, not the platform's". A set is a record of somebody's judgement, carrying who stated it,
+/// when and why — not a setting (<c>D6</c>). Since <c>DEC-198</c> one exception exists: when no analyst set has been recorded, the
+/// valuation pass may record a <b>provisional default</b> made of the form's starting values, marked
+/// <see cref="IsPlatformDefault"/> and with a reason that says so; the analyst's set supersedes it like any other version.
 /// </para>
 /// <para>
 /// <b>One version is current; earlier versions are readable for ever.</b> A replacement inserts version <c>N+1</c> and
@@ -59,6 +61,13 @@ public class ValuationAssumptionSet
 
     /// <summary>Why this version exists, in the author's words. Required on every version, including the first.</summary>
     public string Reason { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether this version is a provisional default the valuation pass recorded because no analyst set existed
+    /// (<c>WAVE-6.14</c>, <c>WI-0341</c>, <c>DEC-198</c>). It is the form's starting values, marked so it is never mistaken
+    /// for an analyst's judgement; an analyst's set supersedes it like any other version.
+    /// </summary>
+    public bool IsPlatformDefault { get; set; }
 
     /// <summary>Explicit projection horizon in years, between 1 and 15 (PIQ 09 §3.2).</summary>
     public int HorizonYears { get; set; }

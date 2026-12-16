@@ -225,6 +225,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.11` | The Reason Is Required | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.12` | The Form Says What It Saves | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.13` | The Context Is Scaled Once | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.14` | The Provisional Default | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -7050,3 +7051,35 @@ index to four decimals. A context line that reads as absurd is worse than no con
   `Percent` (×100) for the margin fraction, and a new `Index` formatter for the RSI at one decimal. The gate asserts the line's format and magnitude —
   **admin 24 routes / 186 assertions**, **analyst 22 / 135**, both exit 0: AAPL now reads *"50-session distance 5.94%, 200-session distance -47.44%,
   14-session index 83.3"*. Release **0/0**; unit **1119**; integration **271**; smoke **14**; image **`piq/webapi:3.4.27`**; no migration (18 / 56).
+
+### WAVE-6.14: The Provisional Default (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.14`. Entry item `WI-0341`.
+*Focus*: the lead asked that a valuation run fill tickers without an authored set with reasonable defaults rather than leaving them uninitialised. This wave
+records a **provisional default** — the form's starting values, marked as a default, never mistaken for an analyst's judgement and superseded by the
+analyst's own set.
+*Wave Status*: `DONE` (2026-12-16) — `WI-0341` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0341` | `P2` | The valuation pass records a marked provisional default when a ticker has no set | `DONE` |
+
+### `WI-0341` — The valuation pass records a marked provisional default when a ticker has no set
+
+* *Description*: a ticker without an assumption set showed named absences on the valuation board; the lead asked the run to fill it with reasonable
+  defaults. This item adds `IsPlatformDefault` to the set (**migration 19**), one `PlatformDefaults()` draft made of the form's seeded starting
+  values, the pass's default-then-assess path with a reason that says *provisional default, not a recommendation*, a board **default** mark, a panel
+  sentence, and the read/absence notes that now describe the exception.
+* *Acceptance Criteria*: a ticker with no set gets a marked provisional default on the run and is then assessed; a ticker with any set is never
+  overwritten; the analyst's set supersedes the default and the next run's assessment is unmarked; the board and panel say when a default is in use; a
+  default draft is a valid `ValuationAssumptionRules` submission; the read and absence notes are true; no package.
+* *Status*: `DONE` (2026-12-16)
+* *Evidence*: `ValuationAssumptionSet.IsPlatformDefault` + configuration + **migration 19** (`20261216125246_WAVE614_PlatformDefaultAssumptions`;
+  **56** tables / **19** migrations on both stores); flag on the set and version models and client contracts; `AuthorAsync(..., isPlatformDefault)`;
+  `ValuationPassService.PlatformDefaults()` and the default-then-assess run; plan reports `withSet` / `needDefault`; the board row field
+  `IsPlatformDefault` (read from the set the assessment used) with a **default** mark; the panel's provisional-default sentence; read/absence notes
+  and `PIQ-09` §3.6 updated. **1 unit fact** (the defaults form a valid draft and the reason says what it is) and **1 integration fact** (a fresh
+  ticker in a group is planned as platform-default, run records a provisional default and assesses, the assumption read flags it, the board marks the
+  row, an analyst set supersedes it, and the next run clears the mark). Stale role-list tests (Platform enum) and the absence-note assertion were
+  reconciled. Release **0/0**; unit **1119 → 1120**; integration **271 → 272**; render **admin 24/186**, **analyst 22/135**; smoke **14**; image
+  **`piq/webapi:3.4.28`**; migration **19** (56 tables).

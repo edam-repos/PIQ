@@ -1655,6 +1655,11 @@ namespace PIQ.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<bool>("IsPlatformDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal>("MarginOfSafety")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");

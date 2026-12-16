@@ -10,15 +10,15 @@ public sealed record ValuationPassTargetModel(Guid OpportunityId, string Symbol,
 /// <param name="GroupId">Group scoped to, or <c>null</c> for every tracked ticker.</param>
 /// <param name="Scope">The scope in words.</param>
 /// <param name="Targets">One entry per ticker, in symbol order.</param>
-/// <param name="Ready">How many the pass can assess.</param>
-/// <param name="Skipped">How many it would skip.</param>
+/// <param name="WithSet">How many already carry a set.</param>
+/// <param name="NeedDefault">How many get a provisional default before they are assessed.</param>
 /// <param name="Note">What the plan is.</param>
 public sealed record ValuationPassPlanModel(
     Guid? GroupId,
     string Scope,
     IReadOnlyList<ValuationPassTargetModel> Targets,
-    int Ready,
-    int Skipped,
+    int WithSet,
+    int NeedDefault,
     string Note);
 
 /// <summary>One ticker as a completed pass reports it (<c>WAVE-6.8</c>).</summary>

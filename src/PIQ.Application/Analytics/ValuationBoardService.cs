@@ -71,6 +71,10 @@ public sealed record ValuationBoardTechnical(
 /// <param name="Tiers">The recorded tiers, empty when no plan is recorded.</param>
 /// <param name="Absence">Why the valuation block is absent, or <c>null</c>.</param>
 /// <param name="Review">The platform's review sentence when the authored set is malformed, or <c>null</c>.</param>
+/// <param name="IsPlatformDefault">
+/// Whether the row's values rest on a provisional default the pass recorded (<c>WAVE-6.14</c>, <c>DEC-198</c>), so a reader can see
+/// they are the form's starting values and not an analyst's judgement.
+/// </param>
 public sealed record ValuationBoardRow(
     Guid OpportunityId,
     string Symbol,
@@ -93,7 +97,8 @@ public sealed record ValuationBoardRow(
     ValuationBoardTechnical Technical,
     IReadOnlyList<ValuationBoardTier> Tiers,
     string? Absence,
-    string? Review);
+    string? Review,
+    bool IsPlatformDefault);
 
 /// <summary>
 /// The valuation board read (<c>WAVE-4.11</c>, <c>WI-0262</c>): one row per tracked ticker in one payload.
@@ -129,7 +134,8 @@ public sealed class ValuationBoardService : IValuationBoardService
     public const string BoardNote =
         "The board is one row per tracked ticker, built from the recorded assessments, sets and plans: every cell is a number " +
         "the platform recorded or an absence it names, the two derived cells are the workbook's own arithmetic stated as such, " +
-        "and the technical column is context — the platform recommends nothing.";
+        "and the technical column is context — the platform recommends nothing. A row marked default rests on a provisional " +
+        "default the pass recorded because no analyst set existed; the analyst's own set supersedes it.";
 
     /// <summary>Sessions read for the technical context: enough for a 200-session mean and a 14-session index.</summary>
     public const int TechnicalSessions = 260;
@@ -187,10 +193,12 @@ public sealed class ValuationBoardService : IValuationBoardService
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        // Every version is read, not only the current one: the row's values come from an assessment that names the set it used, and
+        // that set may since have been superseded (WAVE-6.14). The current set is the one with no superseded instant.
         var sets = await _db.ValuationAssumptionSets
             .AsNoTracking()
             .Include(set => set.Scenarios)
-            .Where(set => ids.Contains(set.OpportunityId) && set.SupersededAt == null)
+            .Where(set => ids.Contains(set.OpportunityId))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -226,7 +234,10 @@ public sealed class ValuationBoardService : IValuationBoardService
         CancellationToken cancellationToken)
     {
         var assessment = assessments.FirstOrDefault(row => row.OpportunityId == summary.OpportunityId);
-        var set = sets.FirstOrDefault(row => row.OpportunityId == summary.OpportunityId);
+        var set = sets.FirstOrDefault(row => row.OpportunityId == summary.OpportunityId && row.SupersededAt == null);
+        var assessmentSet = assessment is null
+            ? null
+            : sets.FirstOrDefault(row => row.AssumptionSetId == assessment.AssumptionSetId);
         var plan = plans.FirstOrDefault(row => row.OpportunityId == summary.OpportunityId);
 
         var (aggregates, _) = await _valuation
@@ -309,7 +320,8 @@ public sealed class ValuationBoardService : IValuationBoardService
             assessment is null
                 ? "No assessment is recorded for this ticker; an account holding Analytics.Execute records one."
                 : review,
-            review);
+            review,
+            (assessmentSet ?? set)?.IsPlatformDefault ?? false);
     }
 
     private static string AbsenceOf(PIQ.Domain.Models.ValuationAssessment? assessment, string? review) =>

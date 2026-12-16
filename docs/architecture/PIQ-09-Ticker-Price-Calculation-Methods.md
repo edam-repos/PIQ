@@ -187,7 +187,9 @@ For each scenario `s ∈ {Bear, Base, Bull}` the methods that are assessable pro
 is their weighted mean over the set's **authored method weights** — the sample workbook weights peer/DCF/DDM per company
 (`0.4/0.4/0.2`, and `0.7/0/0.3` for the P/FFO case) — and the count of methods used is recorded so a two-method composite
 cannot be mistaken for a four-method one. The weights are authored, never inferred, and the composite refuses when they
-do not sum to 1 (`D7`, revised by the presentation review).
+do not sum to 1 (`D7`, revised by the presentation review). One marked exception exists since `DEC-198`: the valuation pass may
+record a **provisional default** from the form's starting values when a ticker has no set, flagged `IsPlatformDefault` and with a
+reason saying so; the analyst's set supersedes it, and the board marks the row.
 
 ```
 composite_s     = Σ_m (weight_m × value_m,s) / Σ_m weight_m over the methods assessable in s

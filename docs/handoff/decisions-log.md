@@ -4898,3 +4898,40 @@ analyst's own grouping, resolving it at run time and naming every skip keeps the
 
 **Consequences.** `IValuationPassService`/`ValuationPassService`, the two routes (`GET /api/valuation/pass/plan`, `POST /api/valuation/pass`), the client
 contracts and methods, the board's scope picker and run control, three integration facts, and two render assertions.
+
+
+### DEC-198 — The valuation pass may record a marked provisional default when a ticker has no set
+
+*Date*: 2026-12-16 (`Stage-6-Wave-6.14`, `WI-0341`) · *Status*: Accepted (the lead chose platform provisional defaults on 2026-12-16)
+
+**Context.** A ticker on the valuation board showed named absences until an analyst authored a set, and the lead asked that a run fill those tickers
+with reasonable defaults rather than leave them uninitialised. That directly contradicts the rule recorded since `DEC-179`: the platform states no
+growth rate, discount rate, terminal growth rate, peer multiple, probability or margin of its own — and `WAVE-6.10` skipped such tickers rather than
+invent values. As the lead, the direction is explicit; the conflict is recorded here and resolved toward the lead's instruction, contained.
+
+**Decision.**
+
+1. **A provisional default is recorded only when no set exists at all.** The pass never replaces an existing set; a ticker with any set — an
+   analyst's or a previous default — is assessed as it stands. The analyst's own set supersedes a default like any other version.
+2. **The default is the form's starting values, unchanged:** horizon 5, terminal growth 2.5%, margin 20%, weights DCF 0.4 / peers 0.4 / dividend
+   0.2, scenarios Bear (25%, 2% growth, 9% discount, P/E 18, dividend growth 1%), Base (50%, 8%, 10%, 22.5, 2%), Bull (25%, 15%, 11%, 27, 3%),
+   no peer references. No number is invented in the pass: the draft comes from one `PlatformDefaults()` helper.
+3. **It is marked, visibly.** A new column on the set (`IsPlatformDefault`, **migration 19**) carries the flag; the reason reads *"Platform
+   provisional default — no analyst set was recorded; these are the form's starting values, not a recommendation. Review and supersede."* The
+   version history carries the flag; the board row shows a **default** mark; the valuation panel shows the sentence. It is never mistaken for an
+   analyst's judgement.
+4. **The mark follows the set the numbers came from.** The board's flag is read from the assumption set recorded on the assessment, so a
+   superseded default stays marked until a new assessment runs under the analyst's set.
+5. **The read and absence messages say the truth again.** The assumption read note and the absence note now describe the provisional default instead
+   of claiming the platform states nothing of its own; `PIQ-09` §3.6 records the exception.
+6. **No recommendation.** The default reason says so; the board's disclosure and the panel's sentence repeat it.
+
+**Rationale.** The lead's requirement — a run fills the board rather than leaving tickers uninitialised — is met without letting a platform-chosen
+number pass as an analyst's opinion: the default is the form's documented starting point, is marked everywhere a reader meets it, and is superseded by
+the analyst's own set. The alternative (a silent default) would have been the actual harm.
+
+**Consequences.** `ValuationAssumptionSet.IsPlatformDefault` and **migration 19** (`20261216125246_WAVE614_PlatformDefaultAssumptions`); the flag on
+the set/version models and client contracts; `AuthorAsync(..., isPlatformDefault)`; `ValuationPassService.PlatformDefaults()` and the run's
+default-then-assess path; the board's `IsPlatformDefault` row field and its marker; the panel's default sentence; the read/absence notes; a unit fact
+and an integration fact. The `WAVE-6.10` statement ("the pass does not author assumptions") is superseded by this decision for the starting position
+only.

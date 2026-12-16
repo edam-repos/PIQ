@@ -16,7 +16,9 @@ public sealed class AgentCapabilitySurfaceTests
 
         Assert.True(reconciliation.IsConsistent);
         Assert.Empty(reconciliation.UnavailableTools);
-        Assert.Equal(Enum.GetValues<PIQ.Domain.Security.PiqAgentRole>().Length, reconciliation.Roles.Count);
+        Assert.Equal(
+            Enum.GetValues<PIQ.Domain.Security.PiqAgentRole>().Count(role => role != PIQ.Domain.Security.PiqAgentRole.Platform),
+            reconciliation.Roles.Count);
         Assert.All(
             reconciliation.Roles,
             role => Assert.All(role.Tools, tool => Assert.Contains(tool, reconciliation.AvailableTools)));

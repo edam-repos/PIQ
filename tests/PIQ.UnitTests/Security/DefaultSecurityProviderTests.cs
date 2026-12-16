@@ -228,7 +228,8 @@ public sealed class DefaultSecurityProviderTests
     {
         var provider = CreateProvider();
 
-        foreach (var role in Enum.GetValues<PiqAgentRole>())
+        // The platform sender (WAVE-6.1) is not an agent and has no principal; every agent role does.
+        foreach (var role in Enum.GetValues<PiqAgentRole>().Where(role => role != PiqAgentRole.Platform))
         {
             var principal = await provider.GetAgentPrincipalAsync(role);
 

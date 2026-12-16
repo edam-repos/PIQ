@@ -455,6 +455,14 @@
         </div>
     }
 
+    @if (Assumptions?.Active is { IsPlatformDefault: true } provisional)
+    {
+        <p class="piq-absent piq-valuation-default" role="status" data-role="valuation-assumptions-default">
+            These assumptions are a <strong>provisional default</strong> the valuation pass recorded (version @provisional.Version),
+            because no analyst set existed: the form's starting values, not a recommendation. Record your own set below to supersede it.
+        </p>
+    }
+
     @if (CanAuthor)
     {
         <div class="piq-valuation-form" data-role="valuation-form">

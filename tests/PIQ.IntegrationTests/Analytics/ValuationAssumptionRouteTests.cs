@@ -137,7 +137,7 @@ public sealed class ValuationAssumptionRouteTests : IClassFixture<PiqWebApplicat
             Assert.Null(read!.Active);
             Assert.Empty(read.Versions);
             Assert.Contains("No assumption set is recorded", read.Absence!, StringComparison.Ordinal);
-            Assert.Contains("Thesis.Modify", read.Absence!, StringComparison.Ordinal);
+            Assert.Contains("provisional default", read.Absence!, StringComparison.Ordinal);
         }
         finally
         {

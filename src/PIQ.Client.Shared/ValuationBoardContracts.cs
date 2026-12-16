@@ -52,6 +52,7 @@ public sealed record ValuationBoardTechnical(
 /// <param name="Tiers">The recorded tiers.</param>
 /// <param name="Absence">Why the valuation block is absent, or <c>null</c>.</param>
 /// <param name="Review">The platform's review sentence when the set is malformed, or <c>null</c>.</param>
+/// <param name="IsPlatformDefault">Whether the row rests on a provisional default recorded by the pass (<c>DEC-198</c>).</param>
 public sealed record ValuationBoardRow(
     Guid OpportunityId,
     string Symbol,
@@ -74,7 +75,8 @@ public sealed record ValuationBoardRow(
     ValuationBoardTechnical Technical,
     IReadOnlyList<ValuationBoardTier> Tiers,
     string? Absence,
-    string? Review);
+    string? Review,
+    bool IsPlatformDefault);
 
 /// <summary>The board read as the client binds it (<c>WAVE-4.11</c>): one row per tracked ticker.</summary>
 /// <param name="Rows">The rows.</param>

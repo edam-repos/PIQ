@@ -53,6 +53,7 @@ public sealed record ValuationAssumptionPeer(
 /// <param name="DividendDiscountWeight">Weight of the dividend-discount method.</param>
 /// <param name="Scenarios">The three scenarios.</param>
 /// <param name="Peers">The authored peer references.</param>
+/// <param name="IsPlatformDefault">Whether the set is a provisional default the pass recorded (<c>DEC-198</c>).</param>
 public sealed record ValuationAssumptionSet(
     Guid OpportunityId,
     int Version,
@@ -69,7 +70,8 @@ public sealed record ValuationAssumptionSet(
     decimal DiscountedCashFlowWeight,
     decimal DividendDiscountWeight,
     IReadOnlyList<ValuationAssumptionScenario> Scenarios,
-    IReadOnlyList<ValuationAssumptionPeer> Peers);
+    IReadOnlyList<ValuationAssumptionPeer> Peers,
+    bool IsPlatformDefault);
 
 /// <summary>One version's audit line as the client binds it (<c>WAVE-4.3</c>).</summary>
 /// <param name="Version">Version ordinal.</param>
@@ -80,6 +82,7 @@ public sealed record ValuationAssumptionSet(
 /// <param name="SupersededBy">Principal that replaced it, or <c>null</c> while it is current.</param>
 /// <param name="Fingerprint">Digest of its content.</param>
 /// <param name="IsCurrent">Whether this is the current version.</param>
+/// <param name="IsPlatformDefault">Whether this version is a provisional default the pass recorded.</param>
 public sealed record ValuationAssumptionVersion(
     int Version,
     string Author,
@@ -88,7 +91,8 @@ public sealed record ValuationAssumptionVersion(
     DateTimeOffset? SupersededAt,
     string? SupersededBy,
     string Fingerprint,
-    bool IsCurrent);
+    bool IsCurrent,
+    bool IsPlatformDefault);
 
 /// <summary>
 /// The assumption read as the client binds it (<c>WAVE-4.3</c>, <c>WI-0244</c>): the current set, every version's audit

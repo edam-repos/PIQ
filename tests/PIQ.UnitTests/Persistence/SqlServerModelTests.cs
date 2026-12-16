@@ -98,6 +98,8 @@ public sealed class SqlServerModelTests
         {
             typeof(PIQ.Domain.Models.TickerGroup),
             typeof(PIQ.Domain.Models.PanelRegistration),
+            // WAVE-6.3: the applied MOIF weight contract is a platform-level record, not a property of one opportunity.
+            typeof(PIQ.Domain.Models.ScoringWeightProfile),
         };
 
         foreach (var entityType in model.GetEntityTypes())

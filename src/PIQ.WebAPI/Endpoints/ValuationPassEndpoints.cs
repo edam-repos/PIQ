@@ -58,8 +58,8 @@ public static class ValuationPassEndpoints
             .WithName("PlanValuationPass")
             .WithSummary(
                 "Plans the group-scoped valuation pass without writing anything: the group's members (or every tracked ticker when no group is " +
-                "named, archived excluded unless asked for), each ticker's readiness, and how many the pass could assess. A ticker without the " +
-                "analyst's assumptions is reported as skipped rather than assessed from a default. Requires the Opportunity.Read capability.");
+                "named, archived excluded unless asked for), each ticker's readiness, and how many already carry a set and how many get a " +
+                "provisional default before they are assessed. Requires the Opportunity.Read capability.");
 
         app.MapPost("/api/valuation/pass", async (
                 ValuationPassRequest? request,
@@ -87,9 +87,9 @@ public static class ValuationPassEndpoints
             .WithTags("Valuation")
             .WithName("RunValuationPass")
             .WithSummary(
-                "Runs the valuation pass: for every ready ticker in the scope it records the MOIF assessment and the valuation assessment, and for " +
-                "every other ticker it reports what it lacks. The report names the scope, the counts and each ticker's outcome, so a skipped ticker " +
-                "is distinguishable from one the pass never reached. Requires the Opportunity.Update capability.");
+                "Runs the valuation pass: for a ticker with no assumption set it first records a marked provisional default from the form's " +
+                "starting values (DEC-198), then, for every ticker in the scope, the MOIF assessment and the valuation assessment. The report " +
+                "names the scope, the counts and each ticker's outcome. Requires the Opportunity.Update capability.");
 
         return app;
     }

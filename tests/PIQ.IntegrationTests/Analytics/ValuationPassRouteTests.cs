@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using PIQ.Application.Analytics;
+using PIQ.Application.Opportunities;
 using PIQ.IntegrationTests.Security;
 using PIQ.IntegrationTests.Support;
 
@@ -38,7 +41,7 @@ public sealed class ValuationPassRouteTests : IClassFixture<PiqWebApplicationFac
         Assert.Null(plan!.GroupId);
         Assert.Contains("tracked", plan.Scope, StringComparison.OrdinalIgnoreCase);
         Assert.NotEmpty(plan.Targets);
-        Assert.Equal(plan.Targets.Count, plan.Ready + plan.Skipped);
+        Assert.Equal(plan.Targets.Count, plan.WithSet + plan.NeedDefault);
         Assert.All(plan.Targets, target => Assert.False(string.IsNullOrWhiteSpace(target.Symbol)));
         Assert.Contains("assess", plan.Note, StringComparison.OrdinalIgnoreCase);
     }
@@ -76,7 +79,7 @@ public sealed class ValuationPassRouteTests : IClassFixture<PiqWebApplicationFac
             Assert.False(string.IsNullOrWhiteSpace(item.Detail));
         }
 
-        Assert.Contains("skipped", report.Note, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("assessed", report.Note, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -113,8 +116,8 @@ public sealed class ValuationPassRouteTests : IClassFixture<PiqWebApplicationFac
         Guid? GroupId,
         string Scope,
         IReadOnlyList<ValuationPassTargetModel> Targets,
-        int Ready,
-        int Skipped,
+        int WithSet,
+        int NeedDefault,
         string Note);
 
     private sealed record ValuationPassItemModel(string Symbol, string Outcome, string Detail);
@@ -176,16 +179,133 @@ public sealed class ValuationPassRouteTests : IClassFixture<PiqWebApplicationFac
         {
             var item = outcomes[target.Symbol];
 
+            Assert.False(string.IsNullOrWhiteSpace(item.Detail));
+            Assert.DoesNotContain("no authored assumption set", item.Detail, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("unstated reason", item.Detail, StringComparison.OrdinalIgnoreCase);
+
             if (target.Readiness == "ready")
             {
-                Assert.DoesNotContain("no authored assumption set", item.Detail, StringComparison.OrdinalIgnoreCase);
-                Assert.DoesNotContain("unstated reason", item.Detail, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("provisional default recorded", item.Detail, StringComparison.OrdinalIgnoreCase);
             }
             else
             {
-                Assert.Equal("skipped", item.Outcome);
-                Assert.False(string.IsNullOrWhiteSpace(item.Detail));
+                // The default is recorded first; whether an assessment follows depends on the record (a ticker with no
+                // statement or bar has nothing to value), so the outcome may be assessed or skipped for that reason only.
+                Assert.Contains("provisional default recorded", item.Detail, StringComparison.OrdinalIgnoreCase);
+                Assert.True(item.Outcome is "assessed" or "skipped", $"unexpected outcome {item.Outcome}: {item.Detail}");
             }
+        }
+    }
+
+    [Fact]
+    public async Task AProvisionalDefaultIsMarkedAndAnAnalystSetSupersedesIt()
+    {
+        // WAVE-6.14 (WI-0341, DEC-198): the pass fills a ticker with no set using the form's starting values, marked as provisional;
+        // the analyst's own set supersedes it and the next run's assessment no longer rests on a default.
+        var symbol = CanonicalSeed.NewSymbol();
+        var name = "defaults-" + Guid.NewGuid().ToString("N")[..20];
+
+        try
+        {
+            var opportunityId = await CanonicalSeed.CreateOpportunityAsync(_factory, symbol);
+            Guid groupId;
+
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var groups = scope.ServiceProvider.GetRequiredService<ITickerGroupService>();
+                var created = await groups.CreateAsync(name, "provisional default fact", "integration-test");
+                Assert.NotNull(created.Group);
+                groupId = created.Group!.GroupId;
+                var added = await groups.AddMemberAsync(groupId, opportunityId, "integration-test");
+                Assert.NotNull(added.Group);
+            }
+
+            using var client = await CanonicalSeed.CreateAuthenticatedClientAsync(
+                _factory,
+                PiqWebApplicationFactory.PortfolioManagerUserName,
+                PiqWebApplicationFactory.PortfolioManagerPassword);
+
+            var plan = await client.GetFromJsonAsync<ValuationPassPlanModel>(
+                $"/api/valuation/pass/plan?groupId={groupId}",
+                Options);
+
+            Assert.NotNull(plan);
+            var target = Assert.Single(plan!.Targets);
+            Assert.Equal(symbol, target.Symbol);
+            Assert.StartsWith("platform-default", target.Readiness, StringComparison.Ordinal);
+
+            var run = await client.PostAsJsonAsync("/api/valuation/pass", new { groupId, includeArchived = false });
+            var runBody = await run.Content.ReadAsStringAsync();
+            Assert.True(run.IsSuccessStatusCode, $"{(int)run.StatusCode}: {runBody[..Math.Min(400, runBody.Length)]}");
+
+            var report = JsonSerializer.Deserialize<ValuationPassReportModel>(runBody, Options);
+            Assert.NotNull(report);
+            var item = Assert.Single(report!.Items);
+            Assert.True(item.Outcome is "assessed" or "skipped", $"unexpected outcome {item.Outcome}: {item.Detail}");
+            Assert.Contains("provisional default recorded", item.Detail, StringComparison.OrdinalIgnoreCase);
+
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var assumptions = scope.ServiceProvider.GetRequiredService<IValuationAssumptionService>();
+                var read = await assumptions.GetAsync(opportunityId);
+
+                Assert.NotNull(read?.Active);
+                Assert.True(read!.Active!.IsPlatformDefault);
+                Assert.Contains("provisional default", read.Active.Reason, StringComparison.OrdinalIgnoreCase);
+            }
+
+            var board = await client.GetFromJsonAsync<JsonElement>("/api/valuation/board", Options);
+            var row = board.GetProperty("rows").EnumerateArray()
+                .First(candidate => candidate.GetProperty("symbol").GetString() == symbol);
+
+            Assert.True(row.GetProperty("isPlatformDefault").GetBoolean());
+
+            var authored = await client.PostAsJsonAsync(
+                $"/api/opportunities/{opportunityId}/valuation/assumptions",
+                new
+                {
+                    horizonYears = 5,
+                    terminalGrowthRate = 0.025m,
+                    marginOfSafety = 0.2m,
+                    preferredEquity = 0m,
+                    intangibles = 0m,
+                    peerMultipleWeight = 0.2m,
+                    discountedCashFlowWeight = 0.6m,
+                    dividendDiscountWeight = 0.2m,
+                    scenarios = new[]
+                    {
+                        new { kind = "Bear", probability = 0.25m, growthRate = 0.02m, discountRate = 0.09m, peerMultiple = 18m, dividendGrowthRate = 0.01m },
+                        new { kind = "Base", probability = 0.5m, growthRate = 0.08m, discountRate = 0.10m, peerMultiple = 22.5m, dividendGrowthRate = 0.02m },
+                        new { kind = "Bull", probability = 0.25m, growthRate = 0.15m, discountRate = 0.11m, peerMultiple = 27m, dividendGrowthRate = 0.03m },
+                    },
+                    peers = Array.Empty<object>(),
+                    reason = "Analyst set superseding the provisional default in the integration fact.",
+                });
+
+            Assert.Equal(HttpStatusCode.Created, authored.StatusCode);
+
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var assumptions = scope.ServiceProvider.GetRequiredService<IValuationAssumptionService>();
+                var read = await assumptions.GetAsync(opportunityId);
+
+                Assert.False(read!.Active!.IsPlatformDefault);
+                Assert.Equal(2, read.Active.Version);
+            }
+
+            // The recorded assessment still rests on the default until the pass runs again; the board then shows the analyst set.
+            var again = await client.PostAsJsonAsync("/api/valuation/pass", new { groupId, includeArchived = false });
+            Assert.True(again.IsSuccessStatusCode);
+
+            var boardAfter = await client.GetFromJsonAsync<JsonElement>("/api/valuation/board", Options);
+            var rowAfter = boardAfter.GetProperty("rows").EnumerateArray()
+                .First(candidate => candidate.GetProperty("symbol").GetString() == symbol);
+
+            Assert.False(rowAfter.GetProperty("isPlatformDefault").GetBoolean());
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, symbol);
         }
     }
 }
