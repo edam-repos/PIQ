@@ -219,6 +219,66 @@ public sealed class ConnectorIngestionTests : IClassFixture<PiqWebApplicationFac
         }
     }
 
+    [Fact]
+    public async Task IngestingAProfileForANewSymbolCountsTheNewOpportunityAsRecorded()
+    {
+        // WAVE-6.19 (WI-0346): onboarding a new ticker reads its profile first. The new opportunity was created with its identity
+        // already applied, so the identity write looked like a no-change update and the result counted zero rows — which
+        // onboarding read as "nothing it returned could be recorded" after it had created the opportunity.
+        var symbol = NewSymbol();
+
+        try
+        {
+            using var scope = _factory.Services.CreateScope();
+            var ingestion = scope.ServiceProvider.GetRequiredService<ICanonicalIngestionService>();
+
+            var response = new ProviderResponse
+            {
+                ProviderId = "yahoo",
+                Category = DataCategory.MarketData,
+                Format = ProviderPayloadFormat.Json,
+                Dataset = ProviderDatasets.YahooTickerProfile,
+                Symbol = symbol,
+                Payload = $$"""
+                    {
+                      "quotes": [
+                        {
+                          "symbol": "{{symbol}}",
+                          "longname": "{{symbol}} Holdings",
+                          "shortname": "{{symbol}}",
+                          "exchDisp": "NASDAQ",
+                          "quoteType": "EQUITY",
+                          "sector": "Technology",
+                          "industry": "Software"
+                        }
+                      ]
+                    }
+                    """,
+                Provenance = new ProviderProvenance(
+                    "yahoo",
+                    "ticker-profile-v1",
+                    "yahoo-public-terms-2026-11",
+                    DateTimeOffset.UtcNow,
+                    "integration-test"),
+            };
+
+            var result = await ingestion.IngestAsync(new IngestionRequest(response), CancellationToken.None);
+
+            Assert.True(
+                result.CanonicalRowsInserted + result.CanonicalRowsUpdated >= 1,
+                $"expected the new identity to count as written; got {result.CanonicalRowsInserted} inserted, {result.CanonicalRowsUpdated} updated");
+
+            var db = scope.ServiceProvider.GetRequiredService<SqlServerDbContext>();
+            var stored = await db.Opportunities
+                .FirstOrDefaultAsync(candidate => candidate.Identity.Symbol == symbol, CancellationToken.None);
+
+            Assert.NotNull(stored);
+        }
+        finally
+        {
+            await DeleteOpportunityAsync(symbol);
+        }
+    }
     private static string NewSymbol() => "PIT" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
     private static ProviderResponse BuildChartPayload(string symbol, decimal close) => new()

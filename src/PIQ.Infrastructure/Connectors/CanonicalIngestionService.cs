@@ -831,6 +831,9 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
             return opportunity;
         }
 
+        // WAVE-6.19 (WI-0346): a new opportunity is created with the symbol only. The payload's identity is applied by the identity
+        // draft that follows, so the write is visible as a canonical change — copying it here made the merge a no-change update and
+        // an ingestion that created a ticker count zero rows, which onboarding read as a refusal.
         opportunity = new OpportunityItem
         {
             OpportunityId = requestedOpportunityId == Guid.Empty ? Guid.NewGuid() : requestedOpportunityId,
@@ -838,14 +841,6 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
             Identity = new SecurityIdentity
             {
                 Symbol = normalizedSymbol,
-                CompanyName = identity?.CompanyName ?? normalizedSymbol,
-                Exchange = identity?.Exchange ?? string.Empty,
-                AssetType = identity?.AssetType ?? "Stock",
-                Sector = identity?.Sector ?? string.Empty,
-                Industry = identity?.Industry ?? string.Empty,
-                Country = identity?.Country ?? string.Empty,
-                Currency = identity?.Currency ?? string.Empty,
-                IPODate = identity?.IPODate ?? default,
                 IsActive = true,
             },
         };

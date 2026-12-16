@@ -230,6 +230,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.16` | The Context Is a Look, Not a Line | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.17` | The Button Sits With Its Control | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.18` | The Cell Says the Workbench, Not the Column | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.19` | The New Ticker Is Recorded | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -7189,3 +7190,35 @@ cluster now aligns its children to the bottom, and the button takes the control'
   risk workbench) are unchanged because they are standalone controls, not a column's cell. The render gate asserts every `.piq-table` link to
   `workbench/thesis` reads exactly **Thesis** — **admin 24/189**, **analyst 22/138**, both exit 0. Release **0/0**; unit **1120**; integration **273**;
   smoke **14**; image **`piq/webapi:3.4.32`**; no migration (19 / 56).
+
+### WAVE-6.19: The New Ticker Is Recorded (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.19`. Entry item `WI-0346`.
+*Focus*: adding a new ticker (MCD) answered **422** — *"Yahoo Finance answered for MCD, but nothing it returned could be recorded"* — after it had in fact created the opportunity.
+The first write of the identity was hidden by pre-filling it on a new row; the ingestion now lets the identity draft record it and counts the change.
+*Wave Status*: `DONE` (2026-12-16) — `WI-0346` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0346` | `P1` | Onboarding a new ticker counts the identity it writes, so a first add is not refused after it is created | `DONE` |
+
+### `WI-0346` — Onboarding a new ticker counts the identity it writes, so a first add is not refused after it is created
+
+* *Description*: `POST /api/opportunities` reads the ticker profile, ingests it, then refuses only when the ingestion wrote **zero** canonical
+  rows. `ResolveOpportunityAsync` created a new opportunity already carrying the profile's identity, so the identity draft that followed merged
+  identical values and counted nothing (`CanonicalRowsInserted == 0 && CanonicalRowsUpdated == 0`): the route answered 422 after it had created the
+  opportunity and catalogued the payload, and never read the 90-day series. The new opportunity is now created with its symbol only and the identity
+  draft writes the company, exchange, sector and rest, which the ingestion counts as an update.
+* *Acceptance Criteria*: a profile payload for an unrecorded symbol creates the opportunity and the identity fields and reports at least one canonical
+  row written; onboarding continues to the series step; an ingestion that writes nothing still reports zero; existing ingestion counts are unchanged;
+  no schema, no package.
+* *Status*: `DONE` (2026-12-16)
+* *Evidence*: `CanonicalIngestionService.ResolveOpportunityAsync` creates `Identity = { Symbol, IsActive }` only; the identity draft's
+  `MergeIdentity` records the profile. **1 integration fact** (`IngestingAProfileForANewSymbolCountsTheNewOpportunityAsRecorded`): a profile for a new
+  symbol reports `CanonicalRowsInserted + CanonicalRowsUpdated >= 1` and the opportunity is stored. The existing ingestion facts (inserted/updated
+  counts, re-delivery writes nothing) still pass. Release **0/0**; unit **1120**; integration **273 → 274**; render **admin 24/189**,
+  **analyst 22/138**; smoke **14**; image **`piq/webapi:3.4.33`**; no migration (19 / 56).
+* *Residual (recorded, not hidden)*: the failed live attempt left `MCD` (id `5c46eba0-4b5d-457c-be54-0b0d7bbffd9b`) created with its identity and
+  **zero bars**; a retry now answers *already tracked*, and `POST /api/opportunities/{id}/backfill` is refused by the provider's monthly refresh budget
+  (100 calls; 544 recorded; renews 2027-01-01). Completing MCD needs the incomplete row removed (destructive — awaiting the lead's sign-off) so the
+  fixed onboarding can add it again.

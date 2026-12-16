@@ -5600,3 +5600,19 @@ engine contract change. *Decision*: `DEC-194`.
 ### Limits
 
 * **The gate looks at `.piq-table` links.** A future table naming the workbench differently in a non-table link is outside it.
+
+## WAVE-6.19 · Work Item `WI-0346` (validated 2026-12-16)
+
+*Session*: `Stage-6-Wave-6.19`. *Tier*: **`Standard`** — a constructor's inputs and one integration fact; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A first add is recorded, not refused | a profile payload for an unrecorded symbol creates the opportunity and writes the identity; the new fact asserts at least one canonical row was written |
+| The cause was the pre-filled identity | live log of the 422 shows *Created canonical opportunity 5c46eba0… for symbol 'MCD'* and the catalogued artifact before the refusal; the DB holds MCD with an identity and 0 bars |
+| Other ingestion counts are unchanged | `ConnectorIngestionTests` (5 facts) passes, including inserted/updated counts and re-delivery writes nothing |
+| Gates | Release **0/0**; unit **1120**; integration **273 → 274**; render **admin 24/189**, **analyst 22/138**; smoke **14**; image **`piq/webapi:3.4.33`** (id `sha256:1a880220…`, **159 286 524 B**); no migration (19 / 56) |
+
+### Limits
+
+* **MCD is left half-recorded** by the failed request. Retrying answers *already tracked*; backfill is refused by the provider's monthly refresh quota (100 calls; 544 recorded; renews 2027-01-01). Removing the incomplete row is a destructive action awaiting sign-off, after which the fixed add records the 90-day series.
+* **The route success path still has no network-free integration test.** The onboarding route needs a live market-data provider; the ingestion fact covers the defect, and the live log plus DB row cover the symptom.
