@@ -182,8 +182,8 @@ public sealed class RecurringJobTests
     {
         public List<IngestionRequest> Requests { get; } = [];
 
-        public Task DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+        public Task<IngestionRollback?> DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IngestionRollback?>(null);
 
         public List<string> Symbols => Requests
             .Select(request => request.Response.Symbol!)

@@ -4967,3 +4967,23 @@ typing being wrong.
 **Consequences.** `OnboardingOutcome.NotRecorded` → 502; the onboarding service reads both answers first and rolls back on failure;
 `DiscardNewOpportunityAsync` (canonical row, search projection, artifacts); two integration facts (complete add; failed series leaves no row); the MCD
 cleanup. The cost, recorded: a brand-new ticker whose provider has no session yet cannot be added until it has one.
+
+
+### DEC-200 — The onboarding refusal carries the rollback trace
+
+*Date*: 2026-12-16 (`Stage-6-Wave-6.21`, `WI-0348`) · *Status*: Accepted (lead direction, 2026-12-16)
+
+**Context.** `DEC-199` made a failed first add all-or-nothing, but the rollback actions were only in the server log. The lead asked that the diagnostics show
+the trace of what failed **and** what was rolled back, so the issue can be traced from the client.
+
+**Decision.**
+
+1. `ICanonicalIngestionService.DiscardNewOpportunityAsync` returns an `IngestionRollback` record: opportunity removed, search documents removed, artifacts
+   removed, catalog branches retained, and any artifact-purge problem.
+2. The onboarding refusal's `detail` (the client diagnostics *Detail* line) names the **reason** and then **`Rolled back: …`** — the new opportunity and its
+   identity removed, the counts of search documents and artifacts removed, any branch retained, or that the artifact purge failed. Where nothing had been
+   written it says **"no rollback was needed"**; where the rollback itself failed it says so and records an error in the server log.
+3. The server log carries the same counts, so client and server traces agree.
+
+**Consequences.** `IngestionRollback`; the discard method's return; the error details in the onboarding service; the rollback trace asserted by the failed-series
+integration fact; the three ingestion test fakes return `null`; image `piq/webapi:3.4.35`.

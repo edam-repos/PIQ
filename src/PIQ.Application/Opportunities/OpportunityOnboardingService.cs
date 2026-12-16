@@ -204,7 +204,8 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
                 null,
                 normalised,
                 0,
-                $"{provider.Profile.DisplayName} could not resolve {normalised}: {exception.Message}. Nothing was recorded.");
+                $"{provider.Profile.DisplayName} could not resolve {normalised}: {exception.Message}. " +
+                "Nothing was recorded; no rollback was needed.");
         }
 
         ProviderResponse barsResponse;
@@ -231,7 +232,7 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
                 normalised,
                 0,
                 $"{normalised} was not added: {provider.Profile.DisplayName} resolved it, but its daily series could not be read " +
-                $"({exception.Message}). Nothing was recorded; try again.");
+                $"({exception.Message}). Nothing was recorded; no rollback was needed.");
         }
 
         IngestionResult identity;
@@ -249,7 +250,7 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
         }
         catch (Exception exception)
         {
-            await DiscardAsync(normalised, null, cancellationToken).ConfigureAwait(false);
+            var rollback = await DiscardAsync(normalised, null, cancellationToken).ConfigureAwait(false);
             _logger.LogError(exception, "Onboarding {Symbol} could not record the security profile; nothing was kept", normalised);
 
             return new OpportunityOnboardingResult(
@@ -258,12 +259,12 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
                 normalised,
                 0,
                 $"{normalised} was not added: its security profile could not be recorded ({exception.Message}). " +
-                "Nothing was kept; try again.");
+                $"Rolled back: {rollback}.");
         }
 
         if (identity.CanonicalRowsInserted == 0 && identity.CanonicalRowsUpdated == 0)
         {
-            await DiscardAsync(normalised, identity.OpportunityId, cancellationToken).ConfigureAwait(false);
+            var rollback = await DiscardAsync(normalised, identity.OpportunityId, cancellationToken).ConfigureAwait(false);
             _logger.LogError("Onboarding {Symbol} read a profile but no security record could be written; nothing was kept", normalised);
 
             return new OpportunityOnboardingResult(
@@ -272,7 +273,7 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
                 normalised,
                 0,
                 $"{normalised} was not added: {provider.Profile.DisplayName} answered, but no security record could be read " +
-                "from its answer. Nothing was kept; try again.");
+                $"from its answer. Rolled back: {rollback}.");
         }
 
         var bars = 0;
@@ -292,7 +293,7 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
         }
         catch (Exception exception)
         {
-            await DiscardAsync(normalised, identity.OpportunityId, cancellationToken).ConfigureAwait(false);
+            var rollback = await DiscardAsync(normalised, identity.OpportunityId, cancellationToken).ConfigureAwait(false);
             _logger.LogError(exception, "The daily series for {Symbol} could not be recorded; the ticker was not added", normalised);
 
             return new OpportunityOnboardingResult(
@@ -301,12 +302,12 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
                 normalised,
                 0,
                 $"{normalised} was not added: {provider.Profile.DisplayName} resolved it, but its daily series could not be recorded " +
-                $"({exception.Message}). Nothing was kept; try again.");
+                $"({exception.Message}). Rolled back: {rollback}.");
         }
 
         if (bars == 0)
         {
-            await DiscardAsync(normalised, identity.OpportunityId, cancellationToken).ConfigureAwait(false);
+            var rollback = await DiscardAsync(normalised, identity.OpportunityId, cancellationToken).ConfigureAwait(false);
             _logger.LogError("Onboarding {Symbol} recorded no daily session; the ticker was not kept", normalised);
 
             return new OpportunityOnboardingResult(
@@ -315,7 +316,7 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
                 normalised,
                 0,
                 $"{normalised} was not added: {provider.Profile.DisplayName} resolved it, but no daily session came back for the " +
-                $"last {BarBackfillDays} days. Nothing was kept; try again.");
+                $"last {BarBackfillDays} days. Rolled back: {rollback}.");
         }
 
         return new OpportunityOnboardingResult(
@@ -329,10 +330,11 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
     }
 
     /// <summary>
-    /// Removes the opportunity a failed first add created (<c>WAVE-6.20</c>, <c>WI-0347</c>). Best effort: a cleanup failure is
-    /// logged and the original refusal is still returned, so the caller is not told the ticker was kept when it was not.
+    /// Removes the opportunity a failed first add created (<c>WAVE-6.20</c>, <c>WI-0347</c>) and returns the trace the refusal carries
+    /// (<c>WAVE-6.21</c>, <c>WI-0348</c>): what was removed, or why the rollback could not run. Best effort: a cleanup failure is logged
+    /// and the original refusal is still returned.
     /// </summary>
-    private async Task DiscardAsync(string symbol, Guid? opportunityId, CancellationToken cancellationToken)
+    private async Task<string> DiscardAsync(string symbol, Guid? opportunityId, CancellationToken cancellationToken)
     {
         try
         {
@@ -340,14 +342,37 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
                 ? known
                 : (await _opportunities.FindBySymbolAsync(symbol, cancellationToken).ConfigureAwait(false))?.OpportunityId;
 
-            if (target is { } id && id != Guid.Empty)
+            if (target is not { } id || id == Guid.Empty)
             {
-                await _ingestion.DiscardNewOpportunityAsync(id, cancellationToken).ConfigureAwait(false);
+                return "nothing had been written, so there was nothing to roll back";
             }
+
+            var rollback = await _ingestion.DiscardNewOpportunityAsync(id, cancellationToken).ConfigureAwait(false);
+
+            if (rollback is null)
+            {
+                return "nothing had been written, so there was nothing to roll back";
+            }
+
+            var trace = $"the new opportunity {id} and its identity were removed; " +
+                $"{rollback.SearchDocumentsRemoved} search document(s) and {rollback.ArtifactsRemoved} artifact(s) were removed";
+
+            if (rollback.ArtifactBranchesRetained > 0)
+            {
+                trace += $"; {rollback.ArtifactBranchesRetained} catalog branch(es) were retained";
+            }
+
+            if (rollback.ArtifactProblem is not null)
+            {
+                trace += $"; the artifact purge failed ({rollback.ArtifactProblem})";
+            }
+
+            return trace + "; no ticker was kept";
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _logger.LogError(exception, "The incomplete onboarding row for {Symbol} could not be discarded", symbol);
+            return $"the rollback itself failed ({exception.Message}); an error was logged";
         }
     }
 

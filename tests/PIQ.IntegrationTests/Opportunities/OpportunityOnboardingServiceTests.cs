@@ -84,7 +84,9 @@ public sealed class OpportunityOnboardingServiceTests : IClassFixture<PiqWebAppl
             Assert.Equal(OnboardingOutcome.NotRecorded, result.Outcome);
             Assert.Null(result.OpportunityId);
             Assert.Contains("was not added", result.Note!, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("Nothing was kept", result.Note!, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Rolled back:", result.Note!, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("and its identity were removed", result.Note!, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("no ticker was kept", result.Note!, StringComparison.OrdinalIgnoreCase);
 
             var stored = await scope.ServiceProvider
                 .GetRequiredService<IOpportunityRepository>()

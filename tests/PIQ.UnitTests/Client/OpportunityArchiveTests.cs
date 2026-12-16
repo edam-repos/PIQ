@@ -469,7 +469,7 @@ public sealed class OpportunityArchiveTests
             CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Restoring an archived symbol must not ingest anything.");
 
-        public Task DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default) =>
+        public Task<IngestionRollback?> DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Restoring an archived symbol must not discard anything.");
     }
 

@@ -232,6 +232,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.18` | The Cell Says the Workbench, Not the Column | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.19` | The New Ticker Is Recorded | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.20` | The First Add Is All-or-Nothing | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.21` | The Rollback Leaves a Trace | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -7254,3 +7255,29 @@ never find a half-recorded ticker. Onboarding is now all-or-nothing and a provid
   MCD cleanup: its opportunity (identity, profile, thesis), the failed run and its ingestion record were deleted; the symbol is unrecorded again.
   Release **0/0**; unit **1120**; integration **274 → 276**; render **admin 24/189**, **analyst 22/138**; smoke **14**; image **`piq/webapi:3.4.34`**;
   no migration (19 / 56).
+
+### WAVE-6.21: The Rollback Leaves a Trace (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.21`. Entry item `WI-0348`.
+*Focus*: the lead asked that a failed add's diagnostics show the rollback actions, not only the failure reason. The refusal now names what was rolled back, and
+where nothing had been written it says no rollback was needed.
+*Decision*: `DEC-200`.
+*Wave Status*: `DONE` (2026-12-16) — `WI-0348` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0348` | `P3` | The onboarding refusal carries the rollback trace in its diagnostics detail | `DONE` |
+
+### `WI-0348` — The onboarding refusal carries the rollback trace in its diagnostics detail
+
+* *Description*: the rollback from `DEC-199` was logged only on the server. This item makes `DiscardNewOpportunityAsync` return what it removed
+  (`IngestionRollback`) and the onboarding error detail carry a **`Rolled back: …`** sentence — new opportunity and identity removed, search documents and
+  artifacts removed, branches retained or purge problem; no row written says *no rollback was needed*; a failed rollback says so.
+* *Acceptance Criteria*: a failed add's `detail` names the reason and the rollback action/counts; the server log records the same counts; the failure fact
+  asserts the trace; no schema, no package.
+* *Status*: `DONE` (2026-12-16)
+* *Evidence*: `ICanonicalIngestionService.DiscardNewOpportunityAsync` returns `IngestionRollback`; `CanonicalIngestionService` fills the counts and logs
+  them; `OpportunityOnboardingService` composes `Rolled back: the new opportunity {id} and its identity were removed; N search document(s) and M artifact(s)
+  were removed; … no ticker was kept` into the error detail. The failed-series integration fact now asserts *"Rolled back:"*, *"and its identity were
+  removed"* and *"no ticker was kept"*. Release **0/0**; unit **1120**; integration **276**; render **admin 24/189**, **analyst 22/138**; smoke **14**;
+  image **`piq/webapi:3.4.35`**; no migration (19 / 56).

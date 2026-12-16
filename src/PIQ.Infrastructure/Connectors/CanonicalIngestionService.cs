@@ -811,11 +811,11 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
     }
 
     /// <inheritdoc />
-    public async Task DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default)
+    public async Task<IngestionRollback?> DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default)
     {
         if (opportunityId == Guid.Empty)
         {
-            return;
+            return null;
         }
 
         var opportunity = await _db.Opportunities
@@ -824,19 +824,26 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
 
         if (opportunity is null)
         {
-            return;
+            return null;
         }
 
         // The projection and the raw payload are derived from the canonical rows; both are rolled back with the row.
-        await _search.DeleteByOpportunityAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+        var searchRemoved = await _search.DeleteByOpportunityAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+        var artifactsRemoved = 0;
+        var branchesRetained = 0;
+        string? artifactProblem = null;
 
         try
         {
-            await _catalog.PurgeAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+            var purge = await _catalog.PurgeAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+            artifactsRemoved = purge.PayloadsDeleted + purge.MetadataDeleted;
+            branchesRetained = purge.BranchesRetained;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The visible record is what matters; an artifact left behind by a failed purge is an internal file, not a ticker.
+            artifactProblem = exception.Message;
             _logger.LogError(exception, "Artifacts for the discarded opportunity {OpportunityId} could not be purged", opportunityId);
         }
 
@@ -844,8 +851,14 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         _logger.LogInformation(
-            "Discarded opportunity {OpportunityId} because onboarding could not complete",
-            opportunityId);
+            "Discarded opportunity {OpportunityId} because onboarding could not complete: {SearchRemoved} search document(s) removed, " +
+            "{ArtifactsRemoved} artifact(s) removed, {BranchesRetained} catalog branch(es) retained",
+            opportunityId,
+            searchRemoved,
+            artifactsRemoved,
+            branchesRetained);
+
+        return new IngestionRollback(true, searchRemoved, artifactsRemoved, branchesRetained, artifactProblem);
     }
 
     private async Task<OpportunityItem> ResolveOpportunityAsync(

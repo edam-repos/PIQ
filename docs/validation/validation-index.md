@@ -5636,3 +5636,21 @@ engine contract change. *Decision*: `DEC-194`.
 * **A cleanup failure is logged, not retried.** If the discard itself fails (database or catalog error), the original refusal is still returned and an error is logged; the row could remain until noticed.
 * **MCD's raw payload artifact** remains in the Edam content catalog; it is not visible to any reader and was left rather than reaching into the catalog's internals.
 * **The onboarding route success path still has no network-free HTTP test.** The service facts cover the flow against the real ingestion and stores; the route's 502 mapping is covered by code review and the client's status-based diagnostics.
+
+## WAVE-6.21 · Work Item `WI-0348` (validated 2026-12-16)
+
+*Session*: `Stage-6-Wave-6.21`. *Tier*: **`Standard`** — a returned trace record, a detail sentence and assertions; no schema, no package. *Decision*:
+`DEC-200`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The failure detail names the rollback | `Rolled back: the new opportunity {id} and its identity were removed; N search document(s) and M artifact(s) were removed; … no ticker was kept` |
+| The trace tells the truth | counts come from `DiscardNewOpportunityAsync`'s `IngestionRollback`; branches retained or an artifact-purge failure are stated; nothing written says *no rollback was needed*; a failed rollback says so and logs an error |
+| The server log agrees | `Discarded opportunity … {SearchRemoved} search document(s) removed, {ArtifactsRemoved} artifact(s) removed, {BranchesRetained} catalog branch(es) retained` |
+| The gate | the failed-series integration fact asserts *"Rolled back:"*, *"and its identity were removed"*, *"no ticker was kept"*; unit **1120**, integration **276**, render **admin 24/189**, **analyst 22/138**, smoke **14** |
+| Release | **0/0**; image **`piq/webapi:3.4.35`** (id `sha256:f6914546…`, **159 292 407 B**); no migration (19 / 56) |
+
+### Limits
+
+* **The trace is in the `detail` line.** The diagnostics entry shows it as *Detail*; there is still no per-rollback event row in the diagnostics drawer.
+* **The raw artifact purge is reported, not guaranteed.** A catalog failure is stated in the detail and logged, but the row is still removed.

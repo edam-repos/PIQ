@@ -120,8 +120,8 @@ public sealed class NewsFanOutTests
     {
         public List<Guid> Opportunities { get; } = [];
 
-        public Task DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+        public Task<IngestionRollback?> DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IngestionRollback?>(null);
 
         public Task<IngestionResult> IngestAsync(IngestionRequest request, CancellationToken cancellationToken = default)
         {

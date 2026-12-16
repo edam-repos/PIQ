@@ -37,6 +37,22 @@ public sealed record IngestionResult(
     IReadOnlyList<string> Warnings);
 
 /// <summary>
+/// What a rollback removed (<c>WAVE-6.21</c>, <c>WI-0348</c>): the trace the onboarding refusal carries, so a reader can see that
+/// nothing of a failed first add remains.
+/// </summary>
+/// <param name="OpportunityRemoved">Whether the new opportunity row was removed.</param>
+/// <param name="SearchDocumentsRemoved">Search-projection documents deleted with it.</param>
+/// <param name="ArtifactsRemoved">Raw provider payloads purged from the content catalog.</param>
+/// <param name="ArtifactBranchesRetained">Catalog branches the back end retained, when any.</param>
+/// <param name="ArtifactProblem">Why the artifact purge failed, or <c>null</c> when it succeeded.</param>
+public sealed record IngestionRollback(
+    bool OpportunityRemoved,
+    int SearchDocumentsRemoved,
+    int ArtifactsRemoved,
+    int ArtifactBranchesRetained,
+    string? ArtifactProblem);
+
+/// <summary>
 /// The single write path from a provider payload to the three sinks: canonical rows in SQL Server,
 /// searchable text in PostgreSQL, and the raw artifact in the content catalog. Everything that ingests
 /// goes through here, so provenance and idempotency are enforced once (PIQ 07 §5).
@@ -58,5 +74,6 @@ public interface ICanonicalIngestionService
     /// </summary>
     /// <param name="opportunityId">The newly created opportunity.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default);
+    /// <returns>What was removed, or <c>null</c> when the opportunity was not there.</returns>
+    Task<IngestionRollback?> DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default);
 }
