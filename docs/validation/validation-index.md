@@ -5533,3 +5533,22 @@ engine contract change. *Decision*: `DEC-194`.
 * **The default is the form's starting point, not a valuation view.** The reader must review and supersede it; the mark stays until the assessment runs under their set.
 * **A hidden fixture ticker** (`SMOKE-ZZ`, hidden by WI-0265) is included in the all-tracked scope and gets a default; its assessment is then refused by the valuation method read (the record is hidden). Recorded rather than hidden.
 * **No per-role default sets.** The same starting values apply to every ticker; an analyst's set is the way to differ.
+
+## WAVE-6.15 · Work Item `WI-0342` (validated 2026-12-16)
+
+*Session*: `Stage-6-Wave-6.15`. *Tier*: **`Standard`** — a scope filter and three sentences; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| Fixtures and unresolved rows are out of scope | the pass scopes by `OpportunityVisibility.Visible`: the `SMOKE-*` prefix, a symbol whose exchange never resolved (such as `UNKNOWN`), and a malformed symbol are excluded |
+| They get no default and no assessment | the fact creates a `SMOKE-*` row and an exchange-cleared row; after a run neither is a plan target or a report item, and neither has an assumption set |
+| The rule is stated where a reader meets it | the plan note and the report note carry `ExcludedNote`; the board note names the excluded rows |
+| Visible tickers still work | the same fact runs the pass with the visible tracked tickers and they are assessed as before |
+| Gates | Release **0/0**; unit **1120**; integration **272 → 273**; render **admin 24/186**, **analyst 22/135**; smoke **14**; image **`piq/webapi:3.4.29`** (id `sha256:db1e9524…`, **159 286 279 B**); no migration (19 / 56) |
+
+### Limits
+
+* **A group may still name a hidden ticker.** The visibility filter applies to the group scope too, so such a member is silently left out of a group
+  pass; the membership editor does not offer hidden rows, but a direct API call could add one.
+* **A leftover provisional default on the hidden fixture `SMOKE-ZZ`** was recorded by the earlier run (before this exclusion); the row is not shown and
+  the pass no longer touches it. Removing it is a one-line data change awaiting the lead's word.

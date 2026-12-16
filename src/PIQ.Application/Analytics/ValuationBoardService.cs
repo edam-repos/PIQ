@@ -135,7 +135,8 @@ public sealed class ValuationBoardService : IValuationBoardService
         "The board is one row per tracked ticker, built from the recorded assessments, sets and plans: every cell is a number " +
         "the platform recorded or an absence it names, the two derived cells are the workbook's own arithmetic stated as such, " +
         "and the technical column is context — the platform recommends nothing. A row marked default rests on a provisional " +
-        "default the pass recorded because no analyst set existed; the analyst's own set supersedes it.";
+        "default the pass recorded because no analyst set existed; the analyst's own set supersedes it. Rows the platform does not show — the " +
+        "fixture prefix SMOKE-*, a symbol that never resolved to an exchange such as UNKNOWN — are not rows here.";
 
     /// <summary>Sessions read for the technical context: enough for a 200-session mean and a 14-session index.</summary>
     public const int TechnicalSessions = 260;

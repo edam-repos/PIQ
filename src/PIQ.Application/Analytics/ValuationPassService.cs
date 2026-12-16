@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PIQ.Application.Opportunities;
 using PIQ.Domain.Analytics;
+using PIQ.Domain.Interfaces;
 using PIQ.Domain.Models;
 using PIQ.Infrastructure.Persistence;
 
@@ -128,6 +129,14 @@ public sealed class ValuationPassService : IValuationPassService
     /// <summary>The reason the pass records on every assessment it writes, so the row says why it exists.</summary>
     public const string PassRationale = "Group-scoped valuation pass: assessed from the recorded assumptions.";
 
+    /// <summary>
+    /// What the plan and the report say about rows the platform does not show (<c>WAVE-6.15</c>, <c>WI-0342</c>): they are outside the scope and
+    /// are not work.
+    /// </summary>
+    public const string ExcludedNote =
+        "Rows the platform does not show — the fixture prefix SMOKE-*, a symbol that never resolved to an exchange such as UNKNOWN, or a symbol " +
+        "that is not a ticker — are outside the valuation scope: they are not work, and they get no default and no assessment.";
+
     /// <summary>The reason recorded on a provisional default set, so no reader mistakes it for an analyst's judgement.</summary>
     public const string DefaultReason =
         "Platform provisional default — no analyst set was recorded; these are the form's starting values, not a recommendation. Review and supersede.";
@@ -229,7 +238,7 @@ public sealed class ValuationPassService : IValuationPassService
             targets,
             withSet,
             needDefault,
-            $"The pass would assess {targets.Count} ticker(s) in {resolved.Scope}: {withSet} already carry a set and {needDefault} would get a provisional default first — the form's starting values, marked as a default and meant to be reviewed and superseded. The default is never mistaken for an analyst's judgement.");
+            $"The pass would assess {targets.Count} ticker(s) in {resolved.Scope}: {withSet} already carry a set and {needDefault} would get a provisional default first — the form's starting values, marked as a default and meant to be reviewed and superseded. The default is never mistaken for an analyst's judgement. {ExcludedNote}");
     }
 
     /// <inheritdoc />
@@ -335,7 +344,7 @@ public sealed class ValuationPassService : IValuationPassService
                 skipped,
                 failed,
                 items,
-                $"{plan.Scope}: {assessed} assessed, {skipped} skipped and {failed} failed of {plan.Targets.Count} ticker(s); {defaulted} provisional default(s) recorded for tickers that had no set. A provisional default is marked in the row and the reader is meant to review and supersede it; a skipped ticker names what it lacks."),
+                $"{plan.Scope}: {assessed} assessed, {skipped} skipped and {failed} failed of {plan.Targets.Count} ticker(s); {defaulted} provisional default(s) recorded for tickers that had no set. A provisional default is marked in the row and the reader is meant to review and supersede it; a skipped ticker names what it lacks. {ExcludedNote}"),
             null);
     }
 
@@ -363,7 +372,9 @@ public sealed class ValuationPassService : IValuationPassService
             scope = includeArchived ? "every tracked ticker, archived included" : "every tracked ticker";
         }
 
-        var query = _db.Opportunities.AsNoTracking().AsQueryable();
+        // WAVE-6.15 (WI-0342): hidden fixture rows (SMOKE-*), unresolved symbols (UNKNOWN) and malformed symbols are not securities a
+        // reader may be shown, so they are not work for the pass either: no default, no assessment, no report line.
+        var query = _db.Opportunities.AsNoTracking().Where(OpportunityVisibility.Visible).AsQueryable();
 
         if (groupId is { } scoped)
         {

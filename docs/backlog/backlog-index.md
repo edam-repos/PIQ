@@ -226,6 +226,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.12` | The Form Says What It Saves | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.13` | The Context Is Scaled Once | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.14` | The Provisional Default | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.15` | The Fixtures Are Not Work | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -7083,3 +7084,30 @@ analyst's own set.
   row, an analyst set supersedes it, and the next run clears the mark). Stale role-list tests (Platform enum) and the absence-note assertion were
   reconciled. Release **0/0**; unit **1119 → 1120**; integration **271 → 272**; render **admin 24/186**, **analyst 22/135**; smoke **14**; image
   **`piq/webapi:3.4.28`**; migration **19** (56 tables).
+
+### WAVE-6.15: The Fixtures Are Not Work (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.15`. Entry item `WI-0342`.
+*Focus*: the lead saw fixture and unresolved rows (for example `SMOKE-*` and `UNKNOWN`) appear in a valuation pass; they are not securities a reader sees and no
+work is required on them. The pass now scopes by the platform's visibility rule and says so in its plan and report.
+*Wave Status*: `DONE` (2026-12-16) — `WI-0342` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0342` | `P3` | Hidden fixture and unresolved rows are outside the pass scope, and the report says so (discovered) | `DONE` |
+
+### `WI-0342` — Hidden fixture and unresolved rows are outside the pass scope, and the report says so
+
+* *Description*: the all-tracked scope of the valuation pass read the opportunities table directly, so a fixture row (`SMOKE-*`) and an unresolved
+  identity (`UNKNOWN`) were planned, given a provisional default and reported as skipped — work no reader asked for and no security supports. This item
+  scopes the pass through `OpportunityVisibility` (the same rule the board and lists use: fixture prefix, no resolved exchange, malformed symbol are
+  not shown), states it in the plan and report notes and in the board note, and adds a fact that a fixture and an unresolved row appear in neither
+  the scope nor the report and receive no default.
+* *Acceptance Criteria*: a ticker the platform does not show is absent from the plan targets and the run items; it receives no default and no
+  assessment; the plan, report and board notes say such rows are outside the valuation scope and are not work; a visible ticker in the same store is
+  still planned and assessed; no schema, no package.
+* *Status*: `DONE` (2026-12-16)
+* *Evidence*: `ValuationPassService.ResolveAsync` filters by `OpportunityVisibility.Visible`; `ExcludedNote` is carried by the plan and the report;
+  `ValuationBoardService.BoardNote` names the excluded rows. **1 integration fact**: a `SMOKE-*` row and a row whose exchange was cleared are absent
+  from the plan and the report, both notes say *outside the valuation scope*, and neither has an assumption set. Release **0/0**; unit **1120**;
+  integration **272 → 273**; render **admin 24/186**, **analyst 22/135**; smoke **14**; image **`piq/webapi:3.4.29`**; no migration (19 / 56).

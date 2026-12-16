@@ -308,4 +308,53 @@ public sealed class ValuationPassRouteTests : IClassFixture<PiqWebApplicationFac
             await CanonicalSeed.DeleteAsync(_factory, symbol);
         }
     }
+
+    [Fact]
+    public async Task FixturesAndUnresolvedRowsAreOutsideTheScopeAndAreNotWork()
+    {
+        // WAVE-6.15 (WI-0342): a row the platform does not show — the fixture prefix SMOKE-*, or a symbol that never resolved to an
+        // exchange such as UNKNOWN — is not a security a reader sees, so it is not work for the pass: no default, no assessment,
+        // no report line. The plan and the report say so.
+        var fixture = "SMOKE-" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
+        var unresolved = CanonicalSeed.NewSymbol();
+
+        try
+        {
+            var fixtureId = await CanonicalSeed.CreateOpportunityAsync(_factory, fixture);
+            var unresolvedId = await CanonicalSeed.CreateOpportunityAsync(_factory, unresolved);
+            await CanonicalSeed.SetExchangeAsync(_factory, unresolvedId, null);
+
+            using var client = await CanonicalSeed.CreateAuthenticatedClientAsync(
+                _factory,
+                PiqWebApplicationFactory.PortfolioManagerUserName,
+                PiqWebApplicationFactory.PortfolioManagerPassword);
+
+            var plan = await client.GetFromJsonAsync<ValuationPassPlanModel>("/api/valuation/pass/plan", Options);
+            Assert.NotNull(plan);
+            Assert.DoesNotContain(plan!.Targets, target => target.Symbol == fixture);
+            Assert.DoesNotContain(plan.Targets, target => target.Symbol == unresolved);
+            Assert.Contains("outside the valuation scope", plan.Note, StringComparison.OrdinalIgnoreCase);
+
+            var run = await client.PostAsJsonAsync("/api/valuation/pass", new { groupId = (Guid?)null, includeArchived = false });
+            var body = await run.Content.ReadAsStringAsync();
+            Assert.True(run.IsSuccessStatusCode, $"{(int)run.StatusCode}: {body[..Math.Min(400, body.Length)]}");
+
+            var report = JsonSerializer.Deserialize<ValuationPassReportModel>(body, Options);
+            Assert.NotNull(report);
+            Assert.DoesNotContain(report!.Items, item => item.Symbol == fixture);
+            Assert.DoesNotContain(report.Items, item => item.Symbol == unresolved);
+            Assert.Contains("outside the valuation scope", report.Note, StringComparison.OrdinalIgnoreCase);
+
+            using var scope = _factory.Services.CreateScope();
+            var assumptions = scope.ServiceProvider.GetRequiredService<IValuationAssumptionService>();
+
+            Assert.Null((await assumptions.GetAsync(fixtureId))?.Active);
+            Assert.Null((await assumptions.GetAsync(unresolvedId))?.Active);
+        }
+        finally
+        {
+            await CanonicalSeed.DeleteAsync(_factory, fixture);
+            await CanonicalSeed.DeleteAsync(_factory, unresolved);
+        }
+    }
 }
