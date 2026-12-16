@@ -50,4 +50,13 @@ public interface ICanonicalIngestionService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>What was written, with the run's item counts.</returns>
     Task<IngestionResult> IngestAsync(IngestionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Discards an opportunity that an onboarding request created and could not complete (<c>WAVE-6.20</c>): the platform's remove is
+    /// archive (<c>DEC-146</c>), so this exists only to leave nothing of a first add that failed after its identity was written. It is
+    /// never called for a symbol that was already tracked before the request.
+    /// </summary>
+    /// <param name="opportunityId">The newly created opportunity.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default);
 }

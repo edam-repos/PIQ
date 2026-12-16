@@ -182,6 +182,9 @@ public sealed class RecurringJobTests
     {
         public List<IngestionRequest> Requests { get; } = [];
 
+        public Task DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
         public List<string> Symbols => Requests
             .Select(request => request.Response.Symbol!)
             .Distinct(StringComparer.Ordinal)

@@ -468,6 +468,9 @@ public sealed class OpportunityArchiveTests
             IngestionRequest request,
             CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Restoring an archived symbol must not ingest anything.");
+
+        public Task DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Restoring an archived symbol must not discard anything.");
     }
 
     private sealed class RecordingHandler(string body, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler

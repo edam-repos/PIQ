@@ -25,6 +25,12 @@ public enum OnboardingOutcome
 
     /// <summary>The provider could not resolve the symbol, or the payload could not be ingested.</summary>
     ProviderRefused,
+
+    /// <summary>
+    /// The provider answered but the ticker could not be completed (the daily series was missing or unreadable); nothing was kept
+    /// (<c>WAVE-6.20</c>, <c>WI-0347</c>). An error, not a warning: the first add is all-or-nothing.
+    /// </summary>
+    NotRecorded,
 }
 
 /// <summary>What one onboarding request did (<c>WAVE-3.19</c>, <c>DEC-144</c>).</summary>
@@ -176,14 +182,14 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
         // The provenance row names who asked for the symbol: the ingestion job identifier is the platform's own audit
         // carrier, so onboarding needs no new table in this wave (DEC-144).
         var jobId = $"onboarding:{SanitiseActor(actor)}";
-        IngestionResult identity;
+
+        // WAVE-6.20 (WI-0347): onboarding is all-or-nothing. Both provider answers are read before anything is written, and a
+        // failure after the identity is written discards the new row, so a refused add never leaves a half-recorded ticker.
+        ProviderResponse identityResponse;
 
         try
         {
-            var response = await provider.GetSecurityIdentityAsync(lookup, cancellationToken).ConfigureAwait(false);
-            identity = await _ingestion
-                .IngestAsync(new IngestionRequest(response, Guid.Empty, jobId), cancellationToken)
-                .ConfigureAwait(false);
+            identityResponse = await provider.GetSecurityIdentityAsync(lookup, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -198,35 +204,18 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
                 null,
                 normalised,
                 0,
-                $"{provider.Profile.DisplayName} could not resolve {normalised}: {exception.Message}");
+                $"{provider.Profile.DisplayName} could not resolve {normalised}: {exception.Message}. Nothing was recorded.");
         }
 
-        if (identity.CanonicalRowsInserted == 0 && identity.CanonicalRowsUpdated == 0)
-        {
-            return new OpportunityOnboardingResult(
-                OnboardingOutcome.ProviderRefused,
-                identity.OpportunityId,
-                normalised,
-                0,
-                $"{provider.Profile.DisplayName} answered for {normalised}, but nothing it returned could be recorded.");
-        }
-
-        var bars = 0;
-        string? note = null;
+        ProviderResponse barsResponse;
 
         try
         {
             var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
             var from = today.AddDays(-BarBackfillDays);
-            var response = await provider
+            barsResponse = await provider
                 .GetDailyBarsAsync(new TradeBarRequest(lookup, from, today), cancellationToken)
                 .ConfigureAwait(false);
-
-            var series = await _ingestion
-                .IngestAsync(new IngestionRequest(response, identity.OpportunityId, jobId), cancellationToken)
-                .ConfigureAwait(false);
-
-            bars = series.CanonicalRowsInserted;
         }
         catch (OperationCanceledException)
         {
@@ -234,8 +223,99 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
         }
         catch (Exception exception)
         {
-            _logger.LogWarning(exception, "The daily series for the new opportunity {Symbol} was not read", normalised);
-            note = $"The identity was recorded, but the daily series could not be read: {exception.Message}";
+            _logger.LogError(exception, "The daily series for {Symbol} could not be read; nothing was recorded", normalised);
+
+            return new OpportunityOnboardingResult(
+                OnboardingOutcome.NotRecorded,
+                null,
+                normalised,
+                0,
+                $"{normalised} was not added: {provider.Profile.DisplayName} resolved it, but its daily series could not be read " +
+                $"({exception.Message}). Nothing was recorded; try again.");
+        }
+
+        IngestionResult identity;
+
+        try
+        {
+            identity = await _ingestion
+                .IngestAsync(new IngestionRequest(identityResponse, Guid.Empty, jobId), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            await DiscardAsync(normalised, null, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            await DiscardAsync(normalised, null, cancellationToken).ConfigureAwait(false);
+            _logger.LogError(exception, "Onboarding {Symbol} could not record the security profile; nothing was kept", normalised);
+
+            return new OpportunityOnboardingResult(
+                OnboardingOutcome.NotRecorded,
+                null,
+                normalised,
+                0,
+                $"{normalised} was not added: its security profile could not be recorded ({exception.Message}). " +
+                "Nothing was kept; try again.");
+        }
+
+        if (identity.CanonicalRowsInserted == 0 && identity.CanonicalRowsUpdated == 0)
+        {
+            await DiscardAsync(normalised, identity.OpportunityId, cancellationToken).ConfigureAwait(false);
+            _logger.LogError("Onboarding {Symbol} read a profile but no security record could be written; nothing was kept", normalised);
+
+            return new OpportunityOnboardingResult(
+                OnboardingOutcome.NotRecorded,
+                null,
+                normalised,
+                0,
+                $"{normalised} was not added: {provider.Profile.DisplayName} answered, but no security record could be read " +
+                "from its answer. Nothing was kept; try again.");
+        }
+
+        var bars = 0;
+
+        try
+        {
+            var series = await _ingestion
+                .IngestAsync(new IngestionRequest(barsResponse, identity.OpportunityId, jobId), cancellationToken)
+                .ConfigureAwait(false);
+
+            bars = series.CanonicalRowsInserted;
+        }
+        catch (OperationCanceledException)
+        {
+            await DiscardAsync(normalised, identity.OpportunityId, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            await DiscardAsync(normalised, identity.OpportunityId, cancellationToken).ConfigureAwait(false);
+            _logger.LogError(exception, "The daily series for {Symbol} could not be recorded; the ticker was not added", normalised);
+
+            return new OpportunityOnboardingResult(
+                OnboardingOutcome.NotRecorded,
+                null,
+                normalised,
+                0,
+                $"{normalised} was not added: {provider.Profile.DisplayName} resolved it, but its daily series could not be recorded " +
+                $"({exception.Message}). Nothing was kept; try again.");
+        }
+
+        if (bars == 0)
+        {
+            await DiscardAsync(normalised, identity.OpportunityId, cancellationToken).ConfigureAwait(false);
+            _logger.LogError("Onboarding {Symbol} recorded no daily session; the ticker was not kept", normalised);
+
+            return new OpportunityOnboardingResult(
+                OnboardingOutcome.NotRecorded,
+                null,
+                normalised,
+                0,
+                $"{normalised} was not added: {provider.Profile.DisplayName} resolved it, but no daily session came back for the " +
+                $"last {BarBackfillDays} days. Nothing was kept; try again.");
         }
 
         return new OpportunityOnboardingResult(
@@ -243,9 +323,32 @@ public sealed class OpportunityOnboardingService : IOpportunityOnboardingService
             identity.OpportunityId,
             normalised,
             bars,
-            note ?? (bars == 0
-                ? "The identity was recorded; no daily session came back for the last 90 days."
-                : string.Create(CultureInfo.InvariantCulture, $"{bars} recorded session{(bars == 1 ? string.Empty : "s")} were read.")));
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{bars} recorded session{(bars == 1 ? string.Empty : "s")} were read."));
+    }
+
+    /// <summary>
+    /// Removes the opportunity a failed first add created (<c>WAVE-6.20</c>, <c>WI-0347</c>). Best effort: a cleanup failure is
+    /// logged and the original refusal is still returned, so the caller is not told the ticker was kept when it was not.
+    /// </summary>
+    private async Task DiscardAsync(string symbol, Guid? opportunityId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var target = opportunityId is { } known && known != Guid.Empty
+                ? known
+                : (await _opportunities.FindBySymbolAsync(symbol, cancellationToken).ConfigureAwait(false))?.OpportunityId;
+
+            if (target is { } id && id != Guid.Empty)
+            {
+                await _ingestion.DiscardNewOpportunityAsync(id, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogError(exception, "The incomplete onboarding row for {Symbol} could not be discarded", symbol);
+        }
     }
 
     private static string SanitiseActor(string actor) => string.IsNullOrWhiteSpace(actor)

@@ -97,6 +97,11 @@ public static class OpportunityEndpoints
                         title: "No market-data provider is configured",
                         detail: result.Note,
                         statusCode: StatusCodes.Status503ServiceUnavailable),
+                    // WAVE-6.20 (WI-0347): a provider failure after it answered is an error, not a warning: nothing was kept.
+                    OnboardingOutcome.NotRecorded => Results.Problem(
+                        title: "The ticker was not added",
+                        detail: result.Note,
+                        statusCode: StatusCodes.Status502BadGateway),
                     _ => Results.Problem(
                         title: "The provider refused the symbol",
                         detail: result.Note,

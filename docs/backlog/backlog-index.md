@@ -231,6 +231,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.17` | The Button Sits With Its Control | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.18` | The Cell Says the Workbench, Not the Column | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.19` | The New Ticker Is Recorded | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.20` | The First Add Is All-or-Nothing | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -7222,3 +7223,34 @@ The first write of the identity was hidden by pre-filling it on a new row; the i
   **zero bars**; a retry now answers *already tracked*, and `POST /api/opportunities/{id}/backfill` is refused by the provider's monthly refresh budget
   (100 calls; 544 recorded; renews 2027-01-01). Completing MCD needs the incomplete row removed (destructive — awaiting the lead's sign-off) so the
   fixed onboarding can add it again.
+
+### WAVE-6.20: The First Add Is All-or-Nothing (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.20`. Entry item `WI-0347`.
+*Focus*: after the MCD add failed, the lead asked that the failure be clearly stated as an **error**, that the incomplete row be cleaned up, and that a retry
+never find a half-recorded ticker. Onboarding is now all-or-nothing and a provider failure after it answered is a **502 error**.
+*Decision*: `DEC-199`.
+*Wave Status*: `DONE` (2026-12-16) — `WI-0347` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0347` | `P1` | Onboarding a ticker is all-or-nothing; a provider failure is an error and the MCD row is cleaned up | `DONE` |
+
+### `WI-0347` — Onboarding a ticker is all-or-nothing; a provider failure is an error and the MCD row is cleaned up
+
+* *Description*: the add path wrote the identity, then treated a series failure as a success note — and the earlier counting bug answered 422 after
+  creating the row — leaving a ticker with an identity and no session. This item reads both provider answers before writing anything, rolls back the new
+  opportunity (canonical row, search projection, artifacts) when the profile, series or session cannot be recorded, reports a provider failure as **502
+  *"The ticker was not added"*** (an error in the client's diagnostics, not a warning), and removes the incomplete MCD row from the hosted store.
+* *Acceptance Criteria*: a first add with a profile and a series is created with its sessions; a series that cannot be read or recorded leaves **no**
+  opportunity and answers an error whose detail says the ticker was not added and nothing was kept; the MCD row and its failed run are gone; no schema,
+  no package.
+* *Status*: `DONE` (2026-12-16)
+* *Evidence*: `OpportunityOnboardingService` reads `GetSecurityIdentityAsync` and `GetDailyBarsAsync` before any write, discards on any failure
+  (`DiscardNewOpportunityAsync` — opportunity, search projection, artifacts) and returns `OnboardingOutcome.NotRecorded`; the endpoint maps it to **502**
+  with title *"The ticker was not added"*; `ICanonicalIngestionService.DiscardNewOpportunityAsync` added and the three test fakes updated. **2 integration
+  facts** (`OpportunityOnboardingServiceTests`): a profile plus one-session series creates the ticker with **1** bar and the identity fields; a series
+  whose ingestion throws after the identity is written leaves **no** opportunity and returns `NotRecorded` with *"was not added"* / *"Nothing was kept"*.
+  MCD cleanup: its opportunity (identity, profile, thesis), the failed run and its ingestion record were deleted; the symbol is unrecorded again.
+  Release **0/0**; unit **1120**; integration **274 → 276**; render **admin 24/189**, **analyst 22/138**; smoke **14**; image **`piq/webapi:3.4.34`**;
+  no migration (19 / 56).

@@ -810,6 +810,44 @@ public sealed class CanonicalIngestionService : ICanonicalIngestionService
             .ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public async Task DiscardNewOpportunityAsync(Guid opportunityId, CancellationToken cancellationToken = default)
+    {
+        if (opportunityId == Guid.Empty)
+        {
+            return;
+        }
+
+        var opportunity = await _db.Opportunities
+            .FirstOrDefaultAsync(candidate => candidate.OpportunityId == opportunityId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (opportunity is null)
+        {
+            return;
+        }
+
+        // The projection and the raw payload are derived from the canonical rows; both are rolled back with the row.
+        await _search.DeleteByOpportunityAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await _catalog.PurgeAsync(opportunityId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The visible record is what matters; an artifact left behind by a failed purge is an internal file, not a ticker.
+            _logger.LogError(exception, "Artifacts for the discarded opportunity {OpportunityId} could not be purged", opportunityId);
+        }
+
+        _db.Opportunities.Remove(opportunity);
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        _logger.LogInformation(
+            "Discarded opportunity {OpportunityId} because onboarding could not complete",
+            opportunityId);
+    }
+
     private async Task<OpportunityItem> ResolveOpportunityAsync(
         Guid requestedOpportunityId,
         string symbol,

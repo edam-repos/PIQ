@@ -5616,3 +5616,23 @@ engine contract change. *Decision*: `DEC-194`.
 
 * **MCD is left half-recorded** by the failed request. Retrying answers *already tracked*; backfill is refused by the provider's monthly refresh quota (100 calls; 544 recorded; renews 2027-01-01). Removing the incomplete row is a destructive action awaiting sign-off, after which the fixed add records the 90-day series.
 * **The route success path still has no network-free integration test.** The onboarding route needs a live market-data provider; the ingestion fact covers the defect, and the live log plus DB row cover the symptom.
+
+## WAVE-6.20 · Work Item `WI-0347` (validated 2026-12-16)
+
+*Session*: `Stage-6-Wave-6.20`. *Tier*: **`Significant`** — onboarding changes from best-effort to all-or-nothing; a new outcome and error status. *Decision*:
+`DEC-199`.
+
+| Claim | Evidence |
+| :--- | :--- |
+| A retry never finds a half-recorded ticker | both provider answers are read before any write; any failure after the identity is written discards the new opportunity. Integration fact: a valid profile plus a series payload that fails ingestion leaves **no** row |
+| A provider failure is an error, not a warning | `OnboardingOutcome.NotRecorded` → **502**, title *"The ticker was not added"*, detail says what failed and *"Nothing was kept; try again."* The client classifies 5xx as **Error**; an unresolvable symbol stays 422 (warning) because that is the caller's input |
+| A complete add still works | integration fact: a profile and a one-session series create the ticker, write the identity fields (NASDAQ, Technology) and record **1** bar |
+| The MCD row is cleaned up | opportunity `5c46eba0…`, its failed ingestion run `af079d8a…` and its record were deleted; no `MCD` row remains; its raw payload in the content catalog is the only internal artifact left (no SQL row, no search document) |
+| Gates | Release **0/0**; unit **1120**; integration **274 → 276**; render **admin 24/189**, **analyst 22/138**; smoke **14**; image **`piq/webapi:3.4.34`** (id `sha256:95836f17…`, **159 287 209 B**); no migration (19 / 56) |
+
+### Limits
+
+* **No session within 90 days means no add.** A brand-new ticker whose provider returns no session is refused and rolled back until it has one — the cost of no partial rows.
+* **A cleanup failure is logged, not retried.** If the discard itself fails (database or catalog error), the original refusal is still returned and an error is logged; the row could remain until noticed.
+* **MCD's raw payload artifact** remains in the Edam content catalog; it is not visible to any reader and was left rather than reaching into the catalog's internals.
+* **The onboarding route success path still has no network-free HTTP test.** The service facts cover the flow against the real ingestion and stores; the route's 502 mapping is covered by code review and the client's status-based diagnostics.

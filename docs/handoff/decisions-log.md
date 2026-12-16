@@ -4935,3 +4935,35 @@ the set/version models and client contracts; `AuthorAsync(..., isPlatformDefault
 default-then-assess path; the board's `IsPlatformDefault` row field and its marker; the panel's default sentence; the read/absence notes; a unit fact
 and an integration fact. The `WAVE-6.10` statement ("the pass does not author assumptions") is superseded by this decision for the starting position
 only.
+
+
+### DEC-199 — Onboarding a ticker is all-or-nothing, and a provider failure is an error
+
+*Date*: 2026-12-16 (`Stage-6-Wave-6.20`, `WI-0347`) · *Status*: Accepted (lead direction, 2026-12-16)
+
+**Context.** Adding MCD returned **422** — *"Yahoo Finance answered for MCD, but nothing it returned could be recorded"* — in the client's diagnostics as a
+**Warning**, after the server had created the opportunity, catalogued the payload and written no bars. The lead's direction: the failure must be clearly
+stated as an error, the incomplete row must be cleaned up, and the next add must never be left incomplete.
+
+**Decision.**
+
+1. **A first add is all-or-nothing.** Onboarding reads both provider answers before writing anything. If the identity cannot be recorded, the daily series
+   cannot be read or recorded, or no session comes back, the newly created opportunity is **discarded** — canonical row, search projection and raw
+   artifacts — and the answer is an error. Nothing half-recorded remains for a retry to trip over.
+2. **Only a newly created row is ever discarded.** An existing opportunity (tracked or archived) follows the `DEC-146` path: tracked is a 409, archived is a
+   restore. `ICanonicalIngestionService.DiscardNewOpportunityAsync` exists for this rollback and is not a general delete.
+3. **A provider failure after it answered is an error, not a warning.** The route answers **502** with title *"The ticker was not added"* and a detail that
+   names what could not be recorded and says nothing was kept. The client's diagnostics classify 5xx as **Error**. A symbol the provider could not resolve
+   stays **422** *"The provider refused the symbol"* — that is the caller's input, and a warning is right for it.
+4. **No daily series means no ticker.** A provider answer that yields no session for the last 90 days is refused with the same rollback, not accepted as a
+   creation note. This closes the "identity recorded, series not read" incomplete state.
+5. **Cleanup.** The MCD row the failed attempt created (identity and 0 bars) and its failed ingestion run/record were removed; the symbol is unrecorded
+   again and can be added through the fixed flow.
+
+**Rationale.** A ticker with an identity and no session looks tracked but cannot be valued, charted or assessed; the reader meets a lie rather than an
+absence. All-or-nothing keeps "tracked" meaning "complete enough to use", and a 5xx says the platform (or its provider) failed rather than the user's
+typing being wrong.
+
+**Consequences.** `OnboardingOutcome.NotRecorded` → 502; the onboarding service reads both answers first and rolls back on failure;
+`DiscardNewOpportunityAsync` (canonical row, search projection, artifacts); two integration facts (complete add; failed series leaves no row); the MCD
+cleanup. The cost, recorded: a brand-new ticker whose provider has no session yet cannot be added until it has one.
