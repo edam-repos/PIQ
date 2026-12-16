@@ -184,6 +184,13 @@ width of a word.
 Where the label is right: a `piq-detail-tags`/`piq-detail-facts` chip row with no column headers (`Lifecycle Validated`), a scorecard tile group, the
 component gallery, and an `aria-label` — an accessible name is not visible text and must stay descriptive.
 
+## 10b. A button beside a field sits with its control, not the middle of the field (`WAVE-6.17`, `WI-0344`)
+
+A `.piq-field` is a label above its control. A `.piq-button` that sits beside a field in `.piq-actions` or `.piq-sample-row` must line up with the
+**control** — bottom-aligned and at the control height (`min-height: 1.9rem`) — not with the vertical centre of the label+control column; the centre is
+what made *Run* float between `Assess` and `All tracked`. The rule is `:has(> .piq-field)` so it applies wherever the cluster holds a field, without
+naming each page.
+
 ## 11. Anti-patterns (each one has cost us a session)
 
 | Do not | Because |

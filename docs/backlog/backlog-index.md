@@ -228,6 +228,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.14` | The Provisional Default | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.15` | The Fixtures Are Not Work | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.16` | The Context Is a Look, Not a Line | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.17` | The Button Sits With Its Control | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -7140,3 +7141,28 @@ sentence moved into an **info icon at the end of the row** — no visible column
   tokens. The render gate replaces the old line assertions — **admin 24/186**, **analyst 22/135** — asserting no `tr[data-context]`, one icon per row,
   the tooltip formatted as before and equal to the accessible name, and the cell text empty. Release **0/0**; unit **1120**; integration **273**;
   smoke **14**; image **`piq/webapi:3.4.30`**; no migration (19 / 56).
+
+### WAVE-6.17: The Button Sits With Its Control (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.17`. Entry item `WI-0344`.
+*Focus*: a button beside a label/input cluster aligned to the vertical centre of the whole field, so *Run* floated between `Assess` and `All tracked`. The
+cluster now aligns its children to the bottom, and the button takes the control's height.
+*Wave Status*: `DONE` (2026-12-16) — `WI-0344` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0344` | `P3` | A button beside a field aligns with the field's control, not the middle of the field | `DONE` |
+
+### `WI-0344` — A button beside a field aligns with the field's control, not the middle of the field
+
+* *Description*: `.piq-actions` and `.piq-sample-row` centred their children vertically. With a `.piq-field` (label above control) beside a button, the
+  button landed halfway up the field and looked displaced. This item makes a cluster that holds a field align to the bottom and gives its button the
+  control's minimum height, wherever the cluster is used.
+* *Acceptance Criteria*: a button beside a field is bottom-aligned with the control and the same height (within 1.5px); applies to the board's Assess /
+  All tracked / Run, the opportunity add form and the form clusters without naming each page; the render gate asserts it; no schema, no package.
+* *Status*: `DONE` (2026-12-16)
+* *Evidence*: `app.css` — `.piq-actions:has(> .piq-field), .piq-sample-row:has(> .piq-field) { align-items: flex-end; }` and their direct
+  `.piq-button` children take `min-height: 1.9rem` (the control's minimum). The rule is also recorded as the styling standard's **§10b**. The render
+  gate adds two assertions — the **Run** button bottom-aligned with the scope select and the same height, and the **Add opportunity** button with the
+  ticker input: **admin 24/188**, **analyst 22/137**, both exit 0. Release **0/0**; unit **1120**; integration **273**; smoke **14**; image
+  **`piq/webapi:3.4.31`**; no migration (19 / 56).

@@ -905,6 +905,19 @@ code {
     gap: var(--piq-control-gap);
 }
 
+/* WAVE-6.17 (WI-0344): a field is a label above its control. A button beside it aligns with the control, not with the
+   middle of the whole label+control column, and takes the control's height. This is what put "Run" between the label and
+   the select it acts on; the rule applies wherever a row cluster holds a field. */
+.piq-actions:has(> .piq-field),
+.piq-sample-row:has(> .piq-field) {
+    align-items: flex-end;
+}
+
+.piq-actions:has(> .piq-field) > .piq-button,
+.piq-sample-row:has(> .piq-field) > .piq-button {
+    min-height: 1.9rem;
+}
+
 /* Blazor's own chrome, in the palette rather than the template's light theme. */
 #blazor-error-ui {
     background: var(--piq-danger-bg);

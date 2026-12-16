@@ -5569,3 +5569,20 @@ engine contract change. *Decision*: `DEC-194`.
 
 * **A hover tooltip does not open on touch.** The icon is focusable and its accessible name is the sentence, but a touch reader sees the ⓘ, not the text until they focus it (and a native `title` is not guaranteed to show on tap).
 * **An absence row still appears** where a ticker has no assessment yet; it is the honest absence, not the technical line.
+
+## WAVE-6.17 · Work Item `WI-0344` (validated 2026-12-16)
+
+*Session*: `Stage-6-Wave-6.17`. *Tier*: **`Standard`** — two CSS rules and two render assertions; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The button lines up with the control | measured on the board: the Run button's bottom is within 1.5px of the scope select's and its height within 1.5px; measured on the opportunity add form too |
+| It applies wherever a cluster holds a field | the rule keys on `.piq-actions`/`.piq-sample-row` with `:has(> .piq-field)`, so the board, the opportunity add form and the thesis transition row are covered without naming each page (the valuation form's fields sit in their own rows, and the existing `.piq-thesis-editor` rule already aligned its rows) |
+| The gate holds it | two expression assertions added; **admin 24/188**, **analyst 22/137**, both exit 0 |
+| The rule is stated | `PIQ-08-UI-Styling-Standard.md` §10b |
+| Gates | Release **0/0**; unit **1120**; integration **273**; smoke **14**; image **`piq/webapi:3.4.31`** (id `sha256:e76e712f…`, **159 286 453 B**); no migration (19 / 56) |
+
+### Limits
+
+* **`:has()` needs a modern browser.** The render browser supports it; an older engine would fall back to the centred alignment (misaligned, never broken).
+* **The assertion measures one cluster per page.** The CSS rule is shared; a page that invents a new container outside these classes would need its own rule and assertion.
