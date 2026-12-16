@@ -1448,6 +1448,20 @@ code {
     outline: 1px solid var(--piq-accent);
 }
 
+.piq-info-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--piq-text-muted);
+    cursor: help;
+    border-radius: 50%;
+}
+
+.piq-info-icon:hover,
+.piq-info-icon:focus-visible {
+    color: var(--piq-accent);
+}
+
 .piq-default-mark {
     background: var(--piq-caution);
     border-radius: 999px;

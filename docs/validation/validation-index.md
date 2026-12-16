@@ -5552,3 +5552,20 @@ engine contract change. *Decision*: `DEC-194`.
   pass; the membership editor does not offer hidden rows, but a direct API call could add one.
 * **A leftover provisional default on the hidden fixture `SMOKE-ZZ`** was recorded by the earlier run (before this exclusion); the row is not shown and
   the pass no longer touches it. Removing it is a one-line data change awaiting the lead's word.
+
+## WAVE-6.16 · Work Item `WI-0343` (validated 2026-12-16)
+
+*Session*: `Stage-6-Wave-6.16`. *Tier*: **`Standard`** — a table row, an icon and its styles; no schema, no package.
+
+| Claim | Evidence |
+| :--- | :--- |
+| The second line is gone | no `tr[data-context]` remains; a context row is emitted only when a `Review` or an `Absence` exists to show |
+| One icon per row, no visible header | the last header cell is visually hidden text; every `tr[data-symbol]` carries `[data-role=board-technical]` |
+| The sentence travels with the icon | `TechnicalSentence(row)` is the `title` and the `aria-label`; the formatting assertion still reads 50-session distance / 200-session distance / 14-session index at the same scales |
+| It is reachable | the icon is focusable (`tabindex=0`) and has `role="img"` with the sentence as its name; the cell carries no text |
+| Gates | Release **0/0**; unit **1120**; integration **273**; render **admin 24/186**, **analyst 22/135**; smoke **14**; image **`piq/webapi:3.4.30`** (id `sha256:3eed2731…`, **159 285 736 B**); no migration (19 / 56) |
+
+### Limits
+
+* **A hover tooltip does not open on touch.** The icon is focusable and its accessible name is the sentence, but a touch reader sees the ⓘ, not the text until they focus it (and a native `title` is not guaranteed to show on tap).
+* **An absence row still appears** where a ticker has no assessment yet; it is the honest absence, not the technical line.

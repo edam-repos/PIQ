@@ -227,6 +227,7 @@ Every Work-Item transitions through the following auditable states:
 | **Stage 6** | `WAVE-6.13` | The Context Is Scaled Once | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.14` | The Provisional Default | `EPIC-504` | 1 | `DONE` |
 | **Stage 6** | `WAVE-6.15` | The Fixtures Are Not Work | `EPIC-504` | 1 | `DONE` |
+| **Stage 6** | `WAVE-6.16` | The Context Is a Look, Not a Line | `EPIC-504` | 1 | `DONE` |
 
 ---
 
@@ -7111,3 +7112,31 @@ work is required on them. The pass now scopes by the platform's visibility rule 
   `ValuationBoardService.BoardNote` names the excluded rows. **1 integration fact**: a `SMOKE-*` row and a row whose exchange was cleared are absent
   from the plan and the report, both notes say *outside the valuation scope*, and neither has an assumption set. Release **0/0**; unit **1120**;
   integration **272 → 273**; render **admin 24/186**, **analyst 22/135**; smoke **14**; image **`piq/webapi:3.4.29`**; no migration (19 / 56).
+
+### WAVE-6.16: The Context Is a Look, Not a Line (`EPIC-504`)
+
+*Session Context*: `Session: Stage-6-Wave-6.16`. Entry item `WI-0343`.
+*Focus*: the board drew a second line under every ticker (`Technical context — 50-session distance … Context, not a signal.`), doubling the table's height. The
+sentence moved into an **info icon at the end of the row** — no visible column header — and the line is gone.
+*Wave Status*: `DONE` (2026-12-16) — `WI-0343` is `DONE`.
+
+| WI | Priority | Title | Status |
+| :--- | :--- | :--- | :--- |
+| `WI-0343` | `P3` | The technical context is an info icon at the end of the row, not a line beneath it | `DONE` |
+
+### `WI-0343` — The technical context is an info icon at the end of the row, not a line beneath it
+
+* *Description*: `ValuationBoard.razor` emitted a `tr.piq-board-context` after every ticker carrying the technical sentence. This item removes that line
+  from the normal row, adds a narrow last column with a visually hidden header and an ⓘ icon on every row, and carries the sentence as the icon's
+  `title` and `aria-label` (focusable for keyboard and touch). The `Review`/`Absence` warning row is kept only when there is a warning or absence to
+  show.
+* *Acceptance Criteria*: no second line under a row when there is nothing to warn about; a narrow headerless column with an info icon on every row;
+  the icon's tooltip and accessible name carry the formatted sentence; the review/absence line stays when present; the render gate asserts the shape;
+  no schema, no package.
+* *Status*: `DONE` (2026-12-16)
+* *Evidence*: `ValuationBoard.razor` — the last column header is a `piq-visually-hidden` *Technical context*; each row ends with `span.piq-info-icon`
+  (`tabindex="0"`, `role="img"`, `title`/`aria-label` = `TechnicalSentence(row)`, `data-role="board-technical"`) with a hand-written ⓘ SVG; the
+  `tr.piq-board-context` is emitted only for a `Review` or `Absence`; `TechnicalSentence` is the old sentence as one pure string. `.piq-info-icon`
+  tokens. The render gate replaces the old line assertions — **admin 24/186**, **analyst 22/135** — asserting no `tr[data-context]`, one icon per row,
+  the tooltip formatted as before and equal to the accessible name, and the cell text empty. Release **0/0**; unit **1120**; integration **273**;
+  smoke **14**; image **`piq/webapi:3.4.30`**; no migration (19 / 56).
